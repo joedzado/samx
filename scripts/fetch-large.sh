@@ -2,16 +2,18 @@
 # Run on helium: fetch the large test tier into $LARGE (default /data/shared/samx-data/large), then
 # derive the smaller bench inputs from it with the pinned reference samtools image.
 #   scripts/hx 'scripts/fetch-large.sh'        (or run directly on helium after sourcing env.sh)
-# Downloads resume (curl -C -). sha256 sums are pinned in tests/data/large.lock: a file whose sum
+# Downloads resume (curl -C -). sha256 sums are pinned in tests/data/large.lock (see LOCK below): a file whose sum
 # differs fails the run; a file with no pinned sum gets its sum appended (commit the lock afterwards).
 # Derived files are listed in the lock too, so a samtools or input change shows up as a mismatch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LARGE=${LARGE:-/data/shared/samx-data/large}
-LOCK=tests/data/large.lock
+# The working lock lives next to the data: scripts/hx re-syncs the repo copy on helium, which
+# would drop sums appended there. Copy it into tests/data/large.lock and commit after a run.
+LOCK=${LOCK:-$LARGE/../large.lock}
 IMAGE=samx-reference:1.25
 mkdir -p "$LARGE"
-touch "$LOCK"
+[ -f "$LOCK" ] || cp tests/data/large.lock "$LOCK" 2>/dev/null || touch "$LOCK"
 
 NCBI=https://ftp-trace.ncbi.nlm.nih.gov
 GIAB=$NCBI/ReferenceSamples/giab/data/AshkenazimTrio/HG002_NA24385_son/NIST_HiSeq_HG002_Homogeneity-10953946/NHGRI_Illumina300X_AJtrio_novoalign_bams
@@ -50,7 +52,8 @@ for s in "${SOURCES[@]}"; do
 done
 
 # Derived inputs (deterministic; made by the reference samtools so they are valid inputs).
-st() { docker run --rm -u "$(id -u):$(id -g)" -v "$LARGE:/large" "$IMAGE" "$@"; }
+# Rootless docker: container root is this user, so no -u (it breaks library loading).
+st() { docker run --rm -v "$LARGE:/large" "$IMAGE" "$@"; }
 derive() { # name, samtools args...
   local name=$1; shift
   if [ ! -f "$LARGE/$name.done" ]; then

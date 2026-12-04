@@ -4,3 +4,29 @@
 [[bench]]
 id = "small-sam-to-sam"
 args = ["{in:samtools/mpileup.1.sam}"]
+
+# Large tier (scripts/fetch-large.sh on helium). HG002 GRCh38 300x chr20: 11.3 GB BAM (>4 GB).
+[[bench]]
+id = "large-bam-region-count"
+args = ["-c", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-31000000"]
+
+[[bench]]
+id = "large-bam-region-to-sam"
+args = ["{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30300000"]
+
+[[bench]]
+id = "large-bam-region-to-bam"
+args = ["-b", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30300000"]
+
+[[bench]]
+id = "large-bam-region-to-bam-4t"
+args = ["-b", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30300000"]
+threads = 4
+
+[[bench]]
+id = "large-bam-filter-count"
+args = ["-c", "-q", "30", "-F", "0x904", "-e", "length(seq) > 100 && [NM] < 3", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-31000000"]
+
+[[bench]]
+id = "large-bam-whole-count"
+args = ["-c", "{large:HG002.GRCh38.300x_chr20.bam}"]

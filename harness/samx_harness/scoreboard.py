@@ -53,7 +53,11 @@ def build() -> dict:
     platforms = {p.stem: _load(p) for p in sorted((METRICS / "results").glob("*.json"))}
     fuzz, perf, ci = _load(METRICS / "fuzz.json"), _load(METRICS / "perf.json"), _load(METRICS / "ci.json")
     subs = sorted({s for r in platforms.values() for s in r})
-    board: dict = {"subcommands": {}}
+    # metrics/gates.json: {"<platform>": {"status": "deferred", "reason": "..."}} for a required
+    # platform that cannot run yet. It shows as deferred (never green) until real results exist.
+    gates = _load(METRICS / "gates.json")
+    deferred = {p: (g.get("status", "deferred"), g.get("reason", "")) for p, g in gates.items()}
+    board: dict = {"subcommands": {}, "gates": {p: {"status": v, "reason": why} for p, (v, why) in deferred.items()}}
     for s in subs:
         per = {p: r[s] for p, r in platforms.items() if s in r}
         best = max(per.values(), key=lambda r: (r["total"], r["at"]))
@@ -66,7 +70,10 @@ def build() -> dict:
                 "total": len(best["flags_total"]),
                 "missing": sorted(set(best["flags_total"]) - set(covered)),
             },
-            "platforms": {p: ("green" if r["pass"] == r["total"] and r["total"] else "red") for p, r in per.items()},
+            "platforms": {
+                **{p: v for p, (v, _) in deferred.items()},
+                **{p: ("green" if r["pass"] == r["total"] and r["total"] else "red") for p, r in per.items()},
+            },
             "ci": ci.get(s, ci.get("_all", {})),
             "cross_read": "fail" if "fail" in cross else ("pass" if cross else "not-run"),
             "fuzz_minutes": fuzz.get(s, {}).get("minutes", 0),
@@ -92,6 +99,8 @@ def render_md(board: dict) -> str:
             f'| {s} | {b["cases"]["pass"]}/{b["cases"]["total"]} | {b["flags"]["covered"]}/{b["flags"]["total"]} '
             f'| {b["cross_read"]} | {b["fuzz_minutes"]} | {perf} | {plats} | {ci} |'
         )
+    for p, g in board.get("gates", {}).items():
+        lines.append(f"\n{p}: {g['status']} ({g['reason']})")
     for s, b in board["subcommands"].items():
         if b["flags"]["missing"]:
             lines.append(f"\n{s} flags not yet covered: {' '.join(b['flags']['missing'])}")

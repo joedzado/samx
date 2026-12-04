@@ -10,7 +10,9 @@ cross-read). Waiting on: Windows VM (blocked, see open questions), the large tie
 independent review, then the ≤2x perf gate on large data.
 
 Status of the view gate:
-- Conformance (Linux): green. Windows: not run (VM blocked).
+- Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
+  which waits on helium's admin. One manual Windows smoke run on GitHub Actions was approved
+  (relayed from Ravi, 2026-12-05) but is not set up yet: see open questions.
 - Fuzz: `read_alignment`, `parse_region`, `view_expr` targets. First 30-min run found 8
   `parse_region` overflows (fixed in aa95fe3, kept as regressions). Re-run pending.
 - Perf: small bench 4.0 ms vs samtools 7 ms (after fixing quadratic `@PG` insertion). Large-tier
@@ -52,13 +54,16 @@ After the view gate: scope item 3, `index` / `faidx`.
 - 2026-12-05: Large tier = GIAB HG002 GRCh38 300x chr20 BAM (11.3 GB), 1000G NA12878 high-coverage
   CRAM (14.7 GB) + GRCh38_full_analysis_set_plus_decoy_hla reference, sha256-pinned in
   `tests/data/large.lock`; stored in `/data/shared/samx-data/large` on helium, not in git.
+- 2026-12-05 (Ravi, relayed by the lead session): Windows gate deferred, not passed, until the
+  helium sudo password is reset; then run the full gate on helium for everything merged so far.
+  Meanwhile Linux parity work continues, plus ONE manual `workflow_dispatch` Windows smoke run on
+  Actions (~30 billed minutes). `metrics/gates.json` marks Windows deferred on the scoreboard.
 - 2026-12-04 (Ravi): Mac edits and runs git only; builds/tests/reference/fuzz/bench/Windows VM on helium;
   no Actions until the release pipeline. macOS untested until then.
 
 ## Open questions for Ravi
-- **Blocking the Windows VM** (asked again 2026-12-05 00:35): ravi is not in the `kvm` group on
-  helium (`getent group kvm` has no members; `/dev/kvm` ACL grants only `kalash`). Needs
-  `sudo usermod -aG kvm ravi` (or `sudo setfacl -m u:ravi:rw /dev/kvm`). The `docker` group isn't
-  needed: samx uses rootless Docker so nothing lands on the full root disk.
+- Windows smoke workflow: creating `.github/workflows/windows-smoke.yml` (dispatch-only) was blocked
+  by this session's permission check, because the approval arrived as a relay, not in this chat.
+  Needs Ravi's go-ahead here (or he adds the file himself).
 - Approve KNOWN_DIFFERENCES #1 (`@PG` says samx, not samtools)?
 - May samx offer the noodles patches upstream (each `vendor/*/SAMX_PATCH.md` entry)?

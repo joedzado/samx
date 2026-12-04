@@ -1,0 +1,6 @@
+{
+ "windows": {
+  "status": "deferred",
+  "reason": "helium VM blocked on kvm access; full gate runs there once fixed (Ravi, 2026-12-05)"
+ }
+}

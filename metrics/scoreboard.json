@@ -1,4 +1,10 @@
 {
+ "gates": {
+  "windows": {
+   "reason": "helium VM blocked on kvm access; full gate runs there once fixed (Ravi, 2026-12-05)",
+   "status": "deferred"
+  }
+ },
  "subcommands": {
   "view": {
    "cases": {
@@ -15,7 +21,8 @@
    "fuzz_minutes": 6.0,
    "perf_ratio": 3.104,
    "platforms": {
-    "linux": "green"
+    "linux": "green",
+    "windows": "deferred"
    }
   },
   "view_core": {
@@ -33,7 +40,8 @@
    "fuzz_minutes": 0,
    "perf_ratio": null,
    "platforms": {
-    "linux": "green"
+    "linux": "green",
+    "windows": "deferred"
    }
   },
   "view_expr": {
@@ -51,7 +59,8 @@
    "fuzz_minutes": 0,
    "perf_ratio": null,
    "platforms": {
-    "linux": "green"
+    "linux": "green",
+    "windows": "deferred"
    }
   },
   "view_review": {
@@ -69,7 +78,8 @@
    "fuzz_minutes": 0,
    "perf_ratio": null,
    "platforms": {
-    "linux": "green"
+    "linux": "green",
+    "windows": "deferred"
    }
   }
  }
