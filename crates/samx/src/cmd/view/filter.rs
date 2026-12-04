@@ -244,3 +244,109 @@ pub fn unmap_record(rec: &RecordBuf) -> RecordBuf {
     out.cigar_mut().as_mut().clear();
     out
 }
+
+/// The C string at `v` (up to the first NUL).
+fn c_str(v: &[u8]) -> &[u8] {
+    v.iter().position(|&b| b == 0).map_or(v, |i| &v[..i])
+}
+
+impl Filters<'_> {
+    /// [`Self::rejects`] on a raw record, ported from samtools' `process_aln` (which reads the
+    /// raw record too). Not for `-e` (callers decode records when an expression is given).
+    pub fn rejects_raw(&self, names: &[&[u8]], b: &[u8]) -> bool {
+        use samx_core::raw::RawRecord;
+        use samx_core::sort::record::{aux_get, aux2i};
+        let s = self.s;
+        debug_assert!(s.filter.is_none());
+        if s.min_qlen > 0 {
+            let mut qlen: i64 = 0;
+            for c in samx_core::raw::mem_view(b).0.as_chunks::<4>().0 {
+                let c = u32::from_le_bytes(*c);
+                let op = c & 0xf;
+                // BAM_CIGAR_TYPE bit 1: consumes query; op 5 is BAM_CHARD_CLIP.
+                if (0x3C1A7u32 >> (op << 1)) & 1 != 0 || op == 5 {
+                    qlen += i64::from(c >> 4);
+                }
+            }
+            if qlen < i64::from(s.min_qlen) {
+                return true;
+            }
+        }
+        let flag = i32::from(b.flag());
+        let mapq = i32::from(b[9]);
+        if mapq < s.min_mapq || (flag & s.flag_on) != s.flag_on || (flag & s.flag_off) != 0 {
+            return true;
+        }
+        if s.flag_alloff != 0 && (flag & s.flag_alloff) == s.flag_alloff {
+            return true;
+        }
+        if s.flag_anyon != 0 && (flag & s.flag_anyon) == 0 {
+            return true;
+        }
+        if let Some(bed) = &s.bed
+            && (!s.multi_region || self.bed_post_filter)
+        {
+            let tid = b.tid();
+            if tid < 0 {
+                return true;
+            }
+            let name = names.get(tid as usize).copied().unwrap_or(b"");
+            if !bed.overlaps(name, i64::from(b.pos()), samx_core::raw::endpos(b)) {
+                return true;
+            }
+        }
+        if s.subsam_frac > 0.0 {
+            let k = util::wang_hash(util::x31_hash(b.qname()) ^ s.subsam_seed);
+            if f64::from(k & 0xff_ffff) / f64::from(0x100_0000u32) >= s.subsam_frac {
+                return true;
+            }
+        }
+        let aux = samx_core::raw::mem_view(b).1;
+        // `bam_aux_get` returns NULL for corrupt aux data too.
+        let get = |tag: [u8; 2]| aux_get(aux, tag).ok().flatten().map(|i| &aux[i..]);
+        if s.rghash.is_some() || s.exclude_no_rg {
+            match get(*b"RG") {
+                Some(v) if v[0] == b'Z' => {
+                    if let Some(h) = &s.rghash
+                        && (!h.contains::<[u8]>(c_str(&v[1..]))) != s.rghash_discard
+                    {
+                        return true;
+                    }
+                }
+                _ if s.exclude_no_rg => return true,
+                _ => {}
+            }
+        }
+        if let Some(tag) = s.tag {
+            let Some(v) = get(tag) else {
+                return true;
+            };
+            if let Some(tv) = &s.tvhash {
+                let found = match v[0] {
+                    b'i' | b'I' | b's' | b'S' | b'c' | b'C' => {
+                        tv.contains::<[u8]>(aux2i(v).to_string().as_bytes())
+                    }
+                    b'A' => tv.contains::<[u8]>(&v[1..2]),
+                    _ => tv.contains::<[u8]>(c_str(&v[1..])),
+                };
+                if !found {
+                    return true;
+                }
+            }
+        }
+        if let Some(rn) = &s.rnhash
+            && rn.contains::<[u8]>(b.qname()) == s.rnhash_discard
+        {
+            return true;
+        }
+        if let Some(lib) = &s.library {
+            // `bam_get_library`: the RG value (any type) looked up in the header.
+            let found = get(*b"RG").and_then(|v| self.libraries.get::<[u8]>(c_str(&v[1..])));
+            match found {
+                Some(l) if l == lib => {}
+                _ => return true,
+            }
+        }
+        false
+    }
+}

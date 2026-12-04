@@ -47,7 +47,20 @@ pub struct Global {
     pub out_opts: Vec<(String, String)>,
     pub reference: Option<String>,
     pub nthreads: i32,
+    /// `-@` was given; without it samx picks [`samx_core::threads::default_extra`].
+    pub threads_given: bool,
     pub write_index: bool,
+}
+
+impl Global {
+    /// Extra threads to use: `-@` as given, else the default (speed only, same output).
+    pub fn threads(&self) -> i32 {
+        if self.threads_given {
+            self.nthreads
+        } else {
+            samx_core::threads::default_extra() as i32
+        }
+    }
 }
 
 pub struct Settings {
@@ -700,7 +713,10 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
             }
             _ if ch == 'T' => s.ga.reference = Some(optarg.to_string()),
             _ if ch == '@' => match util::parse_int_value(optarg) {
-                Some(v) => s.ga.nthreads = v,
+                Some(v) => {
+                    s.ga.nthreads = v;
+                    s.ga.threads_given = true;
+                }
                 None => {
                     eprintln!("Invalid threads value.");
                     return Err(usage_error());

@@ -262,7 +262,7 @@ pub fn real_cigar(rec: &[u8]) -> RealCigar<'_> {
     RealCigar(rec.cigar_bytes())
 }
 
-pub struct RealCigar<'a>(&'a [u8]);
+pub struct RealCigar<'a>(pub(crate) &'a [u8]);
 
 impl<'a> RealCigar<'a> {
     pub fn ops(&self) -> impl DoubleEndedIterator<Item = u32> + ExactSizeIterator + 'a {
@@ -275,7 +275,7 @@ impl<'a> RealCigar<'a> {
 }
 
 /// `bam_tag2cigar`'s test: `Some((index of the CG type byte in aux, real CIGAR bytes))`.
-fn cg_cigar(rec: &[u8]) -> Option<(usize, &[u8])> {
+pub(crate) fn cg_cigar(rec: &[u8]) -> Option<(usize, &[u8])> {
     cg_lookup(rec).ok().flatten()
 }
 

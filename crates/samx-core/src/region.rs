@@ -14,6 +14,7 @@ use noodles::{bam, bgzf, cram, csi, sam};
 use crate::header::Header;
 use crate::index::bgzf::Reader as BgzfReader;
 use crate::io::{AlignmentReader, Format, ReaderOptions};
+use crate::raw::RawRecord;
 
 /// A parsed region. Coordinates are 1-based inclusive like the region syntax.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -403,13 +404,13 @@ impl IndexedReader {
             Format::Cram => {
                 let ip = index_path(".crai")?;
                 let index = cram::crai::fs::read(&ip)?;
-                let repo = crate::io::reference_repository(opts.reference.as_deref())?;
-                let reference = (opts.reference.is_some() && !opts.minimal).then(|| repo.clone());
+                let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
+                let reference = (!opts.minimal).then(|| repo.clone());
                 let mut reader = cram::io::reader::Builder::default()
                     .set_reference_sequence_repository(repo)
                     .build_from_path(path)?;
                 reader.set_minimal_decoding(opts.minimal);
-                reader.read_header()?;
+                refs.set(&reader.read_header()?);
                 Kind::Cram {
                     reader,
                     index,
@@ -496,6 +497,149 @@ impl IndexedReader {
             self.unmapped(header, &mut f)?;
         }
         Ok(())
+    }
+
+    /// [`Self::query`] for BAM input with raw records (see [`crate::raw`]); `Ok(false)` when the
+    /// input is not BAM (use [`Self::query`] then).
+    pub fn query_raw<F>(&mut self, header: &Header, region: &Region, mut f: F) -> io::Result<bool>
+    where
+        F: FnMut(&[u8]) -> io::Result<bool>,
+    {
+        if !self.is_bam() {
+            return Ok(false);
+        }
+        match region {
+            Region::All => self.scan_raw(header, &mut f).map(|_| ())?,
+            Region::Unmapped => self.unmapped_raw(header, &mut f).map(|_| ())?,
+            Region::Ref { .. } => {
+                if let Some(span) = Self::span(header, region) {
+                    self.spans_raw(header, &[span], &mut f)?;
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// [`Self::query_multi`] for BAM input with raw records; `Ok(false)` when not BAM.
+    pub fn query_multi_raw<F>(
+        &mut self,
+        header: &Header,
+        regions: &[Region],
+        mut f: F,
+    ) -> io::Result<bool>
+    where
+        F: FnMut(&[u8]) -> io::Result<bool>,
+    {
+        if !self.is_bam() {
+            return Ok(false);
+        }
+        if regions.contains(&Region::All) {
+            return self.query_raw(header, &Region::All, f);
+        }
+        let merged = merge_spans(
+            regions
+                .iter()
+                .filter_map(|r| Self::span(header, r))
+                .collect(),
+        );
+        if self.spans_raw(header, &merged, &mut f)? && regions.contains(&Region::Unmapped) {
+            self.unmapped_raw(header, &mut f)?;
+        }
+        Ok(true)
+    }
+
+    fn is_bam(&self) -> bool {
+        matches!(&self.kind, Kind::Bam { reader, .. } if matches!(**reader, BgzfRecords::Bam(_)))
+    }
+
+    fn bam_parts(&mut self) -> (&mut BgzfReader<BufReader<File>>, &dyn BinningIndex) {
+        match &mut self.kind {
+            Kind::Bam { reader, index } => match &mut **reader {
+                BgzfRecords::Bam(r) => (r.get_mut(), &**index),
+                BgzfRecords::SamGz(_) => unreachable!("checked by is_bam"),
+            },
+            Kind::Cram { .. } => unreachable!("checked by is_bam"),
+        }
+    }
+
+    /// Raw version of the BAM branch of [`Self::spans`]: same chunks, same overlap test
+    /// (`bam_endpos`), same early stop past the last requested reference.
+    fn spans_raw<F>(&mut self, header: &Header, spans: &[Span], f: &mut F) -> io::Result<bool>
+    where
+        F: FnMut(&[u8]) -> io::Result<bool>,
+    {
+        let n_targets = header.parsed().reference_sequences().len() as i32;
+        let (reader, index) = self.bam_parts();
+        let merged = bam_chunks(index, spans)?;
+        let max_tid = spans.iter().map(|s| s.tid as i64).max();
+        let mut rec = Vec::new();
+        for (start, end) in merged {
+            reader.seek_virtual(u64::from(start))?;
+            while bgzf::VirtualPosition::from(reader.tell()) < end {
+                if !crate::raw::next_record(reader, n_targets, &mut rec)? {
+                    break;
+                }
+                let tid = rec.tid() as i64;
+                if tid < 0 || rec.pos() < 0 {
+                    continue;
+                }
+                if Some(tid) > max_tid {
+                    break;
+                }
+                let (beg0, end0) = (rec.pos() as u64, crate::raw::endpos(&rec) as u64);
+                let hit = spans
+                    .iter()
+                    .any(|s| s.tid as i64 == tid && beg0 < s.end && end0 > s.beg);
+                if hit && !f(&rec)? {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// Every record from the start of the file, raw.
+    fn scan_raw<F>(&mut self, header: &Header, f: &mut F) -> io::Result<bool>
+    where
+        F: FnMut(&[u8]) -> io::Result<bool>,
+    {
+        let n_targets = header.parsed().reference_sequences().len() as i32;
+        let mut reader = AlignmentReader::open(&self.path, &self.opts)?;
+        reader.read_header()?;
+        let stream = reader
+            .bam_stream()
+            .ok_or_else(|| io::Error::other("not BAM"))?;
+        let mut rec = Vec::new();
+        while crate::raw::next_record(stream, n_targets, &mut rec)? {
+            if !f(&rec)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Unplaced unmapped records (`*`), raw.
+    fn unmapped_raw<F>(&mut self, header: &Header, f: &mut F) -> io::Result<bool>
+    where
+        F: FnMut(&[u8]) -> io::Result<bool>,
+    {
+        let n_targets = header.parsed().reference_sequences().len() as i32;
+        let (reader, index) = self.bam_parts();
+        match index.last_first_record_start_position() {
+            Some(pos) => {
+                reader.seek_virtual(u64::from(pos))?;
+                let mut rec = Vec::new();
+                while crate::raw::next_record(reader, n_targets, &mut rec)? {
+                    if rec.tid() < 0 && !f(&rec)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+            None => self.scan_raw(header, &mut |r: &[u8]| {
+                if r.tid() < 0 { f(r) } else { Ok(true) }
+            }),
+        }
     }
 
     /// Records overlapping any of `spans` (sorted, merged), each once, in file order.
@@ -658,6 +802,50 @@ impl IndexedReader {
             }
         }
     }
+}
+
+/// Sort and merge spans (`-M`): overlapping spans on one reference become one.
+fn merge_spans(mut spans: Vec<Span>) -> Vec<Span> {
+    spans.sort_by_key(|s| (s.tid, s.beg, s.end));
+    let mut merged: Vec<Span> = Vec::new();
+    for s in spans {
+        match merged.last_mut() {
+            Some(m) if m.tid == s.tid && s.beg <= m.end => m.end = m.end.max(s.end),
+            _ => merged.push(s),
+        }
+    }
+    merged
+}
+
+/// The index chunks for `spans`, sorted and merged, as htslib's iterator visits them.
+fn bam_chunks(
+    index: &dyn BinningIndex,
+    spans: &[Span],
+) -> io::Result<Vec<(bgzf::VirtualPosition, bgzf::VirtualPosition)>> {
+    let mut chunks = Vec::new();
+    for s in spans {
+        // htslib clamps to the index's addressable range (`reg2bins`); a start past it finds
+        // nothing. noodles rejects such bounds instead.
+        let max = 1u64 << (u32::from(index.min_shift()) + 3 * u32::from(index.depth()));
+        if s.beg >= max {
+            continue;
+        }
+        let end = if s.end >= POS_MAX {
+            s.end
+        } else {
+            s.end.min(max)
+        };
+        chunks.extend(index.query(s.tid, interval(s.beg, end)?)?);
+    }
+    chunks.sort_by_key(|c| c.start());
+    let mut merged: Vec<(bgzf::VirtualPosition, bgzf::VirtualPosition)> = Vec::new();
+    for c in chunks {
+        match merged.last_mut() {
+            Some(m) if c.start() <= m.1 => m.1 = m.1.max(c.end()),
+            _ => merged.push((c.start(), c.end())),
+        }
+    }
+    Ok(merged)
 }
 
 /// 0-based half-open [beg, end) → noodles 1-based inclusive interval.

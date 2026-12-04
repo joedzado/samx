@@ -113,6 +113,8 @@ fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
 struct Ctx<'a> {
     s: &'a Settings,
     header: &'a Header,
+    /// Reference names by id, for raw records.
+    names: Vec<&'a [u8]>,
     filters: Filters<'a>,
     out: Option<AlignmentWriter>,
     un_out: Option<AlignmentWriter>,
@@ -169,6 +171,40 @@ impl Ctx<'_> {
     }
 }
 
+impl Ctx<'_> {
+    /// [`Self::process`] for a raw BAM record (see [`raw_path`]).
+    fn process_raw(&mut self, rec: &[u8]) -> std::io::Result<()> {
+        self.processed += 1;
+        if !self.filters.rejects_raw(&self.names, rec) {
+            if !self.s.is_count {
+                self.out
+                    .as_mut()
+                    .expect("output open when not counting")
+                    .write_raw(&self.names, rec)?;
+            }
+            self.count += 1;
+        } else if let Some(w) = self.un_out.as_mut() {
+            w.write_raw(&self.names, rec)?;
+        }
+        Ok(())
+    }
+}
+
+/// Whether records can stay raw (BAM input, as samtools handles them): every filter except
+/// `-e` reads raw fields, and no option rewrites selected or rejected records.
+fn raw_path(s: &Settings, format: Format, unmap: bool) -> bool {
+    format == Format::Bam
+        && s.filter.is_none()
+        && !unmap
+        && s.add_flag == 0
+        && s.remove_flag == 0
+        && s.keep_tag.is_none()
+        && s.remove_tag.is_none()
+        && !s.remove_b
+        && !s.sanitize
+        && !s.fetch_pairs
+}
+
 /// Strip `\r` from header line ends (htslib reads header lines with CRLF terminators).
 fn strip_cr(header: &mut Header) -> std::io::Result<()> {
     if header.text().windows(2).any(|w| w == b"\r\n") {
@@ -211,7 +247,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
     let ropts = ReaderOptions {
         reference: s.ga.reference.as_ref().map(PathBuf::from),
         fai_list: s.fn_fai.as_ref().map(PathBuf::from),
-        threads: s.ga.nthreads.max(0) as usize,
+        threads: s.ga.threads().max(0) as usize,
         minimal: count_needs_core_fields_only(&s),
     };
     let mut reader = AlignmentReader::open(&s.fn_in, &ropts).map_err(|e| {
@@ -299,7 +335,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         {
             eprintln!("[view] Warning option -u ignored due to filename suffix");
         }
-        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.nthreads)?;
+        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.threads())?;
         if !s.no_pg {
             header.add_pg(&samx_core::pg::command_line()).map_err(|_| {
                 error("failed to add PG line to the header");
@@ -315,7 +351,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         out = Some(w);
         if let Some(un) = s.fn_un_out.clone() {
             let uspec = s.out_spec(Some(&un));
-            let mut w = make_writer(Some(&un), uspec, s.ga.nthreads)?;
+            let mut w = make_writer(Some(&un), uspec, s.ga.threads())?;
             if uspec.header {
                 w.write_header(&header).map_err(|_| Exit(1))?;
             }
@@ -436,9 +472,12 @@ fn run_records(
         libraries: filter::read_group_libraries(header),
         bed_post_filter: s.multi_region && s.bed.is_some() && !regions.is_empty(),
     };
+    let raw = raw_path(s, reader.format(), unmap);
+    let n_targets = header.parsed().reference_sequences().len() as i32;
     let mut ctx = Ctx {
         s,
         header,
+        names: samx_core::raw::ref_names(header),
         filters,
         out,
         un_out,
@@ -457,6 +496,7 @@ fn run_records(
         Exit(1)
     };
 
+    let sequential = indexed.is_none() || regions.is_empty();
     if s.multi_region {
         let mut list: Vec<Region> = Vec::new();
         for r in regions {
@@ -489,12 +529,26 @@ fn run_records(
             return Err(Exit(1));
         }
         let ir = indexed.as_mut().expect("index opened for -M");
-        ir.query_multi(header, &list, |rec| {
-            ctx.process(rec)?;
-            Ok(true)
-        })
-        .map_err(fail)?;
-    } else if indexed.is_none() || regions.is_empty() {
+        let done = raw
+            && ir
+                .query_multi_raw(header, &list, |rec| {
+                    ctx.process_raw(rec)?;
+                    Ok(true)
+                })
+                .map_err(fail)?;
+        if !done {
+            ir.query_multi(header, &list, |rec| {
+                ctx.process(rec)?;
+                Ok(true)
+            })
+            .map_err(fail)?;
+        }
+    } else if sequential && let Some(stream) = reader.bam_stream().filter(|_| raw) {
+        let mut rec = Vec::new();
+        while samx_core::raw::next_record(stream, n_targets, &mut rec).map_err(fail)? {
+            ctx.process_raw(&rec).map_err(fail)?;
+        }
+    } else if sequential {
         let parsed = header.parsed().clone();
         reader
             .for_each_record(&parsed, |rec| {
@@ -503,18 +557,29 @@ fn run_records(
             })
             .map_err(fail)?;
     } else {
-        let ir = indexed.as_mut().expect("index opened for regions");
+        let Some(ir) = indexed.as_mut() else {
+            unreachable!("index opened for regions")
+        };
         for r in regions {
             match region::parse(r, header) {
                 Err(_) => eprintln!(
                     "[main_samview] region \"{r}\" specifies an invalid region or unknown reference. Continue anyway."
                 ),
                 Ok(reg) => {
-                    ir.query(header, &reg, |rec| {
-                        ctx.process(rec)?;
-                        Ok(true)
-                    })
-                    .map_err(fail)?;
+                    let done = raw
+                        && ir
+                            .query_raw(header, &reg, |rec| {
+                                ctx.process_raw(rec)?;
+                                Ok(true)
+                            })
+                            .map_err(fail)?;
+                    if !done {
+                        ir.query(header, &reg, |rec| {
+                            ctx.process(rec)?;
+                            Ok(true)
+                        })
+                        .map_err(fail)?;
+                    }
                 }
             }
         }

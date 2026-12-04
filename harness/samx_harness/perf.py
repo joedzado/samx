@@ -33,6 +33,9 @@ LARGE = Path("/data/shared/samx-data/large")
 
 
 GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
+# Subcommands where samx runs extra threads without `-@` (samx_core::threads). Single-thread benches
+# give samx `-@ 0` there, so the gate compares equal thread counts; samx's default is timed too.
+DEFAULT_THREADED = {"view"}
 
 
 def _render(a: str) -> str:
@@ -52,12 +55,17 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
         shutil.copy2(bin_, frozen)
         for b in benches:
             args = [_render(a) for a in b["args"]]
+            sx_args = args
             if b.get("threads", 1) > 1:
-                args = ["-@", str(b["threads"]), *args]
+                args = sx_args = ["-@", str(b["threads"]), *args]
+            elif sub in DEFAULT_THREADED:
+                sx_args = ["-@", "0", *args]
             cmds = [
                 " ".join(shlex.quote(x) for x in ["samtools", sub, *args]),
-                " ".join(shlex.quote(x) for x in ["/samx/samx", sub, *args]),
+                " ".join(shlex.quote(x) for x in ["/samx/samx", sub, *sx_args]),
             ]
+            if sx_args is not args:
+                cmds.append(" ".join(shlex.quote(x) for x in ["/samx/samx", sub, *args]))
             out = f"/out/{b['id']}.json"
             argv = [
                 "docker", "run", "--rm", "--network=none",
@@ -77,10 +85,15 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
             st, sx = data[0]["mean"], data[1]["mean"]
             entry = {"samtools_s": round(st, 4), "samx_s": round(sx, 4), "ratio": round(sx / st, 3)}
             note = ""
+            if len(data) > 2:
+                dflt = data[2]["mean"]
+                entry["samx_default_threads_s"] = round(dflt, 4)
+                entry["default_threads_ratio"] = round(dflt / st, 3)
+                note = f"  (default threads {dflt:.3f}s, ratio {dflt / st:.2f})"
             if b.get("check") == "stdout":
                 same = _same_stdout(argv[: argv.index(REFERENCE_IMAGE) + 1], cmds)
                 entry["stdout_match"] = same
-                note = "  stdout identical" if same else "  STDOUT DIFFERS"
+                note += "  stdout identical" if same else "  STDOUT DIFFERS"
             results[b["id"]] = entry
             print(f"  {b['id']}: samtools {st:.3f}s  samx {sx:.3f}s  ratio {sx / st:.2f}{note}")
     mismatched = [k for k, r in results.items() if r.get("stdout_match") is False]
@@ -98,8 +111,8 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
 
 
 def _same_stdout(docker_prefix: list[str], cmds: list[str]) -> bool:
-    """Run both commands once in the container and compare md5 of their stdout."""
+    """Run each command once in the container; True if all their stdouts have the same md5."""
     script = " ; ".join(f"{c} | md5sum" for c in cmds)
     r = subprocess.run([*docker_prefix, "sh", "-c", script], capture_output=True, text=True)
     sums = [line.split()[0] for line in r.stdout.splitlines() if line.strip()]
-    return r.returncode == 0 and len(sums) == 2 and sums[0] == sums[1]
+    return r.returncode == 0 and len(sums) == len(cmds) and len(set(sums)) == 1

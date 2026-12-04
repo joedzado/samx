@@ -54,8 +54,10 @@ pub struct ReaderOptions {
 pub struct AlignmentReader {
     inner: Inner,
     format: Format,
-    /// Reference for CRAM MD/NM generation (htslib decode_md=auto); `None` without `-T`.
+    /// Reference for CRAM MD/NM generation (htslib decode_md=auto); `None` when only counting.
     reference: Option<fasta::Repository>,
+    /// CRAM `@SQ` M5/UR fields for the reference lookup, set when the header is read.
+    header_refs: Option<crate::cram_ref::HeaderRefs>,
     fai_list: Option<PathBuf>,
 }
 
@@ -72,18 +74,6 @@ fn open_input(path: &str) -> io::Result<Input> {
     Ok(Box::new(BufReader::with_capacity(1 << 16, file)))
 }
 
-pub(crate) fn reference_repository(reference: Option<&Path>) -> io::Result<fasta::Repository> {
-    match reference {
-        None => Ok(fasta::Repository::default()),
-        Some(p) => {
-            let reader = fasta::io::indexed_reader::Builder::default().build_from_path(p)?;
-            Ok(fasta::Repository::new(
-                fasta::repository::adapters::IndexedReader::new(reader),
-            ))
-        }
-    }
-}
-
 impl AlignmentReader {
     /// Open `path` (`-` for stdin) and detect its format from magic bytes.
     /// A `file##idx##index` name opens `file` (htslib `hts_open` drops the index part).
@@ -96,11 +86,13 @@ impl AlignmentReader {
     pub fn from_reader(mut input: Box<dyn BufRead>, opts: &ReaderOptions) -> io::Result<Self> {
         let head = input.fill_buf()?;
         let mut reference = None;
+        let mut header_refs = None;
         let (inner, format) = if head.starts_with(b"CRAM") {
-            let repo = reference_repository(opts.reference.as_deref())?;
-            if opts.reference.is_some() && !opts.minimal {
+            let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
+            if !opts.minimal {
                 reference = Some(repo.clone());
             }
+            header_refs = Some(refs);
             let mut r = cram::io::reader::Builder::default()
                 .set_reference_sequence_repository(repo)
                 .build_from_reader(input);
@@ -126,12 +118,22 @@ impl AlignmentReader {
             inner,
             format,
             reference,
+            header_refs,
             fai_list: opts.fai_list.clone(),
         })
     }
 
     pub fn format(&self) -> Format {
         self.format
+    }
+
+    /// The BGZF stream of a BAM input, positioned after the header once it has been read (for
+    /// reading raw records with [`crate::raw::next_record`]). `None` for other formats.
+    pub fn bam_stream(&mut self) -> Option<&mut BgzfReader<Input>> {
+        match &mut self.inner {
+            Inner::Bam(r) => Some(r.get_mut()),
+            _ => None,
+        }
     }
 
     /// Read the header, keeping its raw text (see [`Header`]).
@@ -168,7 +170,11 @@ impl AlignmentReader {
                     raw.read_to_end(&mut text)?;
                 }
                 cr.discard_to_end()?;
-                Header::from_text(text)
+                let header = Header::from_text(text)?;
+                if let Some(refs) = &self.header_refs {
+                    refs.set(header.parsed());
+                }
+                Ok(header)
             }
         }
     }
@@ -432,6 +438,39 @@ impl AlignmentWriter {
             Sink::Sam(w) => crate::format::write_record(w, header, record),
             Sink::Bam(w) => w.write_alignment_record(header.parsed(), record),
             Sink::BamMt(w) => w.write_alignment_record(header.parsed(), record),
+        }
+    }
+
+    /// Write a raw record (see [`crate::raw`]): BAM copies the bytes (`bam_write1`), SAM formats
+    /// them (`sam_format1`). `names` are the reference names by id.
+    pub fn write_raw(&mut self, names: &[&[u8]], rec: &[u8]) -> io::Result<()> {
+        use crate::raw::RawRecord;
+        let bam = |w: &mut dyn Write| -> io::Result<()> {
+            if rec.l_read_name() > 255 {
+                eprintln!(
+                    "[E::bam_write1] QNAME \"{}\" is longer than 254 characters",
+                    String::from_utf8_lossy(rec.qname())
+                );
+                return Err(io::Error::other("Value too large for defined data type"));
+            }
+            w.write_all(&(rec.len() as u32).to_le_bytes())?;
+            w.write_all(rec)
+        };
+        match &mut self.sink {
+            Sink::Sam(w) => {
+                thread_local! {
+                    static LINE: std::cell::RefCell<Vec<u8>> =
+                        const { std::cell::RefCell::new(Vec::new()) };
+                }
+                LINE.with(|l| {
+                    let mut l = l.borrow_mut();
+                    l.clear();
+                    crate::raw::sam::format_record(names, rec, &mut l)?;
+                    w.write_all(&l)
+                })
+            }
+            Sink::Bam(w) => bam(w.get_mut()),
+            Sink::BamMt(w) => bam(w.get_mut()),
         }
     }
 
