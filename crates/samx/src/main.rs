@@ -12,6 +12,7 @@ Commands:
   view           SAM<->BAM<->CRAM conversion
   faidx          index/extract FASTA
   index          index alignment
+  sort           sort alignment file
 ";
 
 fn main() -> ExitCode {
@@ -32,6 +33,7 @@ fn main() -> ExitCode {
         "view" => cmd::view::run(rest),
         "faidx" => cmd::faidx::run(rest),
         "index" => cmd::index::run(rest),
+        "sort" => cmd::sort::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

@@ -1,0 +1,521 @@
+//! `samtools sort` orderings (`bam1_lt` / `heap_lt` in `bam_sort.c`).
+//!
+//! Each ordering is a key computed once per record plus a comparison that may also look at the
+//! record bytes. The comparisons return exactly the sign samtools' do, even where those are not
+//! a consistent order (NaN tags, integers beyond 2^53 against floats): the engine replays klib's
+//! merge sort and heap, so it never relies on the comparison being a total order.
+
+use std::cmp::Ordering;
+use std::collections::HashMap;
+
+use super::record::{
+    BAM_FMREVERSE, BAM_FMUNMAP, BAM_FPAIRED, BAM_FUNMAP, RawRecord, aux_get, aux2a, aux2f, aux2i,
+    aux2z, endpos, real_cigar,
+};
+
+/// A sort order: a per-record key and a comparison.
+pub trait Order: Sync {
+    type Key: Copy + Send + Sync;
+    /// The comparison is a total order on the key alone (coordinate), so any stable sort gives
+    /// samtools' `ks_radixsort` result.
+    const TOTAL: bool = false;
+    /// The key for `rec`, or the message samtools prints when it cannot be built.
+    fn key(&self, rec: &[u8]) -> Result<Self::Key, String>;
+    fn cmp(&self, a: &[u8], ka: &Self::Key, b: &[u8], kb: &Self::Key) -> Ordering;
+}
+
+/// Coordinate key: reference (unplaced last), position, strand (`ks_radixsort` / `heap_lt`).
+#[inline]
+pub fn coord_key(rec: &[u8]) -> u128 {
+    let tid = rec.tid() as u32 as u128;
+    let pos = ((rec.pos() as i64 + 1) as u64).wrapping_shl(1) | rec.is_rev() as u64;
+    (tid << 64) | pos as u128
+}
+
+pub struct Coordinate;
+
+impl Order for Coordinate {
+    type Key = u128;
+    const TOTAL: bool = true;
+    #[inline]
+    fn key(&self, rec: &[u8]) -> Result<u128, String> {
+        Ok(coord_key(rec))
+    }
+    #[inline]
+    fn cmp(&self, _: &[u8], ka: &u128, _: &[u8], kb: &u128) -> Ordering {
+        ka.cmp(kb)
+    }
+}
+
+/// `strnum_cmp` (natural) or `strcmp` (ASCII) on C strings.
+pub fn strnum_cmp(a: &[u8], b: &[u8], natural: bool) -> Ordering {
+    if !natural {
+        return a.cmp(b);
+    }
+    let at = |s: &[u8], i: usize| -> i32 { s.get(i).copied().unwrap_or(0) as i32 };
+    let dig = |c: i32| (b'0' as i32..=b'9' as i32).contains(&c);
+    let (mut pa, mut pb) = (0usize, 0usize);
+    while at(a, pa) != 0 && at(b, pb) != 0 {
+        let (ca, cb) = (at(a, pa), at(b, pb));
+        if !dig(ca) || !dig(cb) {
+            if ca != cb {
+                return (ca - cb).cmp(&0);
+            }
+            pa += 1;
+            pb += 1;
+        } else {
+            while at(a, pa) == b'0' as i32 {
+                pa += 1;
+            }
+            while at(b, pb) == b'0' as i32 {
+                pb += 1;
+            }
+            while dig(at(a, pa)) && at(a, pa) == at(b, pb) {
+                pa += 1;
+                pb += 1;
+            }
+            let diff = at(a, pa) - at(b, pb);
+            while dig(at(a, pa)) && dig(at(b, pb)) {
+                pa += 1;
+                pb += 1;
+            }
+            if dig(at(a, pa)) {
+                return Ordering::Greater;
+            } else if dig(at(b, pb)) {
+                return Ordering::Less;
+            } else if diff != 0 {
+                return diff.cmp(&0);
+            }
+        }
+    }
+    if at(a, pa) != 0 {
+        Ordering::Greater
+    } else if at(b, pb) != 0 {
+        Ordering::Less
+    } else {
+        Ordering::Equal
+    }
+}
+
+/// READ1, READ2, (PRIMARY), SUPPLEMENTARY, SECONDARY.
+#[inline]
+fn flag_rank(f: u16) -> i32 {
+    let f = f as i32;
+    ((f & 0xc0) << 8) | ((f & 0x100) << 3) | ((f & 0x800) >> 3)
+}
+
+#[inline]
+fn name_cmp(a: &[u8], b: &[u8], natural: bool) -> Ordering {
+    strnum_cmp(a.qname(), b.qname(), natural)
+        .then_with(|| flag_rank(a.flag()).cmp(&flag_rank(b.flag())))
+}
+
+pub struct QueryName {
+    pub natural: bool,
+}
+
+impl Order for QueryName {
+    type Key = ();
+    #[inline]
+    fn key(&self, _: &[u8]) -> Result<(), String> {
+        Ok(())
+    }
+    #[inline]
+    fn cmp(&self, a: &[u8], _: &(), b: &[u8], _: &()) -> Ordering {
+        name_cmp(a, b, self.natural)
+    }
+}
+
+/// A tag value as `bam1_cmp_by_tag` compares it (`normalize_type` classes).
+#[derive(Clone, Copy, Debug)]
+pub enum TagVal {
+    Missing,
+    /// Integer types (`c`).
+    Int(i64),
+    /// `f` / `d`.
+    Float(f64),
+    /// `A`.
+    Char(u8),
+    /// `Z` / `H` (class `H`): offset and length of the string in the record.
+    Str(u32, u32),
+    /// Anything else (`B` arrays, unknown types): only the type byte matters.
+    Other(u8),
+}
+
+impl TagVal {
+    fn class(&self) -> u8 {
+        match self {
+            TagVal::Missing => 0,
+            TagVal::Int(_) => b'c',
+            TagVal::Float(_) => b'f',
+            TagVal::Char(_) => b'A',
+            TagVal::Str(..) => b'H',
+            TagVal::Other(t) => *t,
+        }
+    }
+}
+
+pub struct ByTag {
+    /// The tag as samtools stores it: a one-character `-t` leaves a NUL second byte, which no
+    /// tag matches.
+    pub tag: [u8; 2],
+    /// Secondary order: read name (`-n`/`-N` given) or position.
+    pub by_name: bool,
+    pub natural: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct TagKey {
+    val: TagVal,
+    coord: u128,
+}
+
+/// `va != vb ? (va < vb ? -1 : 1) : 0`, so a NaN compares greater on either side.
+fn float_cmp(a: f64, b: f64) -> Ordering {
+    if a == b {
+        Ordering::Equal
+    } else if a < b {
+        Ordering::Less
+    } else {
+        Ordering::Greater
+    }
+}
+
+impl ByTag {
+    fn core(&self, a: &[u8], ka: &TagKey, b: &[u8], kb: &TagKey) -> Ordering {
+        if self.by_name {
+            name_cmp(a, b, self.natural)
+        } else {
+            ka.coord.cmp(&kb.coord)
+        }
+    }
+}
+
+impl Order for ByTag {
+    type Key = TagKey;
+    fn key(&self, rec: &[u8]) -> Result<TagKey, String> {
+        let aux = rec.aux();
+        let base = rec.len() - aux.len();
+        let val = match aux_get(aux, self.tag) {
+            Ok(Some(i)) => {
+                let v = &aux[i..];
+                match v[0] {
+                    b'c' | b'C' | b's' | b'S' | b'i' | b'I' => TagVal::Int(aux2i(v)),
+                    b'f' | b'd' => TagVal::Float(aux2f(v)),
+                    b'A' => TagVal::Char(aux2a(v)),
+                    b'Z' | b'H' => {
+                        let s = aux2z(v).unwrap_or_default();
+                        TagVal::Str((base + i + 1) as u32, s.len() as u32)
+                    }
+                    t => TagVal::Other(t),
+                }
+            }
+            // A corrupted aux block makes bam_aux_get return NULL: no tag.
+            _ => TagVal::Missing,
+        };
+        Ok(TagKey {
+            val,
+            coord: coord_key(rec),
+        })
+    }
+
+    fn cmp(&self, a: &[u8], ka: &TagKey, b: &[u8], kb: &TagKey) -> Ordering {
+        let (va, vb) = (ka.val, kb.val);
+        match (va, vb) {
+            (TagVal::Missing, TagVal::Missing) => return self.core(a, ka, b, kb),
+            (TagVal::Missing, _) => return Ordering::Less,
+            (_, TagVal::Missing) => return Ordering::Greater,
+            _ => {}
+        }
+        let (ca, cb) = (va.class(), vb.class());
+        let t = match (ca, cb) {
+            _ if ca == cb => match (va, vb) {
+                (TagVal::Int(x), TagVal::Int(y)) => x.cmp(&y),
+                (TagVal::Float(x), TagVal::Float(y)) => float_cmp(x, y),
+                (TagVal::Char(x), TagVal::Char(y)) => x.cmp(&y),
+                (TagVal::Str(oa, la), TagVal::Str(ob, lb)) => {
+                    a[oa as usize..(oa + la) as usize].cmp(&b[ob as usize..(ob + lb) as usize])
+                }
+                _ => Ordering::Equal,
+            },
+            (b'c', b'f') | (b'f', b'c') => {
+                let f = |v: TagVal| match v {
+                    TagVal::Int(x) => x as f64,
+                    TagVal::Float(x) => x,
+                    _ => 0.0,
+                };
+                float_cmp(f(va), f(vb))
+            }
+            _ => return ca.cmp(&cb),
+        };
+        t.then_with(|| self.core(a, ka, b, kb))
+    }
+}
+
+/// `template_coordinate_key_t`.
+#[derive(Clone, Copy, Debug)]
+pub struct TemplateKey {
+    tid1: i32,
+    tid2: i32,
+    pos1: i64,
+    pos2: i64,
+    neg1: bool,
+    neg2: bool,
+    library: u32,
+    cid: (u32, u32),
+    mid: (u32, u32),
+    upper: bool,
+}
+
+pub struct TemplateCoordinate {
+    /// Library names; index 0 is "" (no read group, or one without `LB`).
+    libraries: Vec<Vec<u8>>,
+    /// Read group ID -> library index (`lookup_libraries`: the first `@RG` with an ID wins).
+    by_rg: HashMap<Vec<u8>, u32>,
+}
+
+impl TemplateCoordinate {
+    /// `lookup_libraries` from the header text. `Err` when an `@RG` line has no ID.
+    pub fn new(header_text: &[u8]) -> Result<Self, ()> {
+        let mut libraries = vec![Vec::new()];
+        let mut by_rg = HashMap::new();
+        for line in header_text.split(|&b| b == b'\n') {
+            if !line.starts_with(b"@RG\t") {
+                continue;
+            }
+            let id = crate::header::line_tag(line, b"ID").ok_or(())?;
+            let Some(lb) = crate::header::line_tag(line, b"LB") else {
+                continue;
+            };
+            if !by_rg.contains_key(id) {
+                libraries.push(lb.to_vec());
+                by_rg.insert(id.to_vec(), (libraries.len() - 1) as u32);
+            }
+        }
+        Ok(Self { libraries, by_rg })
+    }
+}
+
+/// `unclipped_start(b, 0)` (1-based).
+fn unclipped_start(rec: &[u8]) -> i64 {
+    let mut clipped = 0i64;
+    for c in real_cigar(rec).ops() {
+        match c & 0xf {
+            4 => clipped += (c >> 4) as i64,
+            5 => {}
+            _ => break,
+        }
+    }
+    rec.pos() as i64 - clipped + 1
+}
+
+/// `unclipped_end(b, 0)` (1-based).
+fn unclipped_end(rec: &[u8]) -> i64 {
+    let mut clipped = 0i64;
+    for c in real_cigar(rec).ops().rev() {
+        match c & 0xf {
+            4 => clipped += (c >> 4) as i64,
+            5 => {}
+            _ => break,
+        }
+    }
+    endpos(rec) + clipped
+}
+
+/// One `<num><op>` step of the MC-tag CIGAR walks: `strtol` when a digit starts the run,
+/// else a count of 1 for the character itself.
+fn mc_step(s: &[u8], i: &mut usize) -> i64 {
+    if s.get(*i).is_some_and(u8::is_ascii_digit) {
+        let mut v: i64 = 0;
+        while let Some(&d) = s.get(*i).filter(|d| d.is_ascii_digit()) {
+            v = v.saturating_mul(10).saturating_add((d - b'0') as i64);
+            *i += 1;
+        }
+        v
+    } else {
+        1
+    }
+}
+
+/// `unclipped_other_start(mpos, MC, 0)`.
+fn unclipped_other_start(op: i64, cigar: &[u8]) -> i64 {
+    let mut clipped = 0i64;
+    let mut i = 0;
+    while i < cigar.len() && cigar[i] != b'*' {
+        let num = mc_step(cigar, &mut i);
+        match cigar.get(i) {
+            Some(b'S') => clipped = clipped.wrapping_add(num),
+            Some(b'H') => {}
+            _ => break,
+        }
+        i += 1;
+    }
+    op - clipped + 1
+}
+
+/// `unclipped_other_end(mpos, MC, 0)`.
+fn unclipped_other_end(op: i64, cigar: &[u8]) -> i64 {
+    let mut refpos = 0i64;
+    let mut skip = true;
+    let mut i = 0;
+    while i < cigar.len() && cigar[i] != b'*' {
+        let num = mc_step(cigar, &mut i);
+        match cigar.get(i) {
+            Some(b'M' | b'D' | b'N' | b'=' | b'X') => {
+                refpos = refpos.wrapping_add(num);
+                skip = false;
+            }
+            Some(b'S') if !skip => refpos = refpos.wrapping_add(num),
+            None => break,
+            _ => {}
+        }
+        i += 1;
+    }
+    op.wrapping_add(refpos)
+}
+
+/// `template_coordinate_key_compare_mid`: ignore a trailing `/<char>`.
+fn compare_mid(a: &[u8], b: &[u8]) -> Ordering {
+    let trim = |s: &[u8]| -> usize {
+        if s.len() >= 2 && s[s.len() - 2] == b'/' {
+            s.len() - 2
+        } else {
+            s.len()
+        }
+    };
+    a[..trim(a)].cmp(&b[..trim(b)])
+}
+
+impl Order for TemplateCoordinate {
+    type Key = TemplateKey;
+
+    fn key(&self, rec: &[u8]) -> Result<TemplateKey, String> {
+        let aux = rec.aux();
+        let base = rec.len() - aux.len();
+        let get = |tag: [u8; 2]| aux_get(aux, tag).ok().flatten();
+        let mut k = TemplateKey {
+            tid1: i32::MAX,
+            tid2: i32::MAX,
+            pos1: i64::MAX,
+            pos2: i64::MAX,
+            neg1: false,
+            neg2: false,
+            library: 0,
+            cid: (0, 0),
+            mid: (0, 0),
+            upper: false,
+        };
+        if let Some(i) = get(*b"RG")
+            && aux[i] == b'Z'
+            && let Some(rg) = aux2z(&aux[i..])
+            && let Some(&l) = self.by_rg.get(rg)
+        {
+            k.library = l;
+        }
+        let flag = rec.flag();
+        if flag & BAM_FUNMAP == 0 {
+            k.tid1 = rec.tid();
+            k.neg1 = rec.is_rev();
+            k.pos1 = if k.neg1 {
+                unclipped_end(rec)
+            } else {
+                unclipped_start(rec)
+            };
+        }
+        if flag & BAM_FPAIRED != 0 && flag & BAM_FMUNMAP == 0 {
+            let Some(i) = get(*b"MC") else {
+                return Err(
+                    "[bam_sort] error: no MC tag. Please run samtools fixmate on file first."
+                        .into(),
+                );
+            };
+            let Some(cigar) = aux2z(&aux[i..]) else {
+                return Err(
+                    "[bam_sort] error: MC tag wrong type. Please use the MC tag provided \
+                            by samtools fixmate."
+                        .into(),
+                );
+            };
+            k.tid2 = rec.mtid();
+            k.neg2 = flag & BAM_FMREVERSE != 0;
+            let mpos = rec.mpos() as i64;
+            k.pos2 = if k.neg2 {
+                unclipped_other_end(mpos, cigar)
+            } else {
+                unclipped_other_start(mpos, cigar)
+            };
+        }
+        let string = |tag: [u8; 2], what: &str| -> Result<(u32, u32), String> {
+            match get(tag) {
+                None => Ok((0, 0)),
+                Some(i) => match aux2z(&aux[i..]) {
+                    Some(s) => Ok(((base + i + 1) as u32, s.len() as u32)),
+                    None => Err(format!(
+                        "[bam_sort] error: {what} tag wrong type (not a string)."
+                    )),
+                },
+            }
+        };
+        k.cid = string(*b"CB", "CB")?;
+        k.mid = string(*b"MI", "MI")?;
+        let lower = k.tid1 < k.tid2
+            || (k.tid1 == k.tid2 && k.pos1 < k.pos2)
+            || (k.tid1 == k.tid2 && k.pos1 == k.pos2 && !k.neg1);
+        if !lower {
+            k.upper = true;
+            std::mem::swap(&mut k.tid1, &mut k.tid2);
+            std::mem::swap(&mut k.pos1, &mut k.pos2);
+            std::mem::swap(&mut k.neg1, &mut k.neg2);
+        }
+        Ok(k)
+    }
+
+    fn cmp(&self, a: &[u8], ka: &TemplateKey, b: &[u8], kb: &TemplateKey) -> Ordering {
+        fn s(r: &[u8], (o, l): (u32, u32)) -> &[u8] {
+            &r[o as usize..(o + l) as usize]
+        }
+        // samtools subtracts the tids as ints; i64 keeps the order total when a tid is -1.
+        (ka.tid1 as i64)
+            .cmp(&(kb.tid1 as i64))
+            .then((ka.tid2 as i64).cmp(&(kb.tid2 as i64)))
+            .then(ka.pos1.cmp(&kb.pos1))
+            .then(ka.pos2.cmp(&kb.pos2))
+            .then(kb.neg1.cmp(&ka.neg1))
+            .then(kb.neg2.cmp(&ka.neg2))
+            .then_with(|| {
+                self.libraries[ka.library as usize].cmp(&self.libraries[kb.library as usize])
+            })
+            .then_with(|| s(a, ka.cid).cmp(s(b, kb.cid)))
+            .then_with(|| compare_mid(s(a, ka.mid), s(b, kb.mid)))
+            .then_with(|| a.qname().cmp(b.qname()))
+            .then(ka.upper.cmp(&kb.upper))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn natural_names() {
+        let c = |a: &str, b: &str| strnum_cmp(a.as_bytes(), b.as_bytes(), true);
+        assert_eq!(c("a2", "a10"), Ordering::Less);
+        assert_eq!(c("a01", "a1"), Ordering::Equal);
+        assert_eq!(c("a1b", "a01"), Ordering::Greater);
+        assert_eq!(c("r12x", "r13"), Ordering::Less);
+        assert_eq!(c("B", "a"), Ordering::Less);
+        assert_eq!(c("abc", "ab"), Ordering::Greater);
+        assert_eq!(c("a007", "a7b"), Ordering::Less);
+        assert_eq!(c("x100", "x99"), Ordering::Greater);
+    }
+
+    #[test]
+    fn mc_walks() {
+        assert_eq!(unclipped_other_start(99, b"5S10M"), 95);
+        assert_eq!(unclipped_other_start(99, b"3H5S10M"), 95);
+        assert_eq!(unclipped_other_end(99, b"5S10M4S"), 99 + 14);
+        assert_eq!(unclipped_other_end(99, b"*"), 99);
+        assert_eq!(compare_mid(b"12/A", b"12/B"), Ordering::Equal);
+        assert_eq!(compare_mid(b"12", b"123"), Ordering::Less);
+    }
+}

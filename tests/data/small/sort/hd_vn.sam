@@ -1,0 +1,11 @@
+@HD	VN:1.0
+@SQ	SN:chrA	LN:20000
+@SQ	SN:chrB	LN:15000
+@SQ	SN:chrC	LN:10000
+@SQ	SN:chrD	LN:100
+@PG	ID:p1	PN:a
+@PG	ID:p2	PN:b	PP:p1
+b	0	chrA	50	9	4M	*	0	0	ACGT	*
+a	16	chrA	10	9	4M	*	0	0	ACGT	*
+c	4	*	0	0	*	*	0	0	ACGT	*
+a	0	chrB	5	9	4M	*	0	0	ACGT	*

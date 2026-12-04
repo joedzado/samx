@@ -12,7 +12,7 @@
 //! * `samtools index -@N` on BGZF SAM parses in background threads, so every record after the
 //!   header gets the end-of-data offset; for inputs where that is deterministic samx reproduces it.
 
-mod bgzf;
+pub(crate) mod bgzf;
 pub(crate) mod deflate;
 mod hts_idx;
 mod khash;

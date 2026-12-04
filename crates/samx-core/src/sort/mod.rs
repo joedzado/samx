@@ -1,0 +1,661 @@
+//! `samtools sort` (`bam_sort_core_ext` and `bam_merge_simple` in samtools 1.25 `bam_sort.c`).
+//!
+//! Records are read in written BAM form and collected in memory until the `-m` budget (counted
+//! as samtools does: `sizeof(bam1_t)` plus the in-memory record size per read) runs out. A full
+//! batch is sorted in `-@` chunks in parallel, merged and spilled to a temporary BAM file;
+//! at the end the temporary files and the in-memory chunks are merged into the output. Every
+//! sort is stable and every merge breaks ties by source order (files first, then in-memory
+//! chunks), so the output is the same whatever `-m` and `-@` are, as with samtools.
+
+mod bgzf_out;
+mod engine;
+#[doc(hidden)]
+pub mod fuzzing;
+mod header;
+mod input;
+mod order;
+mod output;
+pub mod record;
+
+use std::fs::{File, OpenOptions};
+use std::io::{self, BufWriter, Write};
+use std::path::{Path, PathBuf};
+
+pub use order::strnum_cmp;
+pub use output::OutKind;
+
+use crate::header::Header;
+use crate::index::IdxFormat;
+use engine::{Batch, Merger, Source, sort_blocks};
+use input::{Input, OpenError, TempReader};
+use order::{ByTag, Coordinate, Order, QueryName, TemplateCoordinate};
+use output::RecordWriter;
+use record::{BAM1_T_SIZE, ReadError, mem_l_data};
+
+/// `MAX_TMP_FILES`
+const MAX_TMP_FILES: usize = 64;
+
+/// The sort order (`SamOrder`, minus MinHash).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SortOrder {
+    Coordinate,
+    QueryName {
+        natural: bool,
+    },
+    /// `-t TAG`: `tag` as samtools keeps it (a NUL second byte for a one-character tag).
+    Tag {
+        tag: [u8; 2],
+        by_name: bool,
+        natural: bool,
+    },
+    TemplateCoordinate,
+}
+
+/// Everything `bam_sort_core_ext` gets from the command line.
+#[derive(Clone, Debug)]
+pub struct SortConfig {
+    pub input: String,
+    pub reference: Option<PathBuf>,
+    pub order: SortOrder,
+    /// `-m` per thread.
+    pub max_mem: usize,
+    /// `n_threads` (at least 1).
+    pub threads: usize,
+    pub tmp_prefix: String,
+    /// Output name as given (`-` is stdout; may carry `##idx##<index>`).
+    pub output: String,
+    pub out_kind: OutKind,
+    /// htslib compression level (-1 = default).
+    pub level: i32,
+    pub write_index: bool,
+    /// `@PG` command line, `None` with `--no-PG`.
+    pub pg: Option<String>,
+    /// Log level allows the "merging from" note (htslib verbosity >= 2).
+    pub verbose: bool,
+}
+
+/// One diagnostic line: `print_error("sort", …)` style or printed as is.
+#[derive(Debug)]
+pub enum Diag {
+    Sort(String),
+    Raw(String),
+}
+
+#[derive(Debug, Default)]
+pub struct SortError(pub Vec<Diag>);
+
+impl SortError {
+    fn sort(msg: impl Into<String>) -> Self {
+        Self(vec![Diag::Sort(msg.into())])
+    }
+    fn raw(msg: impl Into<String>) -> Self {
+        Self(vec![Diag::Raw(msg.into())])
+    }
+    fn then_sort(mut self, msg: impl Into<String>) -> Self {
+        self.0.push(Diag::Sort(msg.into()));
+        self
+    }
+
+    /// The input could not be opened (samtools' return value -2).
+    pub fn open_failed(&self) -> bool {
+        matches!(self.0.first(), Some(Diag::Sort(m)) if m.starts_with("can't open"))
+    }
+}
+
+/// C `strerror` style text for an I/O error.
+pub fn errno_text(e: &io::Error) -> String {
+    let s = e.to_string();
+    match s.find(" (os error") {
+        Some(p) => s[..p].to_string(),
+        None => s,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Temporary files
+
+/// Temporary run files; whatever is still listed is deleted on drop.
+struct Temps {
+    files: Vec<PathBuf>,
+}
+
+impl Drop for Temps {
+    fn drop(&mut self) {
+        for f in &self.files {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+}
+
+/// Create a new temporary file exclusively (`"wbx1"`), retrying with a `-NNN` suffix when the
+/// name exists.
+fn create_temp(prefix: &str, counter: usize) -> Result<(PathBuf, File), SortError> {
+    const MAX_TRIES: usize = 1000;
+    let mut tries = 0;
+    loop {
+        let name = if tries > 0 {
+            format!("{prefix}.{counter:04}-{tries:03}.bam")
+        } else {
+            format!("{prefix}.{counter:04}.bam")
+        };
+        match OpenOptions::new().write(true).create_new(true).open(&name) {
+            Ok(f) => return Ok((PathBuf::from(name), f)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && tries < MAX_TRIES => tries += 1,
+            Err(e) => {
+                return Err(SortError::sort(format!(
+                    "failed to create \"{name}\": {}",
+                    errno_text(&e)
+                )));
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The sort
+
+struct Ctx<'a> {
+    cfg: &'a SortConfig,
+    header: Header,
+    n_threads: usize,
+}
+
+/// Run `samtools sort` with `cfg`.
+pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
+    let n_threads = cfg.threads.max(1);
+    let (mut input, header) = match Input::open(&cfg.input, cfg.reference.clone(), n_threads) {
+        Ok(x) => x,
+        Err(OpenError::Open(e)) => {
+            return Err(SortError::sort(format!(
+                "can't open \"{}\": {}",
+                cfg.input,
+                errno_text(&e)
+            )));
+        }
+        Err(OpenError::Header) => {
+            return Err(SortError::sort(format!(
+                "failed to read header from \"{}\"",
+                cfg.input
+            )));
+        }
+    };
+    let large_pos = header
+        .parsed()
+        .reference_sequences()
+        .values()
+        .any(|r| usize::from(r.length()) > i32::MAX as usize);
+    if large_pos {
+        return Err(SortError::sort(match cfg.out_kind {
+            OutKind::Bam => "output format is not compatible with very large references",
+            _ => "references longer than 2^31-1 bases are not supported by samx sort yet",
+        }));
+    }
+    let ctx = Ctx {
+        cfg,
+        header,
+        n_threads,
+    };
+    match cfg.order {
+        SortOrder::Coordinate => run(&Coordinate, ctx, &mut input),
+        SortOrder::QueryName { natural } => run(&QueryName { natural }, ctx, &mut input),
+        SortOrder::Tag {
+            tag,
+            by_name,
+            natural,
+        } => run(
+            &ByTag {
+                tag,
+                by_name,
+                natural,
+            },
+            ctx,
+            &mut input,
+        ),
+        SortOrder::TemplateCoordinate => {
+            let Ok(o) = TemplateCoordinate::new(ctx.header.text()) else {
+                return Err(SortError::default());
+            };
+            run(&o, ctx, &mut input)
+        }
+    }
+}
+
+fn run<O: Order>(o: &O, mut ctx: Ctx<'_>, input: &mut Input) -> Result<(), SortError> {
+    let cfg = ctx.cfg;
+    let n_threads = ctx.n_threads;
+    let max_mem = cfg.max_mem.wrapping_mul(n_threads);
+    // samtools mallocs the whole budget up front and gives up when that fails (e.g. -m -1).
+    // Reserving without touching the pages fails in the same cases and costs nothing.
+    if Vec::<u8>::new().try_reserve_exact(max_mem).is_err() {
+        return Err(SortError::sort("couldn't allocate memory for bam_mem"));
+    }
+    let mut batch: Batch<O::Key> = Batch::new();
+    let mut temps = Temps { files: Vec::new() };
+    let mut n_big_files = 0usize;
+    let mut fn_counter = 0usize;
+    let mut mem_offset = 0usize;
+
+    let read = input.for_each(&ctx.header, |rec| -> Result<(), SortError> {
+        let need = BAM1_T_SIZE + mem_l_data(rec);
+        let mem_full = mem_offset.saturating_add(need) >= max_mem;
+        if !mem_full {
+            mem_offset = (mem_offset + need + 7) & !7;
+        }
+        let key = o.key(rec).map_err(SortError::raw)?;
+        batch.push(key, rec);
+        if mem_full {
+            spill(
+                o,
+                &ctx,
+                &mut batch,
+                &mut temps,
+                &mut n_big_files,
+                &mut fn_counter,
+            )?;
+            mem_offset = 0;
+        }
+        Ok(())
+    });
+    match read {
+        Ok(()) => {}
+        Err(Ok(e)) => return Err(e),
+        Err(Err(ReadError(m))) => {
+            return Err(SortError::raw(m).then_sort("truncated file. Aborting"));
+        }
+    }
+
+    // Sort the last records.
+    let bounds = if batch.entries.is_empty() {
+        Vec::new()
+    } else {
+        sort_blocks(o, &mut batch, n_threads)
+    };
+
+    set_sort_order(&mut ctx.header, cfg.order)?;
+
+    let n_files = temps.files.len();
+    if (n_files > 0 || bounds.len() >= 2) && cfg.verbose {
+        eprintln!(
+            "[bam_sort_core] merging from {} files and {} in-memory blocks...",
+            n_files,
+            bounds.len()
+        );
+    }
+    write_output(o, &mut ctx, &batch, &bounds, &mut temps)
+}
+
+/// Spill the batch: sort it, merge it (with older runs when there are too many) into a new
+/// temporary file.
+fn spill<O: Order>(
+    o: &O,
+    ctx: &Ctx<'_>,
+    batch: &mut Batch<O::Key>,
+    temps: &mut Temps,
+    n_big_files: &mut usize,
+    fn_counter: &mut usize,
+) -> Result<(), SortError> {
+    let n_threads = ctx.n_threads;
+    let bounds = sort_blocks(o, batch, n_threads);
+    let n_files = temps.files.len();
+    let consolidate_from = if n_files - *n_big_files >= MAX_TMP_FILES / 2 {
+        *n_big_files
+    } else if n_files >= MAX_TMP_FILES {
+        0
+    } else {
+        n_files
+    };
+    let (name, file) = create_temp(&ctx.cfg.tmp_prefix, *fn_counter)?;
+    *fn_counter += 1;
+    temps.files.push(name.clone());
+    let fail_create = |e: io::Error| {
+        SortError::sort(format!(
+            "failed to create \"{}\": {}",
+            name.display(),
+            errno_text(&e)
+        ))
+    };
+    let mut w = RecordWriter::new(
+        Box::new(BufWriter::with_capacity(1 << 16, file)),
+        OutKind::Bam,
+        1,
+        n_threads,
+    );
+    w.write_header(&ctx.header).map_err(fail_create)?;
+    let n_targets = ctx.header.parsed().reference_sequences().len() as i32;
+    let mut srcs = Vec::new();
+    for f in &temps.files[consolidate_from..n_files] {
+        srcs.push(open_temp(f, n_targets, n_threads)?);
+    }
+    for &(a, b) in &bounds {
+        srcs.push(Source::Mem {
+            entries: &batch.entries[a..b],
+            at: 0,
+        });
+    }
+    let header = &ctx.header;
+    let merger = Merger::new(o, &batch.arena, srcs);
+    merger.run(|rec| {
+        w.write_record(header, rec).map_err(|e| {
+            SortError::sort(format!(
+                "failed writing to \"{}\": {}",
+                name.display(),
+                errno_text(&e)
+            ))
+        })
+    })?;
+    w.finish().map_err(|e| {
+        SortError::sort(format!(
+            "error closing output file \"{}\": {}",
+            name.display(),
+            errno_text(&e)
+        ))
+    })?;
+    if consolidate_from < n_files {
+        let new = temps.files.pop().expect("just pushed");
+        for f in temps.files.drain(consolidate_from..) {
+            let _ = std::fs::remove_file(f);
+        }
+        temps.files.push(new);
+        *n_big_files = consolidate_from + 1;
+    }
+    batch.clear();
+    Ok(())
+}
+
+fn open_temp<'a, K>(
+    f: &Path,
+    n_targets: i32,
+    n_threads: usize,
+) -> Result<Source<'a, K>, SortError> {
+    let reader =
+        TempReader::open(f, n_targets, if n_threads > 1 { 1 } else { 0 }).map_err(|e| {
+            SortError::sort(format!(
+                "fail to open \"{}\": {}",
+                f.display(),
+                errno_text(&e)
+            ))
+        })?;
+    Ok(Source::File {
+        name: f.to_path_buf(),
+        reader: Box::new(reader),
+        rec: Vec::new(),
+        key: None,
+    })
+}
+
+/// `set_sort_order`
+fn set_sort_order(header: &mut Header, order: SortOrder) -> Result<(), SortError> {
+    let qn = |natural: bool| -> &'static [u8] {
+        if natural {
+            b"queryname:natural"
+        } else {
+            b"queryname:lexicographical"
+        }
+    };
+    let (so, go, ss): (&[u8], Option<&[u8]>, Option<Vec<u8>>) = match order {
+        SortOrder::Coordinate => (b"coordinate", None, None),
+        SortOrder::QueryName { natural } => (b"queryname", None, Some(qn(natural).to_vec())),
+        SortOrder::Tag {
+            tag,
+            by_name,
+            natural,
+        } => {
+            let mut ss = b"unsorted:".to_vec();
+            ss.extend_from_slice(&tag);
+            ss.push(b':');
+            ss.extend_from_slice(if by_name { qn(natural) } else { b"coordinate" });
+            // snprintf("%c%c") with a NUL tag byte ends the C string there.
+            if let Some(nul) = ss.iter().position(|&b| b == 0) {
+                ss.truncate(nul);
+            }
+            (b"unsorted", None, Some(ss))
+        }
+        SortOrder::TemplateCoordinate => (
+            b"unsorted",
+            Some(b"query"),
+            Some(b"unsorted:template-coordinate".to_vec()),
+        ),
+    };
+    let mut tags = vec![(*b"SO", so.to_vec())];
+    if let Some(g) = go {
+        tags.push((*b"GO", g.to_vec()));
+    }
+    if let Some(s) = &ss {
+        tags.push((*b"SS", s.clone()));
+    }
+    let mut remove = Vec::new();
+    if go.is_none() {
+        remove.push(*b"GO");
+    }
+    if ss.is_none() {
+        remove.push(*b"SS");
+    }
+    header::update_hd(header, &tags, &remove).map_err(|_| {
+        SortError::sort(format!(
+            "failed to change sort order header to 'SO:{}'\n",
+            String::from_utf8_lossy(so)
+        ))
+    })
+}
+
+/// Output file name without a `##idx##` part, and the index name `auto_index` would use.
+fn output_names(out: &str) -> (&str, Option<String>) {
+    match out.split_once("##idx##") {
+        Some((f, i)) => (f, Some(i.to_string())),
+        None => (out, None),
+    }
+}
+
+fn write_output<O: Order>(
+    o: &O,
+    ctx: &mut Ctx<'_>,
+    batch: &Batch<O::Key>,
+    bounds: &[(usize, usize)],
+    temps: &mut Temps,
+) -> Result<(), SortError> {
+    let cfg = ctx.cfg;
+    let n_threads = ctx.n_threads;
+    let fnout = cfg.output.as_str();
+    let failed_create = |e: Option<&io::Error>| -> SortError {
+        match e {
+            Some(e) => SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e))),
+            None => SortError::sort(format!("failed to create \"{fnout}\"")),
+        }
+    };
+    let (path, idx_name) = output_names(fnout);
+    let out: crate::io::Output = if path == "-" {
+        Box::new(BufWriter::with_capacity(1 << 16, io::stdout()))
+    } else {
+        match File::create(path) {
+            Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
+            Err(e) => return Err(failed_create(Some(&e))),
+        }
+    };
+    if let Some(cl) = &cfg.pg {
+        ctx.header.add_pg(cl).map_err(|_| {
+            SortError::sort(format!(
+                "failed to add PG line to the header of \"{fnout}\""
+            ))
+        })?;
+    }
+    let header = &ctx.header;
+    let mut w = RecordWriter::new(out, cfg.out_kind, cfg.level, n_threads);
+    w.write_header(header)
+        .map_err(|e| failed_create(Some(&e)))?;
+
+    let mut index_file = None;
+    if cfg.write_index {
+        // auto_index
+        if path == "-" || path.is_empty() {
+            let _ = w.finish();
+            return Err(failed_create(None));
+        }
+        let (name, min_shift) = match idx_name {
+            Some(i) => {
+                let ms = if i.len() >= 4 && i.ends_with(".bai") {
+                    0
+                } else {
+                    14
+                };
+                (i, ms)
+            }
+            None => (format!("{path}.csi"), 14),
+        };
+        if w.start_index(header, min_shift).is_err() {
+            let _ = w.finish();
+            return Err(SortError(vec![
+                Diag::Raw(format!(
+                    "[auto_index] failed to open index \"{name}\" for writing"
+                )),
+                Diag::Sort(format!("failed to create \"{fnout}\"")),
+            ]));
+        }
+        index_file = Some(name);
+    }
+
+    let write_fail = |e: io::Error| {
+        SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e)))
+    };
+    if temps.files.is_empty() && bounds.len() < 2 {
+        for e in &batch.entries {
+            w.write_record(header, batch.rec(e)).map_err(write_fail)?;
+        }
+    } else {
+        let n_targets = header.parsed().reference_sequences().len() as i32;
+        let mut srcs = Vec::new();
+        for f in &temps.files {
+            srcs.push(open_temp(f, n_targets, n_threads)?);
+        }
+        for &(a, b) in bounds {
+            srcs.push(Source::Mem {
+                entries: &batch.entries[a..b],
+                at: 0,
+            });
+        }
+        let merger = Merger::new(o, &batch.arena, srcs);
+        merger.run(|rec| w.write_record(header, rec).map_err(write_fail))?;
+    }
+    let index = w.finish().map_err(|e| {
+        SortError::sort(format!(
+            "error closing output file \"{fnout}\": {}",
+            errno_text(&e)
+        ))
+    })?;
+    for f in temps.files.drain(..) {
+        let _ = std::fs::remove_file(f);
+    }
+    if let (Some(name), Some(index)) = (index_file, index) {
+        let idx = index
+            .map_err(|m| SortError::raw(m).then_sort(format!("failed writing to \"{fnout}\"")))?;
+        let raw = idx.serialize();
+        let bytes = match idx.format() {
+            IdxFormat::Bai => raw,
+            IdxFormat::Csi => crate::index::bgzf_compress(&raw)
+                .map_err(|e| SortError::raw(format!("samx merge: writing index failed: {e}")))?,
+        };
+        let written = File::create(&name).and_then(|mut f| f.write_all(&bytes));
+        if let Err(e) = written {
+            return Err(SortError(vec![
+                Diag::Raw(format!(
+                    "[E::hts_idx_save_core] Failed to save index \"{name}\""
+                )),
+                Diag::Raw(format!(
+                    "samx merge: writing index failed: {}",
+                    errno_text(&e)
+                )),
+            ]));
+        }
+    }
+    Ok(())
+}
+
+/// C `strtol(s, &end, 0)` with a 64-bit `long`: the value (clamped on overflow) and the number
+/// of bytes consumed (0 when there is no number).
+pub fn strtol0(s: &[u8]) -> (i64, usize) {
+    let mut i = 0;
+    while i < s.len() && matches!(s[i], b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r') {
+        i += 1;
+    }
+    let neg = match s.get(i) {
+        Some(b'-') => {
+            i += 1;
+            true
+        }
+        Some(b'+') => {
+            i += 1;
+            false
+        }
+        _ => false,
+    };
+    let digit = |c: u8, base: u32| (c as char).to_digit(base);
+    let mut base = 10;
+    if s.get(i) == Some(&b'0') {
+        if matches!(s.get(i + 1), Some(b'x' | b'X'))
+            && s.get(i + 2).and_then(|&c| digit(c, 16)).is_some()
+        {
+            base = 16;
+            i += 2;
+        } else {
+            base = 8;
+        }
+    }
+    let start = i;
+    let mut v: u64 = 0;
+    let mut overflow = false;
+    while let Some(d) = s.get(i).and_then(|&c| digit(c, base)) {
+        match v
+            .checked_mul(base as u64)
+            .and_then(|x| x.checked_add(d as u64))
+        {
+            Some(x) => v = x,
+            None => overflow = true,
+        }
+        i += 1;
+    }
+    if i == start {
+        return (0, 0);
+    }
+    let limit = if neg { 1u64 << 63 } else { i64::MAX as u64 };
+    if overflow || v > limit {
+        return (if neg { i64::MIN } else { i64::MAX }, i);
+    }
+    let val = if neg {
+        (v as i64).wrapping_neg()
+    } else {
+        v as i64
+    };
+    (val, i)
+}
+
+/// `-m` as `bam_sort` reads it: `strtol(arg, &q, 0)`, then a K/M/G suffix, in a `size_t`.
+pub fn parse_mem_arg(arg: &str) -> usize {
+    let b = arg.as_bytes();
+    let (v, used) = strtol0(b);
+    let mut m = v as u64;
+    match b.get(used) {
+        Some(b'k' | b'K') => m <<= 10,
+        Some(b'm' | b'M') => m <<= 20,
+        Some(b'g' | b'G') => m <<= 30,
+        _ => {}
+    }
+    m as usize
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mem_args() {
+        assert_eq!(parse_mem_arg("768M"), 768 << 20);
+        assert_eq!(parse_mem_arg("1g"), 1 << 30);
+        assert_eq!(parse_mem_arg("0x10k"), 16 << 10);
+        assert_eq!(parse_mem_arg("010"), 8);
+        assert_eq!(parse_mem_arg("  12K"), 12 << 10);
+        assert_eq!(parse_mem_arg("abc"), 0);
+        assert_eq!(parse_mem_arg("0xg"), 0);
+        assert_eq!(parse_mem_arg("-1"), usize::MAX);
+        assert_eq!(parse_mem_arg("99999999999999999999"), i64::MAX as usize);
+        assert_eq!(strtol0(b"-9223372036854775808"), (i64::MIN, 20));
+    }
+}

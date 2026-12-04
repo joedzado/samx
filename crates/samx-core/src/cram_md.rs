@@ -30,7 +30,12 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
     if has_md && has_nm {
         return;
     }
-    if record.reference_sequence_id().is_none() || record.sequence().is_empty() {
+    // htslib only generates them in cram_decode_seq, which unmapped reads (even placed ones)
+    // never reach.
+    if record.flags().is_unmapped()
+        || record.reference_sequence_id().is_none()
+        || record.sequence().is_empty()
+    {
         return;
     }
     let Some(start) = record.alignment_start() else {

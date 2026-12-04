@@ -9,6 +9,7 @@ pub mod index;
 pub mod io;
 pub mod pg;
 pub mod region;
+pub mod sort;
 
 /// Version reported in `@PG VN:` and `--version`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

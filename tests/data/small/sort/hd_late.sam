@@ -1,0 +1,10 @@
+@SQ	SN:chrA	LN:20000
+@HD	VN:1.5	SO:queryname
+@SQ	SN:chrB	LN:15000
+@SQ	SN:chrC	LN:10000
+@SQ	SN:chrD	LN:100
+@CO	c
+b	0	chrA	50	9	4M	*	0	0	ACGT	*
+a	16	chrA	10	9	4M	*	0	0	ACGT	*
+c	4	*	0	0	*	*	0	0	ACGT	*
+a	0	chrB	5	9	4M	*	0	0	ACGT	*

@@ -1,0 +1,440 @@
+//! BGZF writing with htslib's exact block layout and compressor, optionally multithreaded, with
+//! on-the-fly index building (`sam_idx_init` / `bgzf_idx_push` / `sam_idx_save`).
+//!
+//! Block layout follows `bgzf_write` / `bgzf_flush_try`: data fills `0xff00`-byte blocks, a
+//! block is flushed as soon as it is full, and callers flush early so a record does not straddle
+//! blocks when it would fit in the next one. Compression is libdeflate 1.14 with htslib's level
+//! map, so the bytes match samtools' output.
+
+use std::collections::BTreeMap;
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+
+use crate::index::HtsIdx;
+use crate::index::IdxFormat;
+use crate::index::deflate::{Compressor, crc32};
+use crate::io::Output;
+
+/// `BGZF_BLOCK_SIZE`
+pub const BLOCK_SIZE: usize = 0xff00;
+const MAX_BLOCK_SIZE: usize = 0x10000;
+const HEADER: [u8; 18] = [
+    0x1f, 0x8b, 0x08, 0x04, 0, 0, 0, 0, 0, 0xff, 0x06, 0, 0x42, 0x43, 0x02, 0, 0, 0,
+];
+const EOF_BLOCK: &[u8; 28] = b"\x1f\x8b\x08\x04\x00\x00\x00\x00\x00\xff\x06\x00\x42\x43\x02\x00\x1b\x00\x03\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+
+/// Compress one block like htslib's libdeflate `bgzf_compress`. `level` is htslib's (-1 = default).
+fn compress_block(
+    comp: &mut Option<(i32, Compressor)>,
+    level: i32,
+    data: &[u8],
+    out: &mut Vec<u8>,
+) -> io::Result<()> {
+    out.clear();
+    out.extend_from_slice(&HEADER);
+    if level == 0 {
+        out.push(1);
+        let len = data.len() as u16;
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&(!len).to_le_bytes());
+        out.extend_from_slice(data);
+    } else {
+        const LVL_MAP: [i32; 10] = [0, 1, 2, 3, 5, 6, 7, 8, 10, 12];
+        let lvl = LVL_MAP[if level > 0 { level.min(9) } else { 6 } as usize];
+        if comp.as_ref().is_none_or(|(l, _)| *l != lvl) {
+            *comp = Some((lvl, Compressor::new(lvl)));
+        }
+        let c = &mut comp.as_mut().expect("set above").1;
+        out.resize(MAX_BLOCK_SIZE, 0);
+        let n = c
+            .deflate_compress(data, &mut out[18..MAX_BLOCK_SIZE - 8])
+            .ok_or_else(|| {
+                io::Error::other("[E::bgzf_compress] Call to libdeflate_deflate_compress failed")
+            })?;
+        out.truncate(18 + n);
+    }
+    out.extend_from_slice(&crc32(data).to_le_bytes());
+    out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    let total = out.len();
+    out[16..18].copy_from_slice(&((total - 1) as u16).to_le_bytes());
+    Ok(())
+}
+
+/// One `hts_idx_push` waiting for its block's address.
+#[derive(Clone, Copy, Debug)]
+pub struct IdxEntry {
+    pub tid: i32,
+    pub beg: i64,
+    pub end: i64,
+    pub mapped: bool,
+    /// Offset in the block just past the record.
+    off: u32,
+}
+
+/// How the index is set up (`sam_idx_init`).
+#[derive(Clone, Copy, Debug)]
+pub struct IdxParams {
+    pub fmt: IdxFormat,
+    pub n_refs: usize,
+    pub min_shift: i32,
+    pub n_lvls: i32,
+    /// BAM: a record ending exactly at the end of a block is indexed as ending at the start of
+    /// the next block (`hts_idx_amend_last` / `bgzf_idx_flush`). htslib's unthreaded SAM.gz
+    /// writer does not do that.
+    pub amend: bool,
+}
+
+/// The index state on the writing side.
+struct IdxState {
+    idx: HtsIdx,
+    amend: bool,
+    error: Option<String>,
+}
+
+/// Address bookkeeping for written blocks (runs on whichever thread writes to the sink).
+struct Sink {
+    out: Output,
+    caddr: u64,
+    idx: Option<IdxState>,
+}
+
+impl Sink {
+    fn init_index(&mut self, p: IdxParams) {
+        self.idx = Some(IdxState {
+            idx: HtsIdx::new(p.n_refs, p.fmt, self.caddr << 16, p.min_shift, p.n_lvls),
+            amend: p.amend,
+            error: None,
+        });
+    }
+
+    fn put(
+        &mut self,
+        comp: &[u8],
+        ulen: usize,
+        entries: &[IdxEntry],
+        init: Option<IdxParams>,
+    ) -> io::Result<()> {
+        if let Some(p) = init {
+            self.init_index(p);
+        }
+        self.out.write_all(comp)?;
+        let start = self.caddr;
+        self.caddr += comp.len() as u64;
+        if let Some(st) = self.idx.as_mut() {
+            for e in entries {
+                let voff = if st.amend && e.off as usize == ulen {
+                    self.caddr << 16
+                } else {
+                    (start << 16) | e.off as u64
+                };
+                if st.error.is_none()
+                    && let Err(m) = st.idx.push(e.tid, e.beg, e.end, voff, e.mapped)
+                {
+                    st.error = Some(m);
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+enum Mode {
+    Single {
+        comp: Option<(i32, Compressor)>,
+        cbuf: Vec<u8>,
+        sink: Sink,
+    },
+    Multi {
+        jobs: Option<mpsc::SyncSender<Job>>,
+        workers: Vec<thread::JoinHandle<()>>,
+        writer: Option<thread::JoinHandle<io::Result<Sink>>>,
+    },
+}
+
+struct Job {
+    seq: u64,
+    data: Vec<u8>,
+    entries: Vec<IdxEntry>,
+    init: Option<IdxParams>,
+}
+
+struct Done {
+    seq: u64,
+    comp: io::Result<Vec<u8>>,
+    ulen: usize,
+    entries: Vec<IdxEntry>,
+    init: Option<IdxParams>,
+}
+
+/// What [`BgzfWriter::finish`] hands back.
+pub struct Finished {
+    /// The built index: (`HtsIdx` after `hts_idx_finish`, or the push error message).
+    pub index: Option<Result<HtsIdx, String>>,
+}
+
+pub struct BgzfWriter {
+    level: i32,
+    block: Vec<u8>,
+    entries: Vec<IdxEntry>,
+    init: Option<IdxParams>,
+    seq: u64,
+    mode: Mode,
+}
+
+impl BgzfWriter {
+    /// `threads` > 1 compresses on that many worker threads (samtools' `-@` pool).
+    pub fn new(out: Output, level: i32, threads: usize) -> Self {
+        let sink = Sink {
+            out,
+            caddr: 0,
+            idx: None,
+        };
+        let mode = if threads > 1 {
+            let (jtx, jrx) = mpsc::sync_channel::<Job>(threads * 4);
+            let jrx = Arc::new(Mutex::new(jrx));
+            let (dtx, drx) = mpsc::channel::<Done>();
+            let workers = (0..threads)
+                .map(|i| {
+                    let jrx = Arc::clone(&jrx);
+                    let dtx = dtx.clone();
+                    thread::Builder::new()
+                        .name(format!("bgzf-deflate-{i}"))
+                        .spawn(move || {
+                            let mut comp = None;
+                            loop {
+                                let job = match jrx.lock() {
+                                    Ok(g) => g.recv(),
+                                    Err(_) => return,
+                                };
+                                let Ok(job) = job else { return };
+                                let mut out = Vec::with_capacity(MAX_BLOCK_SIZE);
+                                let res = if job.data.is_empty() {
+                                    out.clear();
+                                    Ok(out)
+                                } else {
+                                    compress_block(&mut comp, level, &job.data, &mut out)
+                                        .map(|()| out)
+                                };
+                                if dtx
+                                    .send(Done {
+                                        seq: job.seq,
+                                        comp: res,
+                                        ulen: job.data.len(),
+                                        entries: job.entries,
+                                        init: job.init,
+                                    })
+                                    .is_err()
+                                {
+                                    return;
+                                }
+                            }
+                        })
+                        .expect("spawn compression thread")
+                })
+                .collect();
+            drop(dtx);
+            let writer = thread::Builder::new()
+                .name("bgzf-writer".into())
+                .spawn(move || {
+                    let mut sink = sink;
+                    let mut next = 0u64;
+                    let mut held: BTreeMap<u64, Done> = BTreeMap::new();
+                    let mut failed: Option<io::Error> = None;
+                    for d in drx {
+                        held.insert(d.seq, d);
+                        while let Some(d) = held.remove(&next) {
+                            next += 1;
+                            if failed.is_some() {
+                                continue;
+                            }
+                            match d.comp {
+                                Ok(c) => {
+                                    if let Err(e) = sink.put(&c, d.ulen, &d.entries, d.init) {
+                                        failed = Some(e);
+                                    }
+                                }
+                                Err(e) => failed = Some(e),
+                            }
+                        }
+                    }
+                    match failed {
+                        Some(e) => Err(e),
+                        None => Ok(sink),
+                    }
+                })
+                .expect("spawn writer thread");
+            Mode::Multi {
+                jobs: Some(jtx),
+                workers,
+                writer: Some(writer),
+            }
+        } else {
+            Mode::Single {
+                comp: None,
+                cbuf: Vec::with_capacity(MAX_BLOCK_SIZE),
+                sink,
+            }
+        };
+        Self {
+            level,
+            block: Vec::with_capacity(BLOCK_SIZE),
+            entries: Vec::new(),
+            init: None,
+            seq: 0,
+            mode,
+        }
+    }
+
+    /// Send the current block (possibly empty but carrying index entries) to be written.
+    fn emit(&mut self) -> io::Result<()> {
+        let entries = std::mem::take(&mut self.entries);
+        let init = self.init.take();
+        match &mut self.mode {
+            Mode::Single { comp, cbuf, sink } => {
+                if self.block.is_empty() {
+                    cbuf.clear();
+                } else {
+                    compress_block(comp, self.level, &self.block, cbuf)?;
+                }
+                sink.put(cbuf, self.block.len(), &entries, init)?;
+                self.block.clear();
+            }
+            Mode::Multi { jobs, .. } => {
+                let data = std::mem::replace(&mut self.block, Vec::with_capacity(BLOCK_SIZE));
+                let job = Job {
+                    seq: self.seq,
+                    data,
+                    entries,
+                    init,
+                };
+                self.seq += 1;
+                let sent = jobs.as_ref().is_some_and(|j| j.send(job).is_ok());
+                if !sent {
+                    return Err(io::Error::other("BGZF compression threads stopped"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `bgzf_write`
+    pub fn write(&mut self, mut data: &[u8]) -> io::Result<()> {
+        while !data.is_empty() {
+            let take = (BLOCK_SIZE - self.block.len()).min(data.len());
+            self.block.extend_from_slice(&data[..take]);
+            data = &data[take..];
+            if self.block.len() == BLOCK_SIZE {
+                self.emit()?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `bgzf_flush_try`: flush first if `size` more bytes would overflow the block.
+    #[inline]
+    pub fn flush_try(&mut self, size: usize) -> io::Result<()> {
+        if self.block.len() + size > BLOCK_SIZE {
+            self.flush()?;
+        }
+        Ok(())
+    }
+
+    /// `bgzf_flush`
+    pub fn flush(&mut self) -> io::Result<()> {
+        if !self.block.is_empty() {
+            self.emit()?;
+        }
+        Ok(())
+    }
+
+    /// `sam_idx_init`, called after the header has been written and flushed.
+    pub fn start_index(&mut self, p: IdxParams) {
+        self.init = Some(p);
+    }
+
+    /// `bgzf_idx_push` for the record just written.
+    #[inline]
+    pub fn push_index(&mut self, tid: i32, beg: i64, end: i64, mapped: bool) {
+        self.entries.push(IdxEntry {
+            tid,
+            beg,
+            end,
+            mapped,
+            off: self.block.len() as u32,
+        });
+    }
+
+    /// Flush, finish the index (`sam_idx_save`), write the EOF block and flush the sink.
+    pub fn finish(mut self) -> io::Result<Finished> {
+        self.flush()?;
+        if !self.entries.is_empty() || self.init.is_some() {
+            self.emit()?;
+        }
+        let mut sink = match self.mode {
+            Mode::Single { sink, .. } => sink,
+            Mode::Multi {
+                mut jobs,
+                workers,
+                mut writer,
+            } => {
+                jobs.take();
+                for w in workers {
+                    let _ = w.join();
+                }
+                match writer.take().map(|w| w.join()) {
+                    Some(Ok(r)) => r?,
+                    _ => return Err(io::Error::other("BGZF writer thread failed")),
+                }
+            }
+        };
+        let index = sink.idx.take().map(|mut st| match st.error.take() {
+            Some(e) => Err(e),
+            None => {
+                st.idx.finish(sink.caddr << 16);
+                Ok(st.idx)
+            }
+        });
+        sink.out.write_all(EOF_BLOCK)?;
+        sink.out.flush()?;
+        Ok(Finished { index })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Shared(Arc<Mutex<Vec<u8>>>);
+    impl Write for Shared {
+        fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn run(threads: usize, level: i32) -> Vec<u8> {
+        let buf = Arc::new(Mutex::new(Vec::new()));
+        let mut w = BgzfWriter::new(Box::new(Shared(Arc::clone(&buf))), level, threads);
+        let data: Vec<u8> = (0..300_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        for chunk in data.chunks(777) {
+            w.flush_try(chunk.len()).unwrap();
+            w.write(chunk).unwrap();
+        }
+        w.finish().unwrap();
+        let out = buf.lock().unwrap().clone();
+        assert_eq!(crate::index::bgzf_decompress(&out).unwrap(), data);
+        out
+    }
+
+    #[test]
+    fn threads_give_identical_bytes() {
+        for level in [-1, 0, 1, 9] {
+            let one = run(1, level);
+            assert_eq!(run(3, level), one, "level {level}");
+        }
+    }
+}

@@ -1,0 +1,277 @@
+//! Reading `samtools sort` input as raw BAM records.
+//!
+//! BAM is read record by record without decoding (BGZF inflation can use worker threads, like
+//! the `-@` pool). SAM, BGZF-SAM and CRAM go through [`AlignmentReader`] and are encoded to BAM
+//! records.
+
+use std::fs::File;
+use std::io::{self, BufRead, BufReader, Read};
+use std::path::PathBuf;
+
+use noodles::bam;
+use noodles::sam::alignment::RecordBuf;
+use noodles::sam::alignment::record::Flags;
+
+use super::record::{ReadError, from_bam_block};
+use crate::header::Header;
+use crate::index::bgzf::{Reader as BgzfReader, read_full};
+use crate::io::{AlignmentReader, Format, ReaderOptions};
+
+type Stream = io::Chain<io::Cursor<Vec<u8>>, Box<dyn Read + Send>>;
+
+/// `std::io::Read` over the BGZF reader (for noodles' header parser).
+struct BgzfRead<'a, R: Read>(&'a mut BgzfReader<R>);
+
+impl<R: Read> Read for BgzfRead<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+
+enum Inner {
+    Bam(BgzfReader<Stream>),
+    Other { reader: AlignmentReader, sam: bool },
+}
+
+pub struct Input {
+    inner: Inner,
+    n_targets: i32,
+}
+
+/// Why the input could not be opened or its header read.
+pub enum OpenError {
+    /// `hts_open` failed.
+    Open(io::Error),
+    /// `sam_hdr_read` failed.
+    Header,
+}
+
+fn open_stream(path: &str) -> io::Result<Box<dyn Read + Send>> {
+    if path == "-" {
+        return Ok(Box::new(io::stdin()));
+    }
+    let f = File::open(path)?;
+    if f.metadata().is_ok_and(|m| m.is_dir()) {
+        return Err(io::Error::from_raw_os_error(21));
+    }
+    Ok(Box::new(f))
+}
+
+impl Input {
+    /// Open `path` (`-` is stdin) and read its header. `threads` inflate BAM on worker threads.
+    pub fn open(
+        path: &str,
+        reference: Option<PathBuf>,
+        threads: usize,
+    ) -> Result<(Self, Header), OpenError> {
+        let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
+        let mut stream = open_stream(path).map_err(OpenError::Open)?;
+        // Enough to hold the first BGZF block (at most 64 KiB) for format detection.
+        let mut head = vec![0u8; 0x10000 + 32];
+        let n = read_full(&mut stream, &mut head).map_err(OpenError::Open)?;
+        head.truncate(n);
+        if n == 0 {
+            return Err(OpenError::Header);
+        }
+        let is_bam = head.starts_with(&[0x1f, 0x8b]) && {
+            let mut probe = [0u8; 4];
+            let mut r = BgzfReader::new(&head[..]);
+            matches!(r.peek_into(&mut probe), Ok(4)) && &probe == b"BAM\x01"
+        };
+        let chained: Stream = io::Cursor::new(head).chain(stream);
+        if is_bam {
+            let workers = if threads > 1 { threads as i32 } else { 0 };
+            let mut r = BgzfReader::with_threads(chained, workers);
+            let header = read_bam_header(&mut r).map_err(|_| OpenError::Header)?;
+            let n_targets = header.parsed().reference_sequences().len() as i32;
+            return Ok((
+                Self {
+                    inner: Inner::Bam(r),
+                    n_targets,
+                },
+                header,
+            ));
+        }
+        let opts = ReaderOptions {
+            reference,
+            fai_list: None,
+        };
+        let buffered: Box<dyn BufRead> = Box::new(BufReader::with_capacity(1 << 16, chained));
+        let mut reader = AlignmentReader::from_reader(buffered, &opts).map_err(OpenError::Open)?;
+        let sam = matches!(reader.format(), Format::Sam | Format::SamGz);
+        let mut header = reader.read_header().map_err(|_| OpenError::Header)?;
+        if sam && header.text().windows(2).any(|w| w == b"\r\n") {
+            header
+                .map_lines(|l| l.strip_suffix(b"\r").map(<[u8]>::to_vec))
+                .map_err(|_| OpenError::Header)?;
+        }
+        let n_targets = header.parsed().reference_sequences().len() as i32;
+        Ok((
+            Self {
+                inner: Inner::Other { reader, sam },
+                n_targets,
+            },
+            header,
+        ))
+    }
+
+    /// Call `f` with every record in written form, in file order. `f`'s error stops reading and
+    /// is returned as `Err(Ok(e))`; a read failure is `Err(Err(_))`.
+    pub fn for_each<E, F>(&mut self, header: &Header, mut f: F) -> Result<(), Result<E, ReadError>>
+    where
+        F: FnMut(&mut Vec<u8>) -> Result<(), E>,
+    {
+        let n_targets = self.n_targets;
+        match &mut self.inner {
+            Inner::Bam(r) => {
+                let mut rec = Vec::new();
+                while next_bam_record(r, n_targets, &mut rec).map_err(Err)? {
+                    f(&mut rec).map_err(Ok)?;
+                }
+                Ok(())
+            }
+            Inner::Other { reader, sam } => {
+                let sam = *sam;
+                let parsed = header.parsed().clone();
+                let mut w = bam::io::Writer::from(Vec::new());
+                let mut rec = Vec::new();
+                let mut stop: Option<Result<E, ReadError>> = None;
+                let res = reader.for_each_record(&parsed, |rb| {
+                    use noodles::sam::alignment::io::Write as _;
+                    let normalized;
+                    let rb = if sam {
+                        match normalize_sam_record(rb) {
+                            Some(n) => {
+                                normalized = n;
+                                &normalized
+                            }
+                            None => rb,
+                        }
+                    } else {
+                        rb
+                    };
+                    w.get_mut().clear();
+                    if let Err(e) = w.write_alignment_record(&parsed, rb) {
+                        stop = Some(Err(ReadError(e.to_string())));
+                        return Ok(false);
+                    }
+                    rec.clear();
+                    rec.extend_from_slice(&w.get_ref()[4..]);
+                    if let Err(e) = from_bam_block(&mut rec, n_targets) {
+                        stop = Some(Err(e));
+                        return Ok(false);
+                    }
+                    match f(&mut rec) {
+                        Ok(()) => Ok(true),
+                        Err(e) => {
+                            stop = Some(Ok(e));
+                            Ok(false)
+                        }
+                    }
+                });
+                if let Some(s) = stop {
+                    return Err(s);
+                }
+                res.map_err(|e| Err(ReadError(e.to_string())))
+            }
+        }
+    }
+}
+
+/// `bam_read1` + `sam_read1_bam`: the next record in written form, `Ok(false)` at a clean EOF.
+fn next_bam_record<R: Read>(
+    r: &mut BgzfReader<R>,
+    n_targets: i32,
+    rec: &mut Vec<u8>,
+) -> Result<bool, ReadError> {
+    let io_err = |e: io::Error| ReadError(e.to_string());
+    let mut b4 = [0u8; 4];
+    let got = r.read(&mut b4).map_err(io_err)?;
+    if got == 0 {
+        return Ok(false);
+    }
+    if got != 4 {
+        return Err(ReadError("[E::bam_read1] Truncated BAM record".into()));
+    }
+    let block_len = i32::from_le_bytes(b4);
+    if block_len < 32 {
+        return Err(ReadError("[E::bam_read1] Corrupted BAM record".into()));
+    }
+    let want = block_len as usize;
+    rec.clear();
+    // Grow in steps so a corrupt length cannot force a huge allocation.
+    let mut have = 0;
+    while have < want {
+        let step = (want - have).min(1 << 20);
+        rec.resize(have + step, 0);
+        let got = r.read(&mut rec[have..have + step]).map_err(io_err)?;
+        have += got;
+        if got < step {
+            return Err(ReadError("[E::bam_read1] Truncated BAM record".into()));
+        }
+    }
+    from_bam_block(rec, n_targets)?;
+    Ok(true)
+}
+
+/// A temporary run file written by the sort (BAM).
+pub struct TempReader {
+    r: BgzfReader<BufReader<File>>,
+    n_targets: i32,
+}
+
+impl TempReader {
+    /// Open and skip the header. `threads` > 0 inflates on that many worker threads.
+    pub fn open(path: &std::path::Path, n_targets: i32, threads: i32) -> io::Result<Self> {
+        let f = File::open(path)?;
+        let mut r = BgzfReader::with_threads(BufReader::with_capacity(1 << 16, f), threads);
+        read_bam_header(&mut r)?;
+        Ok(Self { r, n_targets })
+    }
+
+    pub fn next(&mut self, rec: &mut Vec<u8>) -> Result<bool, ReadError> {
+        next_bam_record(&mut self.r, self.n_targets, rec)
+    }
+}
+
+/// `bam_hdr_read` via noodles (as [`AlignmentReader::read_header`] does for BAM).
+fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> io::Result<Header> {
+    let mut br = bam::io::Reader::from(BgzfRead(r));
+    let mut hr = br.header_reader();
+    hr.read_magic_number()?;
+    let mut text = Vec::new();
+    {
+        let mut raw = hr.raw_sam_header_reader()?;
+        raw.read_to_end(&mut text)?;
+        raw.discard_to_end()?;
+    }
+    let refs = hr.read_reference_sequences()?;
+    Header::from_text_and_refs(text, refs)
+}
+
+/// htslib's SAM parser repairs a few inconsistencies on input (same as `samx view`): unknown or
+/// zero positions make the read unmapped, a mapped read without CIGAR is unmapped, and a mate
+/// without position has no reference.
+fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
+    let mut changed = false;
+    let mut out = rec.clone();
+    if out.reference_sequence_id().is_some() && out.alignment_start().is_none() {
+        *out.reference_sequence_id_mut() = None;
+        changed = true;
+    }
+    let mut flags = out.flags();
+    if out.reference_sequence_id().is_none() && !flags.is_unmapped() {
+        flags |= Flags::UNMAPPED;
+        changed = true;
+    }
+    if out.cigar().as_ref().is_empty() && !flags.is_unmapped() {
+        flags |= Flags::UNMAPPED;
+        changed = true;
+    }
+    *out.flags_mut() = flags;
+    if out.mate_reference_sequence_id().is_some() && out.mate_alignment_start().is_none() {
+        *out.mate_reference_sequence_id_mut() = None;
+        changed = true;
+    }
+    changed.then_some(out)
+}
