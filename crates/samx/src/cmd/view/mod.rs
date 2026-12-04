@@ -212,6 +212,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         reference: s.ga.reference.as_ref().map(PathBuf::from),
         fai_list: s.fn_fai.as_ref().map(PathBuf::from),
         threads: s.ga.nthreads.max(0) as usize,
+        minimal: count_needs_core_fields_only(&s),
     };
     let mut reader = AlignmentReader::open(&s.fn_in, &ropts).map_err(|e| {
         let m = errno_text(&e);
@@ -519,4 +520,24 @@ fn run_records(
         }
     }
     Ok((ctx.count, ctx.processed, ctx.out, ctx.un_out))
+}
+
+/// `view -c` whose filters read only flags, positions, CIGAR, MAPQ and mate fields: CRAM input
+/// can then skip names, bases, qualities and tags (samtools sets `CRAM_OPT_REQUIRED_FIELDS`
+/// from the same options). Anything that writes records (`-U`) or reads names (`-N`,
+/// subsampling), tags (`-d/-D/-r/-R/-l`), sequence (`-m`, `-z`) or everything (`-e`) decodes
+/// in full.
+fn count_needs_core_fields_only(s: &Settings) -> bool {
+    s.is_count
+        && s.fn_un_out.is_none()
+        && s.rghash.is_none()
+        && s.rnhash.is_none()
+        && s.tvhash.is_none()
+        && s.tag.is_none()
+        && s.library.is_none()
+        && s.filter.is_none()
+        && s.min_qlen <= 0
+        && s.subsam_frac <= 0.0
+        && !s.sanitize
+        && !s.fetch_pairs
 }

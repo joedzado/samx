@@ -142,3 +142,143 @@ stdout = "sam"
 id = "cram-rg-missing-and-unpaired-mate"
 args = ['-T', '{in:htslib/ce.fa}', '{in:view_review/cram_quirks.cram}']
 stdout = "sam"
+
+# `view -c` on CRAM decodes only flags/positions/CIGAR/MAPQ/mate fields (htslib
+# CRAM_OPT_REQUIRED_FIELDS; samx: noodles-cram patch 8). Fixtures from
+# view_review/make_count_cram.sh cover CRAM 3.0/3.1/archive/fast/embedded-ref/no-ref layouts.
+# Without -T the full decode would need the reference; counting does not.
+
+[[case]]
+id = "cram-count-v30"
+args = ['-c', '{in:view_review/count_v30.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-v30-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_v30.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-v31"
+args = ['-c', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-v31-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-archive"
+args = ['-c', '{in:view_review/count_archive.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-archive-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_archive.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-fast"
+args = ['-c', '{in:view_review/count_fast.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-fast-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_fast.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-embed"
+args = ['-c', '{in:view_review/count_embed.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-embed-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_embed.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-noref"
+args = ['-c', '{in:view_review/count_noref.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-noref-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_noref.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-region"
+args = ['-c', '{in:view_review/count_v31.cram}', 'CHROMOSOME_I:50-120']
+stdout = "text"
+
+[[case]]
+id = "cram-count-regions-multi"
+args = ['-c', '-M', '-f', '0x10', '{in:view_review/count_v31.cram}', 'CHROMOSOME_I:20-60', 'CHROMOSOME_I:50-100', 'CHROMOSOME_II']
+stdout = "text"
+
+[[case]]
+id = "cram-count-region-bed"
+args = ['-c', '-L', '{in:view_review/count.bed}', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-full-expr"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-e', 'mapq > 0 && pos > 60', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-full-qlen"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-m', '40', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-full-readname"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '--subsample', '0.5', '--subsample-seed', '3', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-full-tag"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-d', 'NM', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-pair"
+args = ['-c', '-f', '0x2', '{in:view_review/count_pair.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-quirks"
+args = ['-c', '-F', '0x10', '{in:view_review/cram_quirks.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-unmapped-placed"
+args = ['-c', '-f', '0x4', '{in:view_review/unmapped_placed.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-java-ce"
+args = ['-c', '{in:htslib/ce#5b_java.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-java-auxf"
+args = ['-c', '-q', '1', '{in:htslib/auxf#values_java.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-java-large-aux"
+args = ['-c', '{in:htslib/xx#large_aux_java.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-range-index"
+args = ['-c', '{in:htslib/range.cram}', 'CHROMOSOME_I:900-1100']
+stdout = "text"
+
+[[case]]
+id = "cram-count-multiref"
+args = ['-c', '-F', '4', '{in:samtools/test_input_1_a.cram}']
+stdout = "text"

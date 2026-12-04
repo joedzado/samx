@@ -4,6 +4,7 @@ mod builder;
 pub(crate) mod collections;
 pub(crate) mod container;
 pub mod header;
+mod minimal;
 pub(crate) mod num;
 pub(crate) mod query;
 mod records;
@@ -43,6 +44,8 @@ use crate::{FileDefinition, crai};
 pub struct Reader<R> {
     inner: R,
     reference_sequence_repository: fasta::Repository,
+    /// samx patch: minimal decoding (see [`Reader::set_minimal_decoding`]).
+    pub(crate) minimal: bool,
 }
 
 impl<R> Reader<R> {
@@ -105,6 +108,15 @@ where
     /// ```
     pub fn new(inner: R) -> Self {
         Builder::default().build_from_reader(inner)
+    }
+
+    /// samx patch: decode only what counting needs, like htslib's `CRAM_OPT_REQUIRED_FIELDS`
+    /// without QNAME/SEQ/QUAL/AUX. Records then carry flags, reference IDs, positions, CIGAR,
+    /// mapping quality and mate fields only: no name, sequence, quality scores or tags (the
+    /// series and blocks are skipped where the compression header allows), and no reference
+    /// sequence is fetched.
+    pub fn set_minimal_decoding(&mut self, minimal: bool) {
+        self.minimal = minimal;
     }
 
     pub(crate) fn reference_sequence_repository(&self) -> &fasta::Repository {

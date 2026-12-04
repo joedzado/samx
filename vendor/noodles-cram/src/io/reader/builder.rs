@@ -69,6 +69,7 @@ impl Builder {
         Reader {
             inner: reader,
             reference_sequence_repository: self.reference_sequence_repository,
+            minimal: false,
         }
     }
 }

@@ -2,8 +2,10 @@ mod codec;
 mod data;
 mod data_series_encodings;
 mod external_data_readers;
+pub(crate) mod skip;
 
 pub use external_data_readers::ExternalDataReaders;
+pub(crate) use skip::Skip;
 
 use std::{borrow::Cow, error, fmt, io, ops::Range};
 
@@ -54,6 +56,8 @@ pub struct Reader<'c> {
     alignment_starts_are_deltas: bool,
     data_series_encodings: DataSeriesEncodings,
     resolved_tag_sets: Vec<Vec<data::Field>>,
+    /// samx patch: series left unread (see `skip`).
+    skip: Skip,
 }
 
 impl<'c> Reader<'c> {
@@ -63,6 +67,7 @@ impl<'c> Reader<'c> {
         external_data_readers: ExternalDataReaders<'c>,
         reference_sequence_context: ReferenceSequenceContext,
         initial_id: u64,
+        skip: Skip,
     ) -> io::Result<Self> {
         let initial_alignment_start = match reference_sequence_context {
             ReferenceSequenceContext::Some(context) => Some(context.alignment_start()),
@@ -88,6 +93,7 @@ impl<'c> Reader<'c> {
             alignment_starts_are_deltas: preservation_map.alignment_starts_are_deltas(),
             data_series_encodings,
             resolved_tag_sets,
+            skip,
         })
     }
 
@@ -260,7 +266,7 @@ impl<'c> Reader<'c> {
     }
 
     fn read_names(&mut self) -> io::Result<Option<Name<'c>>> {
-        if self.records_have_names {
+        if self.records_have_names && !self.skip.names {
             self.read_name()
         } else {
             Ok(None)
@@ -297,7 +303,7 @@ impl<'c> Reader<'c> {
                 *bam_flags |= sam::alignment::record::Flags::MATE_UNMAPPED;
             }
 
-            if !self.records_have_names {
+            if !self.records_have_names && !self.skip.names {
                 *name = self.read_name()?;
             }
 
@@ -377,6 +383,9 @@ impl<'c> Reader<'c> {
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "missing tag set"))?;
 
         let start = data.len();
+        if self.skip.tags {
+            return Ok(start..start);
+        }
         data.reserve(tag_set.len());
 
         for field in tag_set {
@@ -546,30 +555,45 @@ impl<'c> Reader<'c> {
     }
 
     fn read_stretches_of_bases(&mut self) -> io::Result<Cow<'c, [u8]>> {
+        if self.skip.bases {
+            return Ok(Cow::from(&[]));
+        }
         self.data_series_encodings
             .stretches_of_bases
             .decode(&mut self.core_data_reader, &mut self.external_data_readers)
     }
 
     fn read_stretches_of_quality_scores(&mut self) -> io::Result<Cow<'c, [u8]>> {
+        if self.skip.quality_scores {
+            return Ok(Cow::from(&[]));
+        }
         self.data_series_encodings
             .stretches_of_quality_scores
             .decode(&mut self.core_data_reader, &mut self.external_data_readers)
     }
 
     fn read_base(&mut self) -> io::Result<u8> {
+        if self.skip.bases {
+            return Ok(b'N');
+        }
         self.data_series_encodings
             .bases
             .decode(&mut self.core_data_reader, &mut self.external_data_readers)
     }
 
     fn read_quality_score(&mut self) -> io::Result<u8> {
+        if self.skip.quality_scores {
+            return Ok(0);
+        }
         self.data_series_encodings
             .quality_scores
             .decode(&mut self.core_data_reader, &mut self.external_data_readers)
     }
 
     fn read_base_substitution_code(&mut self) -> io::Result<u8> {
+        if self.skip.bases {
+            return Ok(0);
+        }
         self.data_series_encodings
             .base_substitution_codes
             .decode(&mut self.core_data_reader, &mut self.external_data_readers)
@@ -653,6 +677,9 @@ impl<'c> Reader<'c> {
     }
 
     fn read_sequence(&mut self, read_length: usize) -> io::Result<Cow<'c, [u8]>> {
+        if self.skip.bases {
+            return Ok(Cow::from(&[]));
+        }
         self.data_series_encodings.bases.decode_take(
             &mut self.core_data_reader,
             &mut self.external_data_readers,
@@ -662,6 +689,9 @@ impl<'c> Reader<'c> {
 
     fn read_quality_scores(&mut self, read_length: usize) -> io::Result<Cow<'c, [u8]>> {
         const MISSING: u8 = 0xff;
+        if self.skip.quality_scores {
+            return Ok(Cow::from(&[]));
+        }
 
         let src = self.data_series_encodings.quality_scores.decode_take(
             &mut self.core_data_reader,

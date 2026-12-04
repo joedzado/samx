@@ -43,18 +43,29 @@ impl<'c> Slice<'c> {
     pub fn decode_blocks(
         &self,
     ) -> io::Result<(Cow<'c, [u8]>, Vec<(block::ContentId, Cow<'c, [u8]>)>)> {
+        self.decode_blocks_except(&std::collections::HashSet::new())
+    }
+
+    /// samx patch: like [`Self::decode_blocks`], leaving the external blocks in `skip` out
+    /// (not decompressed; see `reader::skip`).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn decode_blocks_except(
+        &self,
+        skip: &std::collections::HashSet<block::ContentId>,
+    ) -> io::Result<(Cow<'c, [u8]>, Vec<(block::ContentId, Cow<'c, [u8]>)>)> {
         let mut src = self.src;
 
         let block = read_block_as(&mut src, ContentType::CoreData)?;
         let core_data_src = block.decode()?;
 
         let external_data_block_count = self.header.block_count() - 1;
-        let external_data_srcs = (0..external_data_block_count)
-            .map(|_| {
-                let block = read_block_as(&mut src, ContentType::ExternalData)?;
-                block.decode().map(|src| (block.content_id, src))
-            })
-            .collect::<io::Result<_>>()?;
+        let mut external_data_srcs = Vec::with_capacity(external_data_block_count);
+        for _ in 0..external_data_block_count {
+            let block = read_block_as(&mut src, ContentType::ExternalData)?;
+            if !skip.contains(&block.content_id) {
+                external_data_srcs.push((block.content_id, block.decode()?));
+            }
+        }
 
         Ok((core_data_src, external_data_srcs))
     }
@@ -103,6 +114,27 @@ impl<'c> Slice<'c> {
         core_data_src: &'c [u8],
         external_data_srcs: &'c [(block::ContentId, Cow<'c, [u8]>)],
     ) -> io::Result<Records<'c>> {
+        self.records_with(
+            Some(reference_sequence_repository),
+            header,
+            compression_header,
+            core_data_src,
+            external_data_srcs,
+            reader::Skip::default(),
+        )
+    }
+
+    /// samx patch: [`Self::records`] with series left unread (`skip`). Without a repository no
+    /// reference sequence is fetched (minimal decoding does not resolve read bases).
+    pub(crate) fn records_with<'h: 'c, 'ch: 'c>(
+        &self,
+        reference_sequence_repository: Option<fasta::Repository>,
+        header: &'h sam::Header,
+        compression_header: &'ch CompressionHeader,
+        core_data_src: &'c [u8],
+        external_data_srcs: &'c [(block::ContentId, Cow<'c, [u8]>)],
+        skip: reader::Skip,
+    ) -> io::Result<Records<'c>> {
         let core_data_reader = BitReader::new(core_data_src);
 
         let mut external_data_readers = ExternalDataReaders::new();
@@ -120,6 +152,7 @@ impl<'c> Slice<'c> {
             external_data_readers,
             reference_sequence_context,
             initial_id,
+            skip,
         )?;
 
         // samx patch: like htslib, only fetch references for multi-reference slices when the
@@ -128,19 +161,24 @@ impl<'c> Slice<'c> {
             .preservation_map()
             .external_reference_sequence_is_required();
 
-        let mut reference_sequences = if reference_sequence_context.is_many() && reference_required {
-            ReferenceSequences::Many(Vec::new())
-        } else if let Some(sequence) = get_slice_reference_sequence(
-            &reference_sequence_repository,
-            header,
-            compression_header,
-            &self.header,
-            external_data_srcs,
-        )? {
-            ReferenceSequences::One(sequence)
-        } else {
-            ReferenceSequences::None
-        };
+        let mut reference_sequences =
+            if let Some(reference_sequence_repository) = &reference_sequence_repository {
+                if reference_sequence_context.is_many() && reference_required {
+                    ReferenceSequences::Many(Vec::new())
+                } else if let Some(sequence) = get_slice_reference_sequence(
+                    reference_sequence_repository,
+                    header,
+                    compression_header,
+                    &self.header,
+                    external_data_srcs,
+                )? {
+                    ReferenceSequences::One(sequence)
+                } else {
+                    ReferenceSequences::None
+                }
+            } else {
+                ReferenceSequences::None
+            };
 
         let preservation_map = compression_header.preservation_map();
         let substitution_matrix = preservation_map.substitution_matrix();
@@ -177,12 +215,20 @@ impl<'c> Slice<'c> {
                     ReferenceSequences::None => None,
                     ReferenceSequences::One(_) => Some(0),
                     ReferenceSequences::Many(sequences) => {
-                        let reference_sequence_id = record.reference_sequence_id.ok_or_else(|| {
-                            io::Error::new(io::ErrorKind::InvalidData, "invalid reference sequence ID")
-                        })?;
+                        let reference_sequence_id =
+                            record.reference_sequence_id.ok_or_else(|| {
+                                io::Error::new(
+                                    io::ErrorKind::InvalidData,
+                                    "invalid reference sequence ID",
+                                )
+                            })?;
+                        let Some(reference_sequence_repository) = &reference_sequence_repository
+                        else {
+                            return Err(io::Error::other("missing reference sequence repository"));
+                        };
 
                         let i = get_record_reference_sequence_index(
-                            &reference_sequence_repository,
+                            reference_sequence_repository,
                             header,
                             reference_sequence_id,
                             sequences,
@@ -513,7 +559,12 @@ fn get_slice_reference_sequence<'c>(
             .reference_sequences()
             .get_index(context.reference_sequence_id())
             .map(|(name, _)| name)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid slice reference sequence ID"))?;
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "invalid slice reference sequence ID",
+                )
+            })?;
 
         let sequence = reference_sequence_repository
             .get(reference_sequence_name)
@@ -542,7 +593,9 @@ fn get_slice_reference_sequence<'c>(
             .iter()
             .find(|(id, _)| *id == block_content_id)
             .map(|(_, src)| src)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid block content ID"))?;
+            .ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "invalid block content ID")
+            })?;
 
         Ok(Some(ReferenceSequence::Embedded {
             reference_start: context.alignment_start(),
@@ -577,7 +630,9 @@ fn get_record_reference_sequence_index(
         .reference_sequences()
         .get_index(reference_sequence_id)
         .map(|(name, _)| name)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid reference sequence ID"))?;
+        .ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, "invalid reference sequence ID")
+        })?;
 
     let sequence = reference_sequence_repository
         .get(reference_sequence_name)

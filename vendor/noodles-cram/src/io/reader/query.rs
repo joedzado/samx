@@ -153,6 +153,17 @@ where
     }
 
     fn read_container_records(&mut self) -> io::Result<()> {
+        if self.reader.minimal {
+            let (header, id, interval) = (self.header, self.reference_sequence_id, self.interval);
+            let records = &mut self.records;
+            return super::minimal::for_each_record(header, &self.container, |record| {
+                if intersects(record, id, interval) {
+                    records.push_back(super::minimal::record_buf(header, record)?);
+                }
+                Ok(())
+            });
+        }
+
         let compression_header = self.container.compression_header()?;
 
         for result in self.container.slices() {

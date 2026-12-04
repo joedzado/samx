@@ -40,6 +40,16 @@ where
             return Ok(0);
         }
 
+        if self.reader.minimal {
+            let header = self.header;
+            let records = &mut self.records;
+            super::minimal::for_each_record(header, &self.container, |record| {
+                records.push_back(super::minimal::record_buf(header, record)?);
+                Ok(())
+            })?;
+            return Ok(container_size);
+        }
+
         let compression_header = self.container.compression_header()?;
 
         self.records.reserve(self.container.header().record_count());

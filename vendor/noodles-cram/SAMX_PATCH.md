@@ -26,3 +26,13 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    frequency -> symbol table (as htslib does) instead of scanning the alphabet per symbol; a unit
    test checks the table against the scan (performance only: this scan was ~30% of CRAM 3.1
    decode time).
+8. Minimal decoding, like htslib's `CRAM_OPT_REQUIRED_FIELDS` without QNAME/SEQ/QUAL/AUX
+   (`samtools view -c`): `Reader::set_minimal_decoding` (`src/io/reader.rs`, `minimal.rs`,
+   `records.rs`, `query.rs`). `slice/reader/skip.rs` works out from the compression header which
+   series groups (names; bases; quality scores; tag values) can be skipped: a group is skipped only
+   if none of its codecs reads core-block bits and none of its external blocks is shared with a
+   series that is still read. Those blocks are left compressed (`Slice::decode_blocks_except`),
+   the slice reader returns empty values for the skipped series, and no reference sequence is
+   fetched (`Slice::records_with` without a repository). Records carry flags, reference IDs,
+   positions, CIGAR, MAPQ and mate fields only. Insertion and soft-clip bases are always read
+   (their lengths set the alignment span).

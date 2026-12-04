@@ -44,6 +44,10 @@ pub struct ReaderOptions {
     pub fai_list: Option<PathBuf>,
     /// Extra BGZF inflate threads for BAM / SAM.gz input (`-@`); 0 = inflate on this thread.
     pub threads: usize,
+    /// Decode only what counting needs (CRAM): flags, positions, CIGAR, MAPQ and mate fields,
+    /// no names, bases, qualities or tags, and no reference (so no MD/NM). Like htslib's
+    /// `CRAM_OPT_REQUIRED_FIELDS` for `samtools view -c`. Other formats ignore it.
+    pub minimal: bool,
 }
 
 /// A sequential reader over SAM, BGZF-SAM, BAM or CRAM.
@@ -94,12 +98,13 @@ impl AlignmentReader {
         let mut reference = None;
         let (inner, format) = if head.starts_with(b"CRAM") {
             let repo = reference_repository(opts.reference.as_deref())?;
-            if opts.reference.is_some() {
+            if opts.reference.is_some() && !opts.minimal {
                 reference = Some(repo.clone());
             }
-            let r = cram::io::reader::Builder::default()
+            let mut r = cram::io::reader::Builder::default()
                 .set_reference_sequence_repository(repo)
                 .build_from_reader(input);
+            r.set_minimal_decoding(opts.minimal);
             (Inner::Cram(r), Format::Cram)
         } else if head.starts_with(&[0x1f, 0x8b]) {
             // htslib's BGZF reader semantics with libdeflate (much faster than inflating with

@@ -29,7 +29,8 @@ impl<'c> Block<'c> {
             CompressionMethod::Gzip => {
                 // samx patch: DEFLATE expands at most ~1032x; reject impossible sizes instead
                 // of allocating them.
-                if self.uncompressed_size > self.src.len().saturating_mul(1032).saturating_add(1024) {
+                if self.uncompressed_size > self.src.len().saturating_mul(1032).saturating_add(1024)
+                {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidData,
                         "invalid block uncompressed size",
