@@ -2,18 +2,23 @@
 
 Times are IST.
 
-## Current step
-Scope item 1: scaffold. Done on Linux; waiting on the Windows VM (blocked: see open questions).
-PR: https://github.com/ravishar313/samx/pull/1 (not merged until Windows passes too).
+## Current step (2026-12-05 00:40)
+Scope item 2: `samx view`, branch `view` (on top of `scaffold`, PR 1). Linux: **570/570 cases pass**
+(view 207 with 43/43 in-scope flags, view_expr 154, view_core 209; samtools reads samx's BAM output in
+cross-read). Waiting on: Windows VM (blocked, see open questions), the large tier
+(`scripts/fetch-large.sh` running on helium, tmux `samx-fetch`), the 30-min-per-target fuzz gate, an
+independent review, then the ≤2x perf gate on large data.
+
+Status of the view gate:
+- Conformance (Linux): green. Windows: not run (VM blocked).
+- Fuzz: `read_alignment`, `parse_region`, `view_expr` targets. First 30-min run found 8
+  `parse_region` overflows (fixed in aa95fe3, kept as regressions). Re-run pending.
+- Perf: small bench 4.0 ms vs samtools 7 ms (after fixing quadratic `@PG` insertion). Large-tier
+  benches pending the download.
+- Not implemented in view (exit 1 "not implemented yet"): `-B`, `-z`, `-P`; CRAM output (backlog).
 
 ## Next step
-Scope item 2: `samx view`. Spec in `docs/spec/view.md`.
-Known first work items (found by the scaffold harness):
-- Header passthrough: samx re-serialises the header via noodles, which reorders tags
-  (e.g. `@RG PU:.. ID:..` becomes `ID` first). samtools keeps the original text. Core must keep
-  raw header text and insert `@PG` textually like htslib `sam_hdr_add_pg`. (Seen on `samtools/test_input_1_a.bam`.)
-- CRAM decode: htslib regenerates `MD`/`NM` when the CRAM didn't store them
-  (`htslib/ce#5b_java.cram`); noodles doesn't.
+After the view gate: scope item 3, `index` / `faidx`.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -37,11 +42,23 @@ Known first work items (found by the scaffold harness):
 - 2026-12-04: Harness is stdlib-only Python run with `uv run verify`. Same command on Linux and Windows.
 - 2026-12-04: Small test tier = samtools 1.25 `test/dat` and htslib 1.25 `test/*` alignment/FASTA
   files (MIT/Expat, licenses copied alongside).
+- 2026-12-05: Vendored, patched noodles-sam / noodles-bam / noodles-cram (`vendor/*/SAMX_PATCH.md`)
+  where noodles is stricter than htslib or panics: any even-length hex, any 2-byte tag, aux types
+  `a/c/C/I`, CIGAR `B`, missing CRAM qualities, RR-aware CRAM reference fetch, no panics on bad
+  slices. Each is an upstream candidate (contacting upstream needs Ravi's OK).
+- 2026-12-05: Header text is passed through byte-for-byte; `@PG` insertion and chain-end rules
+  mirror htslib `sam_hdr_add_pg`/`sam_hdr_link_pg`. The harness masks the tool-added `@PG` except
+  its `PP`, so the number of added lines and their chaining are still compared.
+- 2026-12-05: Large tier = GIAB HG002 GRCh38 300x chr20 BAM (11.3 GB), 1000G NA12878 high-coverage
+  CRAM (14.7 GB) + GRCh38_full_analysis_set_plus_decoy_hla reference, sha256-pinned in
+  `tests/data/large.lock`; stored in `/data/shared/samx-data/large` on helium, not in git.
 - 2026-12-04 (Ravi): Mac edits and runs git only; builds/tests/reference/fuzz/bench/Windows VM on helium;
   no Actions until the release pipeline. macOS untested until then.
 
 ## Open questions for Ravi
-- **Blocking the Windows VM**: ravi is not in the `kvm` group on helium (`id` shows no kvm/docker;
-  `/etc/group` unchanged since Nov 12). Needs `sudo usermod -aG kvm ravi`. The `docker` group isn't
+- **Blocking the Windows VM** (asked again 2026-12-05 00:35): ravi is not in the `kvm` group on
+  helium (`getent group kvm` has no members; `/dev/kvm` ACL grants only `kalash`). Needs
+  `sudo usermod -aG kvm ravi` (or `sudo setfacl -m u:ravi:rw /dev/kvm`). The `docker` group isn't
   needed: samx uses rootless Docker so nothing lands on the full root disk.
 - Approve KNOWN_DIFFERENCES #1 (`@PG` says samx, not samtools)?
+- May samx offer the noodles patches upstream (each `vendor/*/SAMX_PATCH.md` entry)?
