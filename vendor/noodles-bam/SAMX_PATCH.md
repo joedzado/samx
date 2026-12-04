@@ -8,3 +8,4 @@ Ravi's OK).
    `record/codec/encoder/data/typed_map_encoded/field.rs`). Found by `view_core`
    `htslib-auxf_values.sam-bam` (`H1:H:dead00beef`).
 2. CIGAR op `B`: encode/decode `Kind::Back` as code 9 (see the noodles-sam patch).
+3. Duplicate aux tags are kept when decoding (`Data::push` from the noodles-sam patch).

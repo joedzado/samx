@@ -38,6 +38,9 @@ enum Inner {
 pub struct ReaderOptions {
     /// Reference FASTA (with `.fai`) for CRAM decoding (`-T/--reference`).
     pub reference: Option<PathBuf>,
+    /// Reference name/length list (`-t`, or `<-T>.fai`): htslib builds `@SQ` lines from it when
+    /// a SAM header has none (`sam_hdr_create` with `fn_aux`).
+    pub fai_list: Option<PathBuf>,
 }
 
 /// A sequential reader over SAM, BGZF-SAM, BAM or CRAM.
@@ -46,6 +49,7 @@ pub struct AlignmentReader {
     format: Format,
     /// Reference for CRAM MD/NM generation (htslib decode_md=auto); `None` without `-T`.
     reference: Option<fasta::Repository>,
+    fai_list: Option<PathBuf>,
 }
 
 fn open_input(path: &str) -> io::Result<Input> {
@@ -110,6 +114,7 @@ impl AlignmentReader {
             inner,
             format,
             reference,
+            fai_list: opts.fai_list.clone(),
         })
     }
 
@@ -123,11 +128,11 @@ impl AlignmentReader {
         match &mut self.inner {
             Inner::Sam(r) => {
                 r.header_reader().read_to_end(&mut text)?;
-                Header::from_text(text)
+                sam_header(text, self.fai_list.as_deref())
             }
             Inner::SamGz(r) => {
                 r.header_reader().read_to_end(&mut text)?;
-                Header::from_text(text)
+                sam_header(text, self.fai_list.as_deref())
             }
             Inner::Bam(r) => {
                 let mut hr = r.header_reader();
@@ -205,6 +210,35 @@ impl AlignmentReader {
 /// platform (Rust never applies text-mode newline translation on Windows).
 /// htslib stores SAM SEQ as 4-bit codes (`seq_nt16_table`), so on output every base comes back
 /// as one of `=ACMGRSVTWYHKDBN`: lowercase is uppercased, `U` becomes `T`, anything else `N`.
+/// A SAM header; without `@SQ` lines, they come from the `fai_list` (name and length columns),
+/// appended at the end like htslib's `sam_hdr_create`. A missing list file is ignored.
+fn sam_header(mut text: Vec<u8>, fai_list: Option<&Path>) -> io::Result<Header> {
+    let has_sq = text.starts_with(b"@SQ\t") || text.windows(5).any(|w| w == b"\n@SQ\t");
+    if let (false, Some(list)) = (has_sq, fai_list)
+        && let Ok(data) = std::fs::read(list)
+    {
+        if !text.is_empty() && !text.ends_with(b"\n") {
+            text.push(b'\n');
+        }
+        for line in data.split(|&b| b == b'\n') {
+            let line = line.strip_suffix(b"\r").unwrap_or(line);
+            let mut cols = line.split(|&b| b == b'\t');
+            let (Some(name), Some(len)) = (cols.next(), cols.next()) else {
+                continue;
+            };
+            if name.is_empty() {
+                continue;
+            }
+            text.extend_from_slice(b"@SQ\tSN:");
+            text.extend_from_slice(name);
+            text.extend_from_slice(b"\tLN:");
+            text.extend_from_slice(len);
+            text.push(b'\n');
+        }
+    }
+    Header::from_text(text)
+}
+
 pub(crate) fn normalize_sam_sequence(record: &mut RecordBuf) {
     const NT16: &[u8; 16] = b"=ACMGRSVTWYHKDBN";
     fn code(b: u8) -> usize {

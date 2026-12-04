@@ -1,0 +1,4 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools view -b -o /out/floats-bam/files/o.bam /data/small/view_review/floats.sam
+f1	0	chr1	5	30	4M	*	0	0	ACGT	IIII	XA:f:1.01562	XB:f:10000.2	XC:f:100000	XD:f:0.0001	XE:f:1e-05	XF:f:1e+06	XG:f:1.23457e+06	XH:f:-0	XI:f:0.3	XJ:f:2.5	XK:f:0.000123457	XL:f:123.457	BF:B:f,1.01562,10000.2,100000,1e-05,1e+06,-0,2.5,123.457,3.40282e+38

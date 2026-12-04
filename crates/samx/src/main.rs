@@ -13,7 +13,14 @@ Commands:
 ";
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
+    // std::env::args() panics on arguments that are not valid Unicode; report them instead.
+    let Some(args) = std::env::args_os()
+        .map(|a| a.into_string().ok())
+        .collect::<Option<Vec<String>>>()
+    else {
+        eprintln!("[main] arguments that are not valid UTF-8 are not supported yet");
+        return ExitCode::from(1);
+    };
     let Some(sub) = args.get(1) else {
         eprint!("{}", USAGE.replace("{VERSION}", samx_core::VERSION));
         return ExitCode::from(1);

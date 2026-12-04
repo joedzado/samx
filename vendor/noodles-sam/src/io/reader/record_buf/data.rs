@@ -46,9 +46,8 @@ pub(super) fn parse_data(mut src: &[u8], data: &mut Data) -> Result<(), ParseErr
     while !src.is_empty() {
         let (tag, value) = parse_field(&mut src).map_err(ParseError::InvalidField)?;
 
-        if let Some((t, _)) = data.insert(tag, value) {
-            return Err(ParseError::DuplicateTag(t));
-        }
+        // samx patch: duplicate tags are kept, as htslib does.
+        data.push(tag, value);
     }
 
     Ok(())

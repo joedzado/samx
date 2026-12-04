@@ -379,11 +379,7 @@ impl IndexedReader {
         let kind = match format {
             Format::Bam => {
                 let ip = index_path(".bai")?;
-                let index: Box<dyn BinningIndex> = if ip.extension().is_some_and(|e| e == "csi") {
-                    Box::new(csi::fs::read(&ip)?)
-                } else {
-                    Box::new(bam::bai::fs::read(&ip)?)
-                };
+                let index = read_binning_index(&ip)?;
                 let mut reader = bam::io::Reader::new(File::open(path)?);
                 reader.read_header()?;
                 Kind::Bam {
@@ -393,11 +389,7 @@ impl IndexedReader {
             }
             Format::SamGz => {
                 let ip = index_path(".bai")?;
-                let index: Box<dyn BinningIndex> = if ip.extension().is_some_and(|e| e == "csi") {
-                    Box::new(csi::fs::read(&ip)?)
-                } else {
-                    Box::new(bam::bai::fs::read(&ip)?)
-                };
+                let index = read_binning_index(&ip)?;
                 let mut reader = sam::io::Reader::new(bgzf::io::Reader::new(File::open(path)?));
                 reader.read_header()?;
                 Kind::Bam {
@@ -517,7 +509,18 @@ impl IndexedReader {
                 // Gather chunks for every span, merge overlapping chunks, read each record once.
                 let mut chunks = Vec::new();
                 for s in spans {
-                    chunks.extend(index.query(s.tid, interval(s.beg, s.end)?)?);
+                    // htslib clamps to the index's addressable range (`reg2bins`); a start past
+                    // it finds nothing. noodles rejects such bounds instead.
+                    let max = 1u64 << (u32::from(index.min_shift()) + 3 * u32::from(index.depth()));
+                    if s.beg >= max {
+                        continue;
+                    }
+                    let end = if s.end >= POS_MAX {
+                        s.end
+                    } else {
+                        s.end.min(max)
+                    };
+                    chunks.extend(index.query(s.tid, interval(s.beg, end)?)?);
                 }
                 chunks.sort_by_key(|c| c.start());
                 let mut merged: Vec<(bgzf::VirtualPosition, bgzf::VirtualPosition)> = Vec::new();
@@ -652,6 +655,19 @@ impl IndexedReader {
 }
 
 /// 0-based half-open [beg, end) → noodles 1-based inclusive interval.
+/// Load a BAI or CSI index, telling them apart by content like htslib (CSI is BGZF-compressed,
+/// so it starts with the gzip magic; BAI starts with `BAI\1`), not by file name.
+fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn BinningIndex>> {
+    use std::io::Read;
+    let mut magic = [0u8; 2];
+    let n = File::open(path)?.read(&mut magic)?;
+    if n == 2 && magic == [0x1f, 0x8b] {
+        Ok(Box::new(csi::fs::read(path)?))
+    } else {
+        Ok(Box::new(bam::bai::fs::read(path)?))
+    }
+}
+
 fn interval(beg: u64, end: u64) -> io::Result<noodles::core::region::Interval> {
     use noodles::core::Position;
     let start = Position::try_from(beg as usize + 1).map_err(io::Error::other)?;

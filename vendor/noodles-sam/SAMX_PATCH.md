@@ -15,3 +15,8 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    BAM code 9 in `cigar_ref.rs`; consumes neither read nor reference (htslib `bam_cigar_type` 0).
    Found by `view_core` `samtools-view.003.sam`. Needs the matching noodles-bam and noodles-cram
    patches.
+5. Unknown RNAME/RNEXT in SAM input (`io/reader/record_buf.rs`): when the header has `@SQ` lines,
+   an unknown RNAME sets UNMAP and no reference, an unknown RNEXT becomes `*`, each with htslib's
+   `sam_parse1` warning, instead of failing the record.
+6. Duplicate aux tags are kept (`Data::push`, used by the SAM reader instead of `insert`), as
+   htslib keeps them.

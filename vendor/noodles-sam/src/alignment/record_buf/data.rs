@@ -231,6 +231,12 @@ impl Data {
         }
     }
 
+    /// samx patch: appends a field without replacing an existing one with the same tag. htslib
+    /// keeps duplicate tags as read, so the SAM and BAM readers use this instead of `insert`.
+    pub fn push(&mut self, tag: Tag, value: Value) {
+        self.0.push((tag, value));
+    }
+
     /// Removes the field with the given tag.
     ///
     /// The field is returned if it exists.

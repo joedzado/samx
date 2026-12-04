@@ -291,7 +291,11 @@ fn usage_error() -> Exit {
 }
 
 fn usage_help() -> Exit {
-    print!("{USAGE}{LONG_NOTES}");
+    // Ignore write errors (e.g. `samx view -? | head`); print! would panic.
+    let _ = std::io::Write::write_all(
+        &mut std::io::stdout(),
+        format!("{USAGE}{LONG_NOTES}").as_bytes(),
+    );
     Exit(0)
 }
 
@@ -464,7 +468,8 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
             code::SUBSAMPLE => {
                 let (v, used) = util::strtod(optarg.as_bytes());
                 s.subsam_frac = v;
-                if used != optarg.len() || !(0.0..=1.0).contains(&v) {
+                // C: `*end || frac < 0 || frac > 1`, so NaN is accepted (and turns subsampling off).
+                if used != optarg.len() || v < 0.0 || v > 1.0 {
                     error(format!("Incorrect sampling argument \"{optarg}\""));
                     return Err(Exit(0));
                 }
@@ -780,7 +785,9 @@ fn mode_from_suffix(path: &str) -> Option<char> {
 }
 
 fn is_sam(path: Option<&str>) -> bool {
-    path.is_some_and(|p| p.len() >= 4 && p[p.len() - 4..].eq_ignore_ascii_case(".sam"))
+    path.is_some_and(|p| {
+        p.len() >= 4 && p.as_bytes()[p.len() - 4..].eq_ignore_ascii_case(b".sam")
+    })
 }
 
 impl Settings {

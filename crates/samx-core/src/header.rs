@@ -28,7 +28,45 @@ fn parse(text: &[u8]) -> io::Result<sam::Header> {
         // samx writes, so a line noodles can't parse is only left out of the parsed copy.
         let _ = parser.parse_partial(line);
     }
-    Ok(parser.finish())
+    let mut header = parser.finish();
+    // Reference ids must follow the `@SQ` lines even when noodles rejects one (e.g. an empty
+    // `DS:`), or every later id shifts. htslib only needs SN and LN, so rebuild from those.
+    let lenient = lenient_refs(text);
+    let names_match = lenient.len() == header.reference_sequences().len()
+        && lenient
+            .iter()
+            .zip(header.reference_sequences().keys())
+            .all(|((n, _), k)| n.as_slice() == k.as_slice());
+    if !names_match {
+        *header.reference_sequences_mut() = lenient
+            .into_iter()
+            .map(|(n, len)| {
+                (
+                    n.into(),
+                    sam::header::record::value::Map::<
+                        sam::header::record::value::map::ReferenceSequence,
+                    >::new(len),
+                )
+            })
+            .collect();
+    }
+    Ok(header)
+}
+
+/// `(SN, LN)` of every `@SQ` line with a name and a positive length, in order.
+fn lenient_refs(text: &[u8]) -> Vec<(Vec<u8>, std::num::NonZero<usize>)> {
+    lines(text)
+        .filter(|l| l.starts_with(b"@SQ\t"))
+        .filter_map(|l| {
+            let l = l.strip_suffix(b"\r").unwrap_or(l);
+            let name = line_tag(l, b"SN")?;
+            let len = std::str::from_utf8(line_tag(l, b"LN")?)
+                .ok()?
+                .parse::<usize>()
+                .ok()?;
+            Some((name.to_vec(), std::num::NonZero::new(len)?))
+        })
+        .collect()
 }
 
 /// Iterate `(type, line)` for each header line; `line` excludes the trailing `\n`.
@@ -91,7 +129,12 @@ impl Header {
         refs: sam::header::ReferenceSequences,
     ) -> io::Result<Self> {
         let mut h = Self::from_text(text)?;
-        if h.parsed.reference_sequences().is_empty() && !refs.is_empty() {
+        if !h.parsed.reference_sequences().is_empty() || refs.is_empty() {
+            // htslib uses the binary reference list for BAM records, whatever the text says.
+            if !refs.is_empty() {
+                *h.parsed.reference_sequences_mut() = refs;
+            }
+        } else {
             // htslib adds @SQ lines for binary references missing from the text, at the end.
             if !h.text.is_empty() && !h.text.ends_with(b"\n") {
                 h.text.push(b'\n');
@@ -132,7 +175,9 @@ impl Header {
         let parsed = parse(&text)?;
         self.text = text;
         self.parsed = parsed;
-        if self.parsed.reference_sequences().is_empty() && !refs.is_empty() {
+        // Text edits (`@PG`, `@RG`, `UR` removal) never change the reference list; keep the one
+        // established at read time (it may come from BAM binary refs or a `-t` list).
+        if !refs.is_empty() {
             *self.parsed.reference_sequences_mut() = refs;
         }
         Ok(())

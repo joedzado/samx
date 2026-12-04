@@ -53,6 +53,24 @@
    "platforms": {
     "linux": "green"
    }
+  },
+  "view_review": {
+   "cases": {
+    "pass": 24,
+    "total": 24
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 0,
+    "missing": [],
+    "total": 0
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
+   "platforms": {
+    "linux": "green"
+   }
   }
  }
 }

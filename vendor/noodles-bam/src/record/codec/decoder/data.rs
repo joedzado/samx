@@ -47,9 +47,8 @@ pub(crate) fn read_data(src: &mut &[u8], data: &mut Data) -> Result<(), DecodeEr
     while !src.is_empty() {
         let (tag, value) = read_field(src).map_err(DecodeError::InvalidField)?;
 
-        if let Some((t, _)) = data.insert(tag, value) {
-            return Err(DecodeError::DuplicateTag(t));
-        }
+        // samx patch: duplicate tags are kept, as htslib does.
+        data.push(tag, value);
     }
 
     Ok(())

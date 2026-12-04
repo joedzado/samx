@@ -1,0 +1,6 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:100
+@SQ	SN:chr2	LN:90	DS:
+@SQ	SN:chr3	LN:80
+s1	0	chr2	5	30	4M	*	0	0	ACGT	IIII
+s2	0	chr3	5	30	4M	*	0	0	ACGT	IIII

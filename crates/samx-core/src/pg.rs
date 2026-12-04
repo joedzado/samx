@@ -4,9 +4,9 @@
 /// first word `samx`.
 pub fn command_line() -> String {
     let mut cl = String::from("samx");
-    for a in std::env::args().skip(1) {
+    for a in std::env::args_os().skip(1) {
         cl.push(' ');
-        cl.push_str(&a.replace('\t', " "));
+        cl.push_str(&a.to_string_lossy().replace('\t', " "));
     }
     cl
 }

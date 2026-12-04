@@ -44,10 +44,29 @@ fn scan_u64(s: &[u8], mut i: usize) -> Option<(u64, usize)> {
     Some((if neg { v.wrapping_neg() } else { v }, i))
 }
 
+/// samtools opens BED files with `gzopen` (`gzdopen(stdin)` for `-`): plain, gzip or BGZF.
+fn read_maybe_gz(path: &str) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let raw = if path == "-" {
+        let mut v = Vec::new();
+        std::io::stdin().lock().read_to_end(&mut v)?;
+        v
+    } else {
+        std::fs::read(path)?
+    };
+    if raw.starts_with(&[0x1f, 0x8b]) {
+        let mut out = Vec::new();
+        flate2::read::MultiGzDecoder::new(&raw[..]).read_to_end(&mut out)?;
+        Ok(out)
+    } else {
+        Ok(raw)
+    }
+}
+
 impl Bed {
     /// `bed_read`. On a parse error prints samtools' diagnostic and returns `Err(())`.
     pub fn read(path: &str) -> Result<Bed, std::io::Error> {
-        let data = std::fs::read(path)?;
+        let data = read_maybe_gz(path)?;
         let mut bed = Bed::default();
         let mut line_no = 0u32;
         for raw in data.split(|&b| b == b'\n') {
