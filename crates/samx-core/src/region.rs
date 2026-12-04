@@ -96,7 +96,7 @@ fn parse_decimal(s: &str) -> (i64, &str) {
                     i += 1;
                 }
                 if eneg {
-                    e = -e;
+                    e = e.wrapping_neg(); // C int arithmetic wraps
                 }
             }
             b'k' | b'K' => {
@@ -114,7 +114,7 @@ fn parse_decimal(s: &str) -> (i64, &str) {
             _ => {}
         }
     }
-    e -= decimals;
+    e = e.wrapping_sub(decimals);
     while e > 0 && n != 0 {
         n = n.wrapping_mul(10);
         e -= 1;
