@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import shlex
+import shutil
 import subprocess
 import tempfile
 import tomllib
@@ -39,6 +40,10 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
         return 2
     results = {}
     with tempfile.TemporaryDirectory(prefix="perf-", dir=scratch()) as tmp:
+        # Bench a private copy: a concurrent cargo build replacing the binary mid-run would make
+        # docker bind-mount a missing path (hyperfine then fails with "No such file").
+        frozen = Path(tmp) / "samx-under-test"
+        shutil.copy2(bin_, frozen)
         for b in benches:
             args = [_render(a) for a in b["args"]]
             if b.get("threads", 1) > 1:
@@ -51,7 +56,7 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
             argv = [
                 "docker", "run", "--rm", "--network=none",
                 "-v", f"{DATA}:/data:ro", "-v", f"{tmp}:/out",
-                "-v", f"{bin_.resolve()}:/samx/samx:ro",
+                "-v", f"{frozen}:/samx/samx:ro",
             ]
             if LARGE.exists():
                 argv += ["-v", f"{LARGE}:/large:ro"]
