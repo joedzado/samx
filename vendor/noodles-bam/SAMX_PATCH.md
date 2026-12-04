@@ -9,3 +9,5 @@ Ravi's OK).
    `htslib-auxf_values.sam-bam` (`H1:H:dead00beef`).
 2. CIGAR op `B`: encode/decode `Kind::Back` as code 9 (see the noodles-sam patch).
 3. Duplicate aux tags are kept when decoding (`Data::push` from the noodles-sam patch).
+4. `record::codec::decoder::decode` is public: samx reads BAM records itself (a port of htslib
+   `bam_read1`, with its validation and fix-ups) and decodes the bytes into a `RecordBuf`.

@@ -61,6 +61,23 @@ pub fn next_record<R: Read>(
     Ok(true)
 }
 
+/// [`next_record`] decoded into a noodles record: htslib's `bam_read1` validation and fix-ups
+/// (and its errors), then decoding. `raw` is scratch space kept between calls.
+pub fn next_record_buf<R: Read>(
+    r: &mut BgzfReader<R>,
+    n_targets: i32,
+    raw: &mut Vec<u8>,
+    record: &mut noodles::sam::alignment::RecordBuf,
+) -> io::Result<bool> {
+    if !next_record(r, n_targets, raw)? {
+        return Ok(false);
+    }
+    let mut src = &raw[..];
+    noodles::bam::record::codec::decoder::decode(&mut src, record)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    Ok(true)
+}
+
 fn truncated() -> io::Error {
     io::Error::new(
         io::ErrorKind::UnexpectedEof,

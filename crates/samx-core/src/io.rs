@@ -203,7 +203,9 @@ impl AlignmentReader {
                 }
             }
             Inner::Bam(r) => {
-                while r.read_record_buf(header, &mut record)? != 0 {
+                let n_targets = header.reference_sequences().len() as i32;
+                let mut raw = Vec::new();
+                while crate::raw::next_record_buf(r.get_mut(), n_targets, &mut raw, &mut record)? {
                     if !f(&record)? {
                         break;
                     }

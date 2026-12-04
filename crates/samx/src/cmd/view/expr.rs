@@ -16,6 +16,8 @@ use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::cigar::op::Kind;
 use noodles::sam::alignment::record_buf::data::field::Value;
 use samx_core::header::Header;
+use samx_core::raw::RawRecord;
+use samx_core::sort::record::{aux_get, aux2f, aux2i, le_i32};
 
 const MAX_REGEX: usize = 10;
 const MAX_DEPTH: u32 = 100;
@@ -51,6 +53,15 @@ impl Filter {
 
     /// Evaluate for one record (htslib `sam_passes_filter`): Ok(true) keeps the record.
     pub fn passes(&self, header: &Header, record: &RecordBuf) -> Result<bool, ExprError> {
+        self.passes_rec(header, RecRef::Buf(record))
+    }
+
+    /// [`Filter::passes`] for a raw BAM record (as `from_bam_block` leaves it).
+    pub fn passes_raw(&self, header: &Header, record: &[u8]) -> Result<bool, ExprError> {
+        self.passes_rec(header, RecRef::Raw(record))
+    }
+
+    fn passes_rec(&self, header: &Header, record: RecRef<'_>) -> Result<bool, ExprError> {
         let mut cache = self
             .regexes
             .lock()
@@ -131,9 +142,219 @@ fn is_valid(d: f64) -> bool {
     d.is_finite() && d > -LIM && d < LIM
 }
 
+#[derive(Clone, Copy)]
+enum RecRef<'a> {
+    Buf(&'a RecordBuf),
+    Raw(&'a [u8]),
+}
+
 struct Rec<'a> {
     h: &'a Header,
-    r: &'a RecordBuf,
+    r: RecRef<'a>,
+}
+
+/// An aux value as `bam_sym_lookup` sees it.
+enum AuxVal {
+    Str(Vec<u8>),
+    Num(f64),
+    /// B arrays: "not yet supported by filters".
+    Unsupported,
+}
+
+/// The BAM op code of a CIGAR kind.
+fn kind_code(k: Kind) -> u32 {
+    match k {
+        Kind::Match => 0,
+        Kind::Insertion => 1,
+        Kind::Deletion => 2,
+        Kind::Skip => 3,
+        Kind::SoftClip => 4,
+        Kind::HardClip => 5,
+        Kind::Pad => 6,
+        Kind::SequenceMatch => 7,
+        Kind::SequenceMismatch => 8,
+        Kind::Back => 9,
+    }
+}
+
+const BAM_CSOFT_CLIP: u32 = 4;
+const BAM_CHARD_CLIP: u32 = 5;
+
+/// `seq_nt16_str`
+const NT16: &[u8; 16] = b"=ACMGRSVTWYHKDBN";
+
+/// The C string at the start of `v` (up to its NUL, or all of it).
+fn c_str(v: &[u8]) -> &[u8] {
+    v.iter().position(|&b| b == 0).map_or(v, |i| &v[..i])
+}
+
+impl Rec<'_> {
+    /// CIGAR ops as (BAM op code, length): the real CIGAR, as htslib holds it.
+    fn ops(&self) -> Vec<(u32, i64)> {
+        match self.r {
+            RecRef::Buf(r) => r
+                .cigar()
+                .as_ref()
+                .iter()
+                .map(|o| (kind_code(o.kind()), o.len() as i64))
+                .collect(),
+            RecRef::Raw(b) => samx_core::raw::mem_view(b)
+                .0
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|c| {
+                    let c = u32::from_le_bytes(*c);
+                    (c & 0xf, i64::from(c >> 4))
+                })
+                .collect(),
+        }
+    }
+
+    fn flag(&self) -> u16 {
+        match self.r {
+            RecRef::Buf(r) => u16::from(r.flags()),
+            RecRef::Raw(b) => b.flag(),
+        }
+    }
+
+    /// 0-based position, -1 when unset.
+    fn start0(&self) -> i64 {
+        match self.r {
+            RecRef::Buf(r) => r
+                .alignment_start()
+                .map_or(-1, |p| usize::from(p) as i64 - 1),
+            RecRef::Raw(b) => i64::from(b.pos()),
+        }
+    }
+
+    fn mstart0(&self) -> i64 {
+        match self.r {
+            RecRef::Buf(r) => r
+                .mate_alignment_start()
+                .map_or(-1, |p| usize::from(p) as i64 - 1),
+            RecRef::Raw(b) => i64::from(b.mpos()),
+        }
+    }
+
+    fn mapq(&self) -> u8 {
+        match self.r {
+            RecRef::Buf(r) => r.mapping_quality().map_or(255, |m| m.get()),
+            RecRef::Raw(b) => b[9],
+        }
+    }
+
+    /// Reference id, -1 when unset.
+    fn tid(&self) -> i64 {
+        match self.r {
+            RecRef::Buf(r) => r.reference_sequence_id().map_or(-1, |i| i as i64),
+            RecRef::Raw(b) => i64::from(b.tid()),
+        }
+    }
+
+    fn mtid(&self) -> i64 {
+        match self.r {
+            RecRef::Buf(r) => r.mate_reference_sequence_id().map_or(-1, |i| i as i64),
+            RecRef::Raw(b) => i64::from(b.mtid()),
+        }
+    }
+
+    fn tlen(&self) -> i32 {
+        match self.r {
+            RecRef::Buf(r) => r.template_length(),
+            RecRef::Raw(b) => le_i32(&b[28..]),
+        }
+    }
+
+    fn qname(&self) -> Vec<u8> {
+        match self.r {
+            RecRef::Buf(r) => r.name().map_or_else(Vec::new, |n| n.to_vec()),
+            RecRef::Raw(b) => c_str(b.qname()).to_vec(),
+        }
+    }
+
+    /// `bam_get_qual`: one byte per base, 0xff when absent.
+    fn qual(&self) -> Vec<u8> {
+        match self.r {
+            RecRef::Buf(r) => {
+                let quals: &[u8] = r.quality_scores().as_ref();
+                if quals.is_empty() {
+                    vec![0xff; r.sequence().len()]
+                } else {
+                    quals.to_vec()
+                }
+            }
+            RecRef::Raw(b) => {
+                let l = b.l_seq();
+                let at = 32 + b.l_read_name() + 4 * b.n_cigar() + l.div_ceil(2);
+                b[at..at + l].to_vec()
+            }
+        }
+    }
+
+    fn seq(&self) -> Vec<u8> {
+        match self.r {
+            RecRef::Buf(r) => r
+                .sequence()
+                .as_ref()
+                .iter()
+                .map(|&b| nt16_char(b))
+                .collect(),
+            RecRef::Raw(b) => {
+                let l = b.l_seq();
+                let at = 32 + b.l_read_name() + 4 * b.n_cigar();
+                (0..l)
+                    .map(|i| NT16[usize::from((b[at + i / 2] >> (4 * (1 - i % 2))) & 0xf)])
+                    .collect()
+            }
+        }
+    }
+
+    /// `bam_aux_get` (`None` when absent or the aux data is corrupt).
+    fn aux(&self, tag: [u8; 2]) -> Option<AuxVal> {
+        match self.r {
+            RecRef::Buf(r) => Some(match r.data().get(&tag)? {
+                Value::String(s) | Value::Hex(s) => AuxVal::Str(s.to_vec()),
+                Value::Character(c) => AuxVal::Str(vec![*c]),
+                Value::Int8(n) => AuxVal::Num(f64::from(*n)),
+                Value::UInt8(n) => AuxVal::Num(f64::from(*n)),
+                Value::Int16(n) => AuxVal::Num(f64::from(*n)),
+                Value::UInt16(n) => AuxVal::Num(f64::from(*n)),
+                Value::Int32(n) => AuxVal::Num(f64::from(*n)),
+                Value::UInt32(n) => AuxVal::Num(f64::from(*n)),
+                Value::Float(f) => AuxVal::Num(f64::from(*f)),
+                Value::Array(_) => AuxVal::Unsupported,
+            }),
+            RecRef::Raw(b) => {
+                let aux = samx_core::raw::mem_view(b).1;
+                let i = aux_get(aux, tag).ok().flatten()?;
+                let v = &aux[i..];
+                Some(match v[0] {
+                    b'Z' | b'H' => AuxVal::Str(c_str(&v[1..]).to_vec()),
+                    b'A' => AuxVal::Str(vec![v[1]]),
+                    b'c' | b'C' | b's' | b'S' | b'i' | b'I' => AuxVal::Num(aux2i(v) as f64),
+                    b'f' | b'd' => AuxVal::Num(aux2f(v)),
+                    _ => AuxVal::Unsupported,
+                })
+            }
+        }
+    }
+
+    /// The `RG` value `bam_get_library` looks up.
+    fn read_group(&self) -> Option<Vec<u8>> {
+        match self.r {
+            RecRef::Buf(r) => match r.data().get(b"RG") {
+                Some(Value::String(s)) => Some(s.to_vec()),
+                _ => None,
+            },
+            RecRef::Raw(b) => {
+                let aux = samx_core::raw::mem_view(b).1;
+                let i = aux_get(aux, *b"RG").ok().flatten()?;
+                // htslib uses the bytes after the type as a string, whatever the type.
+                Some(c_str(&aux[i + 1..]).to_vec())
+            }
+        }
+    }
 }
 
 struct Ev<'a> {
@@ -701,33 +922,24 @@ impl Ev<'_> {
 
     fn lookup(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
         res.is_str = false;
-        let r = self.rec.r;
-        let ops: Vec<(Kind, usize)> = r
-            .cigar()
-            .as_ref()
-            .iter()
-            .map(|o| (o.kind(), o.len()))
-            .collect();
-        let start0: i64 = r
-            .alignment_start()
-            .map_or(-1, |p| usize::from(p) as i64 - 1);
-        let mstart0: i64 = r
-            .mate_alignment_start()
-            .map_or(-1, |p| usize::from(p) as i64 - 1);
-        let flag = u16::from(r.flags());
+        let r = &self.rec;
+        let flag = r.flag();
         let q = |name: &[u8]| self.starts(str, name);
         let num = |res: &mut Val, end: &mut usize, n: usize, d: f64| {
             *end = str + n;
             res.d = d;
             Ok(())
         };
-        let ref_name = |id: Option<usize>| -> Vec<u8> {
-            id.and_then(|i| self.rec.h.parsed().reference_sequences().get_index(i))
+        let ref_name = |id: i64| -> Vec<u8> {
+            usize::try_from(id)
+                .ok()
+                .and_then(|i| self.rec.h.parsed().reference_sequences().get_index(i))
                 .map_or_else(|| b"*".to_vec(), |(n, _)| n.to_vec())
         };
 
         if q(b"cigar") {
             *end = str + 5;
+            let ops = r.ops();
             let mut s = Vec::new();
             if ops.is_empty() {
                 s.push(b'*');
@@ -741,11 +953,11 @@ impl Ev<'_> {
             return Ok(());
         }
         if q(b"endpos") {
-            let mut span = if flag & 0x4 != 0 { 0 } else { rlen(&ops) };
+            let mut span = if flag & 0x4 != 0 { 0 } else { rlen(&r.ops()) };
             if span == 0 {
                 span = 1;
             }
-            let end_pos = start0 + span;
+            let end_pos = r.start0() + span;
             return num(res, end, 6, end_pos as f64);
         }
         if q(b"flag") {
@@ -780,12 +992,13 @@ impl Ev<'_> {
             return Err(());
         }
         if q(b"hclen") {
+            let ops = r.ops();
             let mut h = 0;
-            if let Some(&(Kind::HardClip, l)) = ops.first() {
+            if let Some(&(BAM_CHARD_CLIP, l)) = ops.first() {
                 h = l;
             }
             if ops.len() > 1
-                && let Some(&(Kind::HardClip, l)) = ops.last()
+                && let Some(&(BAM_CHARD_CLIP, l)) = ops.last()
             {
                 h += l;
             }
@@ -797,83 +1010,67 @@ impl Ev<'_> {
             return Ok(());
         }
         if q(b"mapq") {
-            let mq = r.mapping_quality().map_or(255, |m| m.get());
-            return num(res, end, 4, f64::from(mq));
+            return num(res, end, 4, f64::from(r.mapq()));
         }
         if q(b"mpos") {
-            return num(res, end, 4, (mstart0 + 1) as f64);
+            return num(res, end, 4, (r.mstart0() + 1) as f64);
         }
         if q(b"mrname") {
             *end = str + 6;
-            res.set_str(ref_name(r.mate_reference_sequence_id()));
+            res.set_str(ref_name(r.mtid()));
             return Ok(());
         }
         if q(b"mrefid") {
-            let id = r.mate_reference_sequence_id().map_or(-1, |i| i as i64);
-            return num(res, end, 6, id as f64);
+            return num(res, end, 6, r.mtid() as f64);
         }
         if q(b"ncigar") {
-            return num(res, end, 6, ops.len() as f64);
+            return num(res, end, 6, r.ops().len() as f64);
         }
         if q(b"pos") {
-            return num(res, end, 3, (start0 + 1) as f64);
+            return num(res, end, 3, (r.start0() + 1) as f64);
         }
         if q(b"pnext") {
-            return num(res, end, 5, (mstart0 + 1) as f64);
+            return num(res, end, 5, (r.mstart0() + 1) as f64);
         }
         if q(b"qlen") {
-            return num(res, end, 4, qlen(&ops) as f64);
+            return num(res, end, 4, qlen(&r.ops()) as f64);
         }
         if q(b"qname") {
             *end = str + 5;
-            res.set_str(r.name().map_or_else(Vec::new, |n| n.to_vec()));
+            res.set_str(r.qname());
             return Ok(());
         }
         if q(b"qual") {
             *end = str + 4;
-            let quals: &[u8] = r.quality_scores().as_ref();
-            let n = r.sequence().len();
-            let bytes = if quals.is_empty() {
-                vec![0xff; n]
-            } else {
-                quals.to_vec()
-            };
-            res.set_str(bytes);
+            res.set_str(r.qual());
             return Ok(());
         }
         if q(b"rlen") {
-            return num(res, end, 4, rlen(&ops) as f64);
+            return num(res, end, 4, rlen(&r.ops()) as f64);
         }
         if q(b"rname") {
             *end = str + 5;
-            res.set_str(ref_name(r.reference_sequence_id()));
+            res.set_str(ref_name(r.tid()));
             return Ok(());
         }
         if q(b"rnext") {
             *end = str + 5;
-            res.set_str(ref_name(r.mate_reference_sequence_id()));
+            res.set_str(ref_name(r.mtid()));
             return Ok(());
         }
         if q(b"refid") {
-            let id = r.reference_sequence_id().map_or(-1, |i| i as i64);
-            return num(res, end, 5, id as f64);
+            return num(res, end, 5, r.tid() as f64);
         }
         if q(b"seq") {
             *end = str + 3;
-            let s = r
-                .sequence()
-                .as_ref()
-                .iter()
-                .map(|&b| nt16_char(b))
-                .collect();
-            res.set_str(s);
+            res.set_str(r.seq());
             return Ok(());
         }
         if q(b"sclen") {
-            return num(res, end, 5, sclen(&ops) as f64);
+            return num(res, end, 5, sclen(&r.ops()) as f64);
         }
         if q(b"tlen") {
-            return num(res, end, 4, f64::from(r.template_length()));
+            return num(res, end, 4, f64::from(r.tlen()));
         }
         if self.at(str) == b'['
             && self.at(str + 1) != 0
@@ -887,7 +1084,7 @@ impl Ev<'_> {
     }
 
     fn aux(&self, a: u8, b: u8, res: &mut Val) -> R {
-        let Some(v) = self.rec.r.data().get(&[a, b]) else {
+        let Some(v) = self.rec.aux([a, b]) else {
             // Absent tags are false strings.
             res.is_str = true;
             if let Some(s) = &mut res.s {
@@ -899,26 +1096,18 @@ impl Ev<'_> {
         };
         res.is_true = true;
         match v {
-            Value::String(s) | Value::Hex(s) => res.set_str(s.to_vec()),
-            Value::Character(c) => res.set_str(vec![*c]),
-            Value::Int8(n) => (res.is_str, res.d) = (false, f64::from(*n)),
-            Value::UInt8(n) => (res.is_str, res.d) = (false, f64::from(*n)),
-            Value::Int16(n) => (res.is_str, res.d) = (false, f64::from(*n)),
-            Value::UInt16(n) => (res.is_str, res.d) = (false, f64::from(*n)),
-            Value::Int32(n) => (res.is_str, res.d) = (false, f64::from(*n)),
-            Value::UInt32(n) => (res.is_str, res.d) = (false, f64::from(*n)),
-            Value::Float(f) => (res.is_str, res.d) = (false, f64::from(*f)),
+            AuxVal::Str(s) => res.set_str(s),
+            AuxVal::Num(d) => (res.is_str, res.d) = (false, d),
             // Array types: "not yet supported by filters".
-            Value::Array(_) => return Err(()),
+            AuxVal::Unsupported => return Err(()),
         }
         Ok(())
     }
 
     /// htslib `bam_get_library`: LB of the @RG line whose ID is the record's RG tag.
     fn library(&self) -> Vec<u8> {
-        let rg = match self.rec.r.data().get(b"RG") {
-            Some(Value::String(s)) => s.to_vec(),
-            _ => return Vec::new(),
+        let Some(rg) = self.rec.read_group() else {
+            return Vec::new();
         };
         for line in self.rec.h.text().split(|&b| b == b'\n') {
             if !line.starts_with(b"@RG\t") {
@@ -933,71 +1122,48 @@ impl Ev<'_> {
     }
 }
 
-fn op_char(k: Kind) -> u8 {
-    match k {
-        Kind::Match => b'M',
-        Kind::Insertion => b'I',
-        Kind::Deletion => b'D',
-        Kind::Skip => b'N',
-        Kind::SoftClip => b'S',
-        Kind::HardClip => b'H',
-        Kind::Pad => b'P',
-        Kind::SequenceMatch => b'=',
-        Kind::SequenceMismatch => b'X',
-        Kind::Back => b'B',
-    }
+/// `BAM_CIGAR_STR` (op codes 10-15 print as `?`).
+fn op_char(k: u32) -> u8 {
+    b"MIDNSHP=XB??????"[(k & 0xf) as usize]
 }
 
-fn consumes_query(k: Kind) -> bool {
-    matches!(
-        k,
-        Kind::Match
-            | Kind::Insertion
-            | Kind::SoftClip
-            | Kind::SequenceMatch
-            | Kind::SequenceMismatch
-    )
+/// `bam_cigar_type` bits: 1 consumes query, 2 consumes reference.
+fn cigar_type(k: u32) -> u32 {
+    (0x3C1A7 >> ((k & 0xf) << 1)) & 3
 }
 
-fn consumes_ref(k: Kind) -> bool {
-    matches!(
-        k,
-        Kind::Match | Kind::Deletion | Kind::Skip | Kind::SequenceMatch | Kind::SequenceMismatch
-    )
-}
-
-fn qlen(ops: &[(Kind, usize)]) -> i64 {
+fn qlen(ops: &[(u32, i64)]) -> i64 {
     ops.iter()
-        .filter(|(k, _)| consumes_query(*k))
-        .map(|&(_, l)| l as i64)
+        .filter(|(k, _)| cigar_type(*k) & 1 != 0)
+        .map(|&(_, l)| l)
         .sum()
 }
 
-fn rlen(ops: &[(Kind, usize)]) -> i64 {
+fn rlen(ops: &[(u32, i64)]) -> i64 {
     ops.iter()
-        .filter(|(k, _)| consumes_ref(*k))
-        .map(|&(_, l)| l as i64)
+        .filter(|(k, _)| cigar_type(*k) & 2 != 0)
+        .map(|&(_, l)| l)
         .sum()
 }
 
 /// htslib `sclen`: soft clips, possibly inside hard clips, at both ends.
-fn sclen(ops: &[(Kind, usize)]) -> i64 {
+fn sclen(ops: &[(u32, i64)]) -> i64 {
     let n = ops.len() as i64;
     let mut sc = 0;
     let mut left = 0;
-    if n > 0 && ops[0].0 == Kind::SoftClip {
-        sc += ops[0].1 as i64;
-    } else if n > 1 && ops[0].0 == Kind::HardClip && ops[1].0 == Kind::SoftClip {
+    if n > 0 && ops[0].0 == BAM_CSOFT_CLIP {
+        sc += ops[0].1;
+    } else if n > 1 && ops[0].0 == BAM_CHARD_CLIP && ops[1].0 == BAM_CSOFT_CLIP {
         left = 1;
-        sc += ops[1].1 as i64;
+        sc += ops[1].1;
     }
-    if n - 1 > left && ops[(n - 1) as usize].0 == Kind::SoftClip {
-        sc += ops[(n - 1) as usize].1 as i64;
+    if n - 1 > left && ops[(n - 1) as usize].0 == BAM_CSOFT_CLIP {
+        sc += ops[(n - 1) as usize].1;
     } else if n - 2 > left
-        && ops[(n - 1) as usize].0 == Kind::HardClip
-        && ops[(n - 2) as usize].0 == Kind::SoftClip
+        && ops[(n - 1) as usize].0 == BAM_CHARD_CLIP
+        && ops[(n - 2) as usize].0 == BAM_CSOFT_CLIP
     {
-        sc += ops[(n - 2) as usize].1 as i64;
+        sc += ops[(n - 2) as usize].1;
     }
     sc
 }

@@ -97,7 +97,9 @@ impl fmt::Display for DecodeError {
     }
 }
 
-pub(crate) fn decode(src: &mut &[u8], record: &mut RecordBuf) -> Result<(), DecodeError> {
+/// Decodes a BAM record (without its `block_size`). samx patch: public, so callers that read
+/// records themselves can decode them.
+pub fn decode(src: &mut &[u8], record: &mut RecordBuf) -> Result<(), DecodeError> {
     *record.reference_sequence_id_mut() =
         read_reference_sequence_id(src).map_err(DecodeError::InvalidReferenceSequenceId)?;
 

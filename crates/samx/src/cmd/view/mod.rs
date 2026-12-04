@@ -175,7 +175,11 @@ impl Ctx<'_> {
     /// [`Self::process`] for a raw BAM record (see [`raw_path`]).
     fn process_raw(&mut self, rec: &[u8]) -> std::io::Result<()> {
         self.processed += 1;
-        if !self.filters.rejects_raw(&self.names, rec) {
+        let rejected = match self.filters.rejects_raw(self.header, &self.names, rec) {
+            Ok(r) => r,
+            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+        };
+        if !rejected {
             if !self.s.is_count {
                 self.out
                     .as_mut()
@@ -190,11 +194,10 @@ impl Ctx<'_> {
     }
 }
 
-/// Whether records can stay raw (BAM input, as samtools handles them): every filter except
-/// `-e` reads raw fields, and no option rewrites selected or rejected records.
+/// Whether records can stay raw (BAM input, as samtools handles them): every filter reads raw
+/// fields, and no option rewrites selected or rejected records.
 fn raw_path(s: &Settings, format: Format, unmap: bool) -> bool {
     format == Format::Bam
-        && s.filter.is_none()
         && !unmap
         && s.add_flag == 0
         && s.remove_flag == 0

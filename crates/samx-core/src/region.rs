@@ -298,21 +298,22 @@ fn no_random_access() -> io::Error {
 /// Record reader over a BGZF file indexed by virtual offsets: BAM, or BGZF SAM (htslib indexes
 /// `.sam.gz` with a BAI/CSI too).
 enum BgzfRecords {
-    Bam(bam::io::Reader<BgzfReader<BufReader<File>>>),
+    /// The reader, and scratch space for raw records.
+    Bam(bam::io::Reader<BgzfReader<BufReader<File>>>, Vec<u8>),
     SamGz(sam::io::Reader<BgzfReader<BufReader<File>>>),
 }
 
 impl BgzfRecords {
     fn seek(&mut self, pos: bgzf::VirtualPosition) -> io::Result<()> {
         match self {
-            Self::Bam(r) => r.get_mut().seek_virtual(u64::from(pos)),
+            Self::Bam(r, _) => r.get_mut().seek_virtual(u64::from(pos)),
             Self::SamGz(r) => r.get_mut().seek_virtual(u64::from(pos)),
         }
     }
 
     fn virtual_position(&self) -> bgzf::VirtualPosition {
         match self {
-            Self::Bam(r) => bgzf::VirtualPosition::from(r.get_ref().tell()),
+            Self::Bam(r, _) => bgzf::VirtualPosition::from(r.get_ref().tell()),
             Self::SamGz(r) => bgzf::VirtualPosition::from(r.get_ref().tell()),
         }
     }
@@ -323,7 +324,12 @@ impl BgzfRecords {
         record: &mut RecordBuf,
     ) -> io::Result<usize> {
         match self {
-            Self::Bam(r) => r.read_record_buf(header, record),
+            Self::Bam(r, raw) => {
+                let n_targets = header.reference_sequences().len() as i32;
+                let got = crate::raw::next_record_buf(r.get_mut(), n_targets, raw, record)?;
+                // The caller only tests for 0 (EOF).
+                Ok(usize::from(got))
+            }
             Self::SamGz(r) => {
                 let n = r.read_record_buf(header, record)?;
                 if n != 0 {
@@ -386,7 +392,7 @@ impl IndexedReader {
                     bam::io::Reader::from(BgzfReader::new(BufReader::new(File::open(path)?)));
                 reader.read_header()?;
                 Kind::Bam {
-                    reader: Box::new(BgzfRecords::Bam(reader)),
+                    reader: Box::new(BgzfRecords::Bam(reader, Vec::new())),
                     index,
                 }
             }
@@ -549,13 +555,13 @@ impl IndexedReader {
     }
 
     fn is_bam(&self) -> bool {
-        matches!(&self.kind, Kind::Bam { reader, .. } if matches!(**reader, BgzfRecords::Bam(_)))
+        matches!(&self.kind, Kind::Bam { reader, .. } if matches!(**reader, BgzfRecords::Bam(..)))
     }
 
     fn bam_parts(&mut self) -> (&mut BgzfReader<BufReader<File>>, &dyn BinningIndex) {
         match &mut self.kind {
             Kind::Bam { reader, index } => match &mut **reader {
-                BgzfRecords::Bam(r) => (r.get_mut(), &**index),
+                BgzfRecords::Bam(r, _) => (r.get_mut(), &**index),
                 BgzfRecords::SamGz(_) => unreachable!("checked by is_bam"),
             },
             Kind::Cram { .. } => unreachable!("checked by is_bam"),

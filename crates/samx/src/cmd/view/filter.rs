@@ -11,6 +11,8 @@ use noodles::sam::alignment::record::data::field::Tag;
 use noodles::sam::alignment::record_buf::Data;
 use noodles::sam::alignment::record_buf::data::field::Value;
 use samx_core::header::{Header, line_tag};
+use samx_core::raw::RawRecord;
+use samx_core::sort::record::{aux_get, aux2i};
 
 use super::opts::Settings;
 use super::util;
@@ -252,12 +254,27 @@ fn c_str(v: &[u8]) -> &[u8] {
 
 impl Filters<'_> {
     /// [`Self::rejects`] on a raw record, ported from samtools' `process_aln` (which reads the
-    /// raw record too). Not for `-e` (callers decode records when an expression is given).
-    pub fn rejects_raw(&self, names: &[&[u8]], b: &[u8]) -> bool {
-        use samx_core::raw::RawRecord;
-        use samx_core::sort::record::{aux_get, aux2i};
+    /// raw record too).
+    pub fn rejects_raw(
+        &self,
+        header: &Header,
+        names: &[&[u8]],
+        b: &[u8],
+    ) -> Result<bool, FilterError> {
         let s = self.s;
-        debug_assert!(s.filter.is_none());
+        if let Some(f) = &s.filter {
+            match f.passes_raw(header, b) {
+                Ok(true) => {}
+                Ok(false) => return Ok(true),
+                Err(e) => return Err(FilterError::Expr(e.to_string())),
+            }
+        }
+        Ok(self.rejects_raw_fields(names, b))
+    }
+
+    /// [`Self::rejects_raw`] after the expression.
+    fn rejects_raw_fields(&self, names: &[&[u8]], b: &[u8]) -> bool {
+        let s = self.s;
         if s.min_qlen > 0 {
             let mut qlen: i64 = 0;
             for c in samx_core::raw::mem_view(b).0.as_chunks::<4>().0 {

@@ -282,3 +282,20 @@ stdout = "text"
 id = "cram-count-multiref"
 args = ['-c', '-F', '4', '{in:samtools/test_input_1_a.cram}']
 stdout = "text"
+
+# Fuzz input (read_alignment slow unit): a record whose CIGAR and sequence lengths differ, then a
+# corrupt block. bam_read1 rejects the record; the decoding path (-e, tag edits) must too.
+[[case]]
+id = "decode-qlen-mismatch-expr"
+args = ['-e', '1', '{in:view_review/fuzz_qlen_mismatch.bam}']
+stdout = "sam"
+
+[[case]]
+id = "decode-qlen-mismatch-strip"
+args = ['-x', 'NM', '{in:view_review/fuzz_qlen_mismatch.bam}']
+stdout = "sam"
+
+[[case]]
+id = "decode-qlen-mismatch-count-expr"
+args = ['-c', '-e', 'pos > 100', '{in:view_review/fuzz_qlen_mismatch.bam}']
+stdout = "text"
