@@ -1,0 +1,512 @@
+//! FASTA/FASTQ indexing and random access, ported from htslib 1.25 `faidx.c` (plus the `.gzi`
+//! parts of `bgzf.c`): `fai_build3`, `fai_load3_format`, `fai_parse_region`, `fai_fetch64`,
+//! `fai_fetchqual64`, `fai_line_length`.
+
+#![allow(clippy::result_unit_err)]
+
+pub mod bgzf;
+pub mod index;
+#[cfg(test)]
+mod tests;
+
+use std::fs::File;
+use std::io::{self, Write};
+
+use crate::region::parse_decimal;
+use bgzf::{ByteReader, FileKind, gzi_bytes, parse_gzi};
+use index::{Entry, Format, Index, POS_MAX, log_error, log_info, log_warning, read_fai};
+
+fn strerror(e: &io::Error) -> String {
+    let s = e.to_string();
+    match s.find(" (os error") {
+        Some(p) => s[..p].to_string(),
+        None => s,
+    }
+}
+
+/// `fai_build3_core`: index `fn_`, writing the `.fai` (and the `.gzi` for BGZF input).
+pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(), ()> {
+    const F: &str = "fai_build3_core";
+    let mut r = match ByteReader::open(fn_) {
+        Ok(r) => r,
+        Err(e) => {
+            log_error(
+                F,
+                format!("Failed to open the file {fn_} : {}", strerror(&e)),
+            );
+            return Err(());
+        }
+    };
+    let compressed = r.kind() != FileKind::Plain;
+    if r.kind() == FileKind::Bgzf {
+        r.build_gzi();
+    }
+    let idx = match index::build_core(&mut r) {
+        Ok(i) => i,
+        Err(()) => {
+            if r.saw_gzip() {
+                log_error(
+                    F,
+                    "Cannot index files compressed with gzip, please use bgzip",
+                );
+            }
+            return Err(());
+        }
+    };
+    if r.had_error() {
+        // bgzf_close() reports the earlier read error.
+        log_error(F, format!("Error on closing {fn_} : Input/output error"));
+        return Err(());
+    }
+    let fasta = idx.format == Some(Format::Fasta);
+    let file_type = if fasta { "FASTA" } else { "FASTQ" };
+    let fai_default;
+    let fnfai = match fnfai {
+        Some(s) => s,
+        None => {
+            fai_default = format!("{fn_}.fai");
+            &fai_default
+        }
+    };
+    let gzi_default;
+    let fngzi = match fngzi {
+        Some(s) => s,
+        None => {
+            gzi_default = format!("{fn_}.gzi");
+            &gzi_default
+        }
+    };
+    if compressed {
+        // Only BGZF reaches here (gzip fails above).
+        let bytes = gzi_bytes(r.built_gzi());
+        if let Err(e) = write_file(fngzi, &bytes) {
+            log_error(
+                "bgzf_index_dump",
+                format!("Error opening {fngzi} : {}", strerror(&e)),
+            );
+            log_error(F, format!("Failed to make bgzf index {fngzi}"));
+            return Err(());
+        }
+    }
+    drop(r);
+    let mut buf = Vec::new();
+    if idx.save(&mut buf, fasta).is_err() {
+        return Err(());
+    }
+    if let Err(e) = write_file(fnfai, &buf) {
+        log_error(
+            F,
+            format!(
+                "Failed to open {file_type} index {fnfai} : {}",
+                strerror(&e)
+            ),
+        );
+        return Err(());
+    }
+    Ok(())
+}
+
+/// `hopen(name, "wb")` + write + close. `-` is standard output like htslib.
+pub fn write_file(name: &str, data: &[u8]) -> io::Result<()> {
+    if name == "-" {
+        let mut o = io::stdout().lock();
+        o.write_all(data)?;
+        return o.flush();
+    }
+    let mut f = File::create(name)?;
+    f.write_all(data)?;
+    f.flush()
+}
+
+/// A loaded FASTA/FASTQ with its index, ready for region retrieval.
+pub struct Faidx {
+    reader: ByteReader,
+    pub index: Index,
+}
+
+/// Result of resolving a region string against the index.
+struct Resolved {
+    entry: Entry,
+    beg: i64,
+    end: i64,
+}
+
+/// Why a fetch produced no sequence: `htslib` reports `len == -2` for an unknown reference and
+/// `-1` for any other failure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FetchError {
+    NotFound,
+    Failed,
+}
+
+impl FetchError {
+    /// The `hts_pos_t` length htslib reports.
+    pub fn code(self) -> i64 {
+        match self {
+            FetchError::NotFound => -2,
+            FetchError::Failed => -1,
+        }
+    }
+}
+
+fn open_errno_enoent(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::NotFound
+}
+
+impl Faidx {
+    /// `fai_load3_format` with `FAI_CREATE`.
+    pub fn load3(
+        fn_: &str,
+        fnfai: Option<&str>,
+        fngzi: Option<&str>,
+        format: Format,
+    ) -> Result<Self, ()> {
+        const F: &str = "fai_load3_core";
+        let file_type = if format == Format::Fasta {
+            "FASTA"
+        } else {
+            "FASTQ"
+        };
+        let fai_default = format!("{fn_}.fai");
+        let fnfai = fnfai.unwrap_or(&fai_default);
+        let gzi_default = format!("{fn_}.gzi");
+        let fngzi = fngzi.unwrap_or(&gzi_default);
+
+        let mut fai_data: Option<Vec<u8>> = None;
+        let mut enoent = true;
+        match std::fs::read(fnfai) {
+            Ok(d) => fai_data = Some(d),
+            Err(e) => enoent = open_errno_enoent(&e),
+        }
+        let mut gzi_needed = false;
+        if fai_data.is_some() {
+            let r = match ByteReader::open(fn_) {
+                Ok(r) => r,
+                Err(_) => {
+                    log_error(F, format!("Failed to open {file_type} file {fn_}"));
+                    return Err(());
+                }
+            };
+            if r.kind() == FileKind::Bgzf
+                && let Err(e) = File::open(fngzi)
+            {
+                if !open_errno_enoent(&e) {
+                    log_error(
+                        F,
+                        format!("Failed to open {file_type} index {fngzi}: {}", strerror(&e)),
+                    );
+                    return Err(());
+                }
+                gzi_needed = true;
+                fai_data = None;
+                enoent = true;
+            }
+        }
+        if fai_data.is_none() || gzi_needed {
+            if !enoent {
+                log_error(F, format!("Failed to open {file_type} index {fnfai}"));
+                return Err(());
+            }
+            log_info(F, format!("Build {file_type} index"));
+            build3(fn_, Some(fnfai), Some(fngzi))?;
+            match std::fs::read(fnfai) {
+                Ok(d) => fai_data = Some(d),
+                Err(e) => {
+                    log_error(
+                        F,
+                        format!("Failed to open {file_type} index {fnfai}: {}", strerror(&e)),
+                    );
+                    return Err(());
+                }
+            }
+        }
+        let data = fai_data.unwrap_or_default();
+        let index = match read_fai(&data, fnfai, format) {
+            Ok(i) => i,
+            Err(()) => {
+                log_error(F, format!("Failed to read {file_type} index {fnfai}"));
+                return Err(());
+            }
+        };
+        let mut reader = match ByteReader::open(fn_) {
+            Ok(r) => r,
+            Err(_) => {
+                log_error(F, format!("Failed to open {file_type} file {fn_}"));
+                return Err(());
+            }
+        };
+        if reader.kind() != FileKind::Plain {
+            let loaded = std::fs::read(fngzi)
+                .map_err(|e| {
+                    log_error(
+                        "bgzf_index_load",
+                        format!("Error opening {fngzi} : {}", strerror(&e)),
+                    );
+                })
+                .and_then(|d| {
+                    parse_gzi(&d).map_err(|m| {
+                        log_error("bgzf_index_load_hfile", format!("{m} {fngzi}"));
+                    })
+                });
+            match loaded {
+                Ok(g) => reader.set_seek_gzi(g),
+                Err(()) => {
+                    log_error(F, format!("Failed to load .gzi index: {fngzi}"));
+                    return Err(());
+                }
+            }
+        }
+        Ok(Self { reader, index })
+    }
+
+    /// `fai_parse_region` with flags 0: returns (sequence id, beg, end), 0-based half open.
+    pub fn parse_region(&self, s: &[u8]) -> Option<(usize, i64, i64)> {
+        parse_region(s, &|n| self.index.id(n))
+    }
+
+    /// `fai_get_val`: resolve a region, clamping to the sequence.
+    fn get_val(&self, region: &[u8]) -> Result<Resolved, FetchError> {
+        let Some((id, mut beg, mut end)) = self.parse_region(region) else {
+            log_warning(
+                "fai_get_val",
+                format!(
+                    "Reference {} not found in FASTA file, returning empty sequence",
+                    String::from_utf8_lossy(region)
+                ),
+            );
+            return Err(FetchError::NotFound);
+        };
+        let entry = self.index.entries[id].clone();
+        // C compares hts_pos_t with uint64_t: both converted to unsigned.
+        if (beg as u64) >= entry.len {
+            beg = entry.len as i64;
+        }
+        if (end as u64) >= entry.len {
+            end = entry.len as i64;
+        }
+        if beg > end {
+            beg = end;
+        }
+        Ok(Resolved { entry, beg, end })
+    }
+
+    /// `fai_line_length`: bases per line of the sequence in `region`, or -1.
+    pub fn line_length(&self, region: &[u8]) -> i64 {
+        match self.get_val(region) {
+            Err(_) => -1,
+            Ok(r) => {
+                if r.entry.line_blen <= POS_MAX as u64 {
+                    r.entry.line_blen as i64
+                } else {
+                    -1
+                }
+            }
+        }
+    }
+
+    /// `fai_fetch64`.
+    pub fn fetch(&mut self, region: &[u8]) -> Result<Vec<u8>, FetchError> {
+        let r = self.get_val(region)?;
+        self.retrieve(&r.entry, r.entry.seq_offset, r.beg, r.end)
+    }
+
+    /// `fai_fetchqual64`.
+    pub fn fetch_qual(&mut self, region: &[u8]) -> Result<Vec<u8>, FetchError> {
+        let r = self.get_val(region)?;
+        self.retrieve(&r.entry, r.entry.qual_offset, r.beg, r.end)
+    }
+
+    /// `fai_retrieve`.
+    fn retrieve(
+        &mut self,
+        val: &Entry,
+        offset: u64,
+        beg: i64,
+        end: i64,
+    ) -> Result<Vec<u8>, FetchError> {
+        const F: &str = "fai_retrieve";
+        let (ub, ue) = (beg as u64, end as u64);
+        if ue.wrapping_sub(ub) >= u64::MAX - 2 {
+            log_error(F, format!("Range {beg}..{end} too big"));
+            return Err(FetchError::Failed);
+        }
+        if val.line_blen == 0 {
+            log_error(
+                F,
+                format!("Invalid line length in index: {}", val.line_blen),
+            );
+            return Err(FetchError::Failed);
+        }
+        let blen = val.line_blen;
+        let line_len = blen + u64::from(val.line_extra);
+        let seek_to = offset
+            .wrapping_add((ub / blen).wrapping_mul(line_len))
+            .wrapping_add(ub % blen);
+        if self.reader.useek(seek_to).is_err() {
+            log_error(
+                F,
+                "Failed to retrieve block. (Seeking in a compressed, .gzi unindexed, file?)",
+            );
+            return Err(FetchError::Failed);
+        }
+        let total = ue.wrapping_sub(ub);
+        let mut buf: Vec<u8> = Vec::new();
+        let first_blen = blen - ub % blen;
+        let fail = |short: bool| {
+            log_error(
+                F,
+                format!(
+                    "Failed to retrieve block: {}",
+                    if short {
+                        "unexpected end of file"
+                    } else {
+                        "error reading file"
+                    }
+                ),
+            );
+            Err(FetchError::Failed)
+        };
+        let mut tmp: Vec<u8> = Vec::new();
+        let mut remaining = total;
+        if remaining <= first_blen {
+            if read_chunk(&mut self.reader, remaining, &mut tmp).is_none() {
+                return fail(self.reader.last_error().is_none());
+            }
+            buf.extend_from_slice(&tmp);
+            return Ok(buf);
+        }
+        let first_line = line_len - ub % blen;
+        if read_chunk(&mut self.reader, first_line, &mut tmp).is_none() {
+            return fail(self.reader.last_error().is_none());
+        }
+        buf.extend_from_slice(&tmp[..first_blen as usize]);
+        remaining -= first_blen;
+        while remaining > blen {
+            if read_chunk(&mut self.reader, line_len, &mut tmp).is_none() {
+                return fail(self.reader.last_error().is_none());
+            }
+            buf.extend_from_slice(&tmp[..blen as usize]);
+            remaining -= blen;
+        }
+        if remaining > 0 {
+            if read_chunk(&mut self.reader, remaining, &mut tmp).is_none() {
+                return fail(self.reader.last_error().is_none());
+            }
+            buf.extend_from_slice(&tmp);
+        }
+        Ok(buf)
+    }
+}
+
+/// Read exactly `n` bytes into `tmp`, growing it only as data arrives so a bogus length in an
+/// index cannot exhaust memory.
+fn read_chunk(reader: &mut ByteReader, n: u64, tmp: &mut Vec<u8>) -> Option<usize> {
+    let n = usize::try_from(n).ok()?;
+    tmp.clear();
+    let got = reader.read_n(n, tmp);
+    (got == n).then_some(got)
+}
+
+/// `hts_parse_region` with `fai_name2id` and flags 0 (thousands separators allowed).
+pub fn parse_region(
+    s_full: &[u8],
+    name2id: &dyn Fn(&[u8]) -> Option<usize>,
+) -> Option<(usize, i64, i64)> {
+    // Region strings are C strings.
+    let s_full = match s_full.iter().position(|&b| b == 0) {
+        Some(p) => &s_full[..p],
+        None => s_full,
+    };
+    let mut s = s_full;
+    let mut quoted = 0usize;
+    let colon: Option<usize>;
+    if s.first() == Some(&b'{') {
+        let Some(close) = s.iter().position(|&b| b == b'}') else {
+            log_error(
+                "hts_parse_region",
+                format!("Mismatching braces in \"{}\"", String::from_utf8_lossy(s)),
+            );
+            return None;
+        };
+        colon = (s.get(close + 1) == Some(&b':')).then_some(close); // index in the shifted string
+        s = &s[1..];
+        quoted = 1;
+    } else {
+        colon = s.iter().rposition(|&b| b == b':');
+    }
+    let Some(colon) = colon else {
+        let name = &s[..s.len().saturating_sub(quoted)];
+        return name2id(name).map(|id| (id, 0, POS_MAX));
+    };
+    if quoted == 0
+        && let Some(id) = name2id(s)
+    {
+        if name2id(&s[..colon]).is_some() {
+            log_error(
+                "hts_parse_region",
+                format!(
+                    "Range is ambiguous. Use {{{}}} or {{{}}}{} instead",
+                    String::from_utf8_lossy(s),
+                    String::from_utf8_lossy(&s[..colon]),
+                    String::from_utf8_lossy(&s[colon..])
+                ),
+            );
+            return None;
+        }
+        return Some((id, 0, POS_MAX));
+    }
+    let name = &s[..colon.saturating_sub(quoted)];
+    let id = name2id(name)?;
+    let coords = String::from_utf8_lossy(&s[colon + 1..]).into_owned();
+    let (b, hyphen) = parse_decimal(&coords);
+    let mut beg = b.wrapping_sub(1);
+    let h0 = hyphen.as_bytes().first().copied();
+    let mut end: i64;
+    if beg < 0 {
+        if beg != -1 && h0 == Some(b'-') && !coords.is_empty() {
+            log_error("hts_parse_region", "Coordinates must be > 0");
+            return None;
+        }
+        if h0.is_none_or(|c| c.is_ascii_digit() || c == b',') {
+            end = if beg == -1 {
+                POS_MAX
+            } else {
+                beg.wrapping_add(1).wrapping_neg()
+            };
+            beg = 0;
+            return Some((id, beg, end));
+        } else if beg < -1 {
+            log_error(
+                "hts_parse_region",
+                format!("Unexpected string \"{hyphen}\" after region"),
+            );
+            return None;
+        }
+    }
+    if hyphen.is_empty() {
+        end = POS_MAX;
+    } else if let Some(r) = hyphen.strip_prefix('-') {
+        let (e, rest) = parse_decimal(r);
+        if !(rest.is_empty() || rest.starts_with(',')) {
+            log_error(
+                "hts_parse_region",
+                format!("Unexpected string \"{rest}\" after region"),
+            );
+            return None;
+        }
+        end = e;
+    } else {
+        log_error(
+            "hts_parse_region",
+            format!("Unexpected string \"{hyphen}\" after region"),
+        );
+        return None;
+    }
+    if end == 0 {
+        end = POS_MAX;
+    }
+    if beg >= end {
+        return None;
+    }
+    Some((id, beg, end))
+}

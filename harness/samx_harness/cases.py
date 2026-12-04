@@ -27,7 +27,7 @@ from pathlib import Path
 from .paths import CASES
 
 PLACEHOLDER = re.compile(r"\{(in|out):([^}]+)\}")
-COMPARE_KINDS = {"sam", "text", "bam", "none"}
+COMPARE_KINDS = {"sam", "text", "bam", "gz", "none"}  # gz: compare the decompressed bytes
 
 
 @dataclass

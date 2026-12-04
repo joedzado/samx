@@ -39,7 +39,22 @@ def _decode_with_samx(bin_: Path, path: Path) -> bytes | None:
     return r.stdout if r.returncode == 0 else None
 
 
+def _gunzip(data: bytes) -> bytes | None:
+    import gzip
+
+    try:
+        return gzip.decompress(data)
+    except (OSError, EOFError):
+        return None
+
+
 def _compare(kind: str, expected: bytes, actual: bytes) -> str | None:
+    if kind == "gz":
+        # Deflate streams legitimately differ between compressors: compare what they decode to.
+        e, a = _gunzip(expected), _gunzip(actual)
+        if e is None or a is None:
+            return "not decodable as gzip" + (" (expected)" if e is None else " (actual)")
+        expected, actual, kind = e, a, "text"
     norm = normalize.sam if kind in ("sam", "bam") else normalize.text
     e, a = norm(expected), norm(actual)
     if e == a:

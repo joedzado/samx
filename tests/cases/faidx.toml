@@ -1,0 +1,1407 @@
+subcommand = "faidx"
+in_scope_flags = ["-o", "--output", "-n", "--length", "-c", "--continue", "-r", "--region-file", "-i", "--reverse-complement", "--mark-strand", "-f", "--fastq", "--fai-idx", "--gzi-idx", "-h", "--help", "--write-index", "--output-fmt-option", "-@", "--threads", "--verbosity"]
+
+[[case]]
+id = "idx-multi"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/multi.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-lower"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/lower.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-longname"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/longname.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-noeol"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/noeol.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-blanklines"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/blanklines.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-emptyseq"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/emptyseq.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-dup"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/dup.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-crlf"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/crlf.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-big"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/big.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-fq"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/reads.fq}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-fqml"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/reads_ml.fq}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-fqcrlf"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/crlf.fq}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-ce"
+args = ["--fai-idx", "{out:o.fai}", "{in:htslib/ce.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-xx"
+args = ["--fai-idx", "{out:o.fai}", "{in:htslib/xx.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-mpileup-ref"
+args = ["--fai-idx", "{out:o.fai}", "{in:samtools/mpileup.ref.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-dict"
+args = ["--fai-idx", "{out:o.fai}", "{in:samtools/dict.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "idx-bgzf-multi"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/multi.fa.gz}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }, { name = "o.gzi", compare = "text" }]
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idx-bgzf-big"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/big.fa.gz}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }, { name = "o.gzi", compare = "text" }]
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idx-bgzf-fq"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/reads.fq.gz}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }, { name = "o.gzi", compare = "text" }]
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idx-bgzf-crlf"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/crlf.fa.gz}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }, { name = "o.gzi", compare = "text" }]
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idx-o-as-fai"
+args = ["-o", "{out:o.fai}", "{in:faidx/multi.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "idx-output-long-as-fai"
+args = ["--output", "{out:o.fai}", "{in:faidx/lower.fa}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--output"]
+
+[[case]]
+id = "idx-o-bgzf-gzi"
+args = ["-o", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/big.fa.gz}"]
+stdout = "none"
+files = [{ name = "o.fai", compare = "text" }, { name = "o.gzi", compare = "text" }]
+flags = ["-o", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-empty"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/empty.fa}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-nonuniform"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/nonuniform.fa}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-trailing-empty"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/trailing_empty.fa}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-notfasta"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/notfasta.txt}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-mixed"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/mixed_fqfa.fa}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-badqual"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/bad_qual.fq}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-gzip"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/multi_gzip.fa.gz}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-trunc-bgzf"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/big_trunc.fa.gz}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-corrupt-bgzf"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/big_corrupt.fa.gz}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "idxerr-missing-file"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/does_not_exist.fa}"]
+stdout = "none"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "get-whole-seq"
+args = ["{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-all-seqs"
+args = ["{in:faidx/multi.fa}", "seq1", "seq2", "seq3", "seq4:with:colons", "seq5"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region"
+args = ["{in:faidx/multi.fa}", "seq1:3-12"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-open-end"
+args = ["{in:faidx/multi.fa}", "seq2:5-"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-open-start"
+args = ["{in:faidx/multi.fa}", "seq3:-4"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-single-base"
+args = ["{in:faidx/multi.fa}", "seq1:7-7"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-across-lines"
+args = ["{in:faidx/multi.fa}", "seq2:8-25"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-last-line"
+args = ["{in:faidx/multi.fa}", "seq1:21-23"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-commas"
+args = ["{in:faidx/multi.fa}", "seq1:1,0-1,5"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-suffix-k"
+args = ["{in:faidx/multi.fa}", "seq1:1-1k"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-braces"
+args = ["{in:faidx/multi.fa}", "{seq4:with:colons}:3-8"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-colon-name"
+args = ["{in:faidx/multi.fa}", "seq4:with:colons"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-colon-name-coords"
+args = ["{in:faidx/multi.fa}", "seq4:with:colons:3-6"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-brace-whole"
+args = ["{in:faidx/multi.fa}", "{seq1}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-brace-trailing"
+args = ["{in:faidx/multi.fa}", "{seq1}x"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-past-end"
+args = ["{in:faidx/multi.fa}", "seq1:20-100"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-beyond"
+args = ["{in:faidx/multi.fa}", "seq1:100-200"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-zero-start"
+args = ["{in:faidx/multi.fa}", "seq1:0-5"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-reversed"
+args = ["{in:faidx/multi.fa}", "seq1:5-3"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-negative-end"
+args = ["{in:faidx/multi.fa}", "seq1:5--3"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-junk"
+args = ["{in:faidx/multi.fa}", "seq1:5-x"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-junk2"
+args = ["{in:faidx/multi.fa}", "seq1:abc"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-unmatched-brace"
+args = ["{in:faidx/multi.fa}", "{seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-empty-name"
+args = ["{in:faidx/multi.fa}", ""]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-dot"
+args = ["{in:faidx/multi.fa}", "."]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-dash-only"
+args = ["{in:faidx/multi.fa}", "seq1:-"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-plus"
+args = ["{in:faidx/multi.fa}", "seq1:+3-6"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-end-zero"
+args = ["{in:faidx/multi.fa}", "seq1:3-0"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-region-exp"
+args = ["{in:faidx/multi.fa}", "seq1:1e0-1e1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-missing-seq"
+args = ["{in:faidx/multi.fa}", "nosuchseq"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-missing-then-ok"
+args = ["{in:faidx/multi.fa}", "nosuchseq", "seq1:1-4"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-ok-then-missing"
+args = ["{in:faidx/multi.fa}", "seq1:1-4", "nosuchseq", "seq2:1-3"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "get-missing-continue"
+args = ["-c", "{in:faidx/multi.fa}", "nosuchseq", "seq1:1-4"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "get-missing-continue-long"
+args = ["--continue", "{in:faidx/multi.fa}", "nosuchseq", "seq1:1-4", "nosuch2", "seq5"]
+stdout = "text"
+flags = ["--continue"]
+
+[[case]]
+id = "get-continue-reversed-region"
+args = ["-c", "{in:faidx/multi.fa}", "seq1:5-3", "seq5"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "get-line-5"
+args = ["-n", "5", "{in:faidx/multi.fa}", "seq1", "seq2"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "get-line-1"
+args = ["-n", "1", "{in:faidx/multi.fa}", "seq3:1-4"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "get-line-0"
+args = ["-n", "0", "{in:faidx/multi.fa}", "seq1", "seq2"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "get-line-100"
+args = ["--length", "100", "{in:faidx/multi.fa}", "seq1", "seq2"]
+stdout = "text"
+flags = ["--length"]
+
+[[case]]
+id = "get-line-attached"
+args = ["-n7", "{in:faidx/multi.fa}", "seq2"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "get-line-eq"
+args = ["--length=3", "{in:faidx/multi.fa}", "seq3"]
+stdout = "text"
+flags = ["--length"]
+
+[[case]]
+id = "get-line-negative"
+args = ["-n", "-5", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "get-line-garbage"
+args = ["-n", "abc", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "get-line-prefix-opt"
+args = ["--len", "4", "{in:faidx/multi.fa}", "seq3"]
+stdout = "text"
+flags = ["--length"]
+
+[[case]]
+id = "get-opts-after-pos"
+args = ["{in:faidx/multi.fa}", "seq3", "-n", "3"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "get-dashdash"
+args = ["-n", "3", "--", "{in:faidx/multi.fa}", "seq3"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "get-rc"
+args = ["-i", "{in:faidx/multi.fa}", "seq1:1-12", "seq2"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "get-rc-long"
+args = ["--reverse-complement", "{in:faidx/multi.fa}", "seq2", "seq5"]
+stdout = "text"
+flags = ["--reverse-complement"]
+
+[[case]]
+id = "get-rc-iupac"
+args = ["-i", "-n", "10", "{in:faidx/lower.fa}", "lower_mixed", "iupac_all"]
+stdout = "text"
+flags = ["-i", "-n"]
+
+[[case]]
+id = "get-rc-single"
+args = ["-i", "{in:faidx/lower.fa}", "punct:3-3"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "get-rc-empty-region"
+args = ["-i", "{in:faidx/multi.fa}", "seq1:0-5"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "mark-strand-default"
+args = ["-i", "--mark-strand", "rc", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-i", "--mark-strand"]
+
+[[case]]
+id = "mark-strand-no"
+args = ["-i", "--mark-strand", "no", "{in:faidx/multi.fa}", "seq1:1-5", "seq3"]
+stdout = "text"
+flags = ["-i", "--mark-strand"]
+
+[[case]]
+id = "mark-strand-sign"
+args = ["-i", "--mark-strand", "sign", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-i", "--mark-strand"]
+
+[[case]]
+id = "mark-strand-sign-forward"
+args = ["--mark-strand", "sign", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["--mark-strand"]
+
+[[case]]
+id = "mark-strand-custom"
+args = ["-i", "--mark-strand", "custom,+,-", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-i", "--mark-strand"]
+
+[[case]]
+id = "mark-strand-custom-fwd"
+args = ["--mark-strand", "custom,_pos,_neg", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["--mark-strand"]
+
+[[case]]
+id = "mark-strand-custom-one"
+args = ["-i", "--mark-strand", "custom,onlypos", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-i", "--mark-strand"]
+
+[[case]]
+id = "mark-strand-custom-empty"
+args = ["-i", "--mark-strand", "custom,", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-i", "--mark-strand"]
+
+[[case]]
+id = "mark-strand-custom-extra"
+args = ["-i", "--mark-strand", "custom,a,b,c", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-i", "--mark-strand"]
+
+[[case]]
+id = "mark-strand-eq"
+args = ["-i", "--mark-strand=sign", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["--mark-strand"]
+
+[[case]]
+id = "mark-strand-bad"
+args = ["--mark-strand", "bogus", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["--mark-strand"]
+
+[[case]]
+id = "rfile-basic"
+args = ["-r", "{in:faidx/regions.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "rfile-long"
+args = ["--region-file", "{in:faidx/regions.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["--region-file"]
+
+[[case]]
+id = "rfile-plus-args"
+args = ["-r", "{in:faidx/regions.txt}", "{in:faidx/multi.fa}", "seq5", "seq1:1-2"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "rfile-rc"
+args = ["-i", "-r", "{in:faidx/regions.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r", "-i"]
+
+[[case]]
+id = "rfile-noeol"
+args = ["-r", "{in:faidx/regions_noeol.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "rfile-missing-entry"
+args = ["-r", "{in:faidx/regions_missing.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "rfile-missing-entry-continue"
+args = ["-c", "-r", "{in:faidx/regions_missing.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r", "-c"]
+
+[[case]]
+id = "rfile-blank-line"
+args = ["-r", "{in:faidx/regions_blank.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "rfile-blank-line-continue"
+args = ["-c", "-r", "{in:faidx/regions_blank.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r", "-c"]
+
+[[case]]
+id = "rfile-empty"
+args = ["-r", "{in:faidx/regions_empty.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "rfile-empty-plus-args"
+args = ["-r", "{in:faidx/regions_empty.txt}", "{in:faidx/multi.fa}", "seq5"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "rfile-nonexistent"
+args = ["-r", "{in:faidx/nonexistent.txt}", "{in:faidx/multi.fa}", "seq5"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "rfile-stdin"
+args = ["-r", "-", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = ["-r"]
+stdin = "faidx/regions.txt"
+
+[[case]]
+id = "rfile-with-line-length"
+args = ["-r", "{in:faidx/regions.txt}", "{in:faidx/multi.fa}", "-n", "4"]
+stdout = "text"
+flags = ["-r", "-n"]
+
+[[case]]
+id = "crlf-whole"
+args = ["{in:faidx/crlf.fa}", "seq1", "seq3"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "crlf-region"
+args = ["{in:faidx/crlf.fa}", "seq1:3-15", "seq2:9-12"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "crlf-all-wrapped"
+args = ["-n", "4", "{in:faidx/crlf.fa}", "seq2"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "crlf-rc"
+args = ["-i", "{in:faidx/crlf.fa}", "seq1:2-14"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "crlf-bgzf"
+args = ["{in:faidx/crlf.fa.gz}", "seq1:3-15", "seq5"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "lower-all"
+args = ["{in:faidx/lower.fa}", "lower_mixed", "iupac_all", "punct"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "longname-whole"
+args = ["{in:faidx/longname.fa}", "NC_000913.3", "leading_spaces_name", "a"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "longname-region"
+args = ["{in:faidx/longname.fa}", "NC_000913.3:5-14"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "noeol-whole"
+args = ["{in:faidx/noeol.fa}", "x", "y"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "noeol-last-line"
+args = ["{in:faidx/noeol.fa}", "y:2-4", "x:9-14"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "ce-region"
+args = ["{in:htslib/ce.fa}", "CHROMOSOME_I:1000-1100", "CHROMOSOME_II:4900-5000", "CHROMOSOME_MtDNA:1-30"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "ce-line-30"
+args = ["-n", "30", "{in:htslib/ce.fa}", "CHROMOSOME_V:1-100"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "ce-rc"
+args = ["-i", "{in:htslib/ce.fa}", "CHROMOSOME_X:2000-2150"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "xx-whole"
+args = ["{in:htslib/xx.fa}", "xx"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "mpileup-ref-regions"
+args = ["{in:samtools/mpileup.ref.fa}", "ref1:1-60", "ref2:30-90"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "dup-fetch-fai"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/dup.fa}", "dup", "other"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "emptyseq-fetch"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/emptyseq.fa}", "kept", "last", "skipped"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "blanklines-fetch"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/blanklines.fa}", "first", "third"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "build-then-get-multi"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/multi.fa}", "seq2:5-20"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "build-then-get-crlf"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/crlf.fa}", "seq2:5-20"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "build-then-get-noeol"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/noeol.fa}", "y"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "build-then-get-lower"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/lower.fa}", "lower_mixed:10-60"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["--fai-idx"]
+
+[[case]]
+id = "build-then-get-bgzf"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/multi.fa.gz}", "seq2:5-20"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }, { name = "o.gzi", compare = "text" }]
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "build-then-get-bgzf-big"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/big.fa.gz}", "big1:64300-64400", "big2:8600-8750"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }, { name = "o.gzi", compare = "text" }]
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "build-then-get-fq"
+args = ["-f", "--fai-idx", "{out:o.fai}", "{in:faidx/reads.fq}", "read1:3-8"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+flags = ["-f", "--fai-idx"]
+
+[[case]]
+id = "build-then-get-error"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/nonuniform.fa}", "ok"]
+stdout = "text"
+flags = ["--fai-idx"]
+
+[[case]]
+id = "build-then-get-empty"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/empty.fa}", "x"]
+stdout = "text"
+flags = ["--fai-idx"]
+
+[[case]]
+id = "bgzf-whole"
+args = ["{in:faidx/multi.fa.gz}", "seq1", "seq2", "seq5"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "bgzf-region"
+args = ["{in:faidx/multi.fa.gz}", "seq2:5-20", "seq4:with:colons:2-4"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "bgzf-rc"
+args = ["-i", "{in:faidx/multi.fa.gz}", "seq1:3-18"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "bgzf-big-block-cross"
+args = ["{in:faidx/big.fa.gz}", "big1:64300-64400"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "bgzf-big-block-cross2"
+args = ["{in:faidx/big.fa.gz}", "big2:8600-8750"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "bgzf-big-line-end"
+args = ["{in:faidx/big.fa.gz}", "big1:64344-64346", "big1:64345-64345", "big1:64346-64347"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "bgzf-big-tail"
+args = ["{in:faidx/big.fa.gz}", "big1:119900-120000", "big2:89950-90000"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "bgzf-big-line-50"
+args = ["-n", "50", "{in:faidx/big.fa.gz}", "big2:1-120"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "bgzf-big-nowrap"
+args = ["-n", "0", "{in:faidx/big.fa.gz}", "big2:80000-90000"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "bgzf-fq"
+args = ["-f", "{in:faidx/reads.fq.gz}", "read1", "read2:2-5"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "bgzf-fq-nofastq"
+args = ["{in:faidx/reads.fq.gz}", "read3"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "fq-whole"
+args = ["-f", "{in:faidx/reads.fq}", "read1", "read2", "read3"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fq-long"
+args = ["--fastq", "{in:faidx/reads.fq}", "read1"]
+stdout = "text"
+flags = ["--fastq"]
+
+[[case]]
+id = "fq-region"
+args = ["-f", "{in:faidx/reads.fq}", "read1:3-8", "read3:9-10"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fq-rc"
+args = ["-f", "-i", "{in:faidx/reads.fq}", "read1", "read2:2-6"]
+stdout = "text"
+flags = ["-f", "-i"]
+
+[[case]]
+id = "fq-line-4"
+args = ["-f", "-n", "4", "{in:faidx/reads.fq}", "read1", "read3"]
+stdout = "text"
+flags = ["-f", "-n"]
+
+[[case]]
+id = "fq-line-0"
+args = ["-f", "-n", "0", "{in:faidx/reads.fq}", "read1"]
+stdout = "text"
+flags = ["-f", "-n"]
+
+[[case]]
+id = "fq-mark-strand"
+args = ["-f", "-i", "--mark-strand", "sign", "{in:faidx/reads.fq}", "read1:1-4"]
+stdout = "text"
+flags = ["-f", "-i", "--mark-strand"]
+
+[[case]]
+id = "fq-ml"
+args = ["-f", "{in:faidx/reads_ml.fq}", "ml1", "ml2:8-14"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fq-ml-line-5"
+args = ["-f", "-n", "5", "{in:faidx/reads_ml.fq}", "ml1"]
+stdout = "text"
+flags = ["-f", "-n"]
+
+[[case]]
+id = "fq-crlf"
+args = ["-f", "{in:faidx/crlf.fq}", "read1", "read2:2-5"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fq-as-fasta"
+args = ["{in:faidx/reads.fq}", "read1", "read3:2-4"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "fq-missing"
+args = ["-f", "{in:faidx/reads.fq}", "nosuch"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fq-missing-continue"
+args = ["-f", "-c", "{in:faidx/reads.fq}", "nosuch", "read2"]
+stdout = "text"
+flags = ["-f", "-c"]
+
+[[case]]
+id = "fq-rfile"
+args = ["-f", "-r", "{in:faidx/regions_fq.txt}", "{in:faidx/reads.fq}"]
+stdout = "text"
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fq-fasta-index-mismatch"
+args = ["-f", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fq-on-fasta-built"
+args = ["-f", "--fai-idx", "{out:o.fai}", "{in:faidx/lower.fa}", "punct"]
+stdout = "text"
+flags = ["-f", "--fai-idx"]
+
+[[case]]
+id = "out-file"
+args = ["-o", "{out:o.fa}", "{in:faidx/multi.fa}", "seq1:3-12", "seq5"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "out-file-long"
+args = ["--output", "{out:o.fa}", "-n", "7", "{in:faidx/multi.fa}", "seq2"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }]
+flags = ["--output", "-n"]
+
+[[case]]
+id = "out-file-rc-fastq"
+args = ["-f", "-i", "-o", "{out:o.fq}", "{in:faidx/reads.fq}", "read1", "read3:1-5"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }]
+flags = ["-o", "-f", "-i"]
+
+[[case]]
+id = "out-file-same-as-input"
+args = ["-o", "{in:faidx/multi.fa}", "{in:faidx/multi.fa}", "seq1"]
+stdout = "none"
+flags = ["-o"]
+
+[[case]]
+id = "out-file-bad-dir"
+args = ["-o", "{out:no/such/dir/o.fa}", "{in:faidx/multi.fa}", "seq1"]
+stdout = "none"
+flags = ["-o"]
+
+[[case]]
+id = "out-file-missing-seq"
+args = ["-o", "{out:o.fa}", "{in:faidx/multi.fa}", "nosuch"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "out-file-dash"
+args = ["-o", "-", "{in:faidx/multi.fa}", "seq5"]
+stdout = "text"
+flags = ["-o"]
+
+[[case]]
+id = "write-index-plain"
+args = ["-o", "{out:o.fa}", "--write-index", "{in:faidx/multi.fa}", "seq1", "seq2:3-25", "seq5"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }, { name = "o.fa.fai", compare = "text" }]
+flags = ["-o", "--write-index"]
+
+[[case]]
+id = "write-index-line-5"
+args = ["-o", "{out:o.fa}", "-n", "5", "--write-index", "{in:faidx/multi.fa}", "seq1", "seq3"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }, { name = "o.fa.fai", compare = "text" }]
+flags = ["-o", "-n", "--write-index"]
+
+[[case]]
+id = "write-index-rc"
+args = ["-o", "{out:o.fa}", "-i", "--write-index", "{in:faidx/multi.fa}", "seq1:1-12", "seq2"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }, { name = "o.fa.fai", compare = "text" }]
+flags = ["-o", "-i", "--write-index"]
+
+[[case]]
+id = "write-index-strand-sign"
+args = ["-o", "{out:o.fa}", "-i", "--mark-strand", "sign", "--write-index", "{in:faidx/multi.fa}", "seq1:1-12"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }, { name = "o.fa.fai", compare = "text" }]
+flags = ["-o", "-i", "--mark-strand", "--write-index"]
+
+[[case]]
+id = "write-index-no-output"
+args = ["--write-index", "{in:faidx/multi.fa}", "seq5"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "write-index-fq"
+args = ["-f", "-o", "{out:o.fq}", "--write-index", "{in:faidx/reads.fq}", "read1", "read2", "read3:2-9"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }, { name = "o.fq.fai", compare = "text" }]
+flags = ["-f", "-o", "--write-index"]
+
+[[case]]
+id = "write-index-fq-line-5"
+args = ["-f", "-n", "5", "-o", "{out:o.fq}", "--write-index", "{in:faidx/reads.fq}", "read1", "read3"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }, { name = "o.fq.fai", compare = "text" }]
+flags = ["-f", "-n", "-o", "--write-index"]
+
+[[case]]
+id = "write-index-missing-continue"
+args = ["-c", "-o", "{out:o.fa}", "--write-index", "{in:faidx/multi.fa}", "nosuch", "seq5"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }, { name = "o.fa.fai", compare = "text" }]
+flags = ["-c", "-o", "--write-index"]
+
+[[case]]
+id = "write-index-failure"
+args = ["-o", "{out:o.fa}", "--write-index", "{in:faidx/multi.fa}", "seq1", "nosuch", "seq5"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }, { name = "o.fa.fai", compare = "text" }]
+flags = ["-o", "--write-index"]
+
+[[case]]
+id = "write-index-rfile"
+args = ["-o", "{out:o.fa}", "--write-index", "-r", "{in:faidx/regions.txt}", "{in:faidx/multi.fa}"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }, { name = "o.fa.fai", compare = "text" }]
+flags = ["-o", "--write-index", "-r"]
+
+[[case]]
+id = "gz-level0"
+args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=0", "--write-index", "{in:faidx/multi.fa}", "seq1", "seq2", "seq5"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "text" }, { name = "o.fa.gz.fai", compare = "text" }, { name = "o.fa.gz.gzi", compare = "text" }]
+flags = ["-o", "--output-fmt-option", "--write-index"]
+
+[[case]]
+id = "gz-level0-big"
+args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=0", "--write-index", "{in:faidx/big.fa}", "big1", "big2"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "text" }, { name = "o.fa.gz.fai", compare = "text" }, { name = "o.fa.gz.gzi", compare = "text" }]
+flags = ["-o", "--output-fmt-option", "--write-index"]
+
+[[case]]
+id = "gz-level0-big-bgzf-input"
+args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=0", "--write-index", "-n", "80", "{in:faidx/big.fa.gz}", "big1:100-90000", "big2"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "text" }, { name = "o.fa.gz.fai", compare = "text" }, { name = "o.fa.gz.gzi", compare = "text" }]
+flags = ["-o", "--output-fmt-option", "--write-index", "-n"]
+
+[[case]]
+id = "gz-level0-fq"
+args = ["-f", "-o", "{out:o.fq.gz}", "--output-fmt-option", "level=0", "--write-index", "{in:faidx/reads.fq}", "read1", "read2", "read3"]
+stdout = "none"
+files = [{ name = "o.fq.gz", compare = "text" }, { name = "o.fq.gz.fai", compare = "text" }, { name = "o.fq.gz.gzi", compare = "text" }]
+flags = ["-f", "-o", "--output-fmt-option", "--write-index"]
+
+[[case]]
+id = "gz-level0-bgz-ext"
+args = ["-o", "{out:o.bgz}", "--output-fmt-option", "level=0", "{in:faidx/multi.fa}", "seq1"]
+stdout = "none"
+files = [{ name = "o.bgz", compare = "text" }]
+flags = ["-o", "--output-fmt-option"]
+
+[[case]]
+id = "gz-level0-bgzf-ext"
+args = ["-o", "{out:o.bgzf}", "--output-fmt-option", "LEVEL=0", "{in:faidx/multi.fa}", "seq1"]
+stdout = "none"
+files = [{ name = "o.bgzf", compare = "text" }]
+flags = ["-o", "--output-fmt-option"]
+
+[[case]]
+id = "gz-level0-empty"
+args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=0", "--write-index", "{in:faidx/multi.fa}", "nosuch"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "text" }, { name = "o.fa.gz.fai", compare = "text" }, { name = "o.fa.gz.gzi", compare = "text" }]
+flags = ["-o", "--write-index"]
+
+[[case]]
+id = "gz-default"
+args = ["-o", "{out:o.fa.gz}", "{in:faidx/multi.fa}", "seq1", "seq2", "seq5"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "gz" }]
+flags = ["-o"]
+
+[[case]]
+id = "gz-default-index"
+args = ["-o", "{out:o.fa.gz}", "--write-index", "{in:faidx/multi.fa}", "seq1", "seq2"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "gz" }, { name = "o.fa.gz.fai", compare = "text" }]
+flags = ["-o", "--write-index"]
+
+[[case]]
+id = "gz-level1"
+args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=1", "--write-index", "{in:faidx/big.fa}", "big1", "big2"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "gz" }, { name = "o.fa.gz.fai", compare = "text" }]
+flags = ["-o", "--output-fmt-option", "--write-index"]
+
+[[case]]
+id = "gz-level9"
+args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=9", "{in:faidx/big.fa}", "big2"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "gz" }]
+flags = ["-o", "--output-fmt-option"]
+
+[[case]]
+id = "gz-level-first-wins"
+args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=0", "--output-fmt-option", "level=5", "--write-index", "{in:faidx/multi.fa}", "seq1"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "text" }, { name = "o.fa.gz.gzi", compare = "text" }]
+flags = ["-o", "--output-fmt-option", "--write-index"]
+
+[[case]]
+id = "gz-level-negative"
+args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=-1", "{in:faidx/multi.fa}", "seq1"]
+stdout = "none"
+flags = ["-o", "--output-fmt-option"]
+
+[[case]]
+id = "fmt-option-level-ignored-plain"
+args = ["-o", "{out:o.fa}", "--output-fmt-option", "level=0", "{in:faidx/multi.fa}", "seq1"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }]
+flags = ["--output-fmt-option", "-o"]
+
+[[case]]
+id = "fmt-option-bad-level"
+args = ["--output-fmt-option", "level=abc", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "fmt-option-unknown"
+args = ["--output-fmt-option", "bogus=1", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "threads-short"
+args = ["-@", "2", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["--threads", "3", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "threads-attached"
+args = ["-@4", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-invalid"
+args = ["-@", "x", "{in:faidx/multi.fa}", "seq1:1-5"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-out-gz"
+args = ["-@", "2", "-o", "{out:o.fa.gz}", "{in:faidx/multi.fa}", "seq1"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "gz" }]
+flags = ["-@", "-o"]
+
+[[case]]
+id = "verbosity-0"
+args = ["--verbosity", "0", "{in:faidx/multi.fa}", "nosuch"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-invalid"
+args = ["--verbosity", "loud", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "usage-h"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "usage-help"
+args = ["--help"]
+stdout = "text"
+flags = ["--help"]
+
+[[case]]
+id = "usage-help-with-file"
+args = ["-h", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "usage-no-args"
+args = []
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-bad-option"
+args = ["-X", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-bad-long-option"
+args = ["--bogus", "{in:faidx/multi.fa}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-missing-arg"
+args = ["-n"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-ambiguous-prefix"
+args = ["--re", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-disabled-option"
+args = ["--reference", "x.fa", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-disabled-input-fmt"
+args = ["--input-fmt", "sam", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-flag-with-value"
+args = ["--continue=1", "{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-h-after-valid"
+args = ["--mark-strand", "no", "-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "only-options"
+args = ["-c", "-i"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "badindex-garbage"
+args = ["{in:faidx/badidx.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "badindex-past-end"
+args = ["{in:faidx/pastend.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "badindex-zero-line"
+args = ["{in:faidx/zeroline.fa}", "seq1"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "badindex-past-end-continue"
+args = ["-c", "{in:faidx/pastend.fa}", "seq1"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "input-missing"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/nonexistent.fa}", "x"]
+stdout = "text"
+flags = ["--fai-idx"]
+
+[[case]]
+id = "input-gzip-plain"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/multi_gzip.fa.gz}", "seq1"]
+stdout = "text"
+flags = ["--fai-idx"]
+
+[[case]]
+id = "input-bgzf-truncated"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/big_trunc.fa.gz}", "big1:1-10"]
+stdout = "text"
+flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+id = "input-bgzf-corrupt"
+args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/big_corrupt.fa.gz}", "big1:1-10"]
+stdout = "text"
+flags = ["--fai-idx", "--gzi-idx"]

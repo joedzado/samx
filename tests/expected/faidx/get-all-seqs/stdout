@@ -1,0 +1,16 @@
+>seq1
+ACGTACGTAC
+GTACGTACGT
+ACG
+>seq2
+ACGTNACGTN
+RYKMSWBDHV
+acgtnacgtn
+ryk
+>seq3
+GATTACA
+>seq4:with:colons
+AACCGGTTAA
+CCGGTTAACC
+>seq5
+ACGUacgu
