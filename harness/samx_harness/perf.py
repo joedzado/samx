@@ -2,7 +2,7 @@
 
 Both tools run inside the reference container (same OS, same files, page cache warmed) under
 hyperfine; samx is the release build of this tree, mounted read-only. The gate is
-max(samx / samtools) <= 2.0 over the benchmark set. Results go to metrics/perf.json.
+max(samx / samtools) <= 1.0 over the benchmark set (never slower than samtools). Results go to metrics/perf.json.
 
 Bench file:
     [[bench]]
@@ -30,6 +30,9 @@ from pathlib import Path
 from .paths import DATA, METRICS, REFERENCE_IMAGE, ROOT, scratch
 
 LARGE = Path("/data/shared/samx-data/large")
+
+
+GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 
 
 def _render(a: str) -> str:
@@ -90,7 +93,7 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
     print(f"{sub}: worst ratio {worst}")
     if mismatched:
         print(f"{sub}: stdout differs from samtools on {', '.join(mismatched)}")
-    ok = worst is not None and worst <= 2.0 and len(ratios) == len(benches) and not mismatched
+    ok = worst is not None and worst <= GATE and len(ratios) == len(benches) and not mismatched
     return 0 if ok else 1
 
 
