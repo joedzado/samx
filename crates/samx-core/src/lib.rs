@@ -1,6 +1,7 @@
 //! Shared core for samx: input/output helpers, header (@PG) handling and
 //! samtools-compatible conventions. Subcommand logic lives in the `samx` crate.
 
+pub mod cram_md;
 pub mod format;
 pub mod header;
 pub mod io;

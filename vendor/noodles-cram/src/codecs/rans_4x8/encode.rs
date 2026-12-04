@@ -1,0 +1,102 @@
+mod header;
+mod order_0;
+mod order_1;
+mod symbol;
+
+use std::io::{self, Write};
+
+use self::{header::write_header, symbol::Symbol};
+use super::{Order, STATE_COUNT};
+use crate::io::writer::num::write_u32_le;
+
+pub fn encode(order: Order, src: &[u8]) -> io::Result<Vec<u8>> {
+    match order {
+        Order::Zero => order_0::encode(src),
+        Order::One if src.len() < STATE_COUNT => order_0::encode(src),
+        Order::One => order_1::encode(src),
+    }
+}
+
+fn write_states<W>(writer: &mut W, states: &[u32; STATE_COUNT]) -> io::Result<()>
+where
+    W: Write,
+{
+    for state in states {
+        write_u32_le(writer, *state)?;
+    }
+
+    Ok(())
+}
+
+fn states_renormalize(
+    states: &mut [u32; STATE_COUNT],
+    upper_bounds: [u32; STATE_COUNT],
+    dst: &mut [u8; 8],
+) -> usize {
+    let mut i = 0;
+
+    for (state, upper_bound) in states.iter_mut().rev().zip(upper_bounds.into_iter().rev()) {
+        dst[i] = *state as u8;
+        let n = usize::from(*state >= upper_bound);
+        *state >>= n * 8;
+        i += n;
+
+        if *state >= upper_bound {
+            dst[i] = *state as u8;
+            *state >>= 8;
+            i += 1;
+        }
+    }
+
+    i
+}
+
+fn state_renormalize(mut s: u32, upper_bound: u32, dst: &mut Vec<u8>) -> u32 {
+    while s >= upper_bound {
+        let b = (s & 0xff) as u8;
+        dst.push(b);
+        s >>= 8;
+    }
+
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_encode_with_order_0() -> io::Result<()> {
+        let data = b"noodles";
+        let actual = encode(Order::Zero, data)?;
+
+        let expected = [
+            0x00, 0x25, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x64, 0x82, 0x49, 0x65, 0x00,
+            0x82, 0x49, 0x6c, 0x82, 0x49, 0x6e, 0x82, 0x49, 0x6f, 0x00, 0x84, 0x92, 0x73, 0x82,
+            0x49, 0x00, 0xe2, 0x06, 0x83, 0x18, 0x74, 0x7b, 0x41, 0x0c, 0x2b, 0xa9, 0x41, 0x0c,
+            0x25, 0x31, 0x80, 0x03,
+        ];
+
+        assert_eq!(actual, expected);
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_encode_with_order_1() -> io::Result<()> {
+        let data = b"noodles";
+        let actual = encode(Order::One, data)?;
+
+        let expected = [
+            0x01, 0x3b, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x64, 0x83, 0xff, 0x6e,
+            0x83, 0xff, 0x6f, 0x00, 0x88, 0x01, 0x00, 0x64, 0x6c, 0x8f, 0xff, 0x00, 0x65, 0x00,
+            0x73, 0x8f, 0xff, 0x00, 0x6c, 0x65, 0x8f, 0xff, 0x00, 0x6e, 0x6f, 0x8f, 0xff, 0x00,
+            0x6f, 0x00, 0x64, 0x87, 0xff, 0x6f, 0x88, 0x00, 0x00, 0x00, 0x07, 0x84, 0x00, 0x02,
+            0x00, 0xe8, 0xff, 0x00, 0x00, 0xe8, 0xff, 0x00, 0x10, 0xe0, 0x00, 0x02,
+        ];
+
+        assert_eq!(actual, expected);
+
+        Ok(())
+    }
+}
