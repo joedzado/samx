@@ -67,6 +67,7 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
     from . import reference
 
     suite = casemod.load(name)
+    xread_suite = name.endswith("_xread")
     subcommand = suite.subcommand
     res = SuiteResult(name, flags_total=list(suite.in_scope_flags))
     covered: set[str] = set()
@@ -130,7 +131,7 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                     if diff:
                         problems.append(f"{name}: {diff}")
             ok = not problems
-            if name.endswith("_xread"):
+            if xread_suite:
                 # Cross-read suites (samtools reads samx output and vice versa inside the case
                 # itself): the case result is the cross-read result.
                 cross = "pass" if ok else "fail"
