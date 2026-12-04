@@ -1,7 +1,7 @@
 //! Reading the fields `samtools index` needs from BAM and BGZF-SAM records, with htslib's
 //! validation (`bam_hdr_read`, `bam_read1`, `bam_tag2cigar`, `sam_parse1`).
 
-use std::io::Read;
+use std::io::{BufRead, Read};
 
 use noodles::sam;
 use noodles::sam::alignment::record::cigar::op::Kind;
@@ -23,6 +23,9 @@ pub struct Rec {
     pub end: i64,
     pub flag: u16,
     pub qname: Vec<u8>,
+    /// Mate reference id and mapping quality (used by `flagstat`).
+    pub mtid: i32,
+    pub mapq: u8,
 }
 
 impl Rec {
@@ -66,13 +69,30 @@ fn le_i32(b: &[u8]) -> i32 {
     i32::from_le_bytes([b[0], b[1], b[2], b[3]])
 }
 
+/// A byte stream the BAM header reader can pull from (a BGZF reader or the raw scanner).
+pub trait ByteSource {
+    /// Read until `buf` is full or the stream ends; returns the count.
+    fn read_bytes(&mut self, buf: &mut [u8]) -> std::io::Result<usize>;
+    /// Skip up to `n` bytes; returns how many were skipped.
+    fn skip_bytes(&mut self, n: u64) -> std::io::Result<u64>;
+}
+
+impl<R: Read> ByteSource for Reader<R> {
+    fn read_bytes(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.read(buf)
+    }
+    fn skip_bytes(&mut self, n: u64) -> std::io::Result<u64> {
+        self.skip(n)
+    }
+}
+
 /// Read up to `n` bytes without trusting `n` for the allocation.
-fn read_vec<R: Read>(r: &mut Reader<R>, n: usize) -> std::io::Result<Vec<u8>> {
+fn read_vec<S: ByteSource>(r: &mut S, n: usize) -> std::io::Result<Vec<u8>> {
     let mut out = Vec::with_capacity(n.min(1 << 16));
     let mut buf = [0u8; 1 << 16];
     while out.len() < n {
         let want = (n - out.len()).min(buf.len());
-        let got = r.read(&mut buf[..want])?;
+        let got = r.read_bytes(&mut buf[..want])?;
         out.extend_from_slice(&buf[..got]);
         if got < want {
             break;
@@ -91,21 +111,21 @@ fn io_msg(e: std::io::Error) -> String {
 }
 
 /// `bam_hdr_read`: the reference dictionary (the text is skipped).
-pub fn read_bam_header<R: Read>(r: &mut Reader<R>) -> Result<Vec<Target>, String> {
+pub fn read_bam_header<S: ByteSource>(r: &mut S) -> Result<Vec<Target>, String> {
     const INVALID: &str = "[E::bam_hdr_read] Invalid BAM binary header";
     const TRUNCATED: &str = "[E::bam_hdr_read] Truncated BAM header";
     let mut b4 = [0u8; 4];
-    if r.read(&mut b4).map_err(io_msg)? != 4 || &b4 != b"BAM\x01" {
+    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 || &b4 != b"BAM\x01" {
         return Err(INVALID.into());
     }
-    if r.read(&mut b4).map_err(io_msg)? != 4 {
+    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
         return Err(TRUNCATED.into());
     }
     let l_text = u32::from_le_bytes(b4) as u64;
-    if r.skip(l_text).map_err(io_msg)? != l_text {
+    if r.skip_bytes(l_text).map_err(io_msg)? != l_text {
         return Err(TRUNCATED.into());
     }
-    if r.read(&mut b4).map_err(io_msg)? != 4 {
+    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
         return Err(TRUNCATED.into());
     }
     let n_targets = i32::from_le_bytes(b4);
@@ -114,7 +134,7 @@ pub fn read_bam_header<R: Read>(r: &mut Reader<R>) -> Result<Vec<Target>, String
     }
     let mut targets = Vec::new();
     for _ in 0..n_targets {
-        if r.read(&mut b4).map_err(io_msg)? != 4 {
+        if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
             return Err(TRUNCATED.into());
         }
         let name_len = i32::from_le_bytes(b4);
@@ -128,7 +148,7 @@ pub fn read_bam_header<R: Read>(r: &mut Reader<R>) -> Result<Vec<Target>, String
         if let Some(nul) = name.iter().position(|&b| b == 0) {
             name.truncate(nul);
         }
-        if r.read(&mut b4).map_err(io_msg)? != 4 {
+        if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
             return Err(TRUNCATED.into());
         }
         targets.push(Target {
@@ -214,6 +234,7 @@ fn find_cg(aux: &[u8]) -> Result<Option<usize>, ()> {
 pub struct BamRecords {
     n_targets: i32,
     buf: Vec<u8>,
+    want_qname: bool,
 }
 
 impl BamRecords {
@@ -221,12 +242,88 @@ impl BamRecords {
         Self {
             n_targets: n_targets as i32,
             buf: Vec::new(),
+            want_qname: true,
         }
     }
 
-    /// Next record, `Ok(None)` at a clean EOF.
+    /// Skip copying each record's name into [`Rec::qname`] (callers that only need the core
+    /// fields).
+    pub fn skip_qname(&mut self) {
+        self.want_qname = false;
+    }
+
+    /// The `bam_read1` checks that need only the 32 fixed bytes.
+    fn check_core(block_len: i32, core: &[u8]) -> Result<(), String> {
+        const CORRUPT: &str = "[E::bam_read1] Corrupted BAM record";
+        let l_qname = (le_u32(&core[8..]) & 0xff) as u64;
+        let n_cigar = (le_u32(&core[12..]) & 0xffff) as u64;
+        let l_qseq = le_i32(&core[16..]);
+        let l_extranul = if !l_qname.is_multiple_of(4) {
+            4 - l_qname % 4
+        } else {
+            0
+        };
+        let new_l_data = (block_len as u64 - 32) + l_extranul;
+        if new_l_data > i32::MAX as u64 || l_qseq < 0 || l_qname < 1 {
+            return Err(CORRUPT.into());
+        }
+        let l_qseq_u = l_qseq as u64;
+        if (n_cigar << 2) + l_qname + l_extranul + ((l_qseq_u + 1) >> 1) + l_qseq_u > new_l_data {
+            return Err(CORRUPT.into());
+        }
+        Ok(())
+    }
+
+    /// Parse the record at the start of `buf` (a stream of BAM records already in memory).
+    /// `Ok(Some(n))`: one record of `n` bytes; `Ok(None)`: `buf` holds only part of the next
+    /// record (or nothing); `Err`: corrupt.
+    pub fn parse_slice(&self, buf: &[u8], rec: &mut Rec) -> Result<Option<usize>, String> {
+        if buf.len() < 4 {
+            return Ok(None);
+        }
+        let block_len = le_i32(buf);
+        if block_len < 32 {
+            return Err("[E::bam_read1] Corrupted BAM record".into());
+        }
+        if buf.len() < 36 {
+            return Ok(None);
+        }
+        Self::check_core(block_len, &buf[4..36])?;
+        let end = 4 + block_len as usize;
+        if buf.len() < end {
+            return Ok(None);
+        }
+        Self::finish(
+            self.n_targets,
+            self.want_qname,
+            &buf[4..36],
+            &buf[36..end],
+            rec,
+        )?;
+        Ok(Some(end))
+    }
+
+    /// Next record, `Ok(false)` at a clean EOF.
     pub fn next<R: Read>(&mut self, r: &mut Reader<R>, rec: &mut Rec) -> Result<bool, String> {
         const CORRUPT: &str = "[E::bam_read1] Corrupted BAM record";
+        // Fast path: the whole record is already in the current block; parse it in place.
+        let buf = r.fill_buf().map_err(io_msg)?;
+        if buf.len() >= 36 {
+            let block_len = le_i32(buf);
+            if block_len >= 32 && buf.len() as u64 >= 4 + block_len as u64 {
+                let end = 4 + block_len as usize;
+                Self::check_core(block_len, &buf[4..36])?;
+                Self::finish(
+                    self.n_targets,
+                    self.want_qname,
+                    &buf[4..36],
+                    &buf[36..end],
+                    rec,
+                )?;
+                r.consume(end);
+                return Ok(true);
+            }
+        }
         let mut b4 = [0u8; 4];
         match r.read(&mut b4).map_err(io_msg)? {
             0 => return Ok(false),
@@ -241,27 +338,7 @@ impl BamRecords {
         if r.read(&mut core).map_err(io_msg)? != 32 {
             return Err("[E::bam_read1] Truncated BAM record".into());
         }
-        let tid = le_i32(&core[0..]);
-        let pos = le_i32(&core[4..]);
-        let l_qname = (le_u32(&core[8..]) & 0xff) as u64;
-        let x3 = le_u32(&core[12..]);
-        let flag = (x3 >> 16) as u16;
-        let n_cigar = (x3 & 0xffff) as u64;
-        let l_qseq = le_i32(&core[16..]);
-        let mtid = le_i32(&core[20..]);
-        let l_extranul = if !l_qname.is_multiple_of(4) {
-            4 - l_qname % 4
-        } else {
-            0
-        };
-        let new_l_data = (block_len as u64 - 32) + l_extranul;
-        if new_l_data > i32::MAX as u64 || l_qseq < 0 || l_qname < 1 {
-            return Err(CORRUPT.into());
-        }
-        let l_qseq_u = l_qseq as u64;
-        if (n_cigar << 2) + l_qname + l_extranul + ((l_qseq_u + 1) >> 1) + l_qseq_u > new_l_data {
-            return Err(CORRUPT.into());
-        }
+        Self::check_core(block_len, &core)?;
         let want = block_len as usize - 32;
         self.buf.clear();
         if want <= 1 << 16 {
@@ -275,7 +352,30 @@ impl BamRecords {
                 return Err(CORRUPT.into());
             }
         }
-        let data = &self.buf;
+        let data = std::mem::take(&mut self.buf);
+        let res = Self::finish(self.n_targets, self.want_qname, &core, &data, rec);
+        self.buf = data;
+        res?;
+        Ok(true)
+    }
+
+    /// The rest of `bam_read1` and `sam_read1_bam`'s reference check, on a record whose fixed
+    /// part passed [`BamRecords::check_core`]; `data` is everything after the 32 fixed bytes.
+    fn finish(
+        n_targets: i32,
+        want_qname: bool,
+        core: &[u8],
+        data: &[u8],
+        rec: &mut Rec,
+    ) -> Result<(), String> {
+        let tid = le_i32(&core[0..]);
+        let pos = le_i32(&core[4..]);
+        let l_qname = (le_u32(&core[8..]) & 0xff) as u64;
+        let x3 = le_u32(&core[12..]);
+        let flag = (x3 >> 16) as u16;
+        let n_cigar = (x3 & 0xffff) as u64;
+        let l_qseq = le_i32(&core[16..]);
+        let mtid = le_i32(&core[20..]);
         let l_qname = l_qname as usize;
         let n_cigar = n_cigar as usize;
         let cig = &data[l_qname..l_qname + 4 * n_cigar];
@@ -340,7 +440,7 @@ impl BamRecords {
                 String::from_utf8_lossy(qname_of(&data[..l_qname]))
             ));
         }
-        if tid >= self.n_targets || tid < -1 || mtid >= self.n_targets || mtid < -1 {
+        if tid >= n_targets || tid < -1 || mtid >= n_targets || mtid < -1 {
             return Err("[E::sam_read1] Reference ID out of range".into());
         }
         let rlen = if flag & BAM_FUNMAP != 0 || rlen == 0 {
@@ -352,9 +452,13 @@ impl BamRecords {
         rec.pos = pos as i64;
         rec.end = pos as i64 + rlen;
         rec.flag = flag;
+        rec.mtid = mtid;
+        rec.mapq = (le_u32(&core[8..]) >> 8) as u8;
         rec.qname.clear();
-        rec.qname.extend_from_slice(qname_of(&data[..l_qname]));
-        Ok(true)
+        if want_qname {
+            rec.qname.extend_from_slice(qname_of(&data[..l_qname]));
+        }
+        Ok(())
     }
 }
 

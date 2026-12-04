@@ -13,6 +13,8 @@ Commands:
   faidx          index/extract FASTA
   index          index alignment
   sort           sort alignment file
+  flagstat       simple stats
+  idxstats       BAM index stats
 ";
 
 fn main() -> ExitCode {
@@ -34,6 +36,8 @@ fn main() -> ExitCode {
         "faidx" => cmd::faidx::run(rest),
         "index" => cmd::index::run(rest),
         "sort" => cmd::sort::run(rest),
+        "flagstat" => cmd::flagstat::run(rest),
+        "idxstats" => cmd::idxstats::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

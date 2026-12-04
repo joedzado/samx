@@ -17,7 +17,7 @@ use super::deflate::{Compressor, Decompressor, crc32};
 const BLOCK_HEADER_LENGTH: usize = 18;
 const BLOCK_FOOTER_LENGTH: usize = 8;
 /// `BGZF_MAX_BLOCK_SIZE`
-const MAX_BLOCK_SIZE: usize = 0x10000;
+pub(crate) const MAX_BLOCK_SIZE: usize = 0x10000;
 /// `BGZF_BLOCK_SIZE`: uncompressed bytes per written block.
 const BLOCK_SIZE: usize = 0xff00;
 /// Upper bound on inflate threads; more only costs memory.
@@ -61,7 +61,11 @@ pub fn read_full<R: Read>(r: &mut R, buf: &mut [u8]) -> io::Result<usize> {
 
 /// Read one raw BGZF block that starts at compressed offset `address` into `out`; returns its
 /// length, or 0 at a clean EOF. Errors match `bgzf_read_block`.
-fn read_raw_block<R: Read>(r: &mut R, address: u64, out: &mut [u8]) -> io::Result<usize> {
+pub(crate) fn read_raw_block<R: Read>(
+    r: &mut R,
+    address: u64,
+    out: &mut [u8],
+) -> io::Result<usize> {
     let mut header = [0u8; BLOCK_HEADER_LENGTH];
     let count = read_full(r, &mut header)?;
     if count == 0 {
@@ -99,7 +103,7 @@ fn read_raw_block<R: Read>(r: &mut R, address: u64, out: &mut [u8]) -> io::Resul
 
 /// Inflate a whole raw block (header included) into `out` and check its CRC; returns the
 /// uncompressed length.
-fn inflate_block(
+pub(crate) fn inflate_block(
     decomp: &mut Decompressor,
     block: &[u8],
     out: &mut [u8],

@@ -16,7 +16,7 @@ pub(crate) mod bgzf;
 pub(crate) mod deflate;
 mod hts_idx;
 mod khash;
-mod records;
+pub(crate) mod records;
 
 use std::fs::File;
 use std::io::{self, BufReader, Read};

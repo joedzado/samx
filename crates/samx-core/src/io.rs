@@ -59,7 +59,12 @@ pub struct AlignmentReader {
     fai_list: Option<PathBuf>,
 }
 
-fn open_input(path: &str) -> io::Result<Input> {
+pub(crate) fn open_input(path: &str) -> io::Result<Input> {
+    Ok(open_input_send(path)?)
+}
+
+/// Like [`open_input`], for consumers that read on another thread.
+pub(crate) fn open_input_send(path: &str) -> io::Result<Box<dyn BufRead + Send>> {
     if path == STDIO {
         return Ok(Box::new(BufReader::with_capacity(1 << 16, io::stdin())));
     }
@@ -109,16 +114,8 @@ impl AlignmentReader {
         } else if head.starts_with(&[0x1f, 0x8b]) {
             // htslib's BGZF reader semantics with libdeflate (much faster than inflating with
             // noodles' flate2 backend).
-            let mut bgzf_reader = BgzfReader::with_threads(input, opts.threads.min(64) as i32);
-            let peek = bgzf_reader.fill_buf()?;
-            if peek.starts_with(b"BAM\x01") {
-                (Inner::Bam(bam::io::Reader::from(bgzf_reader)), Format::Bam)
-            } else {
-                (
-                    Inner::SamGz(sam::io::Reader::new(bgzf_reader)),
-                    Format::SamGz,
-                )
-            }
+            let bgzf_reader = BgzfReader::with_threads(input, opts.threads.min(64) as i32);
+            return Self::from_bgzf(bgzf_reader, opts);
         } else {
             (Inner::Sam(sam::io::Reader::new(input)), Format::Sam)
         };
@@ -126,6 +123,28 @@ impl AlignmentReader {
             inner,
             format,
             reference,
+            fai_list: opts.fai_list.clone(),
+        })
+    }
+
+    /// Wrap an already-open BGZF stream (BAM or BGZF SAM).
+    pub(crate) fn from_bgzf(
+        mut bgzf_reader: BgzfReader<Input>,
+        opts: &ReaderOptions,
+    ) -> io::Result<Self> {
+        let peek = bgzf_reader.fill_buf()?;
+        let (inner, format) = if peek.starts_with(b"BAM\x01") {
+            (Inner::Bam(bam::io::Reader::from(bgzf_reader)), Format::Bam)
+        } else {
+            (
+                Inner::SamGz(sam::io::Reader::new(bgzf_reader)),
+                Format::SamGz,
+            )
+        };
+        Ok(Self {
+            inner,
+            format,
+            reference: None,
             fai_list: opts.fai_list.clone(),
         })
     }

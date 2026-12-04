@@ -1,0 +1,8 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:3000
+@SQ	SN:chr2	LN:2500
+@SQ	SN:chr3	LN:1000
+@SQ	SN:chr4	LN:800
+unplaced_revisit0	4	*	0	0	*	*	0	0	TACCTTAGTCGAAGTAGTAT	*
+unplaced_revisit1	0	chr1	101	30	20M	*	0	0	GTCGAAAATCGTGGCCCTAT	*
+unplaced_revisit2	4	*	0	0	*	*	0	0	AGGTACTTTGCGAAAAGCAA	*

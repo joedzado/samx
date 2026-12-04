@@ -270,7 +270,7 @@ fn pos0(record: &RecordBuf) -> Option<u64> {
 
 /// htslib index lookup (`hts_idx_check_local`): `X.csi`, `X-without-ext.csi`, then `.bai` (BAM)
 /// or `.crai` (CRAM) in the same two forms. `fn##idx##index` names the index explicitly.
-fn find_index(path: &str, second: &str) -> Option<PathBuf> {
+pub fn find_index(path: &str, second: &str) -> Option<PathBuf> {
     let try_ext = |ext: &str| -> Option<PathBuf> {
         let p = PathBuf::from(format!("{path}{ext}"));
         if p.exists() {
