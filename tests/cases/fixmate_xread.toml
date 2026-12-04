@@ -1,0 +1,34 @@
+subcommand = "markdup"
+# Cross-read of `samx fixmate` output: samtools (expected) and samx run markdup on reads that samx
+# fixmate -m prepared (and samx sort ordered), so samtools must accept the MC/ms/MQ tags and
+# mate fields samx wrote. Fixtures: tests/data/small/fixmate/make_samx.sh. samtools view reading
+# samx fixmate output directly is covered by `verify run fixmate --cross-read`.
+in_scope_flags = []
+
+[[case]]
+id = "xread-fixmate-bam"
+args = ["-O", "sam", "{in:markdup/dups.samx-fixmate.bam}", "-"]
+
+[[case]]
+id = "xread-fixmate-sam"
+args = ["-O", "sam", "-t", "{in:markdup/dups.samx-fixmate.sam}", "-"]
+
+[[case]]
+id = "xread-fixmate-optical-supp"
+args = ["-O", "sam", "-S", "-t", "-d", "100", "-f", "{out:stats.txt}", "{in:markdup/dups.samx-fixmate.bam}", "-"]
+files = [{ name = "stats.txt", compare = "stats" }]
+
+[[case]]
+id = "xread-fixmate-mode-s"
+args = ["-O", "sam", "-m", "s", "--json", "-f", "{out:stats.txt}", "{in:markdup/dups.samx-fixmate.bam}", "-"]
+files = [{ name = "stats.txt", compare = "stats" }]
+
+[[case]]
+id = "xread-fixmate-read-groups"
+args = ["-O", "sam", "--use-read-groups", "--barcode-name", "--duplicate-count", "{in:markdup/dups.samx-fixmate.bam}", "-"]
+
+[[case]]
+id = "xread-fixmate-bytes"
+args = ["--no-PG", "{in:markdup/dups.samx-fixmate.bam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]

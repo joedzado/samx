@@ -1,0 +1,540 @@
+//! Command-line plumbing shared by `fixmate` and `markdup`: GNU `getopt_long` for a given option
+//! string and long-option table, samtools' global options (`sam_opts.c`), and the htslib output
+//! mode rules (`sam_open_mode`, `hts_open_format`).
+
+use std::path::PathBuf;
+
+use samx_core::header::{Header, line_tag};
+use samx_core::sort::OutKind;
+
+/// Long-option codes of `SAM_OPT_GLOBAL_OPTIONS` (`--input-fmt` is `?`, i.e. rejected).
+pub mod code {
+    pub const INPUT_FMT_OPTION: u32 = 129;
+    pub const OUTPUT_FMT_OPTION: u32 = 131;
+    pub const REFERENCE: u32 = 132;
+    pub const WRITE_INDEX: u32 = 134;
+    pub const VERBOSITY: u32 = 135;
+}
+
+/// `SAM_OPT_GLOBAL_OPTIONS('-', 0, 'O', 0, 0, '@')`
+pub const GLOBAL_LONG: &[(&str, bool, u32)] = &[
+    ("input-fmt", true, '?' as u32),
+    ("input-fmt-option", true, code::INPUT_FMT_OPTION),
+    ("output-fmt", true, 'O' as u32),
+    ("output-fmt-option", true, code::OUTPUT_FMT_OPTION),
+    ("reference", true, code::REFERENCE),
+    ("threads", true, '@' as u32),
+    ("write-index", false, code::WRITE_INDEX),
+    ("verbosity", true, code::VERBOSITY),
+];
+
+/// One getopt result: an option and its value, or an error with GNU getopt's message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Ev {
+    Opt(u32, Option<String>),
+    Bad(String),
+}
+
+pub struct Parsed {
+    pub events: Vec<Ev>,
+    pub positional: Vec<String>,
+}
+
+enum Long {
+    Found(bool, u32),
+    Ambiguous,
+    Unknown,
+}
+
+fn find_long(table: &[(&str, bool, u32)], name: &str) -> Long {
+    if let Some(&(_, a, c)) = table.iter().find(|(n, _, _)| *n == name) {
+        return Long::Found(a, c);
+    }
+    let mut found: Option<(bool, u32)> = None;
+    for &(n, a, c) in table {
+        if n.starts_with(name) {
+            match found {
+                None => found = Some((a, c)),
+                Some(f) if f == (a, c) => {}
+                Some(_) => return Long::Ambiguous,
+            }
+        }
+    }
+    match found {
+        Some((a, c)) => Long::Found(a, c),
+        None => Long::Unknown,
+    }
+}
+
+/// GNU `getopt_long(argc, argv, short, long)` with argument permutation. `short` uses getopt's
+/// syntax (`x:` takes a value). Stops at the first error.
+pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Parsed {
+    let sb = short.as_bytes();
+    let short_kind = |ch: char| -> Option<bool> {
+        if ch == ':' || !ch.is_ascii() {
+            return None;
+        }
+        let p = sb.iter().position(|&b| b == ch as u8)?;
+        Some(sb.get(p + 1) == Some(&b':'))
+    };
+    let mut events = Vec::new();
+    let mut positional = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        i += 1;
+        if a == "--" {
+            positional.extend(args[i..].iter().cloned());
+            break;
+        }
+        if let Some(body) = a.strip_prefix("--") {
+            let (name, value) = match body.split_once('=') {
+                Some((n, v)) => (n, Some(v.to_string())),
+                None => (body, None),
+            };
+            let (takes_arg, c) = match find_long(table, name) {
+                Long::Found(t, c) => (t, c),
+                Long::Ambiguous => {
+                    events.push(Ev::Bad(format!("option '{a}' is ambiguous")));
+                    break;
+                }
+                Long::Unknown => {
+                    events.push(Ev::Bad(format!("unrecognized option '{a}'")));
+                    break;
+                }
+            };
+            if takes_arg {
+                let v = match value {
+                    Some(v) => v,
+                    None if i < args.len() => {
+                        i += 1;
+                        args[i - 1].clone()
+                    }
+                    None => {
+                        events.push(Ev::Bad(format!("option '--{name}' requires an argument")));
+                        break;
+                    }
+                };
+                events.push(Ev::Opt(c, Some(v)));
+            } else if value.is_some() {
+                events.push(Ev::Bad(format!(
+                    "option '--{name}' doesn't allow an argument"
+                )));
+                break;
+            } else {
+                events.push(Ev::Opt(c, None));
+            }
+        } else if a.len() > 1 && a.starts_with('-') {
+            let chars: Vec<char> = a[1..].chars().collect();
+            let mut k = 0;
+            let mut bad = None;
+            while k < chars.len() {
+                let ch = chars[k];
+                k += 1;
+                match short_kind(ch) {
+                    Some(true) => {
+                        let value = if k < chars.len() {
+                            let v: String = chars[k..].iter().collect();
+                            k = chars.len();
+                            v
+                        } else if i < args.len() {
+                            i += 1;
+                            args[i - 1].clone()
+                        } else {
+                            bad = Some(format!("option requires an argument -- '{ch}'"));
+                            break;
+                        };
+                        events.push(Ev::Opt(ch as u32, Some(value)));
+                    }
+                    Some(false) => events.push(Ev::Opt(ch as u32, None)),
+                    None => {
+                        bad = Some(format!("invalid option -- '{ch}'"));
+                        break;
+                    }
+                }
+            }
+            if let Some(m) = bad {
+                events.push(Ev::Bad(m));
+                break;
+            }
+        } else {
+            positional.push(a.clone());
+        }
+    }
+    Parsed { events, positional }
+}
+
+/// samtools' `parse_int_value`: `strtol(…, 10)` that must consume the whole string and fit an
+/// `int`.
+pub fn parse_int_value(s: &str) -> Option<i32> {
+    let t = s.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
+    let (neg, digits) = match t.as_bytes().first() {
+        Some(b'-') => (true, &t[1..]),
+        Some(b'+') => (false, &t[1..]),
+        _ => (false, t),
+    };
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let mut v: i64 = 0;
+    for b in digits.bytes() {
+        v = v.checked_mul(10)?.checked_add((b - b'0') as i64)?;
+    }
+    i32::try_from(if neg { -v } else { v }).ok()
+}
+
+/// C `atoi` (glibc: `(int) strtol(s, NULL, 10)`, the `long` truncated to 32 bits).
+pub fn atoi(s: &str) -> i32 {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() && matches!(b[i], b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r') {
+        i += 1;
+    }
+    let mut neg = false;
+    if i < b.len() && (b[i] == b'-' || b[i] == b'+') {
+        neg = b[i] == b'-';
+        i += 1;
+    }
+    let mut v: i64 = 0;
+    let mut overflow = false;
+    while i < b.len() && b[i].is_ascii_digit() {
+        if !overflow {
+            match v
+                .checked_mul(10)
+                .and_then(|x| x.checked_add((b[i] - b'0') as i64))
+            {
+                Some(x) => v = x,
+                None => overflow = true,
+            }
+        }
+        i += 1;
+    }
+    let l: i64 = if overflow {
+        if neg { i64::MIN } else { i64::MAX }
+    } else if neg {
+        -v
+    } else {
+        v
+    };
+    l as i32
+}
+
+/// htslib `hts_opt_add` validation (values are checked, then only `level` and `reference` are
+/// used).
+pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
+    let (name, val) = match arg.split_once('=') {
+        Some((n, v)) => (n, v.to_string()),
+        None => (arg, "1".to_string()),
+    };
+    let lname = name.to_ascii_lowercase();
+    let int_range = |lo: i64, hi: i64| -> bool {
+        let t = val.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
+        let d = t.strip_prefix(['+', '-']).unwrap_or(t);
+        if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        match t.parse::<i64>() {
+            Ok(v) => v >= lo && v <= hi,
+            Err(_) => false,
+        }
+    };
+    let ok = match lname.as_str() {
+        "decode_md" | "no_ref" | "pos_delta" | "ignore_md5" | "use_bzip2" | "use_rans"
+        | "use_lzma" | "use_tok" | "use_fqz" | "use_arith" | "store_md" | "store_nm"
+        | "remove_ur" => int_range(0, 1),
+        "verbosity" => int_range(0, i32::MAX as i64),
+        "seqs_per_slice" => int_range(1, (i32::MAX / 512) as i64),
+        "bases_per_slice" => int_range(1, i32::MAX as i64),
+        "slices_per_container" => int_range(1, 512),
+        "embed_ref" => int_range(-1, 2),
+        "multi_seq_per_slice" => int_range(-1, 1),
+        "nthreads" => int_range(0, (i32::MAX / 2) as i64),
+        "level" => int_range(-1, i32::MAX as i64),
+        "lossy_names" => int_range(0, i32::MAX as i64),
+        "required_fields" => int_range(0, 1 << 20),
+        "fast" | "normal" | "small" | "archive" | "reference" | "version" | "name_prefix"
+        | "filter" | "fastq_aux" | "fastq_barcode" | "fastq_rnum" | "fastq_casava"
+        | "fastq_name2" | "fastq_umi" | "fastq_umi_regex" | "cache_size" | "block_size" => true,
+        _ => {
+            eprintln!("[E::hts_opt_add] Unknown option '{name}'");
+            false
+        }
+    };
+    if ok {
+        opts.push((lname, val));
+    }
+    ok
+}
+
+/// `-O` format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutFmt {
+    Sam { bgzf: bool },
+    Bam,
+    Cram,
+}
+
+/// htslib `hts_parse_format`: `fmt[,opt[=val]]...`.
+pub fn parse_out_format(
+    fmt: &mut Option<OutFmt>,
+    opts: &mut Vec<(String, String)>,
+    s: &str,
+) -> bool {
+    let (kw, rest) = match s.find(',') {
+        Some(p) => (&s[..p], &s[p..]),
+        None => (s, ""),
+    };
+    let kw: String = kw.chars().take(8).collect::<String>().to_ascii_lowercase();
+    *fmt = Some(match kw.as_str() {
+        "sam" => OutFmt::Sam { bgzf: false },
+        "sam.gz" => OutFmt::Sam { bgzf: true },
+        "bam" => OutFmt::Bam,
+        "cram" => OutFmt::Cram,
+        _ => {
+            eprintln!("[E::hts_parse_format] Format '{kw}' not recognised");
+            return false;
+        }
+    });
+    rest.split(',')
+        .filter(|p| !p.is_empty())
+        .all(|part| add_fmt_option(opts, part))
+}
+
+/// htslib `find_file_extension` + `sam_open_mode`: the mode letters for `name`'s extension
+/// (`None` when the extension is not an alignment format: the mode is left alone).
+pub fn mode_from_extension(name: &str) -> Option<&'static str> {
+    let name = name.split_once("##idx##").map_or(name, |(f, _)| f);
+    let b = name.as_bytes();
+    let delim = b.len();
+    let at = |i: usize| b.get(i).copied().unwrap_or(0);
+    let mut ext = delim;
+    while ext > 0 && at(ext) != b'.' && at(ext) != b'/' {
+        ext -= 1;
+    }
+    if at(ext) == b'.'
+        && ext > 0
+        && ((delim - ext == 3 && at(ext + 1) == b'g' && at(ext + 2) == b'z')
+            || (delim - ext == 4 && &b[ext + 1..] == b"bgz"))
+    {
+        ext -= 1;
+        while ext > 0 && at(ext) != b'.' && at(ext) != b'/' {
+            ext -= 1;
+        }
+    }
+    if at(ext) != b'.' || delim - ext > 9 || delim - ext < 3 {
+        return None;
+    }
+    match name[ext + 1..].to_ascii_lowercase().as_str() {
+        "bam" => Some("b"),
+        "cram" => Some("c"),
+        "sam" => Some(""),
+        "sam.gz" => Some("z"),
+        "fastq" | "fq" => Some("f"),
+        "fastq.gz" | "fq.gz" => Some("fz"),
+        "fasta" | "fa" => Some("F"),
+        "fasta.gz" | "fa.gz" => Some("Fz"),
+        _ => None,
+    }
+}
+
+/// samtools' global options as parsed by `parse_sam_global_opt`.
+#[derive(Default)]
+pub struct Global {
+    pub out_fmt: Option<OutFmt>,
+    pub out_opts: Vec<(String, String)>,
+    pub in_opts: Vec<(String, String)>,
+    pub reference: Option<String>,
+    pub nthreads: i32,
+    pub write_index: bool,
+}
+
+impl Global {
+    /// Handle global option `c`; `false` is `parse_sam_global_opt` failing (usage error).
+    pub fn apply(&mut self, c: u32, optarg: &str) -> bool {
+        let ok = match c {
+            _ if c == 'O' as u32 => parse_out_format(&mut self.out_fmt, &mut self.out_opts, optarg),
+            code::INPUT_FMT_OPTION => add_fmt_option(&mut self.in_opts, optarg),
+            code::OUTPUT_FMT_OPTION => add_fmt_option(&mut self.out_opts, optarg),
+            code::REFERENCE => {
+                self.in_opts.push(("reference".into(), optarg.into()));
+                self.out_opts.push(("reference".into(), optarg.into()));
+                self.reference = Some(optarg.into());
+                true
+            }
+            _ if c == '@' as u32 => match parse_int_value(optarg) {
+                Some(n) => {
+                    self.nthreads = n;
+                    true
+                }
+                None => {
+                    eprintln!("Invalid threads value.");
+                    false
+                }
+            },
+            code::WRITE_INDEX => {
+                self.write_index = true;
+                true
+            }
+            code::VERBOSITY => {
+                if parse_int_value(optarg).is_none() {
+                    eprintln!("Invalid verbosity value.");
+                    false
+                } else {
+                    true
+                }
+            }
+            _ => {
+                eprintln!("Unexpected global option.");
+                false
+            }
+        };
+        // SAM format with compression enabled implies SAM.bgzf
+        if let Some(OutFmt::Sam { bgzf }) = &mut self.out_fmt
+            && self.out_opts.iter().any(|(n, _)| n == "level")
+        {
+            *bgzf = true;
+        }
+        ok
+    }
+
+    /// The input reference (`--input-fmt-option reference=` or `--reference`, last wins).
+    pub fn input_reference(&self) -> Option<PathBuf> {
+        self.in_opts
+            .iter()
+            .rev()
+            .find(|(n, _)| n == "reference")
+            .map(|(_, v)| PathBuf::from(v))
+    }
+
+    /// Output kind and compression level for `hts_open_format(fn, mode, &ga.out)` where `mode`
+    /// is `w<letters>[<digit>]`: `letters` are the format letters (`b`, `c`, `z` or none),
+    /// `digit` an optional level from the mode. `Err` names the unsupported format.
+    pub fn out_kind(
+        &self,
+        letters: &str,
+        digit: Option<i32>,
+    ) -> Result<(OutKind, i32), &'static str> {
+        let mut fmt_code = if letters.contains('b') {
+            Some('b')
+        } else if letters.contains('c') {
+            Some('c')
+        } else {
+            None
+        };
+        let mut z = letters.contains('z');
+        let fastx = letters.contains('f') || letters.contains('F');
+        match self.out_fmt {
+            Some(OutFmt::Bam) => fmt_code = Some('b'),
+            Some(OutFmt::Cram) => fmt_code = Some('c'),
+            Some(OutFmt::Sam { bgzf }) => {
+                fmt_code = None;
+                z |= bgzf;
+            }
+            None => {}
+        }
+        let kind = match fmt_code {
+            Some('b') => OutKind::Bam,
+            Some(_) => return Err("CRAM output is not supported yet"),
+            None if fastx => return Err("FASTQ/FASTA output is not supported"),
+            None if z => OutKind::SamGz,
+            None => OutKind::Sam,
+        };
+        let mut level = digit.map_or(-1, |d| d.min(9));
+        if let Some((_, v)) = self.out_opts.iter().rev().find(|(n, _)| n == "level") {
+            level = v.trim().parse().unwrap_or(level);
+        }
+        Ok((kind, level))
+    }
+
+    /// Worker threads for samx's BGZF reader/writer: samtools attaches a pool for any `-@ > 0`.
+    pub fn io_threads(&self) -> usize {
+        if self.nthreads > 0 {
+            (self.nthreads as usize).max(2)
+        } else {
+            1
+        }
+    }
+}
+
+/// `sam_hdr_find_tag_hd(h, "SO")`: the SO value of the first `@HD` line.
+pub fn hd_so(header: &Header) -> Option<Vec<u8>> {
+    let line = header
+        .text()
+        .split(|&b| b == b'\n')
+        .map(|l| l.strip_suffix(b"\r").unwrap_or(l))
+        .find(|l| l.starts_with(b"@HD\t") || *l == b"@HD")?;
+    line_tag(line, b"SO").map(<[u8]>::to_vec)
+}
+
+/// htslib writes a parsed header from its records, where the first `@HD` line sits at the top
+/// (`sam_hrecs_global_list_add`). `fixmate` and `markdup` parse the header (looking up `SO`),
+/// so their output has it there.
+pub fn hd_to_top(header: &mut Header) -> std::io::Result<()> {
+    let text = header.text();
+    let lines: Vec<&[u8]> = text.split_inclusive(|&b| b == b'\n').collect();
+    let is_hd = |l: &[u8]| {
+        let l = l.strip_suffix(b"\n").unwrap_or(l);
+        l.starts_with(b"@HD\t") || l == b"@HD"
+    };
+    match lines.iter().position(|l| is_hd(l)) {
+        None | Some(0) => Ok(()),
+        Some(i) => {
+            let mut out = Vec::with_capacity(text.len() + 1);
+            out.extend_from_slice(lines[i]);
+            if !out.ends_with(b"\n") {
+                out.push(b'\n');
+            }
+            for (j, l) in lines.iter().enumerate() {
+                if j != i {
+                    out.extend_from_slice(l);
+                }
+            }
+            header.set_text(out)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(a: &[&str], short: &str) -> Parsed {
+        let long: Vec<(&str, bool, u32)> = GLOBAL_LONG
+            .iter()
+            .copied()
+            .chain([("no-PG", false, 1)])
+            .collect();
+        getopt(
+            &a.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            short,
+            &long,
+        )
+    }
+
+    #[test]
+    fn options() {
+        let r = p(&["in", "-rpz", "pos", "--no", "out", "-@2"], "rpcmMO:@:uz:");
+        assert_eq!(r.positional, vec!["in", "out"]);
+        assert_eq!(
+            r.events,
+            vec![
+                Ev::Opt('r' as u32, None),
+                Ev::Opt('p' as u32, None),
+                Ev::Opt('z' as u32, Some("pos".into())),
+                Ev::Opt(1, None),
+                Ev::Opt('@' as u32, Some("2".into())),
+            ]
+        );
+        assert!(matches!(p(&["-q"], "r").events[..], [Ev::Bad(_)]));
+        assert!(matches!(p(&["-:"], "r:").events[..], [Ev::Bad(_)]));
+    }
+
+    #[test]
+    fn atoi_like_c() {
+        assert_eq!(atoi("12abc"), 12);
+        assert_eq!(atoi("  -5"), -5);
+        assert_eq!(atoi("x"), 0);
+        assert_eq!(atoi("4294967297"), 1);
+        assert_eq!(atoi("99999999999999999999"), -1);
+    }
+}

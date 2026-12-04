@@ -1,0 +1,18 @@
+{
+    "COMMAND": "samtools markdup -O sam --json -f /out/stats-json/files/stats.txt /data/small/markdup/dups.bam -",
+    "READ": 269,
+    "WRITTEN": 269,
+    "EXCLUDED": 25,
+    "EXAMINED": 244,
+    "PAIRED": 214,
+    "SINGLE": 30,
+    "DUPLICATE PAIR": 124,
+    "DUPLICATE SINGLE": 21,
+    "DUPLICATE PAIR OPTICAL": 0,
+    "DUPLICATE SINGLE OPTICAL": 0,
+    "DUPLICATE NON PRIMARY": 0,
+    "DUPLICATE NON PRIMARY OPTICAL": 0,
+    "DUPLICATE PRIMARY TOTAL": 145,
+    "DUPLICATE TOTAL": 145,
+    "ESTIMATED_LIBRARY_SIZE": 51
+}

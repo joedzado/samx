@@ -5,6 +5,8 @@ Rules (keep this list in sync with KNOWN_DIFFERENCES.md):
   is replaced by a fixed marker plus its PP tag, so ID/VN/CL differences don't count but the
   number of added lines, their position and what they chain to do. Everything else is byte-identical.
 - text: byte-identical.
+- stats: markdup statistics (`-f`, text or `--json`): byte-identical except the value of the
+  COMMAND line, which holds the tool's own command line ("samtools markdup ..." / "samx markdup ...").
 """
 
 from __future__ import annotations
@@ -39,6 +41,13 @@ def sam(data: bytes) -> bytes:
 
 def text(data: bytes) -> bytes:
     return data
+
+
+_STATS_COMMAND = re.compile(rb'^(COMMAND: |    "COMMAND": ").*?("?,?)$', re.M)
+
+
+def stats(data: bytes) -> bytes:
+    return _STATS_COMMAND.sub(lambda m: m.group(1) + b"<command>" + (b'",' if m.group(1).endswith(b'"') else b""), data)
 
 
 def first_diff(a: bytes, b: bytes, context: int = 1) -> str:

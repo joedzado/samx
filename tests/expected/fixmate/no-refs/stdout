@@ -1,0 +1,4 @@
+@HD	VN:1.6
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools fixmate -O sam /data/small/fixmate/pairs_noref.sam -
+u1	77	*	0	0	*	*	0	0	ACGT	IIII
+u1	141	*	0	0	*	*	0	0	ACGT	IIII

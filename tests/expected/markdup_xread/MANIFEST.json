@@ -1,0 +1,37 @@
+{
+ "files": {
+  "xread-fixmate-bam-view/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-bam-view/stdout": "38fa6d2a5984dad6753e16a842c8e9ee1f791ea50b202fd7e27735238278ba3f",
+  "xread-fixmate-samgz-threads-view/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-samgz-threads-view/stdout": "60d7b35a280e74b035ea8d5ef26d3e9edc1a43ced3e73564aa079147b2d08daf",
+  "xread-markdup-bai-count/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-bai-count/stdout": "317b2e63b36554d194c11f0818b200272317d419836b6ffed13ca48c612cb0b1",
+  "xread-markdup-bai-supp/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-bai-supp/stdout": "f06115cc2db7957a6e8f1785b2a835895df83b0e8322958d114fd4ac22115e61",
+  "xread-markdup-csi-default-name/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-csi-default-name/stdout": "193300185d76436a76a7a044e57b99f77acfb048064bed5929a7491442c1b31e",
+  "xread-markdup-csi-regions/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-csi-regions/stdout": "84e930f5d8b70d6de378acaaf5896f7780834f8a87622b7fa16fbb38065b95b3",
+  "xread-markdup-dup-count/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-dup-count/stdout": "5c862790153d23a72dd410bb8b36819d51ac248cbaec4f6742efd8e75f20b175",
+  "xread-markdup-header/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-header/stdout": "e9066a5e2562cc08f1d610b3fdb089e25a6810ef256c37a3a13908ed3220d192",
+  "xread-markdup-samgz-csi/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-samgz-csi/stdout": "9a37d5d3f153547194f1a877694a9cef6f7901dd2dd2f973343c943f22738018",
+  "xread-markdup-samgz-whole/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-samgz-whole/stdout": "c759e6b3f39eff65601405a170eee1ea0c925089f8c9f7a85405f123d3db14c6",
+  "xread-markdup-uncompressed-umi/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-markdup-uncompressed-umi/stdout": "2379b77e52160d5e5ed7485bb59ec57299915751346c36f5cbd59d0d11fdc359"
+ },
+ "reference": {
+  "htslib": "Using htslib 1.25",
+  "lock": {
+   "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+   "htslib_version": "1.25 (bundled in samtools tarball)",
+   "image_tag": "samx-reference:1.25",
+   "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+   "samtools_version": "1.25"
+  },
+  "samtools": "samtools 1.25"
+ }
+}
