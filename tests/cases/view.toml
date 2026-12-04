@@ -52,7 +52,7 @@ stdout = "sam"
 flags = ["-h"]
 
 [[case]]
-id = "mix-H"
+id = "mix-_h"
 args = ["-H", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-H"]
@@ -64,7 +64,7 @@ stdout = "sam"
 flags = ["--no-header"]
 
 [[case]]
-id = "mix-H-no-header"
+id = "mix-_h-no-header"
 args = ["-H", "--no-header", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["--no-header"]
@@ -76,7 +76,7 @@ stdout = "sam"
 flags = ["-h", "--no-PG"]
 
 [[case]]
-id = "mix-S-noop"
+id = "mix-_s-noop"
 args = ["-S", "-h", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-S", "-h"]
@@ -112,25 +112,25 @@ stdout = "bam"
 flags = ["-b", "-1"]
 
 [[case]]
-id = "mix-O-bam"
+id = "mix-_o-bam"
 args = ["-O", "bam,level=3", "{in:view/mix.sam}"]
 stdout = "bam"
 flags = ["-O"]
 
 [[case]]
-id = "mix-O-bam-long"
+id = "mix-_o-bam-long"
 args = ["--output-fmt", "bam", "{in:view/mix.sam}"]
 stdout = "bam"
 flags = ["-O"]
 
 [[case]]
-id = "mix-O-sam-b"
+id = "mix-_o-sam-b"
 args = ["-b", "-O", "sam", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-O", "-b"]
 
 [[case]]
-id = "mix-O-sam-u"
+id = "mix-_o-sam-u"
 args = ["-O", "sam", "-u", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-O", "-u"]
@@ -174,7 +174,7 @@ files = [{ name = "o.sam.gz", compare = "bam" }]
 flags = ["-o", "-h"]
 
 [[case]]
-id = "mix-O-samgz"
+id = "mix-_o-samgz"
 args = ["-h", "-O", "sam.gz", "-o", "{out:o.out}", "{in:view/mix.sam}"]
 stdout = "none"
 files = [{ name = "o.out", compare = "bam" }]
@@ -208,7 +208,7 @@ stdout = "text"
 flags = ["-c"]
 
 [[case]]
-id = "mix-count-F4"
+id = "mix-count-_f4"
 args = ["-c", "-F", "4", "{in:view/mix.sam}"]
 stdout = "text"
 flags = ["-c", "-F"]
@@ -220,7 +220,7 @@ stdout = "text"
 flags = ["-c", "-f"]
 
 [[case]]
-id = "mix-count-H"
+id = "mix-count-_h"
 args = ["-c", "-H", "{in:view/mix.sam}"]
 stdout = "text"
 flags = ["-c", "-H"]
@@ -244,7 +244,7 @@ stdout = "text"
 flags = ["-c", "-p"]
 
 [[case]]
-id = "mix-count-U"
+id = "mix-count-_u"
 args = ["-c", "-U", "{out:u.sam}", "-o", "{out:o.txt}", "{in:view/mix.sam}"]
 stdout = "none"
 files = [{ name = "o.txt", compare = "text" }, { name = "u.sam", compare = "none" }]
@@ -270,25 +270,25 @@ stdout = "sam"
 flags = ["-f"]
 
 [[case]]
-id = "mix-F904"
+id = "mix-_f904"
 args = ["-F", "0x904", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-F"]
 
 [[case]]
-id = "mix-F-names"
+id = "mix-_f-names"
 args = ["-F", "UNMAP,DUP", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-F"]
 
 [[case]]
-id = "mix-F-octal"
+id = "mix-_f-octal"
 args = ["-F", "04", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-F"]
 
 [[case]]
-id = "mix-F-repeated"
+id = "mix-_f-repeated"
 args = ["-F", "4", "-F", "256", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-F"]
@@ -312,13 +312,13 @@ stdout = "sam"
 flags = ["--rf"]
 
 [[case]]
-id = "mix-G"
+id = "mix-_g"
 args = ["-G", "0x3", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-G"]
 
 [[case]]
-id = "mix-G-names"
+id = "mix-_g-names"
 args = ["-G", "PAIRED,REVERSE", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-G"]
@@ -360,19 +360,19 @@ stdout = "sam"
 flags = ["-m"]
 
 [[case]]
-id = "mix-d-NM"
+id = "mix-d-_n_m"
 args = ["-d", "NM", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-d"]
 
 [[case]]
-id = "mix-d-NM0"
+id = "mix-d-_n_m0"
 args = ["-d", "NM:0", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-d"]
 
 [[case]]
-id = "mix-d-NM-colon"
+id = "mix-d-_n_m-colon"
 args = ["-d", "NM:", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-d"]
@@ -384,19 +384,19 @@ stdout = "sam"
 flags = ["-d"]
 
 [[case]]
-id = "mix-d-RG"
+id = "mix-d-_r_g"
 args = ["-d", "RG:g1", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-d"]
 
 [[case]]
-id = "mix-d-XB"
+id = "mix-d-_x_b"
 args = ["-d", "XB:foo", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-d"]
 
 [[case]]
-id = "mix-d-A"
+id = "mix-d-_a"
 args = ["-d", "XC:q", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-d"]
@@ -408,25 +408,25 @@ stdout = "sam"
 flags = ["-d"]
 
 [[case]]
-id = "mix-D-NM"
+id = "mix-_d-_n_m"
 args = ["-D", "NM:{in:view/nm.txt}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-D"]
 
 [[case]]
-id = "mix-D-semicolon"
+id = "mix-_d-semicolon"
 args = ["-D", "XB;{in:view/xb.txt}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-D"]
 
 [[case]]
-id = "mix-N"
+id = "mix-_n"
 args = ["-N", "{in:view/names.txt}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-N"]
 
 [[case]]
-id = "mix-N-neg"
+id = "mix-_n-neg"
 args = ["-N", "^{in:view/names.txt}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-N"]
@@ -450,13 +450,13 @@ stdout = "sam"
 flags = ["-r"]
 
 [[case]]
-id = "mix-R"
+id = "mix-_r"
 args = ["-h", "-R", "{in:view/rgs.txt}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-R"]
 
 [[case]]
-id = "mix-R-neg"
+id = "mix-_r-neg"
 args = ["-h", "-R", "^{in:view/rgs.txt}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-R"]
@@ -480,19 +480,19 @@ stdout = "sam"
 flags = ["-l"]
 
 [[case]]
-id = "mix-l-B"
+id = "mix-l-_b"
 args = ["-l", "libB", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-l"]
 
 [[case]]
-id = "mix-L"
+id = "mix-_l"
 args = ["-L", "{in:view/t.bed}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-L"]
 
 [[case]]
-id = "mix-L-all"
+id = "mix-_l-all"
 args = ["-L", "{in:view/all_ref1.bed}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-L"]
@@ -588,34 +588,34 @@ stdout = "sam"
 flags = ["--add-flags", "--remove-flags"]
 
 [[case]]
-id = "mix-add-flags-F"
+id = "mix-add-flags-_f"
 args = ["--add-flags", "4", "-F", "4", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["--add-flags", "-F"]
 
 [[case]]
-id = "mix-U"
+id = "mix-_u"
 args = ["-F", "4", "-U", "{out:u.sam}", "-o", "{out:o.sam}", "{in:view/mix.sam}"]
 stdout = "none"
 files = [{ name = "o.sam", compare = "sam" }, { name = "u.sam", compare = "sam" }]
 flags = ["-U", "-F"]
 
 [[case]]
-id = "mix-U-bam"
+id = "mix-_u-bam"
 args = ["-b", "-F", "4", "-U", "{out:u.bam}", "-o", "{out:o.bam}", "{in:view/mix.sam}"]
 stdout = "none"
 files = [{ name = "o.bam", compare = "bam" }, { name = "u.bam", compare = "bam" }]
 flags = ["-U", "-b", "-F"]
 
 [[case]]
-id = "mix-U-h"
+id = "mix-_u-h"
 args = ["-h", "-q", "30", "-U", "{out:u.sam}", "-o", "{out:o.sam}", "{in:view/mix.sam}"]
 stdout = "none"
 files = [{ name = "o.sam", compare = "sam" }, { name = "u.sam", compare = "sam" }]
 flags = ["-U", "-h", "-q"]
 
 [[case]]
-id = "mix-U-flags-not-applied"
+id = "mix-_u-flags-not-applied"
 args = ["-q", "30", "--add-flags", "0x400", "-x", "NM", "-U", "{out:u.sam}", "-o", "{out:o.sam}", "{in:view/mix.sam}"]
 stdout = "none"
 files = [{ name = "o.sam", compare = "sam" }, { name = "u.sam", compare = "sam" }]
@@ -634,7 +634,7 @@ stdout = "sam"
 flags = ["-p"]
 
 [[case]]
-id = "mix-p-U"
+id = "mix-p-_u"
 args = ["-p", "-q", "30", "-U", "{out:u.sam}", "-o", "{out:o.sam}", "{in:view/mix.sam}"]
 stdout = "none"
 files = [{ name = "o.sam", compare = "sam" }, { name = "u.sam", compare = "sam" }]
@@ -647,7 +647,7 @@ stdout = "sam"
 flags = ["-t"]
 
 [[case]]
-id = "mix-T-sam"
+id = "mix-_t-sam"
 args = ["-T", "{in:htslib/ce.fa}", "{in:view/mix.sam}"]
 stdout = "sam"
 flags = ["-T"]
@@ -935,7 +935,7 @@ stdout = "none"
 flags = ["-d"]
 
 [[case]]
-id = "err-bad-D"
+id = "err-bad-_d"
 args = ["-D", "NM", "{in:view/mix.sam}"]
 stdout = "none"
 flags = ["-D"]
@@ -983,31 +983,31 @@ stdout = "none"
 flags = ["-h"]
 
 [[case]]
-id = "err-mix-r-R"
+id = "err-mix-r-_r"
 args = ["-r", "g1", "-R", "^{in:view/rgs.txt}", "{in:view/mix.sam}"]
 stdout = "none"
 flags = ["-r", "-R"]
 
 [[case]]
-id = "err-mix-N"
+id = "err-mix-_n"
 args = ["-N", "{in:view/names.txt}", "-N", "^{in:view/names.txt}", "{in:view/mix.sam}"]
 stdout = "none"
 flags = ["-N"]
 
 [[case]]
-id = "err-no-L-file"
+id = "err-no-_l-file"
 args = ["-L", "{in:view/nosuch.bed}", "{in:view/mix.sam}"]
 stdout = "none"
 flags = ["-L"]
 
 [[case]]
-id = "err-no-N-file"
+id = "err-no-_n-file"
 args = ["-N", "{in:view/nosuch.txt}", "{in:view/mix.sam}"]
 stdout = "none"
 flags = ["-N"]
 
 [[case]]
-id = "err-c-P"
+id = "err-c-_p"
 args = ["-c", "-P", "{in:view/mix.sam}"]
 stdout = "none"
 flags = ["-c"]
@@ -1019,7 +1019,7 @@ stdout = "none"
 flags = ["-d", "-D"]
 
 [[case]]
-id = "err-O-foo"
+id = "err-_o-foo"
 args = ["-O", "foo", "{in:view/mix.sam}"]
 stdout = "none"
 flags = ["-O"]
@@ -1049,7 +1049,7 @@ stdout = "none"
 flags = ["-o"]
 
 [[case]]
-id = "err-M-sam"
+id = "err-_m-sam"
 args = ["-M", "{in:view/mix.sam}"]
 stdout = "none"
 flags = ["-M"]
@@ -1109,7 +1109,7 @@ stdout = "sam"
 flags = ["-h"]
 
 [[case]]
-id = "reg-overlap-M"
+id = "reg-overlap-_m"
 args = ["-M", "{in:view/sorted.bam}", "ref1:100-200", "ref1:150-300"]
 stdout = "sam"
 flags = ["-M"]
@@ -1169,7 +1169,7 @@ stdout = "text"
 flags = ["-c"]
 
 [[case]]
-id = "reg-H"
+id = "reg-_h"
 args = ["-H", "{in:view/sorted.bam}", "ref1"]
 stdout = "sam"
 flags = ["-H"]
@@ -1187,7 +1187,7 @@ stdout = "sam"
 flags = ["-q"]
 
 [[case]]
-id = "reg-M-bed"
+id = "reg-_m-bed"
 args = ["-M", "-L", "{in:view/t.bed}", "{in:view/sorted.bam}"]
 stdout = "sam"
 flags = ["-M", "-L"]
@@ -1205,13 +1205,13 @@ stdout = "sam"
 flags = ["--region-file"]
 
 [[case]]
-id = "reg-L-with-region"
+id = "reg-_l-with-region"
 args = ["-L", "{in:view/t.bed}", "{in:view/sorted.bam}", "ref1"]
 stdout = "sam"
 flags = ["-L"]
 
 [[case]]
-id = "reg-M-nothing"
+id = "reg-_m-nothing"
 args = ["-M", "{in:view/sorted.bam}"]
 stdout = "none"
 flags = ["-M"]
@@ -1241,7 +1241,7 @@ stdout = "text"
 flags = ["-c"]
 
 [[case]]
-id = "reg-range-M"
+id = "reg-range-_m"
 args = ["-M", "-c", "{in:htslib/range.bam}", "CHROMOSOME_I:1-100", "CHROMOSOME_I:50-200"]
 stdout = "text"
 flags = ["-M", "-c"]
