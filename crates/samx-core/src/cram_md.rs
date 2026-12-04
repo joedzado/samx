@@ -103,7 +103,10 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8], header: &noodles::sam::Hea
     // plain aux tag (htslib warns "Missing @RG header" when writing), so it stays before MD/NM.
     let rg = match record.data().iter().last() {
         Some((Tag::READ_GROUP, Value::String(id)))
-            if header.read_groups().keys().any(|k| k.as_slice() == id.as_slice()) =>
+            if header
+                .read_groups()
+                .keys()
+                .any(|k| k.as_slice() == id.as_slice()) =>
         {
             shift_remove(record, Tag::READ_GROUP)
         }
