@@ -1,0 +1,4 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:1000
+i1	0	chr1	10	30	4M	*	0	0	ACGT	IIII	c1:i:-128	c2:i:127	C1:i:255	s1:i:-32768	S1:i:65535	i1:i:-2147483648	I1:i:4294967295	f1:f:-0.125
+i2	0	chr1	20	30	4M	*	0	0	ACGT	IIII	c1:i:0	C1:i:0	s1:i:0	S1:i:0	i1:i:0	I1:i:0	f1:f:0
