@@ -8,7 +8,7 @@
 //!   htslib's default level (6, which htslib maps to libdeflate level 7).
 
 use std::collections::VecDeque;
-use std::io::{self, Read};
+use std::io::{self, BufRead, Read, Seek, SeekFrom};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
@@ -478,6 +478,87 @@ impl<R: Read> Reader<R> {
             line.pop();
         }
         Ok(any)
+    }
+}
+
+impl<R: Read> Reader<R> {
+    /// Advance past `n` bytes of the current block (`BufRead::consume`), moving to the next
+    /// block's address at the block end exactly like [`Reader::read`].
+    fn consume_in_block(&mut self, n: usize) {
+        let n = n.min(self.block_length - self.block_offset);
+        self.block_offset += n;
+        self.upos += n as u64;
+        if self.block_length != 0 && self.block_offset == self.block_length {
+            self.block_address = self.htell;
+            self.block_offset = 0;
+            self.block_length = 0;
+        }
+    }
+}
+
+impl<R: Read> Read for Reader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        Reader::read(self, buf)
+    }
+
+    fn read_exact(&mut self, buf: &mut [u8]) -> io::Result<()> {
+        // Fast path: the whole request is inside the current block.
+        let avail = self.block_length - self.block_offset;
+        if buf.len() <= avail {
+            buf.copy_from_slice(&self.data[self.block_offset..self.block_offset + buf.len()]);
+            self.consume_in_block(buf.len());
+            return Ok(());
+        }
+        if Reader::read(self, buf)? == buf.len() {
+            Ok(())
+        } else {
+            Err(io::Error::from(io::ErrorKind::UnexpectedEof))
+        }
+    }
+}
+
+impl<R: Read> BufRead for Reader<R> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        if self.block_offset >= self.block_length {
+            self.read_block()?;
+        }
+        Ok(&self.data[self.block_offset..self.block_length])
+    }
+
+    fn consume(&mut self, n: usize) {
+        self.consume_in_block(n);
+    }
+}
+
+impl<R: Read + Seek> Reader<R> {
+    /// `bgzf_seek` to a virtual offset (compressed block address << 16 | offset in block).
+    /// A multithreaded reader restarts its read-ahead from the new address.
+    pub fn seek_virtual(&mut self, voffset: u64) -> io::Result<()> {
+        let address = voffset >> 16;
+        let offset = (voffset & 0xffff) as usize;
+        let threads = self.pipeline.as_ref().map(|p| p.workers.len());
+        self.pipeline = None;
+        self.inner.seek(SeekFrom::Start(address))?;
+        self.htell = address;
+        self.block_address = address;
+        self.block_offset = 0;
+        self.block_length = 0;
+        if let Some(n) = threads {
+            self.pipeline = Pipeline::new(n);
+            if let Some(p) = self.pipeline.as_mut() {
+                p.raw_pos = address;
+            }
+        }
+        if offset > 0 {
+            self.read_block()?;
+            if offset > self.block_length {
+                return Err(bgzf_err(format!(
+                    "[E::bgzf_seek] offset {offset} is past the end of the block at {address}"
+                )));
+            }
+            self.block_offset = offset;
+        }
+        Ok(())
     }
 }
 

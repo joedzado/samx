@@ -10,6 +10,7 @@ use noodles::sam::alignment::RecordBuf;
 use noodles::{bam, bgzf, cram, fasta, sam};
 
 use crate::header::Header;
+use crate::index::bgzf::Reader as BgzfReader;
 
 /// Path value samtools uses for stdin/stdout.
 pub const STDIO: &str = "-";
@@ -28,8 +29,8 @@ type Input = Box<dyn BufRead>;
 
 enum Inner {
     Sam(sam::io::Reader<Input>),
-    SamGz(sam::io::Reader<bgzf::io::Reader<Input>>),
-    Bam(bam::io::Reader<bgzf::io::Reader<Input>>),
+    SamGz(sam::io::Reader<BgzfReader<Input>>),
+    Bam(bam::io::Reader<BgzfReader<Input>>),
     Cram(cram::io::Reader<Input>),
 }
 
@@ -41,6 +42,8 @@ pub struct ReaderOptions {
     /// Reference name/length list (`-t`, or `<-T>.fai`): htslib builds `@SQ` lines from it when
     /// a SAM header has none (`sam_hdr_create` with `fn_aux`).
     pub fai_list: Option<PathBuf>,
+    /// Extra BGZF inflate threads for BAM / SAM.gz input (`-@`); 0 = inflate on this thread.
+    pub threads: usize,
 }
 
 /// A sequential reader over SAM, BGZF-SAM, BAM or CRAM.
@@ -99,7 +102,9 @@ impl AlignmentReader {
                 .build_from_reader(input);
             (Inner::Cram(r), Format::Cram)
         } else if head.starts_with(&[0x1f, 0x8b]) {
-            let mut bgzf_reader = bgzf::io::Reader::new(input);
+            // htslib's BGZF reader semantics with libdeflate (much faster than inflating with
+            // noodles' flate2 backend).
+            let mut bgzf_reader = BgzfReader::with_threads(input, opts.threads.min(64) as i32);
             let peek = bgzf_reader.fill_buf()?;
             if peek.starts_with(b"BAM\x01") {
                 (Inner::Bam(bam::io::Reader::from(bgzf_reader)), Format::Bam)

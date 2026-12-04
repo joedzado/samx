@@ -211,6 +211,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
     let ropts = ReaderOptions {
         reference: s.ga.reference.as_ref().map(PathBuf::from),
         fai_list: s.fn_fai.as_ref().map(PathBuf::from),
+        threads: s.ga.nthreads.max(0) as usize,
     };
     let mut reader = AlignmentReader::open(&s.fn_in, &ropts).map_err(|e| {
         let m = errno_text(&e);

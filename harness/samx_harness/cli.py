@@ -3,7 +3,7 @@
     verify run [SUB...] [--case ID] [--bin PATH] [--cross-read] [--no-write]
     verify gen SUB [--case ID] [--check]      (needs Docker + reference image)
     verify scoreboard                          (rebuild metrics/scoreboard.{json,md})
-    verify fuzz-record SUB MINUTES [--crashes N]
+    verify fuzz-record SUB MINUTES [--crashes N] [--target T ...]
     verify perf SUB [--runs N]                 (release build vs samtools, hyperfine in the reference image)
     verify remote HOST VERIFY-ARGS...          (helium = Linux reference runner, win = Windows VM)
 
@@ -85,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("subcommand")
     f.add_argument("minutes", type=float)
     f.add_argument("--crashes", type=int, default=0)
+    f.add_argument("--target", action="append", default=[], help="fuzz target(s) that ran")
     pf = sp.add_parser("perf", help="samx vs samtools wall time (tests/bench/SUB.toml)")
     pf.add_argument("subcommand")
     pf.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
@@ -115,6 +116,9 @@ def main(argv: list[str] | None = None) -> int:
         e = d.setdefault(ns.subcommand, {"minutes": 0, "crashes": 0})
         e["minutes"] += ns.minutes
         e["crashes"] += ns.crashes
+        for t in ns.target:
+            tm = e.setdefault("targets", {})
+            tm[t] = round(tm.get(t, 0) + ns.minutes, 1)
         e["last"] = datetime.now(scoreboard.IST).isoformat(timespec="minutes")
         p.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
         scoreboard.write()

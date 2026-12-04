@@ -29,6 +29,7 @@ for f in ../tests/data/small/faidx/*; do
 done
 fail=0
 pids=()
+start=$(date +%s)
 # libFuzzer's -jobs writes fuzz-<job>.log into the cwd, so each target's binary runs from its own
 # runs/<t> directory (otherwise parallel targets overwrite each other's logs). -close_fd_mask=3
 # drops the targets' own stdout/stderr (an error message per rejected input); libFuzzer still reports.
@@ -42,8 +43,14 @@ for t in "${TARGETS[@]}"; do
   pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p" || fail=1; done
+# Record the minutes actually fuzzed, not the requested ones: a run cut short must not count.
+ran=$(awk -v s="$start" -v e="$(date +%s)" -v m="$MIN" 'BEGIN { x = (e - s) / 60; if (x > m) x = m; printf "%.1f", x }')
 crashes=$(for t in "${TARGETS[@]}"; do find "artifacts/$t" -type f 2>/dev/null; done | wc -l)
-echo "fuzz: ${#TARGETS[@]} targets (${TARGETS[*]}) x ${MIN} min, crash/timeout artifacts: $crashes"
+echo "fuzz: ${#TARGETS[@]} targets (${TARGETS[*]}) x ${ran} of ${MIN} min, crash/timeout artifacts: $crashes"
+if [ "$fail" -ne 0 ] && [ "$crashes" -eq 0 ]; then
+  echo "fuzz: a job failed without leaving an artifact (see fuzz-<target>.log); nothing recorded" >&2
+  exit 1
+fi
 cd ..
-uv run -q verify fuzz-record "$SUB" "$MIN" --crashes "$crashes"
+uv run -q verify fuzz-record "$SUB" "$ran" --crashes "$crashes" ${TARGETS[@]/#/--target=}
 exit $fail

@@ -4,7 +4,7 @@
 //! commas in numbers, `{name}` for names containing `:`, `*` = unmapped, `.` = everything).
 
 use std::fs::File;
-use std::io;
+use std::io::{self, BufReader};
 use std::path::PathBuf;
 
 use noodles::csi::BinningIndex;
@@ -12,6 +12,7 @@ use noodles::sam::alignment::RecordBuf;
 use noodles::{bam, bgzf, cram, csi, sam};
 
 use crate::header::Header;
+use crate::index::bgzf::Reader as BgzfReader;
 use crate::io::{AlignmentReader, Format, ReaderOptions};
 
 /// A parsed region. Coordinates are 1-based inclusive like the region syntax.
@@ -296,22 +297,22 @@ fn no_random_access() -> io::Error {
 /// Record reader over a BGZF file indexed by virtual offsets: BAM, or BGZF SAM (htslib indexes
 /// `.sam.gz` with a BAI/CSI too).
 enum BgzfRecords {
-    Bam(bam::io::Reader<bgzf::io::Reader<File>>),
-    SamGz(sam::io::Reader<bgzf::io::Reader<File>>),
+    Bam(bam::io::Reader<BgzfReader<BufReader<File>>>),
+    SamGz(sam::io::Reader<BgzfReader<BufReader<File>>>),
 }
 
 impl BgzfRecords {
     fn seek(&mut self, pos: bgzf::VirtualPosition) -> io::Result<()> {
         match self {
-            Self::Bam(r) => r.get_mut().seek(pos).map(|_| ()),
-            Self::SamGz(r) => r.get_mut().seek(pos).map(|_| ()),
+            Self::Bam(r) => r.get_mut().seek_virtual(u64::from(pos)),
+            Self::SamGz(r) => r.get_mut().seek_virtual(u64::from(pos)),
         }
     }
 
     fn virtual_position(&self) -> bgzf::VirtualPosition {
         match self {
-            Self::Bam(r) => r.get_ref().virtual_position(),
-            Self::SamGz(r) => r.get_ref().virtual_position(),
+            Self::Bam(r) => bgzf::VirtualPosition::from(r.get_ref().tell()),
+            Self::SamGz(r) => bgzf::VirtualPosition::from(r.get_ref().tell()),
         }
     }
 
@@ -335,7 +336,7 @@ impl BgzfRecords {
 
 enum Kind {
     Bam {
-        reader: BgzfRecords,
+        reader: Box<BgzfRecords>,
         index: Box<dyn BinningIndex>,
     },
     Cram {
@@ -380,20 +381,22 @@ impl IndexedReader {
             Format::Bam => {
                 let ip = index_path(".bai")?;
                 let index = read_binning_index(&ip)?;
-                let mut reader = bam::io::Reader::new(File::open(path)?);
+                let mut reader =
+                    bam::io::Reader::from(BgzfReader::new(BufReader::new(File::open(path)?)));
                 reader.read_header()?;
                 Kind::Bam {
-                    reader: BgzfRecords::Bam(reader),
+                    reader: Box::new(BgzfRecords::Bam(reader)),
                     index,
                 }
             }
             Format::SamGz => {
                 let ip = index_path(".bai")?;
                 let index = read_binning_index(&ip)?;
-                let mut reader = sam::io::Reader::new(bgzf::io::Reader::new(File::open(path)?));
+                let mut reader =
+                    sam::io::Reader::new(BgzfReader::new(BufReader::new(File::open(path)?)));
                 reader.read_header()?;
                 Kind::Bam {
-                    reader: BgzfRecords::SamGz(reader),
+                    reader: Box::new(BgzfRecords::SamGz(reader)),
                     index,
                 }
             }
