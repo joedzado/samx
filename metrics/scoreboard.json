@@ -25,6 +25,44 @@
     "windows": "deferred"
    }
   },
+  "index": {
+   "cases": {
+    "pass": 102,
+    "total": 102
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 11,
+    "missing": [],
+    "total": 11
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
+  "index_xread": {
+   "cases": {
+    "pass": 5,
+    "total": 5
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 0,
+    "missing": [],
+    "total": 0
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
   "view": {
    "cases": {
     "pass": 207,

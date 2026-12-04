@@ -8,7 +8,7 @@
 # 1. rsync the tree up (git-ignored files and .git excluded) to /data/shared/samx
 #    (or /data/shared/samx-wt/<worktree-name> when run from a git worktree)
 # 2. run the command there with /data/shared/samx-env/env.sh sourced
-# 3. rsync tests/expected/ and metrics/ back (what verify gen/run write)
+# 3. rsync tests/expected/, metrics/ and Cargo.lock back (what verify gen/run and cargo write)
 set -euo pipefail
 HOST=${SAMX_HOST:-helium}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,4 +26,6 @@ rc=$?
 set -e
 rsync -a --delete "$HOST:$DIR/tests/expected/" tests/expected/
 rsync -a "$HOST:$DIR/metrics/" metrics/
+# cargo may add lock entries for new dependencies; a stale lock breaks `cargo build --locked`.
+rsync -a "$HOST:$DIR/Cargo.lock" Cargo.lock
 exit $rc

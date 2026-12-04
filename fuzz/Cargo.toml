@@ -47,3 +47,10 @@ path = "fuzz_targets/view_expr.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "index_build"
+path = "fuzz_targets/index_build.rs"
+test = false
+doc = false
+bench = false

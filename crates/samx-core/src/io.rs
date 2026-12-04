@@ -79,7 +79,9 @@ pub(crate) fn reference_repository(reference: Option<&Path>) -> io::Result<fasta
 
 impl AlignmentReader {
     /// Open `path` (`-` for stdin) and detect its format from magic bytes.
+    /// A `file##idx##index` name opens `file` (htslib `hts_open` drops the index part).
     pub fn open(path: &str, opts: &ReaderOptions) -> io::Result<Self> {
+        let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
         Self::from_reader(open_input(path)?, opts)
     }
 
