@@ -286,11 +286,7 @@ impl AlignmentWriter {
     pub fn write_record(&mut self, header: &Header, record: &RecordBuf) -> io::Result<()> {
         use noodles::sam::alignment::io::Write as _;
         match &mut self.sink {
-            Sink::Sam(w) => {
-                // Reuse noodles' SAM record formatting via a throwaway writer over the sink.
-                let mut sw = sam::io::Writer::new(w);
-                sw.write_alignment_record(header.parsed(), record)
-            }
+            Sink::Sam(w) => crate::format::write_record(w, header, record),
             Sink::Bam(w) => w.write_alignment_record(header.parsed(), record),
             Sink::BamMt(w) => w.write_alignment_record(header.parsed(), record),
         }

@@ -1,94 +1,520 @@
-//! `samx view` — scaffold version: SAM/BAM/CRAM in, SAM out, -h/-H/-c/--no-PG/-o.
-//! The full option set is tracked in docs/spec/view.md.
+//! `samx view`: a port of samtools 1.25 `main_samview` (see docs/spec/view.md).
 
+mod bed;
 pub mod expr;
+mod filter;
+mod getopt;
+mod opts;
+mod util;
+
+use std::io::Write;
+use std::path::PathBuf;
 
 use anyhow::Result;
-use clap::Parser;
-use std::io::Write;
+use noodles::bgzf;
+use noodles::sam::alignment::RecordBuf;
+use noodles::sam::alignment::record::Flags;
+use samx_core::header::{Header, line_tag};
+use samx_core::io::{
+    AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, WriterOptions,
+    open_output,
+};
+use samx_core::region::{self, IndexedReader, Region};
 
-#[derive(Parser, Debug)]
-#[command(
-    name = "samx view",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
-struct Args {
-    /// Include header in SAM output
-    #[arg(short = 'h', long = "with-header")]
-    with_header: bool,
-    /// Print SAM header only (no alignments)
-    #[arg(short = 'H', long = "header-only")]
-    header_only: bool,
-    /// Print only the count of matching records
-    #[arg(short = 'c', long = "count")]
-    count: bool,
-    /// Do not add a @PG line to the header
-    #[arg(long = "no-PG")]
-    no_pg: bool,
-    /// Reference FASTA (CRAM input)
-    #[arg(short = 'T', long = "reference")]
-    reference: Option<std::path::PathBuf>,
-    /// Filter expression
-    #[arg(short = 'e', long = "expr")]
-    expr: Option<String>,
-    /// Output file
-    #[arg(short = 'o', long = "output", default_value = "-")]
-    output: String,
-    #[arg(long = "help", action = clap::ArgAction::Help)]
-    help: Option<bool>,
-    /// Input file followed by optional regions
-    #[arg(default_value = "-")]
-    input: String,
+use filter::{FilterError, Filters};
+use opts::{Exit, OutKind, OutSpec, Settings, errno_text, error, error_io};
+
+const NO_INDEX_MSG: &str =
+    "Random alignment retrieval only works for indexed SAM.gz, BAM or CRAM files.";
+
+/// BGZF-compressed SAM text output (`sam.gz`).
+struct BgzfOut(bgzf::io::Writer<Output>);
+
+impl Write for BgzfOut {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+fn make_writer(path: Option<&str>, spec: OutSpec, threads: i32) -> Result<AlignmentWriter, Exit> {
+    let name = path.unwrap_or("-");
+    let out = open_output(name).map_err(|e| {
+        let shown = path.unwrap_or("standard output");
+        let msg = errno_text(&e);
+        if msg.starts_with("failed to open") {
+            error(msg);
+        } else {
+            error(format!("failed to open \"{shown}\" for writing: {msg}"));
+        }
+        Exit(1)
+    })?;
+    let level = spec.level;
+    let (out, format): (Output, OutFormat) = match spec.kind {
+        OutKind::Sam => (out, OutFormat::Sam),
+        OutKind::Bam => (out, OutFormat::Bam),
+        OutKind::SamGz => {
+            let mut b = bgzf::io::writer::Builder::default();
+            if let Some(l) = level
+                && let Ok(l) = bgzf::io::writer::CompressionLevel::try_from(l)
+            {
+                b = b.set_compression_level(l);
+            }
+            (Box::new(BgzfOut(b.build_from_writer(out))), OutFormat::Sam)
+        }
+        OutKind::Cram => {
+            error("CRAM output is not supported by samx");
+            return Err(Exit(1));
+        }
+    };
+    AlignmentWriter::new(
+        out,
+        WriterOptions {
+            format,
+            level,
+            threads: threads.max(0) as usize,
+        },
+    )
+    .map_err(|e| {
+        error(e);
+        Exit(1)
+    })
+}
+
+/// htslib's SAM parser repairs a few inconsistencies on input: unknown/zero positions make the
+/// read unmapped, a mapped read without CIGAR is unmapped, and a mate without position has no
+/// reference.
+fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
+    let mut changed = false;
+    let mut out = rec.clone();
+    if out.reference_sequence_id().is_some() && out.alignment_start().is_none() {
+        *out.reference_sequence_id_mut() = None;
+        changed = true;
+    }
+    let mut flags = out.flags();
+    if out.reference_sequence_id().is_none() && !flags.is_unmapped() {
+        flags |= Flags::UNMAPPED;
+        changed = true;
+    }
+    if out.cigar().as_ref().is_empty() && !flags.is_unmapped() {
+        flags |= Flags::UNMAPPED;
+        changed = true;
+    }
+    *out.flags_mut() = flags;
+    if out.mate_reference_sequence_id().is_some() && out.mate_alignment_start().is_none() {
+        *out.mate_reference_sequence_id_mut() = None;
+        changed = true;
+    }
+    changed.then_some(out)
+}
+
+struct Ctx<'a> {
+    s: &'a Settings,
+    header: &'a Header,
+    filters: Filters<'a>,
+    out: Option<AlignmentWriter>,
+    un_out: Option<AlignmentWriter>,
+    count: u64,
+    processed: u64,
+    sam_input: bool,
+    unmap: bool,
+}
+
+impl Ctx<'_> {
+    /// `process_one_record`.
+    fn process(&mut self, rec: &RecordBuf) -> std::io::Result<()> {
+        let normalized;
+        let rec = if self.sam_input {
+            match normalize_sam_record(rec) {
+                Some(n) => {
+                    normalized = n;
+                    &normalized
+                }
+                None => rec,
+            }
+        } else {
+            rec
+        };
+        self.processed += 1;
+        let rejected = match self.filters.rejects(self.header, rec) {
+            Ok(r) => r,
+            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+        };
+        if !rejected {
+            if !self.s.is_count {
+                let edited = filter::edit_selected(self.s, rec);
+                let r = edited.as_ref().unwrap_or(rec);
+                self.out
+                    .as_mut()
+                    .expect("output open when not counting")
+                    .write_record(self.header, r)?;
+            }
+            self.count += 1;
+        } else if self.unmap {
+            let r = filter::unmap_record(rec);
+            match self.un_out.as_mut() {
+                Some(w) => w.write_record(self.header, &r)?,
+                None => self
+                    .out
+                    .as_mut()
+                    .expect("output open when not counting")
+                    .write_record(self.header, &r)?,
+            }
+        } else if let Some(w) = self.un_out.as_mut() {
+            w.write_record(self.header, rec)?;
+        }
+        Ok(())
+    }
+}
+
+/// Strip `\r` from header line ends (htslib reads header lines with CRLF terminators).
+fn strip_cr(header: &mut Header) -> std::io::Result<()> {
+    if header.text().windows(2).any(|w| w == b"\r\n") {
+        header.map_lines(|l| l.strip_suffix(b"\r").map(<[u8]>::to_vec))?;
+    }
+    Ok(())
 }
 
 pub fn run(argv: &[String]) -> Result<u8> {
-    let args =
-        Args::try_parse_from(std::iter::once("view".to_string()).chain(argv.iter().cloned()))?;
-    let mut reader = samx_core::io::AlignmentReader::open(
-        &args.input,
-        &samx_core::io::ReaderOptions {
-            reference: args.reference.clone(),
-        },
-    )?;
-    let mut header = reader.read_header()?;
-    let mut out = samx_core::io::open_output(&args.output)?;
-    let filter = args
-        .expr
-        .as_deref()
-        .map(expr::Filter::compile)
-        .transpose()?;
+    Ok(match run_inner(argv) {
+        Ok(c) => c,
+        Err(Exit(c)) => c,
+    })
+}
 
-    if args.count {
-        let mut n: u64 = 0;
-        reader.for_each_record(header.parsed(), |_| {
-            n += 1;
-            Ok(true)
+fn run_inner(argv: &[String]) -> Result<u8, Exit> {
+    let mut s = opts::parse(argv)?;
+
+    if s.remove_b || s.sanitize || s.fetch_pairs {
+        error("-B, -z and -P are not implemented yet");
+        return Err(Exit(1));
+    }
+
+    // Positional arguments: input, [index (-X)], regions...
+    let pos = std::mem::take(&mut s.positional);
+    s.fn_in = pos.first().cloned().unwrap_or_else(|| "-".to_string());
+    let (idx_file, regions): (Option<String>, Vec<String>) = if s.has_index_file {
+        if pos.len() < 2 {
+            // Reported after the header is processed in samtools; the status is the same.
+            (None, Vec::new())
+        } else {
+            (Some(pos[1].clone()), pos[2..].to_vec())
+        }
+    } else if pos.len() > 1 {
+        (None, pos[1..].to_vec())
+    } else {
+        (None, Vec::new())
+    };
+
+    let ropts = ReaderOptions {
+        reference: s.ga.reference.as_ref().map(PathBuf::from),
+    };
+    let mut reader = AlignmentReader::open(&s.fn_in, &ropts).map_err(|e| {
+        let m = errno_text(&e);
+        if m.starts_with("failed to open") {
+            error(m);
+        } else {
+            error(format!("failed to open \"{}\" for reading: {m}", s.fn_in));
+        }
+        Exit(1)
+    })?;
+    let sam_input = matches!(reader.format(), Format::Sam | Format::SamGz);
+    let header_fail = || {
+        eprintln!(
+            "[main_samview] fail to read the header from \"{}\".",
+            s.fn_in
+        );
+        Exit(1)
+    };
+    if s.fn_in != "-" && std::fs::metadata(&s.fn_in).is_ok_and(|m| m.len() == 0) {
+        return Err(header_fail());
+    }
+    let mut header = reader.read_header().map_err(|_| header_fail())?;
+    if sam_input {
+        strip_cr(&mut header).map_err(|_| header_fail())?;
+    }
+
+    // -r / -R: keep only the listed @RG lines.
+    if let Some(rg) = &s.rghash {
+        let r = header.retain_lines(|l| {
+            if !l.starts_with(b"@RG\t") {
+                return true;
+            }
+            match line_tag(l, b"ID") {
+                Some(id) => rg.contains::<[u8]>(id),
+                None => true,
+            }
+        });
+        r.map_err(|_| Exit(1))?;
+    }
+    if s.remove_ur {
+        header
+            .map_lines(|l| {
+                if !l.starts_with(b"@SQ\t")
+                    || !l.split(|&b| b == b'\t').any(|f| f.starts_with(b"UR:"))
+                {
+                    return None;
+                }
+                let kept: Vec<&[u8]> = l
+                    .split(|&b| b == b'\t')
+                    .filter(|f| !f.starts_with(b"UR:"))
+                    .collect();
+                Some(kept.join(&b'\t'))
+            })
+            .map_err(|_| Exit(1))?;
+    }
+
+    // Subsampling seed and @CO line.
+    if s.subsam_frac > 0.0 {
+        if s.subsam_seed_auto {
+            s.subsam_seed = util::fnv1a_hash(header.text());
+        }
+        let mut co = b"@CO\tSub-sampled fraction=".to_vec();
+        samx_core::format::format_g(s.subsam_frac, &mut co);
+        co.extend_from_slice(format!(" seed={}", s.subsam_seed).as_bytes());
+        header.add_line(&co).map_err(|_| {
+            error("failed to add subsample @CO header line");
+            Exit(1)
         })?;
-        writeln!(out, "{n}")?;
-        out.flush()?;
-        return Ok(0);
+    }
+    if s.subsam_seed != 0 {
+        s.subsam_seed = util::glibc_first_rand(s.subsam_seed);
     }
 
-    if !args.no_pg {
-        header.add_pg(&samx_core::pg::command_line())?;
-    }
-    let mut writer = samx_core::io::AlignmentWriter::new(out, Default::default())?;
-    if args.with_header || args.header_only {
-        writer.write_header(&header)?;
-    }
-    if !args.header_only {
-        let parsed = header.parsed().clone();
-        reader.for_each_record(&parsed, |record| {
-            if let Some(f) = &filter {
-                if !f.passes(&header, record).map_err(std::io::Error::other)? {
-                    return Ok(true);
+    let mut out = None;
+    let mut un_out = None;
+    let mut count_file: Option<std::fs::File> = None;
+    let mut unmap = s.unmap;
+    if !s.is_count {
+        let spec = s.out_spec(s.fn_out.as_deref());
+        if s.compress_level == 0
+            && s.out_format.is_none()
+            && spec.kind == OutKind::SamGz
+            && s.fn_out.is_some()
+        {
+            eprintln!("[view] Warning option -u ignored due to filename suffix");
+        }
+        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.nthreads)?;
+        if !s.no_pg {
+            header.add_pg(&samx_core::pg::command_line()).map_err(|_| {
+                error("failed to add PG line to the header");
+                Exit(1)
+            })?;
+        }
+        if spec.header {
+            w.write_header(&header).map_err(|e| {
+                eprintln!("[main_samview] failed to write the SAM header: {e}");
+                Exit(1)
+            })?;
+        }
+        out = Some(w);
+        if let Some(un) = s.fn_un_out.clone() {
+            let uspec = s.out_spec(Some(&un));
+            let mut w = make_writer(Some(&un), uspec, s.ga.nthreads)?;
+            if uspec.header {
+                w.write_header(&header).map_err(|_| Exit(1))?;
+            }
+            un_out = Some(w);
+        }
+    } else {
+        if let Some(f) = &s.fn_out {
+            match std::fs::File::create(f) {
+                Ok(h) => count_file = Some(h),
+                Err(e) => {
+                    error_io(format!("can't create \"{f}\""), &e);
+                    return Err(Exit(1));
                 }
             }
-            writer.write_record(&header, record)?;
-            Ok(true)
-        })?;
+        }
+        unmap = false;
     }
-    writer.finish()?;
-    Ok(0)
+
+    let mut ret: u8 = 0;
+    let mut counts = (0u64, 0u64);
+
+    if !s.is_header_only {
+        let r = run_records(
+            &s,
+            &mut reader,
+            &header,
+            sam_input,
+            unmap,
+            idx_file,
+            &regions,
+            &ropts,
+            out.take(),
+            un_out.take(),
+        );
+        match r {
+            Ok((c, p, o, u)) => {
+                counts = (c, p);
+                out = o;
+                un_out = u;
+            }
+            Err(Exit(c)) => return Err(Exit(c)),
+        }
+    }
+
+    if s.is_count && ret == 0 {
+        let line = format!("{}\n", counts.0);
+        let res = match &mut count_file {
+            Some(f) => f.write_all(line.as_bytes()),
+            None => {
+                let mut so = std::io::stdout().lock();
+                so.write_all(line.as_bytes()).and_then(|()| so.flush())
+            }
+        };
+        if res.is_err() {
+            error("writing to standard output failed");
+            ret = 1;
+        }
+    }
+    if let Some(fc) = &s.fn_counts
+        && ret == 0
+    {
+        let text = format!(
+            "{{\n    \"records_processed\" : {},\n    \"records_filter_accepted\" : {},\n    \"records_filter_rejected\" : {}\n}}\n",
+            counts.1,
+            counts.0,
+            counts.1 - counts.0
+        );
+        if let Err(e) = std::fs::write(fc, text) {
+            error_io(format!("failed to open \"{fc}\""), &e);
+            ret = 1;
+        }
+    }
+    for w in [out, un_out].into_iter().flatten() {
+        if w.finish().is_err() {
+            error("error closing output");
+            ret = 1;
+        }
+    }
+    Ok(ret)
+}
+
+type RunOut = (u64, u64, Option<AlignmentWriter>, Option<AlignmentWriter>);
+
+#[allow(clippy::too_many_arguments)]
+fn run_records(
+    s: &Settings,
+    reader: &mut AlignmentReader,
+    header: &Header,
+    sam_input: bool,
+    unmap: bool,
+    idx_file: Option<String>,
+    regions: &[String],
+    ropts: &ReaderOptions,
+    out: Option<AlignmentWriter>,
+    un_out: Option<AlignmentWriter>,
+) -> Result<RunOut, Exit> {
+    if s.has_index_file && idx_file.is_none() {
+        error("Incorrect number of arguments for -X option. Aborting.");
+        return Err(Exit(1));
+    }
+    let need_index = idx_file.is_some() || !regions.is_empty() || s.multi_region;
+    let mut indexed = None;
+    if need_index {
+        match IndexedReader::open(&s.fn_in, idx_file.as_deref(), ropts) {
+            Ok(mut ir) => {
+                let _ = ir.read_header();
+                indexed = Some(ir);
+            }
+            Err(_) => {
+                error(NO_INDEX_MSG);
+                return Err(Exit(1));
+            }
+        }
+    }
+
+    let filters = Filters {
+        s,
+        libraries: filter::read_group_libraries(header),
+        bed_post_filter: s.multi_region && s.bed.is_some() && !regions.is_empty(),
+    };
+    let mut ctx = Ctx {
+        s,
+        header,
+        filters,
+        out,
+        un_out,
+        count: 0,
+        processed: 0,
+        sam_input,
+        unmap,
+    };
+
+    let fail = |e: std::io::Error| -> Exit {
+        error(format!(
+            "error reading file \"{}\": {}",
+            s.fn_in,
+            errno_text(&e)
+        ));
+        Exit(1)
+    };
+
+    if s.multi_region {
+        let mut list: Vec<Region> = Vec::new();
+        for r in regions {
+            match region::parse(r, header) {
+                Ok(x) => list.push(x),
+                Err(_) => eprintln!(
+                    "[main_samview] region \"{r}\" specifies an invalid region or unknown reference. Continue anyway."
+                ),
+            }
+        }
+        if regions.is_empty() {
+            match &s.bed {
+                None => {
+                    error("No regions or BED file have been provided. Aborting.");
+                    return Err(Exit(1));
+                }
+                Some(b) => {
+                    for (name, beg, end) in b.merged() {
+                        list.push(Region::Ref {
+                            name,
+                            start: beg + 1,
+                            end: Some(end),
+                        });
+                    }
+                }
+            }
+        }
+        if list.is_empty() {
+            error("Region list is empty or could not be created. Aborting.");
+            return Err(Exit(1));
+        }
+        let ir = indexed.as_mut().expect("index opened for -M");
+        ir.query_multi(header, &list, |rec| {
+            ctx.process(rec)?;
+            Ok(true)
+        })
+        .map_err(fail)?;
+    } else if indexed.is_none() || regions.is_empty() {
+        let parsed = header.parsed().clone();
+        reader
+            .for_each_record(&parsed, |rec| {
+                ctx.process(rec)?;
+                Ok(true)
+            })
+            .map_err(fail)?;
+    } else {
+        let ir = indexed.as_mut().expect("index opened for regions");
+        for r in regions {
+            match region::parse(r, header) {
+                Err(_) => eprintln!(
+                    "[main_samview] region \"{r}\" specifies an invalid region or unknown reference. Continue anyway."
+                ),
+                Ok(reg) => {
+                    ir.query(header, &reg, |rec| {
+                        ctx.process(rec)?;
+                        Ok(true)
+                    })
+                    .map_err(fail)?;
+                }
+            }
+        }
+    }
+    Ok((ctx.count, ctx.processed, ctx.out, ctx.un_out))
 }

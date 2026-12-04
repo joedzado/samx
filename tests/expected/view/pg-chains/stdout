@@ -1,0 +1,9 @@
+@HD	VN:1.6
+@SQ	SN:c	LN:100
+@PG	ID:a	PN:a
+@PG	ID:b	PN:b	PP:a
+@PG	ID:samtools	PN:samtools	PP:b
+@PG	ID:c	PN:c
+@PG	ID:samtools.1	PN:samtools	PP:samtools	VN:1.25	CL:samtools view -h /data/small/view/pg_chains.sam
+@CO	after
+r1	0	c	5	30	4M	*	0	0	ACGT	IIII
