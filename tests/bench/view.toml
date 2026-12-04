@@ -1,0 +1,6 @@
+# Benchmarks for `verify perf view` (gate: samx <= 2x samtools wall time on every entry).
+# Large-tier entries ({large:...}) are added once scripts/fetch-large.sh has run on helium.
+
+[[bench]]
+id = "small-sam-to-sam"
+args = ["{in:samtools/mpileup.1.sam}"]

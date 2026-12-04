@@ -556,16 +556,25 @@ fn get_record_reference_sequence_index(
         return Ok(i);
     }
 
+    // samx patch: return errors instead of panicking (missing reference / bad ID).
     let reference_sequence_name = header
         .reference_sequences()
         .get_index(reference_sequence_id)
         .map(|(name, _)| name)
-        .expect("invalid reference sequence ID");
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid reference sequence ID"))?;
 
     let sequence = reference_sequence_repository
         .get(reference_sequence_name)
         .transpose()?
-        .expect("invalid reference sequence name");
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                format!(
+                    "reference sequence not found: {}",
+                    String::from_utf8_lossy(reference_sequence_name)
+                ),
+            )
+        })?;
 
     let i = reference_sequences.len();
     reference_sequences.push((reference_sequence_id, sequence));

@@ -76,7 +76,11 @@ pub(crate) fn reference_repository(reference: Option<&Path>) -> io::Result<fasta
 impl AlignmentReader {
     /// Open `path` (`-` for stdin) and detect its format from magic bytes.
     pub fn open(path: &str, opts: &ReaderOptions) -> io::Result<Self> {
-        let mut input = open_input(path)?;
+        Self::from_reader(open_input(path)?, opts)
+    }
+
+    /// Wrap an already-open input (used by fuzzing and tests).
+    pub fn from_reader(mut input: Box<dyn BufRead>, opts: &ReaderOptions) -> io::Result<Self> {
         let head = input.fill_buf()?;
         let mut reference = None;
         let (inner, format) = if head.starts_with(b"CRAM") {

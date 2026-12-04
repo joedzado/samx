@@ -1,0 +1,32 @@
+[package]
+name = "samx-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+samx-core = { path = "../crates/samx-core" }
+
+# Keep the fuzz crate out of the main workspace (it needs nightly).
+[workspace]
+
+[patch.crates-io]
+noodles-cram = { path = "../vendor/noodles-cram" }
+
+[[bin]]
+name = "read_alignment"
+path = "fuzz_targets/read_alignment.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_region"
+path = "fuzz_targets/parse_region.rs"
+test = false
+doc = false
+bench = false

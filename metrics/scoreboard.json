@@ -12,8 +12,8 @@
     "missing": [],
     "total": 5
    },
-   "fuzz_minutes": 0,
-   "perf_ratio": null,
+   "fuzz_minutes": 1.0,
+   "perf_ratio": 2.799,
    "platforms": {
     "linux": "red"
    }

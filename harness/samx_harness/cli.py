@@ -4,6 +4,7 @@
     verify gen SUB [--case ID] [--check]      (needs Docker + reference image)
     verify scoreboard                          (rebuild metrics/scoreboard.{json,md})
     verify fuzz-record SUB MINUTES [--crashes N]
+    verify perf SUB [--runs N]                 (release build vs samtools, hyperfine in the reference image)
     verify remote HOST VERIFY-ARGS...          (helium = Linux reference runner, win = Windows VM)
 
 Output is deliberately compact: one line per subcommand plus the first few mismatches.
@@ -76,6 +77,10 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("subcommand")
     f.add_argument("minutes", type=float)
     f.add_argument("--crashes", type=int, default=0)
+    pf = sp.add_parser("perf", help="samx vs samtools wall time (tests/bench/SUB.toml)")
+    pf.add_argument("subcommand")
+    pf.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
+    pf.add_argument("--runs", type=int, default=5)
     rm = sp.add_parser("remote", help="run verify on a remote host (see harness/remote_hosts.toml)")
     rm.add_argument("host")
     rm.add_argument("verify_args", nargs=argparse.REMAINDER)
@@ -101,6 +106,12 @@ def main(argv: list[str] | None = None) -> int:
         p.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
         scoreboard.write()
         return 0
+    if ns.cmd == "perf":
+        from . import perf
+
+        bin_ = ns.bin or default_bin(prefer="release")
+        print(f"perf: {bin_}")
+        return perf.run(ns.subcommand, bin_, ns.runs)
     if ns.cmd == "remote":
         from . import remote
 

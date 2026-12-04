@@ -123,7 +123,12 @@ fn parse_decimal(s: &str) -> (i64, &str) {
         n /= 10;
         e += 1;
     }
-    let v = if neg { -(n as i64) } else { n as i64 };
+    // C semantics: unsigned wrap, then reinterpret as signed.
+    let v = if neg {
+        (n as i64).wrapping_neg()
+    } else {
+        n as i64
+    };
     if digits == 0 { (0, s) } else { (v, &s[i..]) }
 }
 
@@ -179,7 +184,7 @@ pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
 
     // 0-based begin, exclusive end, as in htslib.
     let (b, rest) = parse_decimal(c);
-    let mut beg = b - 1;
+    let mut beg = b.wrapping_sub(1);
     let mut end: i64;
     if beg < 0 {
         if beg != -1 && rest.starts_with('-') && !c.is_empty() {
@@ -191,7 +196,7 @@ pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
             end = if beg == -1 {
                 POS_MAX as i64
             } else {
-                -(beg + 1)
+                beg.wrapping_add(1).wrapping_neg()
             };
             beg = 0;
             return Ok(make(name, beg, end));
@@ -653,5 +658,10 @@ mod tests {
         assert!(parse("{chr1}:1x", &h).is_err());
         assert!(parse("nope", &h).is_err());
         assert!(parse("c:2", &h).is_err()); // ambiguous: "c:2" and "c" both exist
+        // fuzz regressions: huge numbers wrap like C instead of panicking
+        let _ = parse("chr1:000000000000000000000200000000000000000000", &h);
+        let _ = parse("chr1:162e062e011", &h);
+        let _ = parse("chr1:1,44444444444444444444440000000000000000", &h);
+        let _ = parse("chr1:\x0c\n\n0000000000000001000000000000000000", &h);
     }
 }
