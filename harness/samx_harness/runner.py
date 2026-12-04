@@ -130,6 +130,10 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                     if diff:
                         problems.append(f"{name}: {diff}")
             ok = not problems
+            if name.endswith("_xread"):
+                # Cross-read suites (samtools reads samx output and vice versa inside the case
+                # itself): the case result is the cross-read result.
+                cross = "pass" if ok else "fail"
             if ok:
                 covered.update(c.flags)
             res.results.append(CaseResult(c.id, ok, "\n  ".join(problems), cross))
