@@ -1,7 +1,12 @@
 {
  "view": {
   "crashes": 5,
-  "last": "2026-12-05T00:15+05:30",
-  "minutes": 6.0
+  "last": "2026-12-05T02:06+05:30",
+  "minutes": 36.0,
+  "targets": {
+   "parse_region": 30.0,
+   "read_alignment": 30.0,
+   "view_expr": 30.0
+  }
  }
 }

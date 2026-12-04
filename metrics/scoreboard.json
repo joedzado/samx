@@ -75,7 +75,7 @@
     "missing": [],
     "total": 43
    },
-   "fuzz_minutes": 6.0,
+   "fuzz_minutes": 36.0,
    "perf_ratio": 1.85,
    "platforms": {
     "linux": "green",
