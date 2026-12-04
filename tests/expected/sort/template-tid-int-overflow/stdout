@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:unsorted	GO:query	SS:unsorted:template-coordinate
+@SQ	SN:chrA	LN:20000
+@SQ	SN:chrB	LN:15000
+@SQ	SN:chrC	LN:10000
+@SQ	SN:chrD	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools sort --template-coordinate -O sam /data/small/sort/tpl_tid_wrap.sam
+u1	4	*	0	0	*	*	0	0	ACGT	*
+p1	1	chrA	100	30	4M	*	0	0	ACGT	*	MC:Z:4M

@@ -2,6 +2,7 @@
 the reference samtools). Deterministic: a fixed LCG, no `random` module."""
 
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -278,3 +279,96 @@ write("hd_vn.sam", ["@HD\tVN:1.0", *SQ, "@PG\tID:p1\tPN:a", "@PG\tID:p2\tPN:b\tP
 write("hdr_only.sam", ["@HD\tVN:1.6\tSO:queryname", *SQ], [])
 (out / "empty.sam").write_text("")
 (out / "garbage.txt").write_text("this is not an alignment file\n" * 3)
+
+
+# --- probes for samtools quirks (fixed content, no rnd(): the fixtures above stay as they are) --
+
+
+def bam_rec(name: bytes, tid: int, pos: int, flag: int, cigar: list[int], l_seq: int, mtid: int = -1,
+            mpos: int = -1, aux: bytes = b"", nul: bool = True) -> bytes:
+    """One raw BAM record (block_size included); `nul=False` leaves the read name unterminated."""
+    qn = name + (b"\0" if nul else b"")
+    body = struct.pack("<iiBBHHHIiii", tid, pos, len(qn), 30, 0, len(cigar), flag, l_seq, mtid, mpos, 0)
+    body += qn + b"".join(struct.pack("<I", c) for c in cigar)
+    body += b"\x12" * ((l_seq + 1) // 2) + b"\xff" * l_seq + aux
+    return struct.pack("<I", len(body)) + body
+
+
+def write_rawbam(name: str, recs: list[bytes]) -> None:
+    """Uncompressed BAM (make.sh bgzips it): the bytes go to samtools exactly as crafted."""
+    h = ("@HD\tVN:1.6\tSO:unsorted\n" + "".join(s + "\n" for s in SQ)).encode()
+    data = b"BAM\1" + struct.pack("<i", len(h)) + h + struct.pack("<i", len(REFS))
+    for n, ln in REFS:
+        nb = n.encode() + b"\0"
+        data += struct.pack("<i", len(nb)) + nb + struct.pack("<i", ln)
+    (out / name).write_bytes(data + b"".join(recs))
+
+
+M4 = 4 << 4  # 4M
+
+
+def tag_i(t: bytes, v: int) -> bytes:
+    return t + b"i" + struct.pack("<i", v)
+
+
+# Template-coordinate: a pair whose mate is on RNEXT * against an unmapped read (tid INT32_MAX
+# minus -1 overflows in samtools' int comparison).
+write("tpl_tid_wrap.sam", ["@HD\tVN:1.6", *SQ], [
+    "p1\t1\tchrA\t100\t30\t4M\t*\t0\t0\tACGT\t*\tMC:Z:4M",
+    "u1\t4\t*\t0\t0\t*\t*\t0\t0\tACGT\t*",
+])
+
+# POS -2 (0xFFFFFFFE): samtools' merge heap reads pos+1 as its "empty" marker.
+posm2 = []
+for i in range(12000):
+    if i == 6000:
+        posm2.append(bam_rec(b"neg", 0, -2, 0, [M4], 4))
+    posm2.append(bam_rec(b"r%05d" % i, i % 2, (i * 7919) % 9000, 16 * (i % 3 == 0), [M4], 4))
+posm2.append(bam_rec(b"unm", -1, -1, 4, [], 4))
+write_rawbam("posm2.rawbam", posm2)
+
+# B array whose size*count wraps in 32 bits (htslib skip_aux), followed by the sort tag.
+write_rawbam("baux_wrap.rawbam", [
+    bam_rec(b"a", 0, 10, 0, [M4], 4, aux=tag_i(b"XI", 3)),
+    bam_rec(b"b", 0, 20, 0, [M4], 4,
+            aux=b"XBBI" + struct.pack("<I", 0x40000001) + b"\1\2\3\4" + tag_i(b"XI", 9)),
+    bam_rec(b"c", 0, 30, 0, [M4], 4, aux=tag_i(b"XI", 2)),
+])
+
+# A CG-placeholder-like CIGAR (<l_seq>S) with corrupt aux data: bam_tag2cigar fails.
+write_rawbam("cg_corrupt.rawbam", [
+    bam_rec(b"a", 0, 10, 0, [M4], 4),
+    bam_rec(b"b", 0, 20, 0, [4 << 4 | 4], 4, aux=b"XXq\1\2\3"),
+])
+
+# A 255-byte read name without its NUL: bam_read1 adds one, bam_write1 later refuses it.
+write_rawbam("longname.rawbam", [
+    bam_rec(b"b", 0, 30, 0, [M4], 4),
+    bam_rec(b"n" * 255, 0, 20, 0, [M4], 4, nul=False),
+    bam_rec(b"a", 0, 10, 0, [M4], 4),
+])
+
+# Template-coordinate: MC with a clip count strtol clamps, mate at POS -2; a read at POS -2.
+write_rawbam("tpl_mc_huge.rawbam", [
+    bam_rec(b"p1", 0, 10, 1 | 64, [M4], 4, mtid=0, mpos=-2, aux=b"MCZ99999999999999999999S\0"),
+    bam_rec(b"p2", 0, 5, 1 | 64, [M4], 4, mtid=0, mpos=50, aux=b"MCZ4M\0"),
+    bam_rec(b"p3", 0, -2, 0, [M4], 4),
+])
+
+# SAM lines of exactly 120 bytes (65280 = 544 * 120): BGZF-SAM blocks end exactly at a record end,
+# where htslib's threaded writer moves the index offset to the start of the next block.
+write("samgz_block_end.sam", ["@HD\tVN:1.6", *SQ], [
+    f"r{i:05d}\t0\tchrA\t{10000 + 4 * i}\t30\t84M\t*\t0\t0\t{'ACGT' * 21}\t*" for i in range(1999, -1, -1)
+])
+
+# One record per 16 kb bin with varying line lengths: BGZF-SAM blocks are flushed early (the next
+# line does not fit) exactly where the bin changes, so the index sees every amended offset.
+write("samgz_bins.sam", ["@HD\tVN:1.6", "@SQ\tSN:big\tLN:100000000"], [
+    f"r{i:04d}\t0\tbig\t{1 + 16384 * i}\t30\t{n}M\t*\t0\t0\t{('ACGT' * 40)[:n]}\t*"
+    for i in range(6000) for n in [50 + (i * 37) % 101]
+])
+
+# A record past 2^29, which a BAI index cannot hold (hts_idx_push fails at that record).
+write("bai_far.sam", ["@HD\tVN:1.6", "@SQ\tSN:huge\tLN:600000000"], [
+    f"r{i}\t0\thuge\t{p}\t30\t4M\t*\t0\t0\tACGT\t*" for i, p in enumerate([600, 100, 536870000, 536880000, 500])
+])

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use super::SortError;
 use super::input::TempReader;
 use super::order::Order;
-use super::record::ReadError;
+use super::record::{RawRecord, ReadError};
 
 const PAGE: usize = 1 << 22;
 
@@ -360,6 +360,12 @@ impl<'a, O: Order> Merger<'a, O> {
             let Some((rec, _)) = self.head(top.src) else {
                 break;
             };
+            // samtools keeps POS+1 in a 63-bit heap field whose all-ones value marks an
+            // exhausted source: a record at POS -2 reaching the top ends the merge, silently
+            // dropping it and everything after it.
+            if rec.pos() == -2 {
+                break;
+            }
             out(rec)?;
             heap[0].idx = self.load(top.src, false)?;
             self.adjust(&mut heap, 0);

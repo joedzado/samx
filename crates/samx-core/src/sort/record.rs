@@ -48,9 +48,14 @@ pub trait RawRecord {
     fn pos(&self) -> i32 {
         le_i32(&self.bytes()[4..])
     }
+    /// `l_read_name`; 0 stands for 256, the length `bam_read1` gives an unterminated
+    /// 255-character name (only `bam_write1` refuses it).
     #[inline]
     fn l_read_name(&self) -> usize {
-        self.bytes()[8] as usize
+        match self.bytes()[8] {
+            0 => 256,
+            n => n as usize,
+        }
     }
     #[inline]
     fn n_cigar(&self) -> usize {
@@ -168,9 +173,10 @@ fn skip_aux(aux: &[u8], s: usize) -> Option<usize> {
                 return None;
             }
             let size = aux_type2size(aux[s]);
-            let n = le_u32(&aux[s + 1..]) as usize;
+            let n = le_u32(&aux[s + 1..]);
             let s = s + 5;
-            let bytes = size.checked_mul(n)?;
+            // `size * n` is computed in 32 bits (and wraps).
+            let bytes = (size as u32).wrapping_mul(n) as usize;
             if size == 0 || end - s < bytes {
                 return None;
             }
@@ -270,24 +276,32 @@ impl<'a> RealCigar<'a> {
 
 /// `bam_tag2cigar`'s test: `Some((index of the CG type byte in aux, real CIGAR bytes))`.
 fn cg_cigar(rec: &[u8]) -> Option<(usize, &[u8])> {
+    cg_lookup(rec).ok().flatten()
+}
+
+/// [`cg_cigar`], with `Err` where `bam_tag2cigar` fails: the CIGAR looks like a placeholder
+/// and the aux data is corrupted.
+fn cg_lookup(rec: &[u8]) -> Result<Option<(usize, &[u8])>, CorruptAux> {
     let n_cigar = rec.n_cigar();
     let l_seq = rec.l_seq() as u32;
     if n_cigar == 0 || le_u32(rec.cigar_bytes()) != BAM_CSOFT_CLIP | (l_seq << 4) {
-        return None;
+        return Ok(None);
     }
     if rec.tid() < 0 || rec.pos() < 0 {
-        return None;
+        return Ok(None);
     }
     let aux = rec.aux();
-    let s = aux_get(aux, *b"CG").ok()??;
+    let Some(s) = aux_get(aux, *b"CG")? else {
+        return Ok(None);
+    };
     if aux[s] != b'B' || !(aux[s + 1] == b'I' || aux[s + 1] == b'i') {
-        return None;
+        return Ok(None);
     }
     let cg_len = le_u32(&aux[s + 2..]) as usize;
     if cg_len < n_cigar || cg_len >= 1 << 29 {
-        return None;
+        return Ok(None);
     }
-    Some((s, &aux[s + 6..s + 6 + 4 * cg_len]))
+    Ok(Some((s, &aux[s + 6..s + 6 + 4 * cg_len])))
 }
 
 /// `bam_endpos`
@@ -331,13 +345,8 @@ pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError
     }
     if rec[32 + l_qname - 1] != 0 {
         // fixup_missing_qname_nul: the name gets a NUL; it is written back one byte longer.
-        if l_qname == 255 {
-            // bam_write1 then refuses a name longer than 254 characters.
-            return Err(ReadError(format!(
-                "[E::bam_write1] QNAME \"{}\" is longer than 254 characters",
-                String::from_utf8_lossy(&rec[32..32 + l_qname])
-            )));
-        }
+        // A 255-character name becomes 256 bytes, stored as 0 (see `l_read_name`): SAM output
+        // prints it, `bam_write1` refuses it.
         rec.insert(32 + l_qname, 0);
         l_qname += 1;
         rec[8] = l_qname as u8;
@@ -345,7 +354,14 @@ pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError
 
     // bam_tag2cigar(b, 0, 0)
     let mut converted = false;
-    if let Some((cg_at, arr)) = cg_cigar(rec) {
+    let cg = cg_lookup(rec).map_err(|CorruptAux| {
+        // bam_aux_get fails (not just "no CG tag"): bam_read1 returns -4.
+        ReadError(format!(
+            "[E::bam_aux_get] Corrupted aux data for read {} flag {flag}",
+            String::from_utf8_lossy(rec.qname())
+        ))
+    })?;
+    if let Some((cg_at, arr)) = cg {
         let real: Vec<u8> = arr.to_vec();
         let real_n = real.len() / 4;
         let aux_start = rec.len() - rec.aux().len();
@@ -486,5 +502,37 @@ mod tests {
         assert_eq!(aux_get(aux, *b"QQ").unwrap(), None);
         assert!(aux_get(b"XAZhi", *b"XA").is_err());
         assert_eq!(aux2z(&aux[2..]), Some(&b"hi"[..]));
+    }
+
+    #[test]
+    fn b_array_size_wraps_in_32_bits() {
+        // 4 * 0x40000001 wraps to 4 in htslib's skip_aux.
+        let mut aux = b"XBBI".to_vec();
+        aux.extend_from_slice(&0x4000_0001u32.to_le_bytes());
+        aux.extend_from_slice(&[1, 2, 3, 4]);
+        aux.extend_from_slice(b"XIi\x09\0\0\0");
+        let i = aux_get(&aux, *b"XI").unwrap().unwrap();
+        assert_eq!(aux2i(&aux[i..]), 9);
+    }
+
+    #[test]
+    fn unterminated_255_char_name() {
+        let name = [b'n'; 255];
+        let mut r = rec(&name, &[4 << 4], 4, b"XIi\x01\0\0\0");
+        from_bam_block(&mut r, 1).unwrap();
+        assert_eq!(r.l_read_name(), 256);
+        assert_eq!(r.qname(), &name[..]);
+        assert_eq!(aux_get(r.aux(), *b"XI").unwrap(), Some(2));
+        assert_eq!(mem_l_data(&r), r.len() - 32);
+    }
+
+    #[test]
+    fn corrupt_aux_with_cg_like_cigar_fails() {
+        // <l_seq>S looks like a CG placeholder, so bam_tag2cigar looks for CG and fails.
+        let mut r = rec(b"a\0", &[4 << 4 | 4], 4, b"XXq\x01\x02\x03");
+        assert!(from_bam_block(&mut r, 1).is_err());
+        // Any other CIGAR: the aux data is not looked at.
+        let mut r = rec(b"a\0", &[4 << 4], 4, b"XXq\x01\x02\x03");
+        assert!(from_bam_block(&mut r, 1).is_ok());
     }
 }
