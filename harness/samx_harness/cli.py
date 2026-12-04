@@ -4,7 +4,7 @@
     verify gen SUB [--case ID] [--check]      (needs Docker + reference image)
     verify scoreboard                          (rebuild metrics/scoreboard.{json,md})
     verify fuzz-record SUB MINUTES [--crashes N]
-    verify ci-status                           (record latest main CI result per platform via gh)
+    verify remote HOST VERIFY-ARGS...          (helium = Linux reference runner, win = Windows VM)
 
 Output is deliberately compact: one line per subcommand plus the first few mismatches.
 """
@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from datetime import datetime
 
@@ -55,26 +54,6 @@ def _run(ns: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
-def _ci_status(_: argparse.Namespace) -> int:
-    out = subprocess.run(
-        ["gh", "run", "list", "--branch", "main", "--workflow", "ci.yml", "--limit", "1",
-         "--json", "databaseId,conclusion"], capture_output=True, text=True, check=True)
-    runs = json.loads(out.stdout)
-    result: dict = {}
-    if runs:
-        jobs = subprocess.run(["gh", "run", "view", str(runs[0]["databaseId"]), "--json", "jobs"],
-                              capture_output=True, text=True, check=True)
-        for j in json.loads(jobs.stdout)["jobs"]:
-            name = j["name"].lower()
-            for p in ("linux", "windows", "macos"):
-                if p in name:
-                    result[p] = "green" if j["conclusion"] == "success" else (j["conclusion"] or "running")
-    (METRICS / "ci.json").write_text(json.dumps({"_all": result}, indent=1) + "\n")
-    scoreboard.write()
-    print("CI (main):", result or "no runs")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="verify")
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -97,7 +76,9 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("subcommand")
     f.add_argument("minutes", type=float)
     f.add_argument("--crashes", type=int, default=0)
-    sp.add_parser("ci-status")
+    rm = sp.add_parser("remote", help="run verify on a remote host (see harness/remote_hosts.toml)")
+    rm.add_argument("host")
+    rm.add_argument("verify_args", nargs=argparse.REMAINDER)
 
     ns = ap.parse_args(argv)
     if ns.cmd == "run":
@@ -120,8 +101,11 @@ def main(argv: list[str] | None = None) -> int:
         p.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
         scoreboard.write()
         return 0
-    if ns.cmd == "ci-status":
-        return _ci_status(ns)
+    if ns.cmd == "remote":
+        from . import remote
+
+        args = ns.verify_args[1:] if ns.verify_args[:1] == ["--"] else ns.verify_args
+        return remote.main(ns.host, args)
     return 2
 
 

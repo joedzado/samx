@@ -23,11 +23,12 @@ def default_bin() -> Path:
     if env:
         return Path(env)
     exe = "samx.exe" if os.name == "nt" else "samx"
+    target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     for profile in ("release", "debug"):
-        p = ROOT / "target" / profile / exe
+        p = target / profile / exe
         if p.exists():
             return p
-    return ROOT / "target" / "debug" / exe
+    return target / "debug" / exe
 
 # Scratch space inside the repo (gitignored): Docker on macOS (Colima) only mounts $HOME.
 SCRATCH = ROOT / ".tmp"

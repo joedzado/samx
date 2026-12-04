@@ -1,0 +1,10 @@
+# Machines `uv run verify remote <name> …` can drive. Run it on helium (scripts/hx), not on the Mac.
+
+[win]
+# Windows VM (dockur/windows) on helium; its SSH port is published on helium's localhost:2222.
+ssh = ["-p", "2222", "-i", "/data/shared/samx-env/ssh/id_ed25519",
+       "-o", "UserKnownHostsFile=/data/shared/samx-env/ssh/known_hosts", "samx@localhost"]
+shell = "powershell"
+platform = "windows"
+dir = "C:\\samx\\work"
+prelude = "$env:PATH = \"$env:USERPROFILE\\.cargo\\bin;$env:USERPROFILE\\.local\\bin;$env:PATH\""

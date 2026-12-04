@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run a command on helium in a fresh copy of this working tree. The Mac only edits code and runs git.
+#
+#   scripts/hx 'cargo build -q && uv run verify run view'
+#   scripts/hx 'uv run verify gen view'            # expected outputs come back to tests/expected/
+#   scripts/hx 'uv run verify remote win run'      # Windows VM, driven from helium
+#
+# 1. rsync the tree up (git-ignored files and .git excluded) to /data/shared/samx
+# 2. run the command there with /data/shared/samx-env/env.sh sourced
+# 3. rsync tests/expected/ and metrics/ back (what verify gen/run write)
+set -euo pipefail
+HOST=${SAMX_HOST:-helium}
+DIR=/data/shared/samx
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+rsync -a --delete --exclude=.git --filter=':- .gitignore' ./ "$HOST:$DIR/"
+set +e
+ssh -o BatchMode=yes "$HOST" ". /data/shared/samx-env/env.sh && cd $DIR && { $*; }"
+rc=$?
+set -e
+rsync -a --delete "$HOST:$DIR/tests/expected/" tests/expected/
+rsync -a "$HOST:$DIR/metrics/" metrics/
+exit $rc

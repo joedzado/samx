@@ -15,7 +15,7 @@
    "fuzz_minutes": 0,
    "perf_ratio": null,
    "platforms": {
-    "macos": "green"
+    "linux": "green"
    }
   }
  }

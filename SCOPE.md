@@ -21,7 +21,8 @@ performance beyond the gate, any samtools subcommand not listed above.
 - Every in-scope flag is covered by ≥1 case.
 - Cross-reading passes both ways (samtools reads samx output; samx reads samtools output).
 - Fuzzing ≥30 min per new parser path with no crash (local).
-- CI green on Linux + Windows (macOS on main).
+- `verify` green on Linux (helium) + Windows (VM on helium). No GitHub Actions until the release pipeline
+  (Ravi, Dec 4 2026); macOS is not tested until then.
 - Wall time ≤2× samtools on the benchmark set.
 
 ## Reference
