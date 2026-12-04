@@ -1,0 +1,26 @@
+@HD	VN:1.6	SO:unsorted
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:4000
+@SQ	SN:chr3	LN:3000
+@SQ	SN:chr4	LN:500
+@RG	ID:A1	SM:sa	LB:lib1
+@RG	ID:shared	SM:s1	LB:lib1
+@RG	ID:rgPG	SM:s	PG:bwa
+@RG	ID:B1	SM:sb	LB:lib2
+@RG	ID:shared-055424A4	SM:s2	LB:lib2
+@RG	ID:C1	SM:sc	LB:lib1
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa a.fq
+@PG	ID:bwa-3A2CCEF5	PN:bwa	VN:0.7.18	CL:bwa mem ref.fa b.fq
+@PG	ID:post	PN:post	PP:bwa-3A2CCEF5	VN:1
+@PG	ID:cp	PN:cp
+@PG	ID:samtools	PN:samtools	PP:post	VN:1.25	CL:samtools merge -R chr2:1-1500 -s 1 -o /out/region-three-pg/files/o.bam /data/small/merge/a.bam /data/small/merge/b.bam /data/small/merge/c.bam
+@CO	file a
+@CO	file b
+@CO	second comment of b
+a_064	1024	chr2	41	23	12M3D18M	*	0	0	AGCTGCATGAGTGGCATTTCTCGAAAACGA	-/>F2:)G2+>.C2?B/*/F8(E&1D$4(9	NM:i:4	RG:Z:rgPG	PG:Z:bwa
+b_000	16	chr2	297	26	3H27M	*	0	0	TAGAACTGAAATCACGACACACCCTAA	(*H=,9.7&$C'3-2A22/)C(6394/	NM:i:4	RG:Z:shared-055424A4
+c_010	16	chr2	393	18	30M	*	0	0	CCTTAAGATTCAATTTTAACTTCCTCTCCC	45##7?F0*#,,>:#49)%4=0(#-:06*)	NM:i:1	RG:Z:C1
+b_033	2048	chr2	785	26	30M	*	0	0	TCCGTAACTCCGGTGCTGCGCAGGTTTGAT	1<.0DHFFA=%;.7B<5=41,49@B&(.CB	NM:i:2	RG:Z:shared-055424A4	PG:Z:post
+c_005	16	chr2	881	27	30M	*	0	0	GGTACGGTCATCGCTGCTCCGCGGCATGCC	6$GAB9H@;D/9?9F;;&6BHB4GCFH0.=	NM:i:3	RG:Z:C1
+a_068	256	chr2	1105	42	25M5S	*	0	0	CCGCTGGGGACGGATCGATGGCATAAGCAG	-#5(*CC@#'%:$-@,4;(?/85)A426AH	NM:i:4	RG:Z:A1	PG:Z:bwa
+a_051	272	chr2	1209	18	25M5S	*	0	0	GTAGATCCACCCTGCATCGCGTCGCCCTGA	C;F=;#G#@5D>EE8<F7B88@31<4GF-+	NM:i:3	RG:Z:A1

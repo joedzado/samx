@@ -13,6 +13,8 @@ mod engine;
 pub mod fuzzing;
 mod header;
 mod input;
+mod merge;
+mod merge_header;
 mod order;
 mod output;
 pub mod record;
@@ -21,6 +23,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
+pub use merge::{MergeConfig, merge};
 pub use order::strnum_cmp;
 pub use output::OutKind;
 

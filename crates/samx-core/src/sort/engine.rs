@@ -218,6 +218,13 @@ pub(super) fn sort_blocks<O: Order>(
     bounds
 }
 
+/// A pull-style record source (used by `merge`: each input is read, and its records translated,
+/// behind this).
+pub(super) trait DynSource {
+    /// The next record into `rec`; `Ok(false)` at the end.
+    fn next(&mut self, rec: &mut Vec<u8>) -> Result<bool, SortError>;
+}
+
 pub(super) enum Source<'a, K> {
     Mem {
         entries: &'a [Entry<K>],
@@ -226,6 +233,11 @@ pub(super) enum Source<'a, K> {
     File {
         name: PathBuf,
         reader: Box<TempReader>,
+        rec: Vec<u8>,
+        key: Option<K>,
+    },
+    Dyn {
+        reader: Box<dyn DynSource + 'a>,
         rec: Vec<u8>,
         key: Option<K>,
     },
@@ -262,7 +274,9 @@ impl<'a, O: Order> Merger<'a, O> {
             Source::Mem { entries, at } => entries
                 .get(*at)
                 .map(|e| (self.arena.get(e.page, e.off, e.len), &e.key)),
-            Source::File { rec, key, .. } => key.as_ref().map(|k| (&rec[..], k)),
+            Source::File { rec, key, .. } | Source::Dyn { rec, key, .. } => {
+                key.as_ref().map(|k| (&rec[..], k))
+            }
         }
     }
 
@@ -334,6 +348,15 @@ impl<'a, O: Order> Merger<'a, O> {
                     )));
                 }
             },
+            Source::Dyn { reader, rec, key } => {
+                if reader.next(rec)? {
+                    *key = Some(self.o.key(rec).map_err(SortError::raw)?);
+                    true
+                } else {
+                    *key = None;
+                    false
+                }
+            }
         };
         let idx = self.next_idx;
         if loaded {
@@ -344,8 +367,16 @@ impl<'a, O: Order> Merger<'a, O> {
 
     /// Merge all sources, calling `out` with each record in order.
     pub(super) fn run(
-        mut self,
+        self,
         mut out: impl FnMut(&[u8]) -> Result<(), SortError>,
+    ) -> Result<(), SortError> {
+        self.run_with_src(|_, rec| out(rec))
+    }
+
+    /// [`Merger::run`], also telling `out` which source (by position) each record came from.
+    pub(super) fn run_with_src(
+        mut self,
+        mut out: impl FnMut(usize, &[u8]) -> Result<(), SortError>,
     ) -> Result<(), SortError> {
         let mut heap = Vec::with_capacity(self.srcs.len());
         for i in 0..self.srcs.len() {
@@ -366,7 +397,7 @@ impl<'a, O: Order> Merger<'a, O> {
             if rec.pos() == -2 {
                 break;
             }
-            out(rec)?;
+            out(top.src, rec)?;
             heap[0].idx = self.load(top.src, false)?;
             self.adjust(&mut heap, 0);
         }

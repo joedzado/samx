@@ -73,6 +73,12 @@ fn find_long(name: &str) -> Long {
 
 /// Parse `args` (without the program and subcommand names). Stops at the first error.
 pub fn parse(args: &[String]) -> Parsed {
+    parse_with(args, SHORT_WITH_ARG, SHORT_NO_ARG)
+}
+
+/// [`parse`] with another command's short options (`with_arg`: those taking an argument;
+/// `no_arg`: the flags). The long options are the same for `sort` and `merge`.
+pub fn parse_with(args: &[String], with_arg: &str, no_arg: &str) -> Parsed {
     let mut events = Vec::new();
     let mut positional = Vec::new();
     let mut i = 0;
@@ -127,7 +133,7 @@ pub fn parse(args: &[String]) -> Parsed {
             while k < chars.len() {
                 let ch = chars[k];
                 k += 1;
-                if SHORT_WITH_ARG.contains(ch) {
+                if with_arg.contains(ch) {
                     let value = if k < chars.len() {
                         let v: String = chars[k..].iter().collect();
                         k = chars.len();
@@ -140,7 +146,7 @@ pub fn parse(args: &[String]) -> Parsed {
                         break;
                     };
                     events.push(Ev::Opt(ch as u32, Some(value)));
-                } else if SHORT_NO_ARG.contains(ch) {
+                } else if no_arg.contains(ch) {
                     events.push(Ev::Opt(ch as u32, None));
                 } else {
                     bad = Some(format!("invalid option -- '{ch}'"));

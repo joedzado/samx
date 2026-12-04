@@ -36,6 +36,9 @@ enum Inner {
 pub struct Input {
     inner: Inner,
     n_targets: i32,
+    /// htslib recognised the format (plain text that is not SAM-like is `hts_open`ed but has no
+    /// header to read).
+    format_ok: bool,
 }
 
 /// Why the input could not be opened or its header read.
@@ -78,6 +81,8 @@ impl Input {
             let mut r = BgzfReader::new(&head[..]);
             matches!(r.peek_into(&mut probe), Ok(4)) && &probe == b"BAM\x01"
         };
+        let format_ok =
+            head.starts_with(b"CRAM") || head.starts_with(&[0x1f, 0x8b]) || looks_like_sam(&head);
         let chained: Stream = io::Cursor::new(head).chain(stream);
         if is_bam {
             let workers = if threads > 1 { threads as i32 } else { 0 };
@@ -88,6 +93,7 @@ impl Input {
                 Self {
                     inner: Inner::Bam(r),
                     n_targets,
+                    format_ok: true,
                 },
                 header,
             ));
@@ -112,9 +118,20 @@ impl Input {
             Self {
                 inner: Inner::Other { reader, sam },
                 n_targets,
+                format_ok,
             },
             header,
         ))
+    }
+
+    /// `sam_hdr_read` would have refused the input: plain text that does not look like SAM.
+    pub(super) fn is_unrecognised(&self) -> bool {
+        !self.format_ok
+    }
+
+    /// The input is SAM text (plain or BGZF): htslib's SAM parser repairs a few inconsistencies.
+    pub(super) fn is_sam_text(&self) -> bool {
+        matches!(self.inner, Inner::Other { sam: true, .. })
     }
 
     /// Call `f` with every record in written form, in file order. `f`'s error stops reading and
@@ -178,6 +195,19 @@ impl Input {
             }
         }
     }
+}
+
+/// A rough version of htslib's SAM detection: a header line or a tab-separated alignment line.
+fn looks_like_sam(s: &[u8]) -> bool {
+    for p in [b"@HD\t", b"@SQ\t", b"@RG\t", b"@PG\t", b"@CO\t"] {
+        if s.starts_with(p) {
+            return true;
+        }
+    }
+    let line = s.split(|&b| b == b'\n').next().unwrap_or(s);
+    let cols: Vec<&[u8]> = line.split(|&b| b == b'\t').collect();
+    let num = |c: &[u8]| !c.is_empty() && c.iter().all(u8::is_ascii_digit);
+    cols.len() >= 9 && num(cols[1]) && num(cols[3]) && num(cols[4])
 }
 
 /// `bam_read1` + `sam_read1_bam`: the next record in written form, `Ok(false)` at a clean EOF.
@@ -254,7 +284,7 @@ fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> io::Result<Header> {
 /// htslib's SAM parser repairs a few inconsistencies on input (same as `samx view`): unknown or
 /// zero positions make the read unmapped, a mapped read without CIGAR is unmapped, and a mate
 /// without position has no reference.
-fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
+pub(super) fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
     let mut changed = false;
     let mut out = rec.clone();
     if out.reference_sequence_id().is_some() && out.alignment_start().is_none() {

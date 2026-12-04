@@ -1,0 +1,64 @@
+subcommand = "view"
+# Cross-read of `samx merge` output. samtools (expected) and samx read merged files and indexes
+# that samx merge wrote (tests/data/small/merge/*.samx.*, made by make_samx.sh: CSI, BAI via
+# ##idx##, BGZF SAM with CSI, name-sorted, -r, a region), and both read samtools merge's own
+# output (merge.samtools.bam + .csi, made by make.sh). Region queries go through the indexes.
+in_scope_flags = []
+
+[[case]]
+id = "xread-samx-bam-header"
+args = ["-h", "{in:merge/merge.samx.bam}"]
+
+[[case]]
+id = "xread-samx-csi-regions"
+args = ["-X", "{in:merge/merge.samx.bam}", "{in:merge/merge.samx.bam.csi}", "chr1:100-600", "chr2", "chr3:1-50"]
+
+[[case]]
+id = "xread-samx-csi-default-name"
+args = ["{in:merge/merge.samx.bam}", "chr2:500-1500", "chr4"]
+
+[[case]]
+id = "xread-samx-csi-count"
+args = ["-c", "{in:merge/merge.samx.bam}", "chr1", "chr2", "chr3", "chr4", "*"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-bai-regions"
+args = ["-X", "{in:merge/merge_bai.samx.bam}", "{in:merge/merge_bai.samx.bam.bai}", "chr1:100-600", "chr3", "chr4:1-100"]
+
+[[case]]
+id = "xread-samx-bai-hash-name"
+args = ["-c", "{in:merge/merge_bai.samx.bam}##idx##{in:merge/merge_bai.samx.bam.bai}", "*", "chr2"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-samgz-header"
+args = ["-h", "{in:merge/merge.samx.sam.gz}"]
+
+[[case]]
+id = "xread-samx-samgz-csi"
+args = ["-X", "{in:merge/merge.samx.sam.gz}", "{in:merge/merge.samx.sam.gz.csi}", "chr2:100-900", "chr1:1400-1500"]
+
+[[case]]
+id = "xread-samx-name-sorted"
+args = ["-h", "{in:merge/merge_n.samx.bam}"]
+
+[[case]]
+id = "xread-samx-attached-rg"
+args = ["{in:merge/merge_r.samx.bam}"]
+
+[[case]]
+id = "xread-samx-region-merge"
+args = ["-h", "{in:merge/merge_region.samx.bam}"]
+
+[[case]]
+id = "xread-samtools-bam-header"
+args = ["-h", "{in:merge/merge.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-csi-regions"
+args = ["-X", "{in:merge/merge.samtools.bam}", "{in:merge/merge.samtools.bam.csi}", "chr1:100-600", "chr2"]
+
+[[case]]
+id = "xread-samtools-name-sorted"
+args = ["{in:merge/merge_n.samtools.bam}"]

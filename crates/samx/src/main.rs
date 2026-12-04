@@ -13,6 +13,7 @@ Commands:
   faidx          index/extract FASTA
   index          index alignment
   sort           sort alignment file
+  merge          merge sorted alignment files
 ";
 
 fn main() -> ExitCode {
@@ -34,6 +35,7 @@ fn main() -> ExitCode {
         "faidx" => cmd::faidx::run(rest),
         "index" => cmd::index::run(rest),
         "sort" => cmd::sort::run(rest),
+        "merge" => cmd::merge::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)
