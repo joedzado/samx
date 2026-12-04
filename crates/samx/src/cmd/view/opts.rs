@@ -785,9 +785,7 @@ fn mode_from_suffix(path: &str) -> Option<char> {
 }
 
 fn is_sam(path: Option<&str>) -> bool {
-    path.is_some_and(|p| {
-        p.len() >= 4 && p.as_bytes()[p.len() - 4..].eq_ignore_ascii_case(b".sam")
-    })
+    path.is_some_and(|p| p.len() >= 4 && p.as_bytes()[p.len() - 4..].eq_ignore_ascii_case(b".sam"))
 }
 
 impl Settings {

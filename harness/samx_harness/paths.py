@@ -39,3 +39,28 @@ SCRATCH = ROOT / ".tmp"
 def scratch() -> str:
     SCRATCH.mkdir(exist_ok=True)
     return str(SCRATCH)
+
+
+_WIN_RESERVED = {"con", "prn", "aux", "nul", "conin$", "conout$"} | {
+    f"{d}{i}" for d in ("com", "lpt") for i in "123456789\u00b9\u00b2\u00b3"
+}
+
+
+def portability_problems() -> list[str]:
+    """Paths under tests/ that break a checkout on Windows or macOS: reserved device names
+    (`aux.sam` too: the extension doesn't help), characters Windows forbids, a trailing dot or
+    space, and names that differ only by letter case."""
+    problems = []
+    seen: dict[str, str] = {}
+    for p in sorted((ROOT / "tests").rglob("*")):
+        rel = p.relative_to(ROOT).as_posix()
+        name = p.name
+        if name.split(".")[0].lower() in _WIN_RESERVED:
+            problems.append(f"{rel}: reserved device name on Windows")
+        if any(c in name for c in '<>:"|?*\\') or name.endswith((".", " ")):
+            problems.append(f"{rel}: not a valid Windows file name")
+        key = rel.lower()
+        if key in seen and seen[key] != rel:
+            problems.append(f"{rel}: differs from {seen[key]} only by case")
+        seen.setdefault(key, rel)
+    return problems

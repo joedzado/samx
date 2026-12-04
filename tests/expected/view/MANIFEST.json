@@ -1,9 +1,9 @@
 {
  "files": {
   "aux-types-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
-  "aux-types-bam/stdout": "4a76fc36291674e90b1b220c4eaed09577a7d28b95b04d51ca4dd3f35ae9c84e",
+  "aux-types-bam/stdout": "9b958cd22a11cfbb5d984c776f82448db4d425ab1c1b17a2ea8600e41ce6e0ee",
   "aux-types/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
-  "aux-types/stdout": "0b32389637705e301fb75167a2243ba68a2bb681e5e2848a398144b7b00a2640",
+  "aux-types/stdout": "ada728b228cacb44b8a20bbeed914ca8d40cd2769400d8032b390e571d1f4b3a",
   "aux-x-bfloat/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "aux-x-bfloat/stdout": "c3208daf488255d055807f6c9fdb59048e39b3b677c83f6011aeed42948df23b",
   "bam-in-header/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",

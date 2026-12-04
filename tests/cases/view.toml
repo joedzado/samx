@@ -672,19 +672,19 @@ flags = ["-h"]
 
 [[case]]
 id = "aux-types"
-args = ["-h", "{in:view/aux.sam}"]
+args = ["-h", "{in:view/aux_types.sam}"]
 stdout = "sam"
 flags = ["-h"]
 
 [[case]]
 id = "aux-types-bam"
-args = ["-b", "{in:view/aux.sam}"]
+args = ["-b", "{in:view/aux_types.sam}"]
 stdout = "bam"
 flags = ["-b"]
 
 [[case]]
 id = "aux-x-bfloat"
-args = ["-x", "BH,FF", "{in:view/aux.sam}"]
+args = ["-x", "BH,FF", "{in:view/aux_types.sam}"]
 stdout = "sam"
 flags = ["-x"]
 

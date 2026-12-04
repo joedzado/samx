@@ -18,7 +18,7 @@ import sys
 from datetime import datetime
 
 from . import cases as casemod
-from . import reference, runner, scoreboard
+from . import paths, reference, runner, scoreboard
 from .paths import METRICS, default_bin, platform_name
 
 MAX_SHOWN = 5
@@ -95,6 +95,11 @@ def main(argv: list[str] | None = None) -> int:
 
     ns = ap.parse_args(argv)
     if ns.cmd == "run":
+        bad = paths.portability_problems()
+        for b in bad:
+            print(f"portability: {b}")
+        if bad:
+            return 1
         return _run(ns)
     if ns.cmd == "gen":
         if not reference.docker_available():

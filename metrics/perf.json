@@ -1,13 +1,39 @@
 {
  "view": {
-  "at": "2026-12-05T00:21",
+  "at": "2026-12-05T01:03",
   "benches": {
+   "large-bam-filter-count": {
+    "error": true
+   },
+   "large-bam-region-count": {
+    "ratio": 1.85,
+    "samtools_s": 1.2944,
+    "samx_s": 2.3952
+   },
+   "large-bam-region-to-bam": {
+    "ratio": 0.768,
+    "samtools_s": 4.5494,
+    "samx_s": 3.4937
+   },
+   "large-bam-region-to-bam-4t": {
+    "ratio": 0.768,
+    "samtools_s": 1.1042,
+    "samx_s": 0.8475
+   },
+   "large-bam-region-to-sam": {
+    "ratio": 1.669,
+    "samtools_s": 0.4662,
+    "samx_s": 0.7781
+   },
+   "large-bam-whole-count": {
+    "error": true
+   },
    "small-sam-to-sam": {
-    "ratio": 3.104,
-    "samtools_s": 0.0074,
-    "samx_s": 0.0229
+    "ratio": 0.56,
+    "samtools_s": 0.0119,
+    "samx_s": 0.0066
    }
   },
-  "ratio": 3.104
+  "ratio": 1.85
  }
 }
