@@ -8,6 +8,7 @@ pub mod header;
 pub mod index;
 pub mod io;
 pub mod pg;
+pub mod rawbam;
 pub mod region;
 pub mod sort;
 

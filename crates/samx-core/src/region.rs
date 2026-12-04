@@ -270,7 +270,7 @@ fn pos0(record: &RecordBuf) -> Option<u64> {
 
 /// htslib index lookup (`hts_idx_check_local`): `X.csi`, `X-without-ext.csi`, then `.bai` (BAM)
 /// or `.crai` (CRAM) in the same two forms. `fn##idx##index` names the index explicitly.
-fn find_index(path: &str, second: &str) -> Option<PathBuf> {
+pub(crate) fn find_index(path: &str, second: &str) -> Option<PathBuf> {
     let try_ext = |ext: &str| -> Option<PathBuf> {
         let p = PathBuf::from(format!("{path}{ext}"));
         if p.exists() {
@@ -663,7 +663,7 @@ impl IndexedReader {
 /// 0-based half-open [beg, end) → noodles 1-based inclusive interval.
 /// Load a BAI or CSI index, telling them apart by content like htslib (CSI is BGZF-compressed,
 /// so it starts with the gzip magic; BAI starts with `BAI\1`), not by file name.
-fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn BinningIndex>> {
+pub(crate) fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn BinningIndex>> {
     use std::io::Read;
     let mut magic = [0u8; 2];
     let n = File::open(path)?.read(&mut magic)?;
@@ -674,7 +674,7 @@ fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn BinningIndex
     }
 }
 
-fn interval(beg: u64, end: u64) -> io::Result<noodles::core::region::Interval> {
+pub(crate) fn interval(beg: u64, end: u64) -> io::Result<noodles::core::region::Interval> {
     use noodles::core::Position;
     let start = Position::try_from(beg as usize + 1).map_err(io::Error::other)?;
     if end >= POS_MAX {

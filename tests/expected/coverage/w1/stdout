@@ -1,0 +1,25 @@
+chr1 (6.0Kbp)
+>  64.25% │█│ Number of reads: 156
+>  57.11% │█│     (19 filtered)
+>  49.97% │█│ Covered bases:   4.3Kbp
+>  42.83% │█│ Percent covered: 71.38%
+>  35.69% │█│ Mean coverage:   1.43x
+>  28.55% │█│ Mean baseQ:      26.9
+>  21.41% │█│ Mean mapQ:       46.3
+>  14.28% │█│ 
+>   7.14% │█│ Histo bin width: 6.0Kbp
+>   0.00% │█│ Histo max bin:   71.383%
+          1         6.0K  
+
+chr2 (1.5Kbp)
+>  73.32% │█│ Number of reads: 62
+>  65.17% │█│     (9 filtered)
+>  57.03% │█│ Covered bases:   1.2Kbp
+>  48.88% │█│ Percent covered: 81.47%
+>  40.73% │█│ Mean coverage:   2.04x
+>  32.59% │█│ Mean baseQ:      24.2
+>  24.44% │█│ Mean mapQ:       55.5
+>  16.29% │█│ 
+>   8.15% │█│ Histo bin width: 1.5Kbp
+>   0.00% │█│ Histo max bin:   81.467%
+          1         1.5K  

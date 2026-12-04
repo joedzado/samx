@@ -1,0 +1,11 @@
+browser position chr1:1-100
+track name=test
+# a comment
+chr1	100	200
+chr1	150	400
+chr1	1000	1001
+chr1	2090	2140
+chr2	10	20	name	0	+
+chr2	500
+chr2	1450	1600
+chrX	1	100

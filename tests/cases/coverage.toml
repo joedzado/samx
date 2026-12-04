@@ -1,0 +1,620 @@
+subcommand = "coverage"
+# samtools coverage. Fixtures: tests/data/small/depth (gen.py + make.sh). File lists (-b) name
+# /dev/stdin because list entries are paths, which differ between the reference container and
+# the local run. Histograms without -w/-o use the terminal width: none in either run (40 bins).
+in_scope_flags = ["-b", "--bam-list", "-l", "--min-read-len", "-q", "--min-MQ", "-Q", "--min-BQ", "--rf", "--ff", "--incl-flags", "--excl-flags", "-d", "--depth", "--min-depth", "-m", "--histogram", "-D", "--plot-depth", "-A", "--ascii", "-o", "--output", "-H", "--no-header", "-w", "--n-bins", "-r", "--region", "-h", "--help", "--input-fmt-option", "--reference", "--verbosity"]
+
+[[case]]
+id = "bam"
+args = ["{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "sam"
+args = ["{in:depth/a.sam}"]
+stdout = "text"
+
+[[case]]
+id = "samgz"
+args = ["{in:depth/a.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "cram"
+args = ["--reference", "{in:depth/ref.fa}", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "stdin"
+args = ["-"]
+stdout = "text"
+stdin = "depth/a.bam"
+
+[[case]]
+id = "b"
+args = ["{in:depth/b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "c"
+args = ["{in:depth/c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "deep"
+args = ["{in:depth/deep.bam}"]
+stdout = "text"
+
+[[case]]
+id = "seqstar"
+args = ["{in:depth/seqstar.bam}"]
+stdout = "text"
+
+[[case]]
+id = "zero-ops"
+args = ["{in:depth/zero_ops.bam}"]
+stdout = "text"
+
+[[case]]
+id = "cg-long-cigar"
+args = ["{in:index/cg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "longref"
+args = ["{in:depth/longref.sam}"]
+stdout = "text"
+
+[[case]]
+id = "samtools-sample"
+args = ["{in:samtools/sample.sam}"]
+stdout = "text"
+
+[[case]]
+id = "samtools-sample-filters"
+args = ["--min-depth", "2", "-Q", "8", "-q", "45", "{in:samtools/sample.sam}"]
+stdout = "text"
+flags = ["--min-depth", "-Q", "-q"]
+
+[[case]]
+id = "samtools-mpileup"
+args = ["{in:samtools/mpileup.1.sam}", "{in:samtools/mpileup.2.sam}"]
+stdout = "text"
+
+[[case]]
+id = "multi"
+args = ["{in:depth/a.bam}", "{in:depth/b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "multi-hdr"
+args = ["{in:depth/a.bam}", "{in:depth/c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "multi-hdr-rev"
+args = ["{in:depth/c.bam}", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "multi-same"
+args = ["{in:depth/a.bam}", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "multi-formats"
+args = ["--reference", "{in:depth/ref.fa}", "{in:depth/a.sam}", "{in:depth/b.cram}", "{in:depth/b.sam.gz}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "no-header-short"
+args = ["-H", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-H"]
+
+[[case]]
+id = "no-header"
+args = ["--no-header", "{in:depth/b.bam}"]
+stdout = "text"
+flags = ["--no-header"]
+
+[[case]]
+id = "mq30"
+args = ["-q", "30", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "min-MQ"
+args = ["--min-MQ", "255", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--min-MQ"]
+
+[[case]]
+id = "bq30"
+args = ["-Q", "30", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "min-BQ"
+args = ["--min-BQ", "20", "{in:depth/a.sam}"]
+stdout = "text"
+flags = ["--min-BQ"]
+
+[[case]]
+id = "bq-cram"
+args = ["--reference", "{in:depth/ref.fa}", "-Q", "25", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "l50"
+args = ["-l", "50", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "min-read-len"
+args = ["--min-read-len", "80", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--min-read-len"]
+
+[[case]]
+id = "rf"
+args = ["--rf", "PROPER_PAIR", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "rf-num"
+args = ["--rf", "0x80", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "incl-flags"
+args = ["--incl-flags", "READ1,REVERSE", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--incl-flags"]
+
+[[case]]
+id = "ff0"
+args = ["--ff", "0", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--ff"]
+
+[[case]]
+id = "ff-dup"
+args = ["--ff", "DUP", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--ff"]
+
+[[case]]
+id = "excl-flags"
+args = ["--excl-flags", "UNMAP,SECONDARY", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--excl-flags"]
+
+[[case]]
+id = "rf-bad"
+args = ["--rf", "BAD", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "ff-bad"
+args = ["--ff", "x,y", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "maxdepth50"
+args = ["-d", "50", "{in:depth/deep.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "maxdepth0"
+args = ["-d", "0", "{in:depth/deep.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d-neg"
+args = ["-d", "-5", "{in:depth/deep.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "depth100"
+args = ["--depth", "100", "{in:depth/deep.bam}"]
+stdout = "text"
+flags = ["--depth"]
+
+[[case]]
+id = "maxdepth1"
+args = ["-d", "1", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d50-multi"
+args = ["-d", "50", "{in:depth/deep.bam}", "{in:depth/deep.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d10-hist"
+args = ["-d", "10", "-D", "-w", "20", "{in:depth/deep.bam}"]
+stdout = "text"
+flags = ["-d", "-D", "-w"]
+
+[[case]]
+id = "min-depth2"
+args = ["--min-depth", "2", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--min-depth"]
+
+[[case]]
+id = "min-depth5"
+args = ["--min-depth", "5", "{in:depth/a.bam}", "{in:depth/b.bam}"]
+stdout = "text"
+flags = ["--min-depth"]
+
+[[case]]
+id = "min-depth0"
+args = ["--min-depth", "0", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--min-depth"]
+
+[[case]]
+id = "min-depth-neg"
+args = ["--min-depth", "-1", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--min-depth"]
+
+[[case]]
+id = "hist-short"
+args = ["-m", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-m"]
+
+[[case]]
+id = "m-w30"
+args = ["-m", "-w", "30", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-m", "-w"]
+
+[[case]]
+id = "w10"
+args = ["-w", "10", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "histogram-nbins"
+args = ["--histogram", "--n-bins", "60", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--histogram", "--n-bins"]
+
+[[case]]
+id = "w7"
+args = ["-w", "7", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w1"
+args = ["-w", "1", "{in:depth/b.bam}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w0"
+args = ["-w", "0", "{in:depth/b.bam}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "ascii-short"
+args = ["-A", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-A"]
+
+[[case]]
+id = "ascii-w25"
+args = ["--ascii", "-w", "25", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--ascii", "-w"]
+
+[[case]]
+id = "plot-short"
+args = ["-D", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-D"]
+
+[[case]]
+id = "D-A-w20"
+args = ["-D", "-A", "-w", "20", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-D", "-A", "-w"]
+
+[[case]]
+id = "plot-depth"
+args = ["--plot-depth", "-w", "33", "{in:depth/deep.bam}"]
+stdout = "text"
+flags = ["--plot-depth"]
+
+[[case]]
+id = "m-region"
+args = ["-m", "-r", "chr1:2000-2600", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-m", "-r"]
+
+[[case]]
+id = "m-region-small"
+args = ["-m", "-w", "50", "-r", "chr1:2100-2120", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-m", "-r"]
+
+[[case]]
+id = "m-region-empty"
+args = ["-m", "-w", "20", "-r", "chr3:1-100", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-m", "-r"]
+
+[[case]]
+id = "D-region"
+args = ["-D", "-w", "15", "-r", "chr1:90-200", "{in:depth/deep.bam}"]
+stdout = "text"
+flags = ["-D", "-r"]
+
+[[case]]
+id = "hist-o"
+args = ["-m", "-o", "{out:h.txt}", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-m", "-o"]
+files = [{ name = "h.txt", compare = "text" }]
+
+[[case]]
+id = "m-o-dash"
+args = ["-m", "-o", "-", "{in:depth/b.bam}"]
+stdout = "text"
+flags = ["-m", "-o"]
+
+[[case]]
+id = "m-seqstar"
+args = ["-m", "-w", "12", "{in:depth/seqstar.bam}"]
+stdout = "text"
+flags = ["-m"]
+
+[[case]]
+id = "A-multi"
+args = ["-A", "-w", "16", "{in:depth/a.bam}", "{in:depth/b.bam}"]
+stdout = "text"
+flags = ["-A"]
+
+[[case]]
+id = "m-hdr-only"
+args = ["-m", "-w", "10", "{in:depth/hdr_only.sam}"]
+stdout = "text"
+flags = ["-m"]
+
+[[case]]
+id = "tab-o"
+args = ["-o", "{out:c.txt}", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "c.txt", compare = "text" }]
+
+[[case]]
+id = "output-dash"
+args = ["--output", "-", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--output"]
+
+[[case]]
+id = "o-bad"
+args = ["-o", "/nonexistent-dir/x.txt", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "r"
+args = ["-r", "chr1:100-500", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "region-ref"
+args = ["--region", "chr2", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--region"]
+
+[[case]]
+id = "r-empty"
+args = ["-r", "chr3", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-open"
+args = ["-r", "chr1:5000-", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-past-end"
+args = ["-r", "chr2:1400-1600", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-cram"
+args = ["--reference", "{in:depth/ref.fa}", "-r", "chr1:2000-2500", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-cram-ref"
+args = ["--reference", "{in:depth/ref.fa}", "-r", "chr2", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-samgz"
+args = ["-r", "chr1:2000-2500", "{in:depth/a.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-csi"
+args = ["-r", "chr1:2000-2500", "{in:depth/acsi.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-multi"
+args = ["-r", "chr1:1000-2000", "{in:depth/a.bam}", "{in:depth/b.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-H"
+args = ["-H", "-r", "chr1:1-100", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-r", "-H"]
+
+[[case]]
+id = "r-bad"
+args = ["-r", "chrX", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "r-sam-noindex"
+args = ["-r", "chr1", "{in:depth/a.sam}"]
+stdout = "text"
+
+[[case]]
+id = "help"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "help-long"
+args = ["--help", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--help"]
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "bad-option"
+args = ["-Z", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bad-long"
+args = ["--bogus", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "threads-disabled"
+args = ["-@", "2", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "threads-long-disabled"
+args = ["--threads", "2", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "missing-arg"
+args = ["{in:depth/a.bam}", "-r"]
+stdout = "text"
+
+[[case]]
+id = "bam-list"
+args = ["-b", "{in:depth/list_stdin.txt}"]
+stdout = "text"
+flags = ["-b"]
+stdin = "depth/a.bam"
+
+[[case]]
+id = "bam-list-two"
+args = ["--bam-list", "{in:depth/list_two.txt}"]
+stdout = "text"
+flags = ["--bam-list"]
+stdin = "depth/a.sam"
+
+[[case]]
+id = "bam-list-missing"
+args = ["-b", "{in:depth/list_missing.txt}"]
+stdout = "text"
+
+[[case]]
+id = "ifo-ref"
+args = ["--input-fmt-option", "reference={in:depth/ref.fa}", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifo-bad"
+args = ["--input-fmt-option", "bogus", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "2", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "empty"
+args = ["{in:depth/empty.sam}"]
+stdout = "text"
+
+[[case]]
+id = "hdr-only"
+args = ["{in:depth/hdr_only.sam}"]
+stdout = "text"
+
+[[case]]
+id = "nosq"
+args = ["{in:depth/nosq.sam}"]
+stdout = "text"
+
+[[case]]
+id = "unsorted-pos"
+args = ["{in:depth/unsorted_pos.bam}"]
+stdout = "text"
+
+[[case]]
+id = "unsorted-overlap"
+args = ["{in:depth/unsorted_overlap.bam}"]
+stdout = "text"
+
+[[case]]
+id = "unsorted-tid"
+args = ["{in:depth/unsorted_tid.bam}"]
+stdout = "text"
+
+[[case]]
+id = "back-op"
+args = ["{in:depth/back.bam}"]
+stdout = "text"
+
+[[case]]
+id = "cigar-len"
+args = ["{in:depth/cigar_len.sam}"]
+stdout = "text"
+
+[[case]]
+id = "missing-file"
+args = ["{in:depth/nope.bam}"]
+stdout = "text"
+
