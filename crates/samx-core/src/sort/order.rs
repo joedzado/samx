@@ -350,7 +350,8 @@ fn unclipped_other_start(op: i64, cigar: &[u8]) -> i64 {
         }
         i += 1;
     }
-    op - clipped + 1
+    // C overflows (wraps) here for clip counts `strtol` clamped to LONG_MAX.
+    op.wrapping_sub(clipped).wrapping_add(1)
 }
 
 /// `unclipped_other_end(mpos, MC, 0)`.
@@ -474,10 +475,12 @@ impl Order for TemplateCoordinate {
         fn s(r: &[u8], (o, l): (u32, u32)) -> &[u8] {
             &r[o as usize..(o + l) as usize]
         }
-        // samtools subtracts the tids as ints; i64 keeps the order total when a tid is -1.
-        (ka.tid1 as i64)
-            .cmp(&(kb.tid1 as i64))
-            .then((ka.tid2 as i64).cmp(&(kb.tid2 as i64)))
+        // samtools subtracts the tids as ints, which wraps for INT32_MAX (unmapped) minus -1
+        // (a mate on RNEXT *): the comparison is then not even antisymmetric, as in samtools.
+        ka.tid1
+            .wrapping_sub(kb.tid1)
+            .cmp(&0)
+            .then(ka.tid2.wrapping_sub(kb.tid2).cmp(&0))
             .then(ka.pos1.cmp(&kb.pos1))
             .then(ka.pos2.cmp(&kb.pos2))
             .then(kb.neg1.cmp(&ka.neg1))

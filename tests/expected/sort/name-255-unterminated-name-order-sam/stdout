@@ -1,0 +1,9 @@
+@HD	VN:1.6	SO:queryname	SS:queryname:natural
+@SQ	SN:chrA	LN:20000
+@SQ	SN:chrB	LN:15000
+@SQ	SN:chrC	LN:10000
+@SQ	SN:chrD	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools sort -n -O sam /data/small/sort/longname.bam
+a	0	chrA	11	30	4M	*	0	0	ACAC	*
+b	0	chrA	31	30	4M	*	0	0	ACAC	*
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn	0	chrA	21	30	4M	*	0	0	ACAC	*

@@ -74,3 +74,12 @@ fn parse_region_regressions() {
         }
     }
 }
+
+#[test]
+fn sort_records_regressions() {
+    let all = inputs("sort_records");
+    assert!(!all.is_empty());
+    for data in all {
+        samx_core::sort::fuzzing::fuzz_records(&data);
+    }
+}

@@ -79,9 +79,9 @@ pub struct IdxParams {
     pub n_refs: usize,
     pub min_shift: i32,
     pub n_lvls: i32,
-    /// BAM: a record ending exactly at the end of a block is indexed as ending at the start of
-    /// the next block (`hts_idx_amend_last` / `bgzf_idx_flush`). htslib's unthreaded SAM.gz
-    /// writer does not do that.
+    /// A record ending exactly at the end of a block is indexed as ending at the start of the
+    /// next block (`hts_idx_amend_last` for BAM, `bgzf_idx_flush` for any threaded output).
+    /// htslib's unthreaded SAM.gz writer does not do that.
     pub amend: bool,
 }
 
@@ -193,7 +193,10 @@ impl BgzfWriter {
         let mode = if threads > 1 {
             let (jtx, jrx) = mpsc::sync_channel::<Job>(threads * 4);
             let jrx = Arc::new(Mutex::new(jrx));
-            let (dtx, drx) = mpsc::channel::<Done>();
+            // Bounded too, so a slow consumer holds back the workers and, through the job
+            // queue, the producer (the writer thread always drains this channel, so no
+            // deadlock: blocks in flight are at most the two queues plus one per worker).
+            let (dtx, drx) = mpsc::sync_channel::<Done>(threads * 4);
             let workers = (0..threads)
                 .map(|i| {
                     let jrx = Arc::clone(&jrx);

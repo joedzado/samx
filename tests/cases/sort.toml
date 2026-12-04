@@ -868,3 +868,125 @@ flags = ["-T", "-m"]
 id = "err-cram-input-without-reference"
 args = ["-O", "sam", "{in:sort/mixed.cram}"]
 stdout = "none"
+
+# ---- samtools quirks (crafted inputs, see the "probes" in sort/gen.py) ----------------------
+
+[[case]]
+id = "template-tid-int-overflow"
+args = ["--template-coordinate", "-O", "sam", "{in:sort/tpl_tid_wrap.sam}"]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-mc-clip-overflow"
+args = ["--template-coordinate", "-O", "sam", "{in:sort/tpl_mc_huge.bam}"]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "pos-minus2-no-merge"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "pos-minus2-thread-merge"
+args = ["-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-@"]
+
+[[case]]
+id = "pos-minus2-name-thread-merge"
+args = ["-n", "-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-n", "-@"]
+
+[[case]]
+id = "pos-minus2-spill-merge"
+args = ["-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "index-samgz-block-end"
+args = ["--write-index", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/samgz_block_end.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-O"]
+
+[[case]]
+id = "index-samgz-block-end-threads"
+args = ["--write-index", "-@", "2", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/samgz_block_end.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-@"]
+
+[[case]]
+id = "index-samgz-dense-bins"
+args = ["--write-index", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/samgz_bins.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-O"]
+
+[[case]]
+id = "index-samgz-dense-bins-threads"
+args = ["--write-index", "-@", "2", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/samgz_bins.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-@"]
+
+[[case]]
+id = "index-samgz-threads-mixed"
+args = ["--write-index", "-@", "2", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-@"]
+
+[[case]]
+id = "index-stdout-named"
+args = ["--write-index", "--no-PG", "-o", "-##idx##{out:x.csi}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "x.csi", compare = "text" }]
+flags = ["--write-index", "-o"]
+
+[[case]]
+id = "aux-b-array-size-wraps"
+args = ["-t", "XI", "--no-PG", "-o", "{out:o.bam}", "{in:sort/baux_wrap.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t"]
+
+[[case]]
+id = "err-cg-cigar-corrupt-aux"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/cg_corrupt.bam}"]
+stdout = "none"
+
+[[case]]
+id = "name-255-unterminated-sam"
+args = ["-O", "sam", "{in:sort/longname.bam}"]
+
+[[case]]
+id = "name-255-unterminated-name-order-sam"
+args = ["-n", "-O", "sam", "{in:sort/longname.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "err-name-255-unterminated-bam"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/longname.bam}"]
+stdout = "none"
+
+[[case]]
+id = "pos-and-mate-pos-minus2-sam"
+args = ["-O", "sam", "{in:sort/tpl_mc_huge.bam}"]
+
+[[case]]
+id = "err-index-bai-range"
+args = ["--write-index", "--no-PG", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:sort/bai_far.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-index-unsorted-pos-minus2"
+args = ["--write-index", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "none"

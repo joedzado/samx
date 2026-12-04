@@ -1,0 +1,7 @@
+@HD	VN:1.6
+@SQ	SN:chrA	LN:20000
+@SQ	SN:chrB	LN:15000
+@SQ	SN:chrC	LN:10000
+@SQ	SN:chrD	LN:100
+p1	1	chrA	100	30	4M	*	0	0	ACGT	*	MC:Z:4M
+u1	4	*	0	0	*	*	0	0	ACGT	*

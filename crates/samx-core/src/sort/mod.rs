@@ -29,7 +29,7 @@ use crate::index::IdxFormat;
 use engine::{Batch, Merger, Source, sort_blocks};
 use input::{Input, OpenError, TempReader};
 use order::{ByTag, Coordinate, Order, QueryName, TemplateCoordinate};
-use output::RecordWriter;
+use output::{IndexPushError, RecordWriter};
 use record::{BAM1_T_SIZE, ReadError, mem_l_data};
 
 /// `MAX_TMP_FILES`
@@ -485,8 +485,8 @@ fn write_output<O: Order>(
 
     let mut index_file = None;
     if cfg.write_index {
-        // auto_index
-        if path == "-" || path.is_empty() {
+        // auto_index checks the whole name: `-##idx##x.csi` writes to stdout and indexes.
+        if fnout == "-" || fnout.is_empty() {
             let _ = w.finish();
             return Err(failed_create(None));
         }
@@ -513,14 +513,20 @@ fn write_output<O: Order>(
         index_file = Some(name);
     }
 
-    let write_fail = |e: io::Error| {
-        SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e)))
-    };
-    if temps.files.is_empty() && bounds.len() < 2 {
-        for e in &batch.entries {
-            w.write_record(header, batch.rec(e)).map_err(write_fail)?;
+    let write_fail =
+        |e: io::Error| match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
+            Some(IndexPushError(m)) => {
+                SortError::raw(m.clone()).then_sort(format!("failed writing to \"{fnout}\""))
+            }
+            None => SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e))),
+        };
+    let written = (|| {
+        if temps.files.is_empty() && bounds.len() < 2 {
+            for e in &batch.entries {
+                w.write_record(header, batch.rec(e)).map_err(write_fail)?;
+            }
+            return Ok(());
         }
-    } else {
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let mut srcs = Vec::new();
         for f in &temps.files {
@@ -533,7 +539,13 @@ fn write_output<O: Order>(
             });
         }
         let merger = Merger::new(o, &batch.arena, srcs);
-        merger.run(|rec| w.write_record(header, rec).map_err(write_fail))?;
+        merger.run(|rec| w.write_record(header, rec).map_err(write_fail))
+    })();
+    if let Err(e) = written {
+        // samtools still closes the output (`sam_close`): what was written so far, then the
+        // EOF block.
+        let _ = w.finish();
+        return Err(e);
     }
     let index = w.finish().map_err(|e| {
         SortError::sort(format!(
