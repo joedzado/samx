@@ -15,6 +15,14 @@
    "index_build": 30.0
   }
  },
+ "merge": {
+  "crashes": 0,
+  "last": "2026-12-05T05:15+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "merge_records": 30.0
+  }
+ },
  "sort": {
   "crashes": 0,
   "last": "2026-12-05T03:34+05:30",

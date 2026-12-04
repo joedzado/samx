@@ -61,3 +61,10 @@ path = "fuzz_targets/sort_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "merge_records"
+path = "fuzz_targets/merge_records.rs"
+test = false
+doc = false
+bench = false

@@ -125,11 +125,12 @@ fn reader_thread(
     path: String,
     index: Option<String>,
     reference: Option<PathBuf>,
+    threads: usize,
     hdr_tx: SyncSender<Result<Header, OpenError>>,
     start_rx: Receiver<Option<Query>>,
     tx: SyncSender<Msg>,
 ) {
-    let (mut input, header) = match Input::open(&path, reference.clone(), 1) {
+    let (mut input, header) = match Input::open(&path, reference.clone(), threads) {
         Ok(x) => x,
         Err(e) => {
             let _ = hdr_tx.send(Err(e));
@@ -427,6 +428,9 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         rx: Receiver<Msg>,
     }
     let mut pending = Vec::new();
+    // `-@` is one pool in samtools; here each input already inflates on its own thread, so
+    // inputs get extra inflate workers only when there are fewer inputs than threads.
+    let in_threads = (cfg.threads / cfg.inputs.len().max(1)).max(1);
     for (i, path) in cfg.inputs.iter().enumerate() {
         let (hdr_tx, hdr_rx) = mpsc::sync_channel(1);
         let (start_tx, start_rx) = mpsc::sync_channel(1);
@@ -441,7 +445,7 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         );
         std::thread::Builder::new()
             .name(format!("merge-in-{i}"))
-            .spawn(move || reader_thread(p, idx, reference, hdr_tx, start_rx, tx))
+            .spawn(move || reader_thread(p, idx, reference, in_threads, hdr_tx, start_rx, tx))
             .map_err(|e| SortError::sort(format!("Out of memory: {e}")))?;
         pending.push(Pending {
             hdr_rx,
@@ -701,6 +705,49 @@ fn drive<O: Order>(
             }
         })
     })
+}
+
+/// Fuzz entry (see `fuzzing::fuzz_merge`): merge two arbitrary header texts, then run records
+/// through `bam_translate` and the `RG` / `PG` aux edits.
+pub(super) fn fuzz_translate(texts: [&[u8]; 2], flags: u8, seed: i64, recs: Vec<Vec<u8>>) {
+    let mut merged = MergedHeader::new(seed);
+    let mut tbls = Vec::new();
+    for t in texts.iter() {
+        let Ok(h) = Header::from_text(t.to_vec()) else {
+            continue;
+        };
+        let rg = (flags & 8 != 0).then(|| rg_from_name("dir/a.sam.bam"));
+        match merged.add_header(
+            &h,
+            flags & 1 != 0,
+            flags & 2 != 0,
+            flags & 4 != 0,
+            rg.as_deref(),
+        ) {
+            Ok(t) => tbls.push(t),
+            Err(_) => return,
+        }
+    }
+    let _ = merged.finish(flags & 16 != 0);
+    for tbl in tbls {
+        let (_tx, rx) = mpsc::sync_channel(1);
+        let mut feed = Feed {
+            name: String::new(),
+            rx,
+            buf: Vec::new(),
+            at: 0,
+            done: true,
+            first: true,
+            tbl,
+        };
+        for r in &recs {
+            let mut r = r.clone();
+            feed.translate(&mut r);
+            let _ = aux_del(&mut r, *b"RG");
+            append_z(&mut r, *b"RG", b"x");
+            let _ = rg_from_name(&String::from_utf8_lossy(r.qname()));
+        }
+    }
 }
 
 #[cfg(test)]

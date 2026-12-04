@@ -84,3 +84,28 @@ fn run<O: Order>(o: &O, recs: &[Vec<u8>], header: &Header) {
     let _ = bam.finish();
     let _ = sam.finish();
 }
+
+/// Entry point for the `merge_records` fuzz target. Layout: `<flags><seed byte>`, header text A,
+/// `\0\0`, header text B, `\0\0`, then records (little-endian `u32` length and body each).
+/// Exercises the header merge (RG/PG id collisions, SQ order) and `bam_translate`.
+pub fn fuzz_merge(data: &[u8]) {
+    let [flags, seed, rest @ ..] = data else {
+        return;
+    };
+    let find = |s: &[u8]| s.windows(2).position(|w| w == [0, 0]);
+    let Some(i) = find(rest) else { return };
+    let (a, rest) = (&rest[..i], &rest[i + 2..]);
+    let Some(j) = find(rest) else { return };
+    let (b, mut body) = (&rest[..j], &rest[j + 2..]);
+    let mut recs = Vec::new();
+    while body.len() >= 4 && recs.len() < 256 {
+        let n = u32::from_le_bytes([body[0], body[1], body[2], body[3]]) as usize;
+        let n = n.min(body.len() - 4);
+        let mut rec = body[4..4 + n].to_vec();
+        body = &body[4 + n..];
+        if from_bam_block(&mut rec, 3).is_ok() {
+            recs.push(rec);
+        }
+    }
+    super::merge::fuzz_translate([a, b], *flags, i64::from(*seed), recs);
+}
