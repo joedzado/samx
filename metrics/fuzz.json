@@ -24,12 +24,12 @@
   }
  },
  "view": {
-  "crashes": 5,
-  "last": "2026-12-05T03:29+05:30",
-  "minutes": 96.0,
+  "crashes": 13,
+  "last": "2026-12-05T05:08+05:30",
+  "minutes": 126.0,
   "targets": {
    "parse_region": 30.0,
-   "read_alignment": 90.0,
+   "read_alignment": 120.0,
    "view_expr": 30.0
   }
  }
