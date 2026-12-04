@@ -2,28 +2,39 @@
 
 Times are IST.
 
-## Current step (2026-12-05 00:40)
-Scope item 2: `samx view`, branch `view` (on top of `scaffold`, PR 1). Linux: **570/570 cases pass**
-(view 207 with 43/43 in-scope flags, view_expr 154, view_core 209; samtools reads samx's BAM output in
-cross-read). Waiting on: Windows VM (blocked, see open questions), the large tier
-(`scripts/fetch-large.sh` running on helium, tmux `samx-fetch`), the 30-min-per-target fuzz gate, an
-independent review, then the ≤2x perf gate on large data.
+## Current step (2026-12-05 02:35)
+Scope items 2 and 3 (`view`, `index`, `faidx`) on branch `view`; scaffold PR 1 merged. Linux:
+**926/926 cases pass** (view 207 with 43/43 in-scope flags, view_core 209, view_expr 154,
+view_review 25, index 102 with 11/11 flags, index_xread 5, faidx 224 with 22/22 flags).
+Cross-read: samtools decodes every samx BAM output identically (view suites, `--cross-read`);
+index_xread covers samtools<->samx indexes both ways; faidx `.fai`/`.gzi`/`.gz` are byte-identical
+to samtools'. Scope item 4, `samx sort`, is in progress (worker, own worktree).
 
-Status of the view gate:
+Gate status:
 - Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
-  which waits on helium's admin. Smoke check (Ravi approved, 2026-12-05): GitHub Actions
-  `windows-smoke` (manual dispatch only) passed 925/925 cases on windows-latest/MSVC
-  (run 47414358632, 2m25s). Earlier runs found two real Windows bugs, both fixed: `aux.sam` is a
-  reserved device name (checkout failed; `verify run` now rejects non-portable test paths), and a
-  stale `Cargo.lock` (`scripts/hx` now syncs it back). Total ~6.5 runner minutes over 4 runs.
-- Fuzz: `read_alignment`, `parse_region`, `view_expr` targets. First 30-min run found 8
-  `parse_region` overflows (fixed in aa95fe3, kept as regressions). Re-run pending.
-- Perf: small bench 4.0 ms vs samtools 7 ms (after fixing quadratic `@PG` insertion). Large-tier
-  benches pending the download.
-- Not implemented in view (exit 1 "not implemented yet"): `-B`, `-z`, `-P`; CRAM output (backlog).
+  which waits on helium's admin. Smoke check (Ravi approved): GitHub Actions `windows-smoke`
+  (manual dispatch only) passed 925/925 on windows-latest/MSVC (run 47414358632).
+- Fuzz (≥30 min per parser target, no crash): parse_region 30, view_expr 30, read_alignment 60,
+  faidx 30, index_build 30 (`metrics/fuzz.json`). Earlier runs found 8 parse_region overflows and a
+  CRAM allocation blow-up, all fixed and kept as regressions. read_alignment is re-fuzzed after the
+  CRAM decoder changes below.
+- Perf: large tier benches running (`tests/bench/{view,index,faidx}.toml`); large-tier benches
+  with `check = "stdout"` also require samx's output to be md5-identical to samtools'.
+- Not implemented in view (exit 1 "not implemented yet"): `-B`, `-z`, `-P`; CRAM output (non-goal).
+  Not implemented: `index` for CRAM (`.crai` writing), `faidx --fastq`/`fqidx`; faidx ignores `-@`.
+
+Found by the large tier (2026-12-05): samx added `MD:Z:0 NM:i:0` to unmapped reads placed at
+their mate when decoding CRAM; htslib generates MD/NM only for mapped reads. Fixed, with a small
+regression case.
+
+Perf work so far: BAM/SAM.gz input goes through samx's htslib-semantics libdeflate BGZF reader
+(also gives `view -@` threaded inflate); rANS Nx16 symbol lookup tables in the vendored
+noodles-cram (CRAM 3.1 decode 11.3 s -> 6.4 s on 2.3M reads; samtools 4.05 s); faster MD/NM
+generation. Known gap: CRAM `view -c` on NA12878 is ~7x samtools, because htslib decodes only the
+fields counting needs (`CRAM_OPT_REQUIRED_FIELDS`) while noodles decodes every series.
 
 ## Next step
-After the view gate: scope item 3, `index` / `faidx`.
+Perf gate numbers; then the view/index/faidx PR into main; then `sort`.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -66,4 +77,7 @@ After the view gate: scope item 3, `index` / `faidx`.
 
 ## Open questions for Ravi
 - Approve KNOWN_DIFFERENCES #1 (`@PG` says samx, not samtools)?
+- CRAM `view -c` speed (~7x samtools): implement htslib-style "decode only required data series"
+  in the vendored noodles-cram (estimate: about a day, uncertain to reach 2x), or accept it for
+  v0.1 as a documented perf difference? Every other view bench is within the gate (see perf).
 - May samx offer the noodles patches upstream (each `vendor/*/SAMX_PATCH.md` entry)?
