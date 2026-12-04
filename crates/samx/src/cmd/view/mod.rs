@@ -1,6 +1,8 @@
 //! `samx view` — scaffold version: SAM/BAM/CRAM in, SAM out, -h/-H/-c/--no-PG/-o.
 //! The full option set is tracked in docs/spec/view.md.
 
+pub mod expr;
+
 use anyhow::Result;
 use clap::Parser;
 use std::io::Write;
@@ -27,6 +29,9 @@ struct Args {
     /// Reference FASTA (CRAM input)
     #[arg(short = 'T', long = "reference")]
     reference: Option<std::path::PathBuf>,
+    /// Filter expression
+    #[arg(short = 'e', long = "expr")]
+    expr: Option<String>,
     /// Output file
     #[arg(short = 'o', long = "output", default_value = "-")]
     output: String,
@@ -48,6 +53,11 @@ pub fn run(argv: &[String]) -> Result<u8> {
     )?;
     let mut header = reader.read_header()?;
     let mut out = samx_core::io::open_output(&args.output)?;
+    let filter = args
+        .expr
+        .as_deref()
+        .map(expr::Filter::compile)
+        .transpose()?;
 
     if args.count {
         let mut n: u64 = 0;
@@ -70,6 +80,11 @@ pub fn run(argv: &[String]) -> Result<u8> {
     if !args.header_only {
         let parsed = header.parsed().clone();
         reader.for_each_record(&parsed, |record| {
+            if let Some(f) = &filter {
+                if !f.passes(&header, record).map_err(std::io::Error::other)? {
+                    return Ok(true);
+                }
+            }
             writer.write_record(&header, record)?;
             Ok(true)
         })?;

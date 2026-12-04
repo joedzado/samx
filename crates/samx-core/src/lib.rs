@@ -1,9 +1,11 @@
 //! Shared core for samx: input/output helpers, header (@PG) handling and
 //! samtools-compatible conventions. Subcommand logic lives in the `samx` crate.
 
+pub mod format;
 pub mod header;
 pub mod io;
 pub mod pg;
+pub mod region;
 
 /// Version reported in `@PG VN:` and `--version`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
