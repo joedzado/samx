@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use noodles::csi::BinningIndex;
 use noodles::sam::alignment::RecordBuf;
-use noodles::{bam, bgzf, cram, csi};
+use noodles::{bam, bgzf, cram, csi, sam};
 
 use crate::header::Header;
 use crate::io::{AlignmentReader, Format, ReaderOptions};
@@ -293,11 +293,49 @@ fn no_random_access() -> io::Error {
     )
 }
 
-type BamReader = bam::io::Reader<bgzf::io::Reader<File>>;
+/// Record reader over a BGZF file indexed by virtual offsets: BAM, or BGZF SAM (htslib indexes
+/// `.sam.gz` with a BAI/CSI too).
+enum BgzfRecords {
+    Bam(bam::io::Reader<bgzf::io::Reader<File>>),
+    SamGz(sam::io::Reader<bgzf::io::Reader<File>>),
+}
+
+impl BgzfRecords {
+    fn seek(&mut self, pos: bgzf::VirtualPosition) -> io::Result<()> {
+        match self {
+            Self::Bam(r) => r.get_mut().seek(pos).map(|_| ()),
+            Self::SamGz(r) => r.get_mut().seek(pos).map(|_| ()),
+        }
+    }
+
+    fn virtual_position(&self) -> bgzf::VirtualPosition {
+        match self {
+            Self::Bam(r) => r.get_ref().virtual_position(),
+            Self::SamGz(r) => r.get_ref().virtual_position(),
+        }
+    }
+
+    fn read_record_buf(
+        &mut self,
+        header: &sam::Header,
+        record: &mut RecordBuf,
+    ) -> io::Result<usize> {
+        match self {
+            Self::Bam(r) => r.read_record_buf(header, record),
+            Self::SamGz(r) => {
+                let n = r.read_record_buf(header, record)?;
+                if n != 0 {
+                    crate::io::normalize_sam_sequence(record);
+                }
+                Ok(n)
+            }
+        }
+    }
+}
 
 enum Kind {
     Bam {
-        reader: BamReader,
+        reader: BgzfRecords,
         index: Box<dyn BinningIndex>,
     },
     Cram {
@@ -307,7 +345,7 @@ enum Kind {
     },
 }
 
-/// Indexed reader for BAM (BAI/CSI) and CRAM (CRAI). (Indexed BGZF SAM: not yet.)
+/// Indexed reader for BAM and BGZF SAM (BAI/CSI) and CRAM (CRAI).
 pub struct IndexedReader {
     path: String,
     opts: ReaderOptions,
@@ -348,7 +386,24 @@ impl IndexedReader {
                 };
                 let mut reader = bam::io::Reader::new(File::open(path)?);
                 reader.read_header()?;
-                Kind::Bam { reader, index }
+                Kind::Bam {
+                    reader: BgzfRecords::Bam(reader),
+                    index,
+                }
+            }
+            Format::SamGz => {
+                let ip = index_path(".bai")?;
+                let index: Box<dyn BinningIndex> = if ip.extension().is_some_and(|e| e == "csi") {
+                    Box::new(csi::fs::read(&ip)?)
+                } else {
+                    Box::new(bam::bai::fs::read(&ip)?)
+                };
+                let mut reader = sam::io::Reader::new(bgzf::io::Reader::new(File::open(path)?));
+                reader.read_header()?;
+                Kind::Bam {
+                    reader: BgzfRecords::SamGz(reader),
+                    index,
+                }
             }
             Format::Cram => {
                 let ip = index_path(".crai")?;
@@ -365,7 +420,7 @@ impl IndexedReader {
                     reference,
                 }
             }
-            Format::Sam | Format::SamGz => return Err(no_random_access()),
+            Format::Sam => return Err(no_random_access()),
         };
         Ok(Self {
             path: path.to_string(),
@@ -401,9 +456,7 @@ impl IndexedReader {
         F: FnMut(&RecordBuf) -> io::Result<bool>,
     {
         match region {
-            Region::All => {
-                AlignmentReader::open(&self.path, &self.opts)?.for_each_record(header.parsed(), f)
-            }
+            Region::All => self.scan(header, f),
             Region::Unmapped => self.unmapped(header, &mut f).map(|_| ()),
             Region::Ref { .. } => {
                 let Some(span) = Self::span(header, region) else {
@@ -477,8 +530,8 @@ impl IndexedReader {
                 let max_tid = spans.iter().map(|s| s.tid).max();
                 let mut record = RecordBuf::default();
                 for (start, end) in merged {
-                    reader.get_mut().seek(start)?;
-                    while reader.get_ref().virtual_position() < end {
+                    reader.seek(start)?;
+                    while reader.virtual_position() < end {
                         if reader.read_record_buf(header.parsed(), &mut record)? == 0 {
                             break;
                         }
@@ -546,6 +599,16 @@ impl IndexedReader {
     }
 
     /// Unplaced unmapped records (`*`), from the last mapped record's block to EOF.
+    /// Every record from the start of the file (no index).
+    fn scan<F>(&self, header: &Header, f: F) -> io::Result<()>
+    where
+        F: FnMut(&RecordBuf) -> io::Result<bool>,
+    {
+        let mut reader = AlignmentReader::open(&self.path, &self.opts)?;
+        reader.read_header()?;
+        reader.for_each_record(header.parsed(), f)
+    }
+
     fn unmapped<F>(&mut self, header: &Header, f: &mut F) -> io::Result<bool>
     where
         F: FnMut(&RecordBuf) -> io::Result<bool>,
@@ -554,7 +617,7 @@ impl IndexedReader {
             Kind::Bam { reader, index } => {
                 let mut record = RecordBuf::default();
                 if let Some(pos) = index.last_first_record_start_position() {
-                    reader.get_mut().seek(pos)?;
+                    reader.seek(pos)?;
                     while reader.read_record_buf(header.parsed(), &mut record)? != 0 {
                         if record.reference_sequence_id().is_none() && !f(&record)? {
                             return Ok(false);
@@ -563,31 +626,25 @@ impl IndexedReader {
                     Ok(true)
                 } else {
                     let mut stop = false;
-                    AlignmentReader::open(&self.path, &self.opts)?.for_each_record(
-                        header.parsed(),
-                        |r| {
-                            if r.reference_sequence_id().is_none() && !f(r)? {
-                                stop = true;
-                                return Ok(false);
-                            }
-                            Ok(true)
-                        },
-                    )?;
-                    Ok(!stop)
-                }
-            }
-            Kind::Cram { .. } => {
-                let mut stop = false;
-                AlignmentReader::open(&self.path, &self.opts)?.for_each_record(
-                    header.parsed(),
-                    |r| {
+                    self.scan(header, |r| {
                         if r.reference_sequence_id().is_none() && !f(r)? {
                             stop = true;
                             return Ok(false);
                         }
                         Ok(true)
-                    },
-                )?;
+                    })?;
+                    Ok(!stop)
+                }
+            }
+            Kind::Cram { .. } => {
+                let mut stop = false;
+                self.scan(header, |r| {
+                    if r.reference_sequence_id().is_none() && !f(r)? {
+                        stop = true;
+                        return Ok(false);
+                    }
+                    Ok(true)
+                })?;
                 Ok(!stop)
             }
         }

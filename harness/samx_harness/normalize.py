@@ -2,8 +2,8 @@
 
 Rules (keep this list in sync with KNOWN_DIFFERENCES.md):
 - sam: an @PG line added by the tool under test (PN:samtools with the reference VN, or PN:samx)
-  is replaced by a fixed marker, so ID/VN/CL differences don't count but its presence and
-  position do. Everything else is byte-identical.
+  is replaced by a fixed marker plus its PP tag, so ID/VN/CL differences don't count but the
+  number of added lines, their position and what they chain to do. Everything else is byte-identical.
 - text: byte-identical.
 """
 
@@ -15,22 +15,25 @@ REFERENCE_VERSION = b"1.25"
 PG_MARK = b"@PG\t<added-by-tool>"
 
 
-def _is_tool_pg(line: bytes) -> bool:
+def _tool_pg_mark(line: bytes) -> bytes | None:
+    """The masked form of an @PG line added by the tool under test, else None."""
     if not line.startswith(b"@PG\t"):
-        return False
+        return None
     fields = dict(
         f.split(b":", 1) for f in line.rstrip(b"\r").split(b"\t")[1:] if b":" in f
     )
     pn = fields.get(b"PN")
-    if pn == b"samx":
-        return True
-    return pn == b"samtools" and fields.get(b"VN") == REFERENCE_VERSION
+    if pn != b"samx" and not (pn == b"samtools" and fields.get(b"VN") == REFERENCE_VERSION):
+        return None
+    pp = fields.get(b"PP")
+    return PG_MARK if pp is None else PG_MARK + b"\tPP:" + pp
 
 
 def sam(data: bytes) -> bytes:
     out = []
     for line in data.split(b"\n"):
-        out.append(PG_MARK if _is_tool_pg(line) else line)
+        mark = _tool_pg_mark(line)
+        out.append(line if mark is None else mark)
     return b"\n".join(out)
 
 

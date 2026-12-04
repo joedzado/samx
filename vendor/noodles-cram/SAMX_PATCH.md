@@ -14,3 +14,5 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 3. `src/io/reader/container/slice.rs`: multi-reference slices only fetch reference sequences when
    the compression header's `RR` (external reference required) flag is set, as htslib does.
    `samtools/test_input_1_a.cram` decodes without a reference in samtools but failed in noodles.
+4. `Kind::Back` (noodles-sam patch) is skipped when converting a record for CRAM writing; CRAM has no
+   feature for it and samx does not write CRAM.

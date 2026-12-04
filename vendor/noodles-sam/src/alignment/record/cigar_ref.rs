@@ -65,6 +65,7 @@ pub(crate) fn decode_op(n: u32) -> io::Result<Op> {
         6 => Kind::Pad,
         7 => Kind::SequenceMatch,
         8 => Kind::SequenceMismatch,
+        9 => Kind::Back, // samx patch
         _ => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,

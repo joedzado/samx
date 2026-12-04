@@ -43,6 +43,7 @@ pub(super) fn parse_kind(src: &mut &[u8]) -> Result<Kind, ParseError> {
         b'P' => Ok(Kind::Pad),
         b'=' => Ok(Kind::SequenceMatch),
         b'X' => Ok(Kind::SequenceMismatch),
+        b'B' => Ok(Kind::Back), // samx patch
         _ => Err(ParseError::Invalid(*n)),
     }
 }

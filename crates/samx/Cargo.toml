@@ -8,7 +8,6 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow = "1.0.105"
-clap = { version = "4.6.10", features = ["derive"] }
 noodles = { workspace = true }
 regex = "1.13.2"
 samx-core = { path = "../samx-core" }

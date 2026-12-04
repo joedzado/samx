@@ -166,7 +166,13 @@ impl Header {
     /// Insert `line` (without `\n`) the way htslib adds a record of a type: directly after the
     /// last existing line of the same type (`@XX`), or at the end if there is none.
     pub fn add_line(&mut self, line: &[u8]) -> io::Result<()> {
-        let kind = &line[..3.min(line.len())];
+        let mut block = line.to_vec();
+        block.push(b'\n');
+        self.insert_block(&line[..3.min(line.len())], block)
+    }
+
+    /// Insert `block` (whole lines, each ending in `\n`) after the last `kind` line, or at the end.
+    fn insert_block(&mut self, kind: &[u8], block: Vec<u8>) -> io::Result<()> {
         let mut insert_at = None;
         let mut offset = 0;
         for l in self.text.split_inclusive(|&b| b == b'\n') {
@@ -180,18 +186,12 @@ impl Header {
             text.push(b'\n');
         }
         let at = insert_at.unwrap_or(text.len());
-        let mut new = line.to_vec();
-        new.push(b'\n');
-        text.splice(at..at, new);
+        text.splice(at..at, block);
         self.set_text(text)
     }
 
     /// htslib `sam_hdr_pg_id`: `name` if unused, else `name.N` with a per-header counter.
-    fn pg_id(&mut self, name: &str) -> String {
-        let ids: Vec<Vec<u8>> = lines(&self.text)
-            .filter(|l| l.starts_with(b"@PG\t"))
-            .filter_map(|l| line_tag(l, b"ID").map(<[u8]>::to_vec))
-            .collect();
+    fn pg_id(&mut self, name: &str, ids: &[Vec<u8>]) -> String {
         if !ids.iter().any(|i| i == name.as_bytes()) {
             return name.to_string();
         }
@@ -204,9 +204,11 @@ impl Header {
         }
     }
 
-    /// Add a samx `@PG` line like htslib `sam_hdr_add_pg` / samtools `samtools_add_pg_line`:
-    /// one line per existing `@PG` chain end (with `PP:` that end), or one without `PP` if there
-    /// are no `@PG` lines. Tag order: ID, PN, PP, VN, CL.
+    /// Add samx `@PG` lines like htslib `sam_hdr_add_pg` / samtools `samtools_add_pg_line`.
+    /// Chain ends follow `sam_hdr_link_pg`: an `@PG` with a valid `PP` link that no other line
+    /// points at. Lines with no (valid) `PP` are not ends, unless no line qualifies, in which case
+    /// the last unreferenced `@PG` is the only end. One new line per end, in header order, all
+    /// placed after the last `@PG` (or at the end). Tag order: ID, PN, PP, VN, CL.
     pub fn add_pg(&mut self, command_line: &str) -> io::Result<()> {
         let pgs: Vec<(Vec<u8>, Option<Vec<u8>>)> = lines(&self.text)
             .filter(|l| l.starts_with(b"@PG\t"))
@@ -214,34 +216,49 @@ impl Header {
                 line_tag(l, b"ID").map(|id| (id.to_vec(), line_tag(l, b"PP").map(<[u8]>::to_vec)))
             })
             .collect();
-        let ends: Vec<Vec<u8>> = pgs
+        let index: std::collections::HashMap<&[u8], usize> = pgs
             .iter()
-            .filter(|(id, _)| {
-                !pgs.iter()
-                    .any(|(_, pp)| pp.as_deref() == Some(id.as_slice()))
-            })
-            .map(|(id, _)| id.clone())
+            .enumerate()
+            .rev() // first occurrence wins
+            .map(|(i, (id, _))| (id.as_slice(), i))
             .collect();
-        let cl = command_line.replace('\t', " ");
-        let make = |id: &str, pp: Option<&[u8]>| {
-            let mut l = format!("@PG\tID:{id}\tPN:samx").into_bytes();
-            if let Some(pp) = pp {
-                l.extend_from_slice(b"\tPP:");
-                l.extend_from_slice(pp);
-            }
-            l.extend_from_slice(format!("\tVN:{}\tCL:{cl}", crate::VERSION).as_bytes());
-            l
-        };
-        if ends.is_empty() {
-            let id = self.pg_id("samx");
-            self.add_line(&make(&id, None))?;
-        } else {
-            for end in ends {
-                let id = self.pg_id("samx");
-                self.add_line(&make(&id, Some(&end)))?;
+        let mut is_end = vec![true; pgs.len()];
+        let mut linked = vec![false; pgs.len()];
+        for (i, (_, pp)) in pgs.iter().enumerate() {
+            let Some(&j) = pp.as_deref().and_then(|pp| index.get(pp)) else {
+                continue;
+            };
+            if j != i {
+                is_end[j] = false;
+                linked[i] = true;
             }
         }
-        Ok(())
+        let mut ends: Vec<usize> = (0..pgs.len()).filter(|&i| is_end[i] && linked[i]).collect();
+        if ends.is_empty() {
+            ends.extend((0..pgs.len()).rev().find(|&i| is_end[i]));
+        }
+
+        let cl = command_line.replace('\t', " ");
+        let mut ids: Vec<Vec<u8>> = pgs.iter().map(|(id, _)| id.clone()).collect();
+        let mut block = Vec::new();
+        let mut add = |this: &mut Self, pp: Option<&[u8]>| {
+            let id = this.pg_id("samx", &ids);
+            ids.push(id.clone().into_bytes());
+            block.extend_from_slice(format!("@PG\tID:{id}\tPN:samx").as_bytes());
+            if let Some(pp) = pp {
+                block.extend_from_slice(b"\tPP:");
+                block.extend_from_slice(pp);
+            }
+            block.extend_from_slice(format!("\tVN:{}\tCL:{cl}\n", crate::VERSION).as_bytes());
+        };
+        if ends.is_empty() {
+            add(self, None);
+        } else {
+            for &e in &ends {
+                add(self, Some(&pgs[e].0));
+            }
+        }
+        self.insert_block(b"@PG", block)
     }
 
     /// Serialise as a BAM header block (magic, l_text, text, n_ref, refs) into `out`.
@@ -294,13 +311,24 @@ mod tests {
         let mut x = h("@PG\tID:samx\tPN:samx\n@PG\tID:bwa\tPN:bwa\n@CO\tc\n");
         x.add_pg("samx view").unwrap();
         let t = text(&x);
-        // two chain ends (samx, bwa) -> two lines, IDs samx.1 and samx.2, inserted after last @PG
+        // Only unlinked lines: htslib picks the last one (bwa) as the single end. ID collides.
         assert_eq!(
             t,
             "@PG\tID:samx\tPN:samx\n@PG\tID:bwa\tPN:bwa\n\
-             @PG\tID:samx.1\tPN:samx\tPP:samx\tVN:0.0.1\tCL:samx view\n\
-             @PG\tID:samx.2\tPN:samx\tPP:bwa\tVN:0.0.1\tCL:samx view\n@CO\tc\n"
+             @PG\tID:samx.1\tPN:samx\tPP:bwa\tVN:0.0.1\tCL:samx view\n@CO\tc\n"
         );
+    }
+
+    #[test]
+    fn pg_two_linked_chains_get_one_line_each() {
+        let mut x = h("@PG\tID:a\tPN:a\n@PG\tID:b\tPN:b\tPP:a\n@PG\tID:c\tPN:c\n\
+                       @PG\tID:d\tPN:d\tPP:c\n@PG\tID:e\tPN:e\n");
+        x.add_pg("samx").unwrap();
+        // b and d are linked ends; e is unlinked and ignored.
+        assert!(text(&x).ends_with(
+            "@PG\tID:e\tPN:e\n@PG\tID:samx\tPN:samx\tPP:b\tVN:0.0.1\tCL:samx\n\
+             @PG\tID:samx.1\tPN:samx\tPP:d\tVN:0.0.1\tCL:samx\n"
+        ));
     }
 
     #[test]

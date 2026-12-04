@@ -317,6 +317,8 @@ fn cigar_to_features(
                 position: read_position,
                 len: op.len(),
             }),
+            // samx patch: CRAM has no feature for `B`; samx does not write CRAM.
+            Kind::Back => {}
         }
 
         if op.kind().consumes_reference() {

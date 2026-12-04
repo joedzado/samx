@@ -21,6 +21,9 @@ pub enum Kind {
     SequenceMatch,
     /// A sequence mismatch (`X`).
     SequenceMismatch,
+    /// samx patch: a back operation (`B`, htslib `BAM_CBACK` = 9). Deprecated and outside the SAM
+    /// spec, but htslib reads and writes it; it consumes neither the read nor the reference.
+    Back,
 }
 
 impl Kind {

@@ -205,7 +205,7 @@ impl AlignmentReader {
 /// platform (Rust never applies text-mode newline translation on Windows).
 /// htslib stores SAM SEQ as 4-bit codes (`seq_nt16_table`), so on output every base comes back
 /// as one of `=ACMGRSVTWYHKDBN`: lowercase is uppercased, `U` becomes `T`, anything else `N`.
-fn normalize_sam_sequence(record: &mut RecordBuf) {
+pub(crate) fn normalize_sam_sequence(record: &mut RecordBuf) {
     const NT16: &[u8; 16] = b"=ACMGRSVTWYHKDBN";
     fn code(b: u8) -> usize {
         match b.to_ascii_uppercase() {

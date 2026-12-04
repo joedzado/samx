@@ -11,3 +11,7 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    htslib; noodles required `[A-Za-z][A-Za-z0-9]` (`A!:A:!` in `htslib/auxf#values.sam`).
 3. SAM reader aux types (`io/reader/record_buf/data/field/ty.rs`): `a`/`c`/`C` read as characters
    and `I` as an integer, like htslib `sam_parse1` (`AS:I:50` in `samtools/test_input_1_d.sam`).
+4. CIGAR op `B` (htslib `BAM_CBACK` = 9): new `Kind::Back`, parsed and written as `B`, decoded from
+   BAM code 9 in `cigar_ref.rs`; consumes neither read nor reference (htslib `bam_cigar_type` 0).
+   Found by `view_core` `samtools-view.003.sam`. Needs the matching noodles-bam and noodles-cram
+   patches.

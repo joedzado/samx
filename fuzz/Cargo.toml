@@ -15,6 +15,7 @@ samx-core = { path = "../crates/samx-core" }
 [workspace]
 
 [patch.crates-io]
+noodles-bam = { path = "../vendor/noodles-bam" }
 noodles-cram = { path = "../vendor/noodles-cram" }
 noodles-sam = { path = "../vendor/noodles-sam" }
 

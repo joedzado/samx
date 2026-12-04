@@ -2,20 +2,56 @@
  "subcommands": {
   "view": {
    "cases": {
-    "pass": 6,
-    "total": 7
+    "pass": 207,
+    "total": 207
    },
    "ci": {},
    "cross_read": "not-run",
    "flags": {
-    "covered": 5,
+    "covered": 43,
     "missing": [],
-    "total": 5
+    "total": 43
    },
    "fuzz_minutes": 6.0,
-   "perf_ratio": 2.799,
+   "perf_ratio": 3.104,
    "platforms": {
-    "linux": "red"
+    "linux": "green"
+   }
+  },
+  "view_core": {
+   "cases": {
+    "pass": 209,
+    "total": 209
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 0,
+    "missing": [],
+    "total": 0
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
+   "platforms": {
+    "linux": "green"
+   }
+  },
+  "view_expr": {
+   "cases": {
+    "pass": 154,
+    "total": 154
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 1,
+    "missing": [],
+    "total": 1
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
+   "platforms": {
+    "linux": "green"
    }
   }
  }

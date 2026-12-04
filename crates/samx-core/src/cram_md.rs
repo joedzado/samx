@@ -15,7 +15,7 @@ const CF: Tag = Tag::new(b'c', b'F');
 /// Fill MD/NM on `record` given its reference sequence bytes (whole reference, 0-based).
 pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
     // cF: htslib strips it from the output and honours bits 1 (no MD) and 2 (no NM).
-    let cf = record.data_mut().remove(&CF).map(|(_, v)| match v {
+    let cf = shift_remove(record, CF).map(|v| match v {
         Value::UInt8(n) => u32::from(n),
         Value::Int8(n) => n as u32,
         Value::UInt16(n) => u32::from(n),
@@ -79,10 +79,17 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
                 rpos += len;
             }
             Kind::Skip => rpos += len,
-            Kind::HardClip | Kind::Pad => {}
+            Kind::HardClip | Kind::Pad | Kind::Back => {}
         }
     }
     md.push_str(&dist.to_string());
+    // The read group decoded from the CRAM RG data series comes last from noodles; htslib adds it
+    // after the generated MD/NM.
+    let rg = if record.data().keys().last() == Some(Tag::READ_GROUP) {
+        shift_remove(record, Tag::READ_GROUP)
+    } else {
+        None
+    };
     if !has_md {
         record
             .data_mut()
@@ -99,4 +106,22 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
         };
         record.data_mut().insert(Tag::EDIT_DISTANCE, v);
     }
+    if let Some(rg) = rg {
+        record.data_mut().insert(Tag::READ_GROUP, rg);
+    }
+}
+
+/// Remove `tag` keeping the order of the other fields (noodles' `Data::remove` swaps in the last).
+fn shift_remove(record: &mut RecordBuf, tag: Tag) -> Option<Value> {
+    let i = record.data().get_index_of(&tag)?;
+    let v = record.data().get(&tag).cloned();
+    let rest = record
+        .data()
+        .iter()
+        .enumerate()
+        .filter(|&(j, _)| j != i)
+        .map(|(_, (t, v))| (t, v.clone()))
+        .collect();
+    *record.data_mut() = rest;
+    v
 }

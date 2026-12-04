@@ -944,6 +944,7 @@ fn op_char(k: Kind) -> u8 {
         Kind::Pad => b'P',
         Kind::SequenceMatch => b'=',
         Kind::SequenceMismatch => b'X',
+        Kind::Back => b'B',
     }
 }
 
