@@ -645,6 +645,7 @@ dependencies = [
 name = "samx-core"
 version = "0.0.1"
 dependencies = [
+ "flate2",
  "noodles",
 ]
 

@@ -50,7 +50,7 @@ const POS_MAX: u64 = i64::MAX as u64;
 /// htslib `hts_parse_decimal` with `HTS_PARSE_THOUSANDS_SEP`: optional sign, digits with commas,
 /// optional `.digits`, optional exponent or k/m/g suffix. Returns (value, rest); `rest` is the
 /// original input if there were no digits.
-fn parse_decimal(s: &str) -> (i64, &str) {
+pub fn parse_decimal(s: &str) -> (i64, &str) {
     let b = s.as_bytes();
     let mut i = 0;
     while i < b.len() && (b[i] as char).is_ascii_whitespace() {

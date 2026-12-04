@@ -2,6 +2,7 @@
 //! samtools-compatible conventions. Subcommand logic lives in the `samx` crate.
 
 pub mod cram_md;
+pub mod faidx;
 pub mod format;
 pub mod header;
 pub mod io;

@@ -35,6 +35,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "faidx"
+path = "fuzz_targets/faidx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "view_expr"
 path = "fuzz_targets/view_expr.rs"
 test = false
