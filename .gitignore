@@ -8,3 +8,5 @@ __pycache__/
 /fuzz/artifacts
 /tests/data/large
 /.claude
+/fuzz/runs
+/fuzz/*.log

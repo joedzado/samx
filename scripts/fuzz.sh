@@ -29,9 +29,16 @@ for f in ../tests/data/small/faidx/*; do
 done
 fail=0
 pids=()
+# libFuzzer's -jobs writes fuzz-<job>.log into the cwd, so each target's binary runs from its own
+# runs/<t> directory (otherwise parallel targets overwrite each other's logs). -close_fd_mask=3
+# drops the targets' own stdout/stderr (an error message per rejected input); libFuzzer still reports.
+cargo +nightly fuzz build
+BIN_DIR="${CARGO_TARGET_DIR:-$PWD/target}/x86_64-unknown-linux-gnu/release"
 for t in "${TARGETS[@]}"; do
-  cargo +nightly fuzz run "$t" -- -max_total_time=$((MIN * 60)) -jobs="$JOBS" -workers="$JOBS" \
-    -rss_limit_mb=4096 -timeout=20 > "fuzz-$t.log" 2>&1 &
+  rm -rf "runs/$t"; mkdir -p "runs/$t" "artifacts/$t"
+  (cd "runs/$t" && "$BIN_DIR/$t" -artifact_prefix="$PWD/../../artifacts/$t/" \
+    -max_total_time=$((MIN * 60)) -jobs="$JOBS" -workers="$JOBS" -rss_limit_mb=4096 -timeout=20 \
+    -close_fd_mask=3 "$PWD/../../corpus/$t" > "../../fuzz-$t.log" 2>&1) &
   pids+=($!)
 done
 for p in "${pids[@]}"; do wait "$p" || fail=1; done
