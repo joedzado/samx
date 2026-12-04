@@ -1,0 +1,24 @@
+subcommand = "view"
+# Cross-read of `samx index` output: samtools (expected) and samx run region queries through
+# index files that samx built (tests/data/small/index/*.samx.{bai,csi}, made with
+# `samx index -o …`; byte-identical to samtools' own, see the bai-/csi-index-refs cases).
+in_scope_flags = []
+
+[[case]]
+id = "xread-bai-X"
+args = ["-X", "{in:index/refs.bam}", "{in:index/refs.samx.bai}", "chr1:100000-150000", "chr3:1-20000"]
+
+[[case]]
+id = "xread-csi-X"
+# (`in.bam##idx##in.csi` would be the other spelling, but samx view opens the whole
+# `##idx##` name as the input today.)
+args = ["-X", "{in:index/refs.bam}", "{in:index/refs.samx.csi}", "chr1:2000000-2050000"]
+
+[[case]]
+id = "xread-samgz-csi"
+args = ["-X", "{in:index/refs.sam.gz}", "{in:index/refs.sam.gz.samx.csi}", "chr1:3000000-3050000"]
+
+[[case]]
+id = "xread-bai-count"
+args = ["-c", "-X", "{in:index/refs.bam}", "{in:index/refs.samx.bai}", "chr1", "chr3", "chr4", "*"]
+stdout = "text"

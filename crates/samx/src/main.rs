@@ -10,6 +10,7 @@ Usage:   samx <command> [options]
 
 Commands:
   view           SAM<->BAM<->CRAM conversion
+  index          index alignment
 ";
 
 fn main() -> ExitCode {
@@ -21,6 +22,7 @@ fn main() -> ExitCode {
     let rest = &args[2..];
     let result = match sub.as_str() {
         "view" => cmd::view::run(rest),
+        "index" => cmd::index::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)
