@@ -1,8 +1,8 @@
 use std::io;
 
 use super::{
-    cumulative_frequencies_symbol, read_alphabet, read_states, state_cumulative_frequency,
-    state_renormalize, state_step,
+    build_symbol_table, read_alphabet, read_states, state_cumulative_frequency, state_renormalize,
+    state_step,
 };
 use crate::{codecs::rans_nx16::ALPHABET_SIZE, io::reader::num::read_uint7};
 
@@ -11,13 +11,14 @@ const NORMALIZATION_BITS: u32 = 12;
 pub fn decode(src: &mut &[u8], dst: &mut [u8], state_count: usize) -> io::Result<()> {
     let frequencies = read_frequencies(src)?;
     let cumulative_frequencies = build_cumulative_frequencies(&frequencies);
+    let symbols = build_symbol_table(&cumulative_frequencies, NORMALIZATION_BITS);
 
     let mut states = read_states(src, state_count)?;
 
     for chunk in dst.chunks_mut(states.len()) {
         for (d, state) in chunk.iter_mut().zip(states.iter_mut()) {
             let f = state_cumulative_frequency(*state, NORMALIZATION_BITS);
-            let sym = cumulative_frequencies_symbol(&cumulative_frequencies, f);
+            let sym = symbols[f as usize];
 
             *d = sym;
 

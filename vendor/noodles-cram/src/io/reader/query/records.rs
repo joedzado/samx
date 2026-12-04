@@ -33,7 +33,8 @@ where
     fn next(&mut self) -> Option<Self::Item> {
         match self.inner.read_record_buf(&mut self.record) {
             Ok(0) => None,
-            Ok(_) => Some(Ok(self.record.clone())),
+            // samx patch: move the record out (a clone per record cost ~5% of a CRAM query).
+            Ok(_) => Some(Ok(std::mem::take(&mut self.record))),
             Err(e) => Some(Err(e)),
         }
     }

@@ -1,8 +1,8 @@
 use std::io;
 
 use super::{
-    cumulative_frequencies_symbol, order_0, read_alphabet, read_states, split_off,
-    state_cumulative_frequency, state_renormalize, state_step,
+    build_symbol_table, order_0, read_alphabet, read_states, split_off, state_cumulative_frequency,
+    state_renormalize, state_step,
 };
 use crate::{
     codecs::rans_nx16::ALPHABET_SIZE,
@@ -16,6 +16,17 @@ pub fn decode(src: &mut &[u8], dst: &mut [u8], state_count: usize) -> io::Result
     let mut frequencies = [[0; ALPHABET_SIZE]; ALPHABET_SIZE];
     let bits = read_frequencies(src, &mut frequencies)?;
     let cumulative_frequencies = build_cumulative_frequencies(&frequencies);
+    // samx patch: per-context frequency -> symbol tables, only for contexts that have symbols; an
+    // empty context decodes every frequency as 255 (what the linear scan returned).
+    let empty = vec![255u8; 1 << bits];
+    let tables: Vec<Option<Vec<u8>>> = frequencies
+        .iter()
+        .zip(&cumulative_frequencies)
+        .map(|(f, cf)| f.iter().any(|&n| n != 0).then(|| build_symbol_table(cf, bits)))
+        .collect();
+    let symbol = |k: usize, f: u32| -> u8 {
+        tables[k].as_deref().unwrap_or(&empty)[f as usize]
+    };
 
     let mut states = read_states(src, state_count)?;
     let mut prev_syms = vec![0; state_count];
@@ -27,7 +38,7 @@ pub fn decode(src: &mut &[u8], dst: &mut [u8], state_count: usize) -> io::Result
             let k = usize::from(*prev_sym);
 
             let f = state_cumulative_frequency(*state, bits);
-            let sym = cumulative_frequencies_symbol(&cumulative_frequencies[k], f);
+            let sym = symbol(k, f);
 
             dst[j * chunk_size + i] = sym;
 
@@ -53,7 +64,7 @@ pub fn decode(src: &mut &[u8], dst: &mut [u8], state_count: usize) -> io::Result
     for d in last_chunk {
         let k = usize::from(prev_sym);
         let f = state_cumulative_frequency(state, bits);
-        let sym = cumulative_frequencies_symbol(&cumulative_frequencies[k], f);
+        let sym = symbol(k, f);
 
         *d = sym;
 

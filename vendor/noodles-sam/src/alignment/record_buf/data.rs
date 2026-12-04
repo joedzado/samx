@@ -237,6 +237,15 @@ impl Data {
         self.0.push((tag, value));
     }
 
+    /// samx patch: removes the field with the given tag keeping the order of the others (htslib
+    /// `bam_aux_del` semantics), without rebuilding the map.
+    pub fn shift_remove<K>(&mut self, tag: &K) -> Option<(Tag, Value)>
+    where
+        K: indexmap::Equivalent<Tag>,
+    {
+        self.get_index_of(tag).map(|i| self.0.remove(i))
+    }
+
     /// Removes the field with the given tag.
     ///
     /// The field is returned if it exists.

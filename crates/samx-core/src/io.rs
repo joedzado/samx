@@ -200,9 +200,10 @@ impl AlignmentReader {
             }
             Inner::Cram(r) => {
                 let refs = header.reference_sequences();
+                let mut cache = RefCache::default();
                 for result in r.records(header) {
                     let mut record = result?;
-                    fill_cram_md(&mut record, refs, self.reference.as_ref())?;
+                    fill_cram_md(&mut record, refs, self.reference.as_ref(), &mut cache)?;
                     if !f(&record)? {
                         break;
                     }
@@ -279,10 +280,19 @@ pub(crate) fn normalize_sam_sequence(record: &mut RecordBuf) {
 
 /// htslib-compatible fix-ups of a decoded CRAM record: missing qualities, MD/NM auto-generation
 /// (MD/NM need the reference).
+/// The reference sequence of the previous CRAM record (records come sorted, so this saves a
+/// repository lookup per record).
+#[derive(Default)]
+pub(crate) struct RefCache {
+    tid: Option<usize>,
+    seq: Option<std::sync::Arc<fasta::record::Sequence>>,
+}
+
 pub(crate) fn fill_cram_md(
     record: &mut RecordBuf,
     refs: &sam::header::ReferenceSequences,
     repo: Option<&fasta::Repository>,
+    cache: &mut RefCache,
 ) -> io::Result<()> {
     // Quality scores not stored in the CRAM come back as 0xFF (patched noodles-cram); htslib
     // prints those as `*`, i.e. no qualities.
@@ -296,10 +306,14 @@ pub(crate) fn fill_cram_md(
     let (Some(repo), Some(tid)) = (repo, record.reference_sequence_id()) else {
         return Ok(());
     };
-    let Some((name, _)) = refs.get_index(tid) else {
-        return Ok(());
-    };
-    if let Some(seq) = repo.get(name.as_ref()).transpose()? {
+    if cache.tid != Some(tid) {
+        let Some((name, _)) = refs.get_index(tid) else {
+            return Ok(());
+        };
+        cache.seq = repo.get(name.as_ref()).transpose()?;
+        cache.tid = Some(tid);
+    }
+    if let Some(seq) = &cache.seq {
         crate::cram_md::fill(record, seq.as_ref().as_ref());
     }
     Ok(())

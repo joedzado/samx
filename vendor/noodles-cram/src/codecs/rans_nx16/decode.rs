@@ -107,6 +107,26 @@ fn state_cumulative_frequency(s: u32, bits: u32) -> u32 {
     s & ((1 << bits) - 1)
 }
 
+/// samx patch: a frequency -> symbol lookup table (htslib does the same) instead of a linear scan
+/// over the alphabet per decoded symbol. Entry `f` is exactly what
+/// the linear scan `cumulative_frequencies_symbol` returned for `f` (255 where no symbol covers it).
+fn build_symbol_table(cumulative_frequencies: &[u32; ALPHABET_SIZE], bits: u32) -> Vec<u8> {
+    let n = 1usize << bits;
+    let mut table = vec![255; n];
+
+    for sym in 0..255 {
+        let start = (cumulative_frequencies[sym] as usize).min(n);
+        let end = (cumulative_frequencies[sym + 1] as usize).min(n);
+
+        if start < end {
+            table[start..end].fill(sym as u8);
+        }
+    }
+
+    table
+}
+
+#[cfg(test)]
 fn cumulative_frequencies_symbol(cumulative_frequencies: &[u32], frequency: u32) -> u8 {
     let mut sym = 0;
 
@@ -152,6 +172,30 @@ fn split_off<'a>(src: &mut &'a [u8], len: usize) -> io::Result<&'a [u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_symbol_table_matches_scan() {
+        let mut cases: Vec<[u32; ALPHABET_SIZE]> = Vec::new();
+        let mut f = [0; ALPHABET_SIZE];
+        f[b'A' as usize] = 1000;
+        f[b'C' as usize] = 1000;
+        f[b'G' as usize] = 2000;
+        f[255] = 96;
+        cases.push(f);
+        cases.push([0; ALPHABET_SIZE]);
+        cases.push([16; ALPHABET_SIZE]);
+        cases.push([100; ALPHABET_SIZE]); // sums past 4096
+        let mut short = [0; ALPHABET_SIZE];
+        short[3] = 7;
+        cases.push(short);
+        for f in cases {
+            let cf = order_0::build_cumulative_frequencies(&f);
+            let table = build_symbol_table(&cf, 12);
+            for x in 0..4096u32 {
+                assert_eq!(table[x as usize], cumulative_frequencies_symbol(&cf, x), "f={x}");
+            }
+        }
+    }
 
     #[test]
     fn test_decode_order_0() -> io::Result<()> {

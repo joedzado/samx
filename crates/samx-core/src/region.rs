@@ -584,12 +584,14 @@ impl IndexedReader {
                         .ok_or_else(|| io::Error::other("bad reference id"))?;
                     let region = noodles::core::Region::new(name.to_vec(), interval(beg, end)?);
                     let query = reader.query(header.parsed(), index, &region)?;
+                    let mut cache = crate::io::RefCache::default();
                     for result in query.records() {
                         let mut record = result?;
                         crate::io::fill_cram_md(
                             &mut record,
                             header.parsed().reference_sequences(),
                             reference.as_ref(),
+                            &mut cache,
                         )?;
                         if group.iter().any(|s| overlaps(&record, s.tid, s.beg, s.end))
                             && !f(&record)?

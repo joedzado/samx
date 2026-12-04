@@ -20,3 +20,9 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    1.3 KB file): container bodies grow with the bytes actually read; slice record vectors reserve
    at most 65536 up front; gzip blocks whose declared uncompressed size exceeds DEFLATE's maximum
    expansion are rejected.
+6. `src/io/reader/query/records.rs`: the query iterator moves each record out instead of cloning
+   it (performance only).
+7. `src/codecs/rans_nx16/decode*.rs`: order-0/order-1 rANS Nx16 decoding looks symbols up in a
+   frequency -> symbol table (as htslib does) instead of scanning the alphabet per symbol; a unit
+   test checks the table against the scan (performance only: this scan was ~30% of CRAM 3.1
+   decode time).

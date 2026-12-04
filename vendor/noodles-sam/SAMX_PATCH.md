@@ -20,3 +20,5 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    `sam_parse1` warning, instead of failing the record.
 6. Duplicate aux tags are kept (`Data::push`, used by the SAM reader instead of `insert`), as
    htslib keeps them.
+7. `Data::shift_remove` (`alignment/record_buf/data.rs`): order-preserving removal of one field
+   (noodles' `remove` swaps in the last field), for htslib-ordered tag edits.

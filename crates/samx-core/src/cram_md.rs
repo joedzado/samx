@@ -30,7 +30,12 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
     if has_md && has_nm {
         return;
     }
-    if record.reference_sequence_id().is_none() || record.sequence().is_empty() {
+    // htslib generates MD/NM in `cram_decode_seq`, which only runs for mapped reads
+    // (`!(flag & BAM_FUNMAP)`): an unmapped read placed at its mate's position gets neither.
+    if record.flags().is_unmapped()
+        || record.reference_sequence_id().is_none()
+        || record.sequence().is_empty()
+    {
         return;
     }
     let Some(start) = record.alignment_start() else {
@@ -39,7 +44,7 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
     let mut rpos = usize::from(start) - 1;
     let seq = record.sequence().as_ref();
     let mut qpos = 0usize;
-    let mut md = String::new();
+    let mut md = String::with_capacity(16);
     let mut dist: u32 = 0;
     let mut nm: i64 = 0;
     let rbase = |i: usize| reference.get(i).map(|b| b.to_ascii_uppercase());
@@ -47,12 +52,21 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
         let len = op.len();
         match op.kind() {
             Kind::Match | Kind::SequenceMatch | Kind::SequenceMismatch => {
+                // Fast path: the whole op matches the reference (the common case).
+                if let (Some(q), Some(r)) = (seq.get(qpos..qpos + len), reference.get(rpos..rpos + len))
+                    && q.eq_ignore_ascii_case(r)
+                {
+                    dist += len as u32;
+                    qpos += len;
+                    rpos += len;
+                    continue;
+                }
                 for k in 0..len {
                     let q = seq.get(qpos + k).map(|b| b.to_ascii_uppercase());
                     match (q, rbase(rpos + k)) {
                         (Some(q), Some(r)) if q == r => dist += 1,
                         (_, Some(r)) => {
-                            md.push_str(&dist.to_string());
+                            push_u32(&mut md, dist);
                             md.push(r as char);
                             dist = 0;
                             nm += 1;
@@ -69,7 +83,7 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
             }
             Kind::SoftClip => qpos += len,
             Kind::Deletion => {
-                md.push_str(&dist.to_string());
+                push_u32(&mut md, dist);
                 md.push('^');
                 for k in 0..len {
                     md.push(rbase(rpos + k).unwrap_or(b'N') as char);
@@ -82,7 +96,7 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
             Kind::HardClip | Kind::Pad | Kind::Back => {}
         }
     }
-    md.push_str(&dist.to_string());
+    push_u32(&mut md, dist);
     // The read group decoded from the CRAM RG data series comes last from noodles; htslib adds it
     // after the generated MD/NM.
     let rg = if record.data().keys().last() == Some(Tag::READ_GROUP) {
@@ -113,15 +127,22 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
 
 /// Remove `tag` keeping the order of the other fields (noodles' `Data::remove` swaps in the last).
 fn shift_remove(record: &mut RecordBuf, tag: Tag) -> Option<Value> {
-    let i = record.data().get_index_of(&tag)?;
-    let v = record.data().get(&tag).cloned();
-    let rest = record
-        .data()
-        .iter()
-        .enumerate()
-        .filter(|&(j, _)| j != i)
-        .map(|(_, (t, v))| (t, v.clone()))
-        .collect();
-    *record.data_mut() = rest;
-    v
+    record.data_mut().shift_remove(&tag).map(|(_, v)| v)
+}
+
+/// Append the decimal digits of `n`.
+fn push_u32(out: &mut String, n: u32) {
+    let mut buf = [0u8; 10];
+    let mut i = buf.len();
+    let mut n = n;
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    // SAFETY-free: the bytes are ASCII digits.
+    out.extend(buf[i..].iter().map(|&b| b as char));
 }
