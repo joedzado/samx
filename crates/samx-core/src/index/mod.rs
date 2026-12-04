@@ -13,7 +13,7 @@
 //!   header gets the end-of-data offset; for inputs where that is deterministic samx reproduces it.
 
 mod bgzf;
-mod deflate;
+pub(crate) mod deflate;
 mod hts_idx;
 mod khash;
 mod records;

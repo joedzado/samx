@@ -6,7 +6,7 @@
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
 
-use flate2::{Compress, Compression, Crc, Decompress, FlushCompress, FlushDecompress, Status};
+use flate2::{Crc, Decompress, FlushDecompress, Status};
 
 /// Maximum uncompressed bytes per BGZF block written by htslib (`BGZF_BLOCK_SIZE`).
 pub const BLOCK_SIZE: usize = 0xff00;
@@ -528,16 +528,15 @@ pub fn compress_block(data: &[u8], level: u8) -> io::Result<Vec<u8>> {
         out.extend_from_slice(&(!len).to_le_bytes());
         out.extend_from_slice(data);
     } else {
-        let mut c = Compress::new(Compression::new(u32::from(level.min(9))), false);
-        let mut buf = vec![0u8; data.len() + data.len() / 8 + 1024];
-        let status = c
-            .compress(data, &mut buf, FlushCompress::Finish)
-            .map_err(io::Error::other)?;
-        if status != Status::StreamEnd {
-            return Err(io::Error::other("Call to deflate failed"));
-        }
-        buf.truncate(c.total_out() as usize);
-        out.extend_from_slice(&buf);
+        // htslib's libdeflate path (`bgzf_compress`): zlib-style levels map onto libdeflate's
+        // 1..12, and the same libdeflate version as the reference gives the same bytes.
+        const LVL_MAP: [i32; 10] = [0, 1, 2, 3, 5, 6, 7, 8, 10, 12];
+        let mut c = crate::index::deflate::Compressor::new(LVL_MAP[usize::from(level.min(9))]);
+        let mut buf = vec![0u8; MAX_BLOCK_SIZE - 18 - 8];
+        let n = c
+            .deflate_compress(data, &mut buf)
+            .ok_or_else(|| io::Error::other("Call to libdeflate_deflate_compress failed"))?;
+        out.extend_from_slice(&buf[..n]);
     }
     let mut crc = Crc::new();
     crc.update(data);

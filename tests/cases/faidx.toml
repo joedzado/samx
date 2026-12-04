@@ -1181,28 +1181,28 @@ flags = ["-o", "--write-index"]
 id = "gz-default"
 args = ["-o", "{out:o.fa.gz}", "{in:faidx/multi.fa}", "seq1", "seq2", "seq5"]
 stdout = "none"
-files = [{ name = "o.fa.gz", compare = "gz" }]
+files = [{ name = "o.fa.gz", compare = "text" }]
 flags = ["-o"]
 
 [[case]]
 id = "gz-default-index"
 args = ["-o", "{out:o.fa.gz}", "--write-index", "{in:faidx/multi.fa}", "seq1", "seq2"]
 stdout = "none"
-files = [{ name = "o.fa.gz", compare = "gz" }, { name = "o.fa.gz.fai", compare = "text" }]
+files = [{ name = "o.fa.gz", compare = "text" }, { name = "o.fa.gz.fai", compare = "text" }, { name = "o.fa.gz.gzi", compare = "text" }]
 flags = ["-o", "--write-index"]
 
 [[case]]
 id = "gz-level1"
 args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=1", "--write-index", "{in:faidx/big.fa}", "big1", "big2"]
 stdout = "none"
-files = [{ name = "o.fa.gz", compare = "gz" }, { name = "o.fa.gz.fai", compare = "text" }]
+files = [{ name = "o.fa.gz", compare = "text" }, { name = "o.fa.gz.fai", compare = "text" }, { name = "o.fa.gz.gzi", compare = "text" }]
 flags = ["-o", "--output-fmt-option", "--write-index"]
 
 [[case]]
 id = "gz-level9"
 args = ["-o", "{out:o.fa.gz}", "--output-fmt-option", "level=9", "{in:faidx/big.fa}", "big2"]
 stdout = "none"
-files = [{ name = "o.fa.gz", compare = "gz" }]
+files = [{ name = "o.fa.gz", compare = "text" }]
 flags = ["-o", "--output-fmt-option"]
 
 [[case]]
@@ -1265,7 +1265,7 @@ flags = ["-@"]
 id = "threads-out-gz"
 args = ["-@", "2", "-o", "{out:o.fa.gz}", "{in:faidx/multi.fa}", "seq1"]
 stdout = "none"
-files = [{ name = "o.fa.gz", compare = "gz" }]
+files = [{ name = "o.fa.gz", compare = "text" }]
 flags = ["-@", "-o"]
 
 [[case]]
