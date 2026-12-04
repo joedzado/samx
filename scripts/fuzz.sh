@@ -9,10 +9,12 @@ SUB=${1:?subcommand}
 MIN=${2:?minutes}
 JOBS=${JOBS:-8}
 cd "$(dirname "$0")/../fuzz"
-mkdir -p corpus/read_alignment corpus/parse_region
+mkdir -p corpus/read_alignment corpus/parse_region corpus/view_expr
 rm -rf artifacts
 cp -n regressions/read_alignment/* corpus/read_alignment/ 2>/dev/null || true
 cp -n regressions/parse_region/* corpus/parse_region/ 2>/dev/null || true
+cp -n regressions/view_expr/* corpus/view_expr/ 2>/dev/null || true
+cp -n seeds/view_expr/* corpus/view_expr/ 2>/dev/null || true
 find ../tests/data/small -type f \( -name '*.sam' -o -name '*.bam' -o -name '*.cram' \) -size -200k \
   -exec cp -n {} corpus/read_alignment/ \; 2>/dev/null || true
 printf 'chr1:1-100' > corpus/parse_region/seed1

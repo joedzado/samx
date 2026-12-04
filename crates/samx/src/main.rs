@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-mod cmd;
+use samx::cmd;
 
 const USAGE: &str = "\
 Program: samx (samtools-compatible tools for SAM/BAM/CRAM)

@@ -1,0 +1,1 @@
+qlen == 8 && rlen == 6 || qlen == 0 && rlen == 0

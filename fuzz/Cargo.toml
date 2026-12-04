@@ -10,6 +10,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 samx-core = { path = "../crates/samx-core" }
+samx = { path = "../crates/samx" }
 
 # Keep the fuzz crate out of the main workspace (it needs nightly).
 [workspace]
@@ -29,6 +30,13 @@ bench = false
 [[bin]]
 name = "parse_region"
 path = "fuzz_targets/parse_region.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "view_expr"
+path = "fuzz_targets/view_expr.rs"
 test = false
 doc = false
 bench = false

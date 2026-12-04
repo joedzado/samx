@@ -1,0 +1,1 @@
+length("a\tb") == 3 && length("\q") == 2 && "a\"b" != "a" && length("\\") == 1 && length("\n\r") == 2
