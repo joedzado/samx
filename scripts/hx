@@ -6,16 +6,22 @@
 #   scripts/hx 'uv run verify remote win run'      # Windows VM, driven from helium
 #
 # 1. rsync the tree up (git-ignored files and .git excluded) to /data/shared/samx
+#    (or /data/shared/samx-wt/<worktree-name> when run from a git worktree)
 # 2. run the command there with /data/shared/samx-env/env.sh sourced
 # 3. rsync tests/expected/ and metrics/ back (what verify gen/run write)
 set -euo pipefail
 HOST=${SAMX_HOST:-helium}
-DIR=/data/shared/samx
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+# Each checkout (main or a git worktree) gets its own remote copy, cargo target dir and venv,
+# so parallel workers never clobber each other.
+NAME=$(basename "$ROOT")
+if [ "$NAME" = samx ]; then KEY=main; DIR=/data/shared/samx; else KEY=$NAME; DIR=/data/shared/samx-wt/$NAME; fi
+E=/data/shared/samx-env
 cd "$ROOT"
-rsync -a --delete --exclude=.git --filter=':- .gitignore' ./ "$HOST:$DIR/"
+ssh -o BatchMode=yes "$HOST" "mkdir -p $DIR"
+rsync -a --delete --exclude=.git --exclude=.claude --filter=':- .gitignore' ./ "$HOST:$DIR/"
 set +e
-ssh -o BatchMode=yes "$HOST" ". /data/shared/samx-env/env.sh && cd $DIR && { $*; }"
+ssh -o BatchMode=yes "$HOST" ". $E/env.sh && export CARGO_TARGET_DIR=$E/target/$KEY UV_PROJECT_ENVIRONMENT=$E/venv/$KEY && cd $DIR && { $*; }"
 rc=$?
 set -e
 rsync -a --delete "$HOST:$DIR/tests/expected/" tests/expected/

@@ -2,8 +2,8 @@
  "subcommands": {
   "view": {
    "cases": {
-    "pass": 5,
-    "total": 5
+    "pass": 6,
+    "total": 7
    },
    "ci": {},
    "cross_read": "not-run",
@@ -15,7 +15,7 @@
    "fuzz_minutes": 0,
    "perf_ratio": null,
    "platforms": {
-    "linux": "green"
+    "linux": "red"
    }
   }
  }

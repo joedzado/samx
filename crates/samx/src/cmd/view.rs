@@ -47,34 +47,33 @@ pub fn run(argv: &[String]) -> Result<u8> {
         },
     )?;
     let mut header = reader.read_header()?;
-    if !args.no_pg {
-        samx_core::pg::add_pg(&mut header, &samx_core::pg::command_line());
-    }
-    let out = samx_core::io::open_output(&args.output)?;
+    let mut out = samx_core::io::open_output(&args.output)?;
 
     if args.count {
         let mut n: u64 = 0;
-        reader.for_each_record(&header, |_| {
+        reader.for_each_record(header.parsed(), |_| {
             n += 1;
             Ok(true)
         })?;
-        let mut out = out;
         writeln!(out, "{n}")?;
         out.flush()?;
         return Ok(0);
     }
 
-    let mut writer = noodles::sam::io::Writer::new(out);
+    if !args.no_pg {
+        header.add_pg(&samx_core::pg::command_line())?;
+    }
+    let mut writer = samx_core::io::AlignmentWriter::new(out, Default::default())?;
     if args.with_header || args.header_only {
         writer.write_header(&header)?;
     }
     if !args.header_only {
-        use noodles::sam::alignment::io::Write as _;
-        reader.for_each_record(&header, |record| {
-            writer.write_alignment_record(&header, record)?;
+        let parsed = header.parsed().clone();
+        reader.for_each_record(&parsed, |record| {
+            writer.write_record(&header, record)?;
             Ok(true)
         })?;
     }
-    writer.get_mut().flush()?;
+    writer.finish()?;
     Ok(0)
 }

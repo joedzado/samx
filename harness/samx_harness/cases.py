@@ -59,10 +59,12 @@ class Suite:
     subcommand: str
     in_scope_flags: list[str]
     cases: list[Case]
+    name: str = ""  # file stem; expected outputs live in tests/expected/<name>/
 
 
-def load(subcommand: str) -> Suite:
-    path = CASES / f"{subcommand}.toml"
+def load(name: str) -> Suite:
+    """Load tests/cases/<name>.toml. Several files may share one subcommand (e.g. view, view_expr)."""
+    path = CASES / f"{name}.toml"
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     cases: list[Case] = []
     seen: set[str] = set()
@@ -85,7 +87,7 @@ def load(subcommand: str) -> Suite:
             if kind not in COMPARE_KINDS:
                 raise ValueError(f"{path.name}:{cid}: unknown compare kind {kind!r}")
         cases.append(case)
-    return Suite(raw["subcommand"], list(raw.get("in_scope_flags", [])), cases)
+    return Suite(raw["subcommand"], list(raw.get("in_scope_flags", [])), cases, name)
 
 
 def all_subcommands() -> list[str]:

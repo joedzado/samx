@@ -30,3 +30,13 @@ stdout = "none"
 files = [{ name = "o.sam", compare = "sam" }]
 flags = ["-h", "--no-PG", "-o"]
 
+
+[[case]]
+id = "bam-in-header"
+args = ["-h", "{in:samtools/test_input_1_a.bam}"]
+flags = ["-h"]
+
+[[case]]
+id = "cram-in-header"
+args = ["-h", "-T", "{in:htslib/ce.fa}", "{in:htslib/ce#5b_java.cram}"]
+flags = ["-h"]

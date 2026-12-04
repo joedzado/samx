@@ -4,8 +4,12 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
+use std::num::NonZero;
+
 use noodles::sam::alignment::RecordBuf;
 use noodles::{bam, bgzf, cram, fasta, sam};
+
+use crate::header::Header;
 
 /// Path value samtools uses for stdin/stdout.
 pub const STDIO: &str = "-";
@@ -99,12 +103,42 @@ impl AlignmentReader {
         self.format
     }
 
-    pub fn read_header(&mut self) -> io::Result<sam::Header> {
+    /// Read the header, keeping its raw text (see [`Header`]).
+    pub fn read_header(&mut self) -> io::Result<Header> {
+        let mut text = Vec::new();
         match &mut self.inner {
-            Inner::Sam(r) => r.read_header(),
-            Inner::SamGz(r) => r.read_header(),
-            Inner::Bam(r) => r.read_header(),
-            Inner::Cram(r) => r.read_header(),
+            Inner::Sam(r) => {
+                r.header_reader().read_to_end(&mut text)?;
+                Header::from_text(text)
+            }
+            Inner::SamGz(r) => {
+                r.header_reader().read_to_end(&mut text)?;
+                Header::from_text(text)
+            }
+            Inner::Bam(r) => {
+                let mut hr = r.header_reader();
+                hr.read_magic_number()?;
+                {
+                    let mut raw = hr.raw_sam_header_reader()?;
+                    raw.read_to_end(&mut text)?;
+                    raw.discard_to_end()?;
+                }
+                let refs = hr.read_reference_sequences()?;
+                Header::from_text_and_refs(text, refs)
+            }
+            Inner::Cram(r) => {
+                let mut hr = r.header_reader();
+                hr.read_magic_number()?;
+                hr.read_format_version()?;
+                hr.read_file_id()?;
+                let mut cr = hr.container_reader()?;
+                {
+                    let mut raw = cr.raw_sam_header_reader()?;
+                    raw.read_to_end(&mut text)?;
+                }
+                cr.discard_to_end()?;
+                Header::from_text(text)
+            }
         }
     }
 
@@ -150,12 +184,12 @@ impl AlignmentReader {
 
 /// Open an output sink (`-` for stdout). Bytes are written verbatim on every
 /// platform (Rust never applies text-mode newline translation on Windows).
-pub fn open_output(path: &str) -> io::Result<Box<dyn Write>> {
+/// Output sink type: `Send` so it can sit under a multithreaded BGZF writer.
+pub type Output = Box<dyn Write + Send>;
+
+pub fn open_output(path: &str) -> io::Result<Output> {
     if path == STDIO {
-        Ok(Box::new(BufWriter::with_capacity(
-            1 << 16,
-            io::stdout().lock(),
-        )))
+        Ok(Box::new(BufWriter::with_capacity(1 << 16, io::stdout())))
     } else {
         let file = File::create(Path::new(path)).map_err(|e| {
             io::Error::new(
@@ -164,6 +198,117 @@ pub fn open_output(path: &str) -> io::Result<Box<dyn Write>> {
             )
         })?;
         Ok(Box::new(BufWriter::with_capacity(1 << 16, file)))
+    }
+}
+
+/// Output alignment format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutFormat {
+    Sam,
+    Bam,
+}
+
+/// Options for [`AlignmentWriter::new`].
+#[derive(Clone, Copy, Debug)]
+pub struct WriterOptions {
+    pub format: OutFormat,
+    /// BGZF compression level 0-9 (BAM). `None` = default (htslib uses 6... noodles' default).
+    pub level: Option<u8>,
+    /// Extra compression threads (`-@`). 0 = single-threaded.
+    pub threads: usize,
+}
+
+impl Default for WriterOptions {
+    fn default() -> Self {
+        Self {
+            format: OutFormat::Sam,
+            level: None,
+            threads: 0,
+        }
+    }
+}
+
+enum Sink {
+    Sam(Output),
+    Bam(bam::io::Writer<bgzf::io::Writer<Output>>),
+    BamMt(bam::io::Writer<bgzf::io::MultithreadedWriter<Output>>),
+}
+
+/// Writes SAM or BAM. The header is written from its raw text, so tag order and unknown
+/// lines survive exactly as samtools keeps them.
+pub struct AlignmentWriter {
+    sink: Sink,
+}
+
+impl AlignmentWriter {
+    pub fn new(out: Output, opts: WriterOptions) -> io::Result<Self> {
+        let level = match opts.level {
+            Some(n) => Some(
+                bgzf::io::writer::CompressionLevel::try_from(n.min(9)).map_err(|e| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        format!("invalid compression level: {e}"),
+                    )
+                })?,
+            ),
+            None => None,
+        };
+        let sink = match opts.format {
+            OutFormat::Sam => Sink::Sam(out),
+            OutFormat::Bam if opts.threads > 0 => {
+                let mut b = bgzf::io::multithreaded_writer::Builder::default()
+                    .set_worker_count(NonZero::new(opts.threads).unwrap_or(NonZero::<usize>::MIN));
+                if let Some(l) = level {
+                    b = b.set_compression_level(l);
+                }
+                Sink::BamMt(bam::io::Writer::from(b.build_from_writer(out)))
+            }
+            OutFormat::Bam => {
+                let mut b = bgzf::io::writer::Builder::default();
+                if let Some(l) = level {
+                    b = b.set_compression_level(l);
+                }
+                Sink::Bam(bam::io::Writer::from(b.build_from_writer(out)))
+            }
+        };
+        Ok(Self { sink })
+    }
+
+    /// Write the header. For SAM this is the raw text; for BAM the binary header block.
+    pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
+        match &mut self.sink {
+            Sink::Sam(w) => w.write_all(header.text()),
+            Sink::Bam(w) => w.get_mut().write_all(&header.to_bam_bytes()),
+            Sink::BamMt(w) => w.get_mut().write_all(&header.to_bam_bytes()),
+        }
+    }
+
+    pub fn write_record(&mut self, header: &Header, record: &RecordBuf) -> io::Result<()> {
+        use noodles::sam::alignment::io::Write as _;
+        match &mut self.sink {
+            Sink::Sam(w) => {
+                // Reuse noodles' SAM record formatting via a throwaway writer over the sink.
+                let mut sw = sam::io::Writer::new(w);
+                sw.write_alignment_record(header.parsed(), record)
+            }
+            Sink::Bam(w) => w.write_alignment_record(header.parsed(), record),
+            Sink::BamMt(w) => w.write_alignment_record(header.parsed(), record),
+        }
+    }
+
+    /// Flush and, for BAM, write the BGZF EOF block.
+    pub fn finish(self) -> io::Result<()> {
+        match self.sink {
+            Sink::Sam(mut w) => w.flush(),
+            Sink::Bam(w) => {
+                let mut inner = w.into_inner().finish()?;
+                inner.flush()
+            }
+            Sink::BamMt(w) => {
+                let mut inner = w.into_inner().finish()?;
+                inner.flush()
+            }
+        }
     }
 }
 

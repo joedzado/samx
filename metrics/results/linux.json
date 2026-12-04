@@ -1,8 +1,10 @@
 {
  "view": {
-  "at": "2026-12-04T23:51+05:30",
+  "at": "2026-12-04T23:57+05:30",
   "cross_read": "not-run",
-  "failed": [],
+  "failed": [
+   "cram-in-header"
+  ],
   "flags_covered": [
    "--no-PG",
    "-H",
@@ -17,7 +19,7 @@
    "--no-PG",
    "-o"
   ],
-  "pass": 5,
-  "total": 5
+  "pass": 6,
+  "total": 7
  }
 }

@@ -47,14 +47,15 @@ def _compare(kind: str, expected: bytes, actual: bytes) -> str | None:
     return normalize.first_diff(e, a)
 
 
-def run_suite(subcommand: str, bin_: Path, only: set[str] | None = None,
+def run_suite(name: str, bin_: Path, only: set[str] | None = None,
               cross_read: bool = False) -> SuiteResult:
     from . import reference
 
-    suite = casemod.load(subcommand)
-    res = SuiteResult(subcommand, flags_total=list(suite.in_scope_flags))
+    suite = casemod.load(name)
+    subcommand = suite.subcommand
+    res = SuiteResult(name, flags_total=list(suite.in_scope_flags))
     covered: set[str] = set()
-    exp_root = EXPECTED / subcommand
+    exp_root = EXPECTED / name
     with tempfile.TemporaryDirectory(prefix="run-", dir=scratch()) as tmp:
         for c in suite.cases:
             if only and c.id not in only:

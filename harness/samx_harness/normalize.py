@@ -43,7 +43,16 @@ def first_diff(a: bytes, b: bytes, context: int = 1) -> str:
     al, bl = a.split(b"\n"), b.split(b"\n")
     for i, (x, y) in enumerate(zip(al, bl)):
         if x != y:
-            return f"line {i + 1}:\n    expected: {_show(x)}\n    actual:   {_show(y)}"
+            xf, yf = x.split(b"\t"), y.split(b"\t")
+            for j, (u, v) in enumerate(zip(xf, yf)):
+                if u != v:
+                    return (f"line {i + 1} field {j + 1} (of {len(xf)} vs {len(yf)}): "
+                            f"expected {_show(u, 80)!s} | actual {_show(v, 80)!s}\n"
+                            f"    line starts: {_show(x, 60)}")
+            longer, which = (xf, "expected") if len(xf) > len(yf) else (yf, "actual")
+            extra = b"\t".join(longer[min(len(xf), len(yf)):])
+            return (f"line {i + 1}: extra fields only in {which}: {_show(extra, 120)}\n"
+                    f"    line starts: {_show(x, 60)}")
     if len(al) != len(bl):
         i = min(len(al), len(bl))
         extra = "expected" if len(al) > len(bl) else "actual"
