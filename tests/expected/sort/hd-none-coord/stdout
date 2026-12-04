@@ -1,0 +1,10 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chrA	LN:20000
+@SQ	SN:chrB	LN:15000
+@SQ	SN:chrC	LN:10000
+@SQ	SN:chrD	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools sort -O sam /data/small/sort/hd_none.sam
+a	16	chrA	10	9	4M	*	0	0	ACGT	*
+b	0	chrA	50	9	4M	*	0	0	ACGT	*
+a	0	chrB	5	9	4M	*	0	0	ACGT	*
+c	4	*	0	0	*	*	0	0	ACGT	*

@@ -1,0 +1,31 @@
+# Benchmarks for `verify perf sort` (gate: samx <= 2x samtools wall time on every entry).
+# Output goes to stdout (discarded by hyperfine); temporary files go to the container's /tmp.
+# chr20_2M.* (scripts/fetch-large.sh): ~2.3M reads of HG002 chr20:30-31 Mb, by name and by
+# coordinate.
+
+[[bench]]
+id = "small-mixed-coord"
+args = ["-T", "/tmp/sortbench", "{in:sort/mixed.bam}"]
+
+[[bench]]
+id = "large-byname-to-coord"
+args = ["-T", "/tmp/sortbench", "{large:chr20_2M.byname.bam}"]
+
+[[bench]]
+id = "large-byname-to-coord-4t"
+args = ["-T", "/tmp/sortbench", "{large:chr20_2M.byname.bam}"]
+threads = 4
+
+[[bench]]
+id = "large-coord-to-name"
+args = ["-n", "-T", "/tmp/sortbench", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-coord-to-name-4t"
+args = ["-n", "-T", "/tmp/sortbench", "{large:chr20_2M.bam}"]
+threads = 4
+
+# Forced spill: a 64 MB budget writes and merges about a dozen temporary files.
+[[bench]]
+id = "large-spill-coord"
+args = ["-m", "64M", "-T", "/tmp/sortbench", "{large:chr20_2M.byname.bam}"]

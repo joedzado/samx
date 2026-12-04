@@ -54,3 +54,10 @@ path = "fuzz_targets/index_build.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "sort_records"
+path = "fuzz_targets/sort_records.rs"
+test = false
+doc = false
+bench = false
