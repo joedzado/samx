@@ -2,39 +2,54 @@
 
 Times are IST.
 
-## Current step (2026-12-05 02:35)
-Scope items 2 and 3 (`view`, `index`, `faidx`) on branch `view`; scaffold PR 1 merged. Linux:
-**926/926 cases pass** (view 207 with 43/43 in-scope flags, view_core 209, view_expr 154,
-view_review 25, index 102 with 11/11 flags, index_xread 5, faidx 224 with 22/22 flags).
-Cross-read: samtools decodes every samx BAM output identically (view suites, `--cross-read`);
-index_xread covers samtools<->samx indexes both ways; faidx `.fai`/`.gzi`/`.gz` are byte-identical
-to samtools'. Scope item 4, `samx sort`, is in progress (worker, own worktree).
+## Current step (2026-12-05 04:20)
+Scope items 2-4 (`view`, `index`, `faidx`, `sort`) on branch `view`; scaffold PR 1 merged. Linux:
+**1121/1121 cases pass** (view 207 with 43/43 in-scope flags, view_core 209, view_expr 154,
+view_review 53, index 102 with 11/11 flags, index_xread 5, faidx 224 with 22/22 flags, sort 158
+with 19/19 flags, sort_xread 9). Cross-read passes on every suite that writes BAM (samtools decodes
+samx's output identically; index_xread and sort_xread cover samtools<->samx both ways).
 
 Gate status:
 - Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
   which waits on helium's admin. Smoke check (Ravi approved): GitHub Actions `windows-smoke`
   (manual dispatch only) passed 925/925 on windows-latest/MSVC (run 47414358632).
-- Fuzz (≥30 min per parser target, no crash): parse_region 30, view_expr 30, read_alignment 60,
-  faidx 30, index_build 30 (`metrics/fuzz.json`). Earlier runs found 8 parse_region overflows and a
-  CRAM allocation blow-up, all fixed and kept as regressions. read_alignment is re-fuzzed after the
-  CRAM decoder changes below.
-- Perf: large tier benches running (`tests/bench/{view,index,faidx}.toml`); large-tier benches
-  with `check = "stdout"` also require samx's output to be md5-identical to samtools'.
+- Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): parse_region 30, view_expr 30,
+  read_alignment 90 (+30 running for minimal CRAM decoding), faidx 30, index_build 30,
+  sort_records 30. Earlier runs found 8 parse_region overflows, a CRAM allocation blow-up and a
+  sort MC-clip overflow, all fixed and kept as regressions.
+- Perf (<=2x samtools; benches with `check = "stdout"` must also be md5-identical): see
+  `metrics/perf.json`.
 - Not implemented in view (exit 1 "not implemented yet"): `-B`, `-z`, `-P`; CRAM output (non-goal).
   Not implemented: `index` for CRAM (`.crai` writing), `faidx --fastq`/`fqidx`; faidx ignores `-@`.
+
+CRAM `view -c` (Ravi: "Optimise the decoder"): samx now decodes only the fields counting needs,
+like htslib's `CRAM_OPT_REQUIRED_FIELDS` (noodles-cram patch 8; enabled under the same option rules
+as samtools' `count_rf`). NA12878 chr20 1 Mb region count 6.0x -> 1.63x samtools (0.189 s vs
+0.116 s); chr20_2M whole-file count 1.36x; fixed costs now equal samtools'. 28 count combinations
+on the large CRAMs match samtools; 27 small-tier cases cover CRAM 3.0/3.1/archive/fast/embedded/
+no-ref layouts.
+
+Known gap found on the way: without `-T`, htslib finds the reference through `REF_CACHE`/`REF_PATH`
+(by M5) or a local `@SQ UR:` path; samx only uses `-T`, so full CRAM decodes without `-T` fail
+where samtools succeeds when the header's `UR` names a local FASTA.
 
 Found by the large tier (2026-12-05): samx added `MD:Z:0 NM:i:0` to unmapped reads placed at
 their mate when decoding CRAM; htslib generates MD/NM only for mapped reads. Fixed, with a small
 regression case.
 
-Perf work so far: BAM/SAM.gz input goes through samx's htslib-semantics libdeflate BGZF reader
+Other perf work: BAM/SAM.gz input goes through samx's htslib-semantics libdeflate BGZF reader
 (also gives `view -@` threaded inflate); rANS Nx16 symbol lookup tables in the vendored
 noodles-cram (CRAM 3.1 decode 11.3 s -> 6.4 s on 2.3M reads; samtools 4.05 s); faster MD/NM
-generation. Known gap: CRAM `view -c` on NA12878 is ~7x samtools, because htslib decodes only the
-fields counting needs (`CRAM_OPT_REQUIRED_FIELDS`) while noodles decodes every series.
+generation.
+
+Sort review (independent reviewer, then the sort worker): every correctness finding was probed
+against samtools; 8 confirmed and fixed with 20 samtools-generated cases (template-coordinate tid
+overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index push errors,
+B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-Perf gate numbers; then the view/index/faidx PR into main; then `sort`.
+PR `view` -> main (view, index, faidx, sort); then scope item 5 (flagstat, idxstats, depth,
+coverage).
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -77,7 +92,4 @@ Perf gate numbers; then the view/index/faidx PR into main; then `sort`.
 
 ## Open questions for Ravi
 - Approve KNOWN_DIFFERENCES #1 (`@PG` says samx, not samtools)?
-- CRAM `view -c` speed (~7x samtools): implement htslib-style "decode only required data series"
-  in the vendored noodles-cram (estimate: about a day, uncertain to reach 2x), or accept it for
-  v0.1 as a documented perf difference? Every other view bench is within the gate (see perf).
 - May samx offer the noodles patches upstream (each `vendor/*/SAMX_PATCH.md` entry)?
