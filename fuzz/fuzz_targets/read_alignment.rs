@@ -15,7 +15,7 @@ fuzz_target!(|data: &[u8]| {
     };
     let _ = header.add_pg("samx fuzz");
     // Alternate output formats by input length so both writers get exercised.
-    let format = if data.len() % 2 == 0 { OutFormat::Sam } else { OutFormat::Bam };
+    let format = if data.len().is_multiple_of(2) { OutFormat::Sam } else { OutFormat::Bam };
     let sink: samx_core::io::Output = Box::new(std::io::sink());
     let opts = WriterOptions { format, ..Default::default() };
     let Ok(mut w) = AlignmentWriter::new(sink, opts) else { return };

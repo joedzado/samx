@@ -1,0 +1,6 @@
+@HD	VN:1.5	SO:unsorted
+@SQ	SN:Sheila	LN:20	M5:7ddd8a4b4f2c1dec43476a738b1a9b72
+@RG	ID:ID	SM:foo
+@PG	ID:0	CL:java /nfs/users/nfs_j/jm18/cramtools/cramtools-3.0.jar cram --capture-all-tags -n -Q -R test/auxf.fa -I test/auxf#values.bam -O test/auxf#values_java.cram	PN:cramtools	VN:3.0-b202
+Fred	16	Sheila	1	86	10M	*	0	0	GCTAGCTCAG	**********	A!:A:!	AC:A:C	Ac:A:c	F0:f:-1	F1:f:0	F2:f:1	F3:f:9.9e-19	F4:f:-9.9e-19	F5:f:9.9e+19	F6:f:-9.9e+19	H0:B:c,-86	H1:B:c,-34,-83,0,-66,-17	Hn:B:c	I0:i:0	I1:i:1	I2:i:127	I3:i:128	I4:i:255	I5:i:256	I6:i:32767	I7:i:32768	I8:i:65535	I9:i:65536	IA:i:2147483647	Z0:Z:space space	Zn:Z:	i1:i:-1	i2:i:-127	i3:i:-128	i4:i:-255	i5:i:-256	i6:i:-32767	i7:i:-32768	i8:i:-65535	i9:i:-65536	iA:i:-2147483647	iB:i:-2147483648	MD:Z:10	NM:i:0	RG:Z:ID
+Jim	16	Sheila	11	11	10M	*	0	0	AAAAAAAAAA	*	BC:B:c,0,127,-128,-1	BI:B:i,0,2147483647,-2147483648,-1	BS:B:s,0,32767,-32768,-1	Bc:B:c,-128,-127,0,127	Bi:B:i,-2147483648,-2147483647,0,2147483647	Bs:B:s,-32768,-32767,0,32767	Hn:B:c	Zn:Z:	MD:Z:10	NM:i:0

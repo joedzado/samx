@@ -16,6 +16,7 @@ samx-core = { path = "../crates/samx-core" }
 
 [patch.crates-io]
 noodles-cram = { path = "../vendor/noodles-cram" }
+noodles-sam = { path = "../vendor/noodles-sam" }
 
 [[bin]]
 name = "read_alignment"

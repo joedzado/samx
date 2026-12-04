@@ -122,7 +122,13 @@ impl<'c> Slice<'c> {
             initial_id,
         )?;
 
-        let mut reference_sequences = if reference_sequence_context.is_many() {
+        // samx patch: like htslib, only fetch references for multi-reference slices when the
+        // compression header says an external reference is required (RR).
+        let reference_required = compression_header
+            .preservation_map()
+            .external_reference_sequence_is_required();
+
+        let mut reference_sequences = if reference_sequence_context.is_many() && reference_required {
             ReferenceSequences::Many(Vec::new())
         } else if let Some(sequence) = get_slice_reference_sequence(
             &reference_sequence_repository,
@@ -169,9 +175,9 @@ impl<'c> Slice<'c> {
                     ReferenceSequences::None => None,
                     ReferenceSequences::One(_) => Some(0),
                     ReferenceSequences::Many(sequences) => {
-                        let reference_sequence_id = record
-                            .reference_sequence_id
-                            .expect("invalid reference sequence ID");
+                        let reference_sequence_id = record.reference_sequence_id.ok_or_else(|| {
+                            io::Error::new(io::ErrorKind::InvalidData, "invalid reference sequence ID")
+                        })?;
 
                         let i = get_record_reference_sequence_index(
                             &reference_sequence_repository,
@@ -505,12 +511,20 @@ fn get_slice_reference_sequence<'c>(
             .reference_sequences()
             .get_index(context.reference_sequence_id())
             .map(|(name, _)| name)
-            .expect("invalid slice reference sequence ID");
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid slice reference sequence ID"))?;
 
         let sequence = reference_sequence_repository
             .get(reference_sequence_name)
             .transpose()?
-            .expect("invalid slice reference sequence name");
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!(
+                        "reference sequence not found: {}",
+                        String::from_utf8_lossy(reference_sequence_name)
+                    ),
+                )
+            })?;
 
         // § 8.5 "Slice header block" (2024-09-04): "MD5sums should not be validated if the stored
         // checksum is all-zero."
@@ -526,7 +540,7 @@ fn get_slice_reference_sequence<'c>(
             .iter()
             .find(|(id, _)| *id == block_content_id)
             .map(|(_, src)| src)
-            .expect("invalid block content ID");
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid block content ID"))?;
 
         Ok(Some(ReferenceSequence::Embedded {
             reference_start: context.alignment_start(),

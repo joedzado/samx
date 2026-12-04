@@ -31,7 +31,7 @@ fn read_alignment(data: &[u8]) {
     };
     let _ = header.add_pg("samx fuzz");
     // Alternate output formats by input length, as the fuzz target does.
-    let format = if data.len() % 2 == 0 {
+    let format = if data.len().is_multiple_of(2) {
         OutFormat::Sam
     } else {
         OutFormat::Bam

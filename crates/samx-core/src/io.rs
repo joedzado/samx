@@ -165,6 +165,7 @@ impl AlignmentReader {
         match &mut self.inner {
             Inner::Sam(r) => {
                 while r.read_record_buf(header, &mut record)? != 0 {
+                    normalize_sam_sequence(&mut record);
                     if !f(&record)? {
                         break;
                     }
@@ -172,6 +173,7 @@ impl AlignmentReader {
             }
             Inner::SamGz(r) => {
                 while r.read_record_buf(header, &mut record)? != 0 {
+                    normalize_sam_sequence(&mut record);
                     if !f(&record)? {
                         break;
                     }
@@ -201,6 +203,39 @@ impl AlignmentReader {
 
 /// Open an output sink (`-` for stdout). Bytes are written verbatim on every
 /// platform (Rust never applies text-mode newline translation on Windows).
+/// htslib stores SAM SEQ as 4-bit codes (`seq_nt16_table`), so on output every base comes back
+/// as one of `=ACMGRSVTWYHKDBN`: lowercase is uppercased, `U` becomes `T`, anything else `N`.
+fn normalize_sam_sequence(record: &mut RecordBuf) {
+    const NT16: &[u8; 16] = b"=ACMGRSVTWYHKDBN";
+    fn code(b: u8) -> usize {
+        match b.to_ascii_uppercase() {
+            b'=' => 0,
+            b'A' => 1,
+            b'C' => 2,
+            b'M' => 3,
+            b'G' => 4,
+            b'R' => 5,
+            b'S' => 6,
+            b'V' => 7,
+            b'T' | b'U' => 8,
+            b'W' => 9,
+            b'Y' => 10,
+            b'H' => 11,
+            b'K' => 12,
+            b'D' => 13,
+            b'B' => 14,
+            _ => 15,
+        }
+    }
+    let seq = record.sequence_mut().as_mut();
+    if seq.iter().all(|&b| NT16[code(b)] == b) {
+        return;
+    }
+    for b in seq.iter_mut() {
+        *b = NT16[code(*b)];
+    }
+}
+
 /// htslib-compatible fix-ups of a decoded CRAM record: missing qualities, MD/NM auto-generation
 /// (MD/NM need the reference).
 pub(crate) fn fill_cram_md(
@@ -212,6 +247,10 @@ pub(crate) fn fill_cram_md(
     // prints those as `*`, i.e. no qualities.
     if record.quality_scores().as_ref().first() == Some(&0xff) {
         *record.quality_scores_mut() = Default::default();
+    }
+    // htslib decodes unmapped CRAM records with MAPQ 0 (the MQ series is not stored for them).
+    if record.flags().is_unmapped() && record.mapping_quality().is_none() {
+        *record.mapping_quality_mut() = sam::alignment::record::MappingQuality::new(0);
     }
     let (Some(repo), Some(tid)) = (repo, record.reference_sequence_id()) else {
         return Ok(());
