@@ -1,0 +1,121 @@
+"""Run cases against the samx binary and compare with expected outputs."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import cases as casemod
+from . import normalize
+from .paths import DATA, EXPECTED, scratch
+
+
+@dataclass
+class CaseResult:
+    id: str
+    ok: bool
+    detail: str = ""
+    cross_read: str = "not-run"  # pass | fail | not-run
+
+
+@dataclass
+class SuiteResult:
+    subcommand: str
+    results: list[CaseResult] = field(default_factory=list)
+    flags_total: list[str] = field(default_factory=list)
+    flags_covered: list[str] = field(default_factory=list)
+
+    @property
+    def passed(self) -> int:
+        return sum(r.ok for r in self.results)
+
+
+def _decode_with_samx(bin_: Path, path: Path) -> bytes | None:
+    r = subprocess.run([str(bin_), "view", "-h", "--no-PG", str(path)], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _compare(kind: str, expected: bytes, actual: bytes) -> str | None:
+    norm = normalize.sam if kind in ("sam", "bam") else normalize.text
+    e, a = norm(expected), norm(actual)
+    if e == a:
+        return None
+    return normalize.first_diff(e, a)
+
+
+def run_suite(subcommand: str, bin_: Path, only: set[str] | None = None,
+              cross_read: bool = False) -> SuiteResult:
+    from . import reference
+
+    suite = casemod.load(subcommand)
+    res = SuiteResult(subcommand, flags_total=list(suite.in_scope_flags))
+    covered: set[str] = set()
+    exp_root = EXPECTED / subcommand
+    with tempfile.TemporaryDirectory(prefix="run-", dir=scratch()) as tmp:
+        for c in suite.cases:
+            if only and c.id not in only:
+                continue
+            exp = exp_root / c.id
+            if not (exp / "exit").exists():
+                res.results.append(CaseResult(c.id, False, "no expected output (run `verify gen`)"))
+                continue
+            out_dir = Path(tmp) / c.id / "files"
+            out_dir.mkdir(parents=True)
+            argv = [str(bin_), subcommand, *c.render(str(DATA / "small"), str(out_dir), sep=os.sep)]
+            stdin = open(casemod.data_file(c.stdin), "rb") if c.stdin else subprocess.DEVNULL
+            try:
+                p = subprocess.run(argv, cwd=out_dir, stdin=stdin, capture_output=True, timeout=300)
+            finally:
+                if c.stdin:
+                    stdin.close()
+            problems: list[str] = []
+            exp_exit = int((exp / "exit").read_text().strip())
+            if (p.returncode == 0) != (exp_exit == 0) or (exp_exit != 0 and p.returncode != exp_exit):
+                err = p.stderr.decode("utf-8", "replace").strip().splitlines()[:2]
+                problems.append(f"exit {p.returncode} (expected {exp_exit}) {' | '.join(err)}")
+            cross = "not-run"
+            if exp_exit == 0 and p.returncode == 0:
+                checks: list[tuple[str, str, bytes | None, Path | None]] = []
+                if c.stdout != "none":
+                    raw_path = Path(tmp) / c.id / "stdout"
+                    raw_path.write_bytes(p.stdout)
+                    checks.append(("stdout", c.stdout, p.stdout, raw_path))
+                for f in c.files:
+                    fp = out_dir / f.name
+                    checks.append((f.name, f.compare, fp.read_bytes() if fp.exists() else None, fp))
+                for name, kind, data, path in checks:
+                    exp_file = exp / name
+                    if not exp_file.exists():
+                        if data:
+                            problems.append(f"{name}: samtools wrote nothing but samx did")
+                        continue
+                    if data is None:
+                        problems.append(f"{name}: not written")
+                        continue
+                    if kind == "none":
+                        continue
+                    if kind == "bam":
+                        decoded = _decode_with_samx(bin_, path)
+                        if decoded is None:
+                            problems.append(f"{name}: samx cannot decode its own output")
+                            continue
+                        data = decoded
+                        if cross_read:
+                            st = reference.samtools_decode(path)
+                            ok = st is not None and _compare("sam", exp_file.read_bytes(), st) is None
+                            cross = "pass" if ok and cross != "fail" else "fail"
+                            if not ok:
+                                problems.append(f"{name}: samtools reads samx output differently")
+                    diff = _compare(kind, exp_file.read_bytes(), data)
+                    if diff:
+                        problems.append(f"{name}: {diff}")
+            ok = not problems
+            if ok:
+                covered.update(c.flags)
+            res.results.append(CaseResult(c.id, ok, "\n  ".join(problems), cross))
+    res.flags_covered = sorted(f for f in covered if f in set(suite.in_scope_flags))
+    return res

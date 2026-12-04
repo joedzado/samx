@@ -1,0 +1,85 @@
+name: ci
+
+# Cost policy (private repo, GitHub Free): Linux + Windows on every PR push,
+# macOS only on pushes to main. Large-data tier runs locally, never here.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  linux:
+    name: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo build --workspace
+      - name: Build reference image (samtools 1.25)
+        uses: docker/build-push-action@v6
+        with:
+          context: reference
+          tags: samx-reference:1.25
+          load: true
+          cache-from: type=gha,scope=reference
+          cache-to: type=gha,mode=max,scope=reference
+      - name: Expected outputs reproduce with the reference samtools
+        run: for s in $(ls tests/cases | sed 's/\.toml$//'); do uv run verify gen "$s" --check; done
+      - name: Verify (with cross-reading)
+        run: uv run verify run --cross-read --platform linux
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-linux
+          path: metrics/results/linux.json
+
+  windows:
+    name: windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+      - run: cargo test --workspace
+      - run: cargo build --workspace
+      - name: Verify
+        run: uv run verify run --platform windows
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-windows
+          path: metrics/results/windows.json
+
+  macos:
+    name: macos
+    if: github.event_name == 'push'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+      - run: cargo test --workspace
+      - run: cargo build --workspace
+      - name: Verify
+        run: uv run verify run --platform macos

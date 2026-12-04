@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["crates/samx-core", "crates/samx"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ravishar313/samx"
+rust-version = "1.90"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[workspace.dependencies]
+noodles = { version = "0.121.0", features = ["sam", "bam", "cram", "bgzf", "core", "csi", "fasta"] }
