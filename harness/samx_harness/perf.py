@@ -10,7 +10,10 @@ Bench file:
     args = ["{large:hg002_chr20.bam}"]      # args after `view`; output is discarded by hyperfine
     threads = 1                            # optional; adds `-@ N` to both tools when > 1
 
+    check = "stdout"                       # optional; also compare both tools' stdout (md5)
+
 Placeholders: {in:REL} = tests/data/small/REL, {large:REL} = /data/shared/samx-data/large/REL.
+`check = "stdout"` makes the large tier a conformance check too: a differing md5 fails the bench.
 """
 
 from __future__ import annotations
@@ -69,8 +72,15 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
                 continue
             data = json.loads((Path(tmp) / f"{b['id']}.json").read_text())["results"]
             st, sx = data[0]["mean"], data[1]["mean"]
-            results[b["id"]] = {"samtools_s": round(st, 4), "samx_s": round(sx, 4), "ratio": round(sx / st, 3)}
-            print(f"  {b['id']}: samtools {st:.3f}s  samx {sx:.3f}s  ratio {sx / st:.2f}")
+            entry = {"samtools_s": round(st, 4), "samx_s": round(sx, 4), "ratio": round(sx / st, 3)}
+            note = ""
+            if b.get("check") == "stdout":
+                same = _same_stdout(argv[: argv.index(REFERENCE_IMAGE) + 1], cmds)
+                entry["stdout_match"] = same
+                note = "  stdout identical" if same else "  STDOUT DIFFERS"
+            results[b["id"]] = entry
+            print(f"  {b['id']}: samtools {st:.3f}s  samx {sx:.3f}s  ratio {sx / st:.2f}{note}")
+    mismatched = [k for k, r in results.items() if r.get("stdout_match") is False]
     ratios = [r["ratio"] for r in results.values() if "ratio" in r]
     worst = max(ratios) if ratios else None
     p = METRICS / "perf.json"
@@ -78,4 +88,15 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
     allp[sub] = {"ratio": worst, "benches": results, "at": datetime.now().isoformat(timespec="minutes")}
     p.write_text(json.dumps(allp, indent=1, sort_keys=True) + "\n")
     print(f"{sub}: worst ratio {worst}")
-    return 0 if worst is not None and worst <= 2.0 and len(ratios) == len(benches) else 1
+    if mismatched:
+        print(f"{sub}: stdout differs from samtools on {', '.join(mismatched)}")
+    ok = worst is not None and worst <= 2.0 and len(ratios) == len(benches) and not mismatched
+    return 0 if ok else 1
+
+
+def _same_stdout(docker_prefix: list[str], cmds: list[str]) -> bool:
+    """Run both commands once in the container and compare md5 of their stdout."""
+    script = " ; ".join(f"{c} | md5sum" for c in cmds)
+    r = subprocess.run([*docker_prefix, "sh", "-c", script], capture_output=True, text=True)
+    sums = [line.split()[0] for line in r.stdout.splitlines() if line.strip()]
+    return r.returncode == 0 and len(sums) == 2 and sums[0] == sums[1]
