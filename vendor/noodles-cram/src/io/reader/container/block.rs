@@ -27,6 +27,14 @@ impl<'c> Block<'c> {
         match self.compression_method {
             CompressionMethod::None => Ok(Cow::from(self.src)),
             CompressionMethod::Gzip => {
+                // samx patch: DEFLATE expands at most ~1032x; reject impossible sizes instead
+                // of allocating them.
+                if self.uncompressed_size > self.src.len().saturating_mul(1032).saturating_add(1024) {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "invalid block uncompressed size",
+                    ));
+                }
                 let mut dst = vec![0; self.uncompressed_size];
                 gzip::decode(self.src, &mut dst)?;
                 Ok(Cow::from(dst))

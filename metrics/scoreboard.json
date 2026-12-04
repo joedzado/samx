@@ -1,7 +1,7 @@
 {
  "gates": {
   "windows": {
-   "reason": "helium VM blocked on kvm access; full gate runs there once fixed (Ravi, 2026-12-05)",
+   "reason": "full gate waits on the helium VM (kvm access needs the admin). One manual Actions smoke run on 2026-12-05 passed 925/925 cases on windows-latest (run 47414358632); a smoke run does not count as the gate",
    "status": "deferred"
   }
  },

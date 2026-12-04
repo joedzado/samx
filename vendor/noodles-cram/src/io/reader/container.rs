@@ -65,8 +65,13 @@ where
     match read_header(reader, &mut container.header)? {
         0 => Ok(0),
         len => {
-            container.src.resize(len, 0);
-            reader.read_exact(&mut container.src)?;
+            // samx patch: grow with the bytes actually read, so a short file that declares a
+            // huge container length can't force a huge allocation.
+            container.src.clear();
+            let n = reader.take(len as u64).read_to_end(&mut container.src)?;
+            if n != len {
+                return Err(io::Error::from(io::ErrorKind::UnexpectedEof));
+            }
             Ok(len)
         }
     }

@@ -146,7 +146,9 @@ impl<'c> Slice<'c> {
         let substitution_matrix = preservation_map.substitution_matrix();
 
         let record_count = self.header.record_count();
-        let mut records = Vec::with_capacity(record_count);
+        // samx patch: the count comes from the file; reserve at most a bounded amount up front.
+        let reserve = record_count.min(1 << 16);
+        let mut records = Vec::with_capacity(reserve);
 
         let has_tags = preservation_map
             .tag_sets()
@@ -154,7 +156,7 @@ impl<'c> Slice<'c> {
             .any(|set| !set.is_empty());
 
         let mut data = if has_tags {
-            Vec::with_capacity(record_count)
+            Vec::with_capacity(reserve)
         } else {
             Vec::new()
         };
@@ -162,7 +164,7 @@ impl<'c> Slice<'c> {
         let mut features = if matches!(reference_sequence_context, ReferenceSequenceContext::None) {
             Vec::new()
         } else {
-            Vec::with_capacity(record_count)
+            Vec::with_capacity(reserve)
         };
 
         let mut has_mates = false;
