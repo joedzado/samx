@@ -1,0 +1,124 @@
+# samx — handoff (Dec 4 2026, from a Claude chat started in the Zelta repo by mistake)
+
+## Goal
+A samtools-compatible toolkit written in Rust that runs natively on **Windows**, macOS and Linux.
+Same subcommands and flags as samtools, so existing scripts work by changing one word
+(`samtools view` → `samx view`). Later: Python bindings (a useful subset of pysam's API) so
+`pip install` works on Windows too.
+
+Why: pysam, samtools and most of bioconda don't exist for Windows. Upstream won't take on Windows
+maintenance, bioconda doesn't build for Windows, and WSL2 is the only answer today.
+
+## Decisions already made (by Ravi)
+- Name: **samx** (free on crates.io and PyPI as of Dec 4 2026; check GitHub before creating the repo).
+- Ravi's own repo, local path `/Users/ravi/Upsurge/samx`, GitHub `ravishar313/samx`, **private until v0.1**.
+- Rust, built on **noodles** (pure-Rust HTS formats). Do not rewrite the format layer; contribute fixes upstream instead.
+- Target **samtools first**, one subcommand at a time, most-used first (order below).
+- Real samtools (pinned version, Linux, Docker) is the reference for every result.
+- Not a Zelta project: Zelta's release train, ztest, staging rules etc. do **not** apply here.
+
+## Authority (what the agent may do without asking)
+Allowed:
+- Create the GitHub repo `ravishar313/samx` (private).
+- Push branches and merge its own PRs into main **once every gate below passes**.
+
+Must ask Ravi first:
+- Publishing anything (crates.io, PyPI, GitHub Releases, Homebrew/winget/conda-forge).
+- Making the repo public.
+- Opening issues/PRs or messaging anyone upstream (noodles, samtools, pysam).
+- Changing SCOPE (the ordered list or non-goals below) or the gates.
+
+## Scope v0.1 (ordered — do not reorder or add without Ravi)
+1. Repo scaffold, CI, reference harness, scoreboard (no features yet).
+2. `samx view` (SAM/BAM/CRAM read; SAM/BAM write; region + flag + tag filtering, `-c`, `-h/-H`, threads).
+3. `samx index` (BAI/CSI) and `samx faidx`.
+4. `samx sort` (coordinate + name; memory limit; threads).
+5. `samx flagstat`, `idxstats`, `depth`, `coverage`.
+6. `samx merge`, `fixmate`, `markdup`.
+
+Non-goals for v0.1 (put ideas in BACKLOG.md, don't do them):
+CRAM **writing** (read only first), bcftools/tabix/bgzip, Python bindings, mpileup, GUI, perf beyond the gate,
+any samtools subcommand not listed.
+
+## How verification works
+1. **Reference setup**: Docker image (Linux) with one pinned samtools release (record exact version +
+   image digest). It generates expected outputs for every test case. Expected outputs are produced **only**
+   by samtools — never hand-edited. They are saved (or fetched by checksum) so Windows/macOS CI compares
+   against them without needing samtools.
+2. **Test data tiers**:
+   - *small* (committed, ≲20 MB): samtools/htslib test files, hts-specs conformance files, hand-made edge
+     cases (huge CIGARs, odd tags, unmapped reads, empty files, headers only). Used on every change.
+   - *large* (fetched by script, sha256-checked, cached, never committed): slices of GIAB HG002 (short +
+     long reads), 1000 Genomes CRAM, one >4 GB file. Used before merge.
+3. **Checks per case**:
+   - Records: compare decoded records as SAM text (not raw bytes — compression legitimately differs).
+   - Text outputs (flagstat, idxstats, depth…): byte-identical.
+   - Indexes: query many random regions, compare reads returned.
+   - Cross-reading: real samtools reads samx output; samx reads samtools output.
+4. **Fuzz/property**: cargo-fuzz on parsers; proptest round-trips. Every crash/mismatch found → permanent test.
+5. **Windows specifics**: paths with spaces/backslashes, binary-mode stdout in pipes, CRLF, long paths, >4 GB files.
+6. **End-to-end**: a small pipeline (sort → markdup → index → depth) with samx swapped in; results must match.
+7. **Perf**: hyperfine vs samtools on the benchmark set.
+
+### Gates — a subcommand is done only when
+- 100% of cases match, except entries in `KNOWN_DIFFERENCES.md` that Ravi approved (with reason).
+- Every in-scope flag is covered by ≥1 case.
+- Cross-reading passes both ways.
+- Fuzzing ≥30 min per new parser path with no crash (local).
+- CI green on Linux + Windows (macOS on main/nightly, see CI cost).
+- Wall time ≤2× samtools on the benchmark set (≤1× is a later goal, not a gate).
+
+### Scoreboard
+`verify` writes `metrics/scoreboard.json` (+ a short markdown summary) per subcommand: cases pass/total,
+flags covered/total, cross-read status, fuzz minutes, platforms green, perf ratio. This is what the agent
+optimises against and what Ravi reads. Harness output must be compact (counts + first few mismatches) so
+iterations stay cheap in tokens.
+
+## Tooling
+- Rust via rustup (**not installed on this Mac yet** — `brew install rustup` then `rustup default stable`;
+  add `x86_64-pc-windows-msvc` target only if cross-checking locally).
+- Docker is available (Colima). gh is logged in as ravishar313.
+- **uv**: use it for the Python side — the verification harness (`uv run verify …`, same command on Windows/
+  macOS/Linux CI), and later the PyO3/maturin bindings and their tests. Not needed for the Rust CLI itself.
+  Later distribution idea (needs Ravi's OK): ship the CLI as a PyPI wheel like ruff does, so
+  `uv tool install samx` / `uvx samx` works on Windows.
+- Release tooling later: cargo-dist.
+- License: MIT OR Apache-2.0 (Rust norm); confirm noodles' license is compatible at scaffold time.
+
+## CI cost (repo is private)
+GitHub Free gives 2,000 private Actions minutes/month; Windows counts 2×, macOS **10×**.
+So: Linux + Windows on every PR push; macOS only on main merges or nightly; large-data tier locally, not in
+CI. Stop and ask Ravi if usage passes ~70% of the monthly quota.
+
+## How to run autonomously (fast, cheap, in scope)
+Files in the repo that hold state (so any session can resume):
+- `SCOPE.md` — the ordered list + non-goals above. Re-read at the start of every subcommand.
+- `PROGRESS.md` — current step, next step, decisions, open questions for Ravi.
+- `BACKLOG.md` — everything out of scope that came up.
+- `KNOWN_DIFFERENCES.md` — deliberate divergences from samtools (Ravi-approved only).
+- `metrics/scoreboard.json` — generated, never hand-edited.
+
+Loop per subcommand (lead = the main samx chat; follow `orchestrate-work`, max 4 concurrent workers):
+1. **Spec** — a cheap read-only subagent (evidence-explorer / Explore, sonnet or haiku) reads samtools'
+   source + man page for the subcommand and returns the flag list and exact behaviours → test cases.
+2. **Expected outputs** — lead runs the reference Docker image to generate them.
+3. **Build** — one `scoped-worker` (sonnet) owns that subcommand's module only; it iterates against
+   `verify` until the small tier is green. Shared core crate changes are owned by the lead.
+4. **Large tier + fuzz + perf** locally.
+5. **Independent review** for format/core code (change-reviewer, or Codex) — give it the code, not conclusions.
+6. **Gate check → merge → update PROGRESS + scoreboard → one short update to Ravi** → next subcommand.
+
+Parallelism: once the core is stable, independent subcommands (e.g. `index` + `faidx` + `flagstat`) can run
+in parallel workers with distinct file ownership. Opus only for architecture and hard bugs; sonnet/haiku for
+mechanical work. No idle polling.
+
+Stop and ask Ravi when: a subcommand plateaus (no scoreboard gain over ~3 iterations), the core design must
+change, anything needs publishing or an external message, or the scope would change.
+
+## First steps for the new chat
+1. Read this file. Install rustup. Check `gh repo view ravishar313/samx` doesn't exist, then create it private.
+2. Scaffold: cargo workspace (`samx-core`, `samx` CLI, `xtask` or uv harness), SCOPE/PROGRESS/BACKLOG/
+   KNOWN_DIFFERENCES files, license, CI (Linux + Windows per PR, macOS on main).
+3. Reference Docker image with pinned samtools; small test tier; `verify` + scoreboard working end to end
+   on a trivial command (e.g. `view` of a tiny SAM) on Linux **and** Windows CI.
+4. Then `samx view` per the loop above.

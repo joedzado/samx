@@ -1,0 +1,9 @@
+/target
+/.tmp
+/.venv
+__pycache__/
+*.pyc
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+/tests/data/large

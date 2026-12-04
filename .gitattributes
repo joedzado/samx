@@ -1,0 +1,8 @@
+* text=auto eol=lf
+# Test data and expected outputs are compared byte for byte: never convert line endings.
+tests/** -text
+*.bam binary
+*.cram binary
+*.bai binary
+*.csi binary
+*.crai binary
