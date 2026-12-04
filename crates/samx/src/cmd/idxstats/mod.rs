@@ -53,7 +53,7 @@ fn index_path(input: &str, explicit: Option<&str>) -> Option<String> {
 pub fn run(args: &[String]) -> Result<u8> {
     let parsed = getopt::parse(args, &IDXSTATS);
     let mut has_index_file = false;
-    let mut threads = 0i32;
+    let mut threads: Option<i32> = None;
     for ev in parsed.events {
         match ev {
             Ev::Opt(c, None) if c == 'X' as u32 => has_index_file = true,
@@ -67,7 +67,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             Ev::Opt(c, Some(v)) if c == '@' as u32 => match parse_int_value(&v) {
-                Some(n) => threads = n,
+                Some(n) => threads = Some(n),
                 None => {
                     eprintln!("Invalid threads value.");
                     return usage_err();
@@ -100,7 +100,11 @@ pub fn run(args: &[String]) -> Result<u8> {
         None
     };
 
-    let mut reader = match StatReader::open(input, threads.max(0) as usize, true) {
+    let mut reader = match StatReader::open(
+        input,
+        threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize),
+        true,
+    ) {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {
             error(format!("failed to open \"{input}\": {}", errno_text(&e)));

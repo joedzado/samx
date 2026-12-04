@@ -405,7 +405,7 @@ pub(crate) fn valid_fmt_option(arg: &str) -> bool {
 pub fn run(args: &[String]) -> Result<u8> {
     let parsed = getopt::parse(args, &FLAGSTAT);
     let mut out_fmt = "default".to_string();
-    let mut threads = 0i32;
+    let mut threads: Option<i32> = None;
     for ev in parsed.events {
         match ev {
             Ev::Opt(c, Some(v)) if c == 'O' as u32 => out_fmt = v,
@@ -421,7 +421,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             Ev::Opt(c, Some(v)) if c == '@' as u32 => match parse_int_value(&v) {
-                Some(n) => threads = n,
+                Some(n) => threads = Some(n),
                 None => {
                     eprintln!("Invalid threads value.");
                     return usage_err();
@@ -447,7 +447,11 @@ pub fn run(args: &[String]) -> Result<u8> {
         return usage_err();
     }
     let input = &files[0];
-    let mut reader = match StatReader::open(input, threads.max(0) as usize, true) {
+    let mut reader = match StatReader::open(
+        input,
+        threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize),
+        true,
+    ) {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {
             let _ = std::io::stdout().flush();
