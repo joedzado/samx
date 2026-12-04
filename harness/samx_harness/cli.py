@@ -1,0 +1,113 @@
+"""`uv run verify` entry point.
+
+    verify run [SUB...] [--case ID] [--bin PATH] [--cross-read] [--no-write]
+    verify gen SUB [--case ID] [--check]      (needs Docker + reference image)
+    verify scoreboard                          (rebuild metrics/scoreboard.{json,md})
+    verify fuzz-record SUB MINUTES [--crashes N]
+    verify remote HOST VERIFY-ARGS...          (helium = Linux reference runner, win = Windows VM)
+
+Output is deliberately compact: one line per subcommand plus the first few mismatches.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime
+
+from . import cases as casemod
+from . import reference, runner, scoreboard
+from .paths import METRICS, default_bin, platform_name
+
+MAX_SHOWN = 5
+
+
+def _run(ns: argparse.Namespace) -> int:
+    subs = ns.subcommands or casemod.all_subcommands()
+    only = set(ns.case) if ns.case else None
+    bin_ = ns.bin or default_bin()
+    if not bin_.exists():
+        print(f"samx binary not found at {bin_} (cargo build first, or pass --bin)")
+        return 2
+    cross = ns.cross_read
+    if cross and not reference.docker_available():
+        print("--cross-read needs Docker with the reference image; skipping cross-read")
+        cross = False
+    suites = []
+    failed = False
+    for s in subs:
+        res = runner.run_suite(s, bin_, only=only, cross_read=cross)
+        suites.append(res)
+        bad = [r for r in res.results if not r.ok]
+        failed |= bool(bad)
+        print(f"{s}: {res.passed}/{len(res.results)} cases pass, "
+              f"flags {len(res.flags_covered)}/{len(res.flags_total)}"
+              + (f", cross-read {scoreboard._cross(res)}" if cross else ""))
+        for r in bad[:MAX_SHOWN]:
+            print(f"  FAIL {r.id}: {r.detail}")
+        if len(bad) > MAX_SHOWN:
+            print(f"  … {len(bad) - MAX_SHOWN} more failing: {' '.join(r.id for r in bad[MAX_SHOWN:])}")
+    if not ns.no_write and not only:
+        scoreboard.write_platform_results(ns.platform or platform_name(), suites)
+        scoreboard.write()
+    return 1 if failed else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="verify")
+    sp = ap.add_subparsers(dest="cmd", required=True)
+
+    r = sp.add_parser("run", help="run cases against samx")
+    r.add_argument("subcommands", nargs="*")
+    r.add_argument("--case", action="append")
+    r.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
+    r.add_argument("--cross-read", action="store_true")
+    r.add_argument("--no-write", action="store_true", help="don't update metrics/")
+    r.add_argument("--platform", help="override platform name in metrics/results")
+
+    g = sp.add_parser("gen", help="generate expected outputs with reference samtools (Docker)")
+    g.add_argument("subcommand")
+    g.add_argument("--case", action="append")
+    g.add_argument("--check", action="store_true", help="verify committed outputs reproduce")
+
+    sp.add_parser("scoreboard")
+    f = sp.add_parser("fuzz-record")
+    f.add_argument("subcommand")
+    f.add_argument("minutes", type=float)
+    f.add_argument("--crashes", type=int, default=0)
+    rm = sp.add_parser("remote", help="run verify on a remote host (see harness/remote_hosts.toml)")
+    rm.add_argument("host")
+    rm.add_argument("verify_args", nargs=argparse.REMAINDER)
+
+    ns = ap.parse_args(argv)
+    if ns.cmd == "run":
+        return _run(ns)
+    if ns.cmd == "gen":
+        if not reference.docker_available():
+            print("Docker with image samx-reference:1.25 is required (docker build -t samx-reference:1.25 reference)")
+            return 2
+        return reference.generate(ns.subcommand, set(ns.case) if ns.case else None, ns.check)
+    if ns.cmd == "scoreboard":
+        print(scoreboard.render_md(scoreboard.write()), end="")
+        return 0
+    if ns.cmd == "fuzz-record":
+        p = METRICS / "fuzz.json"
+        d = json.loads(p.read_text()) if p.exists() else {}
+        e = d.setdefault(ns.subcommand, {"minutes": 0, "crashes": 0})
+        e["minutes"] += ns.minutes
+        e["crashes"] += ns.crashes
+        e["last"] = datetime.now(scoreboard.IST).isoformat(timespec="minutes")
+        p.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
+        scoreboard.write()
+        return 0
+    if ns.cmd == "remote":
+        from . import remote
+
+        args = ns.verify_args[1:] if ns.verify_args[:1] == ["--"] else ns.verify_args
+        return remote.main(ns.host, args)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

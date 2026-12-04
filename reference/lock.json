@@ -1,0 +1,7 @@
+{
+ "samtools_version": "1.25",
+ "htslib_version": "1.25 (bundled in samtools tarball)",
+ "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+ "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+ "image_tag": "samx-reference:1.25"
+}

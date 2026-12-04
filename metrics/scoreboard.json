@@ -1,0 +1,22 @@
+{
+ "subcommands": {
+  "view": {
+   "cases": {
+    "pass": 5,
+    "total": 5
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 5,
+    "missing": [],
+    "total": 5
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
+   "platforms": {
+    "linux": "green"
+   }
+  }
+ }
+}

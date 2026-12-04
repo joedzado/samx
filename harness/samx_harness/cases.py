@@ -1,0 +1,98 @@
+"""Test case definitions, loaded from tests/cases/<subcommand>.toml.
+
+File format:
+
+    subcommand = "view"
+    in_scope_flags = ["-h", "-H", ...]     # flags that must each be covered by >=1 case
+
+    [[case]]
+    id = "sam-header"                      # unique, [A-Za-z0-9._-]
+    args = ["-h", "{in:htslib/ce#1.sam}"]  # arguments after the subcommand
+    stdout = "sam"                         # sam | text | bam | none   (default "sam")
+    files = [{ name = "o.bam", compare = "bam" }]   # extra output files, referenced as {out:o.bam}
+    flags = ["-h"]                         # in-scope flags this case covers
+    stdin = "htslib/ce#1.sam"              # optional: feed this data file on stdin
+
+Placeholders: {in:REL} -> tests/data/small/REL (or /data/small/REL in the reference container),
+{out:NAME} -> per-case output file.
+"""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .paths import CASES
+
+PLACEHOLDER = re.compile(r"\{(in|out):([^}]+)\}")
+COMPARE_KINDS = {"sam", "text", "bam", "none"}
+
+
+@dataclass
+class OutFile:
+    name: str
+    compare: str
+
+
+@dataclass
+class Case:
+    id: str
+    args: list[str]
+    stdout: str = "sam"
+    files: list[OutFile] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)
+    stdin: str | None = None
+
+    def render(self, data_root: str, out_dir: str, sep: str = "/") -> list[str]:
+        def sub(m: re.Match[str]) -> str:
+            kind, rel = m.group(1), m.group(2)
+            base = data_root if kind == "in" else out_dir
+            return base + sep + (rel.replace("/", sep) if kind == "in" else rel)
+
+        return [PLACEHOLDER.sub(sub, a) for a in self.args]
+
+
+@dataclass
+class Suite:
+    subcommand: str
+    in_scope_flags: list[str]
+    cases: list[Case]
+
+
+def load(subcommand: str) -> Suite:
+    path = CASES / f"{subcommand}.toml"
+    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    cases: list[Case] = []
+    seen: set[str] = set()
+    for c in raw.get("case", []):
+        cid = c["id"]
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", cid):
+            raise ValueError(f"{path.name}: bad case id {cid!r}")
+        if cid in seen:
+            raise ValueError(f"{path.name}: duplicate case id {cid!r}")
+        seen.add(cid)
+        case = Case(
+            id=cid,
+            args=list(c["args"]),
+            stdout=c.get("stdout", "sam"),
+            files=[OutFile(f["name"], f.get("compare", "sam")) for f in c.get("files", [])],
+            flags=list(c.get("flags", [])),
+            stdin=c.get("stdin"),
+        )
+        for kind in [case.stdout, *(f.compare for f in case.files)]:
+            if kind not in COMPARE_KINDS:
+                raise ValueError(f"{path.name}:{cid}: unknown compare kind {kind!r}")
+        cases.append(case)
+    return Suite(raw["subcommand"], list(raw.get("in_scope_flags", [])), cases)
+
+
+def all_subcommands() -> list[str]:
+    return sorted(p.stem for p in CASES.glob("*.toml"))
+
+
+def data_file(rel: str) -> Path:
+    from .paths import DATA
+
+    return DATA / "small" / rel

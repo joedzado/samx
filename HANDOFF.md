@@ -43,7 +43,7 @@ any samtools subcommand not listed.
 ## How verification works
 1. **Reference setup**: Docker image (Linux) with one pinned samtools release (record exact version +
    image digest). It generates expected outputs for every test case. Expected outputs are produced **only**
-   by samtools — never hand-edited. They are saved (or fetched by checksum) so Windows/macOS CI compares
+   by samtools — never hand-edited. They are saved (or fetched by checksum) so the Windows VM compares
    against them without needing samtools.
 2. **Test data tiers**:
    - *small* (committed, ≲20 MB): samtools/htslib test files, hts-specs conformance files, hand-made edge
@@ -65,7 +65,7 @@ any samtools subcommand not listed.
 - Every in-scope flag is covered by ≥1 case.
 - Cross-reading passes both ways.
 - Fuzzing ≥30 min per new parser path with no crash (local).
-- CI green on Linux + Windows (macOS on main/nightly, see CI cost).
+- `verify` green on Linux (helium) + Windows (the VM on helium). See "Where things run".
 - Wall time ≤2× samtools on the benchmark set (≤1× is a later goal, not a gate).
 
 ### Scoreboard
@@ -74,21 +74,37 @@ flags covered/total, cross-read status, fuzz minutes, platforms green, perf rati
 optimises against and what Ravi reads. Harness output must be compact (counts + first few mismatches) so
 iterations stay cheap in tokens.
 
+## Where things run (Ravi, Dec 4 2026 — replaces the original CI plan)
+- **The Mac only edits code and runs git.** No cargo, Docker or test runs there.
+  Rust on the Mac is Homebrew's keg-only rustup: put `/opt/homebrew/opt/rustup/bin` on PATH (for
+  rust-analyzer/editing only); don't reinstall it.
+- **Everything else runs on helium** (`ssh helium`, Ubuntu 22.04, x86_64, 48 threads, 251 GB RAM):
+  cargo builds and tests, the samtools reference image, the large test data, fuzzing, benchmarks, and
+  the Windows VM. Working copy `/data/shared/samx`, synced from the Mac with rsync by `scripts/hx`:
+  `scripts/hx 'cargo build -q && uv run verify run view'`.
+- **helium's root disk and home folder are full: write nothing there.** Toolchains and caches live in
+  `/data/shared/samx-env` (`RUSTUP_HOME`, `CARGO_HOME`, `CARGO_TARGET_DIR`, uv cache/Python/venv, TMPDIR,
+  rootless Docker data); source `/data/shared/samx-env/env.sh`.
+- **Docker on helium is rootless Docker as ravi** (`/data/shared/samx-env/start-dockerd.sh`, tmux session
+  `samx-dockerd`, socket `/run/user/1002/samx-docker.sock`), because the system daemon stores data on the
+  full root disk. Docker Hub is pulled through `mirror.gcr.io` (helium's DNS returns only IPv6 for
+  auth.docker.io and there is no IPv6 route).
+- **Windows VM**: dockur/windows (Windows 11 Enterprise evaluation, downloaded from Microsoft — Ravi
+  approved), 8 cores, 16 GB RAM, 96 GB disk, under `/data/shared/samx-win`. OpenSSH on helium's
+  `localhost:2222`, Rust MSVC + uv installed by `oem/setup.ps1`. Driven from helium with
+  `uv run verify remote win run`; from the Mac via `scripts/hx`.
+- **No GitHub Actions workflow files** until the release pipeline exists: pushes must not use Actions
+  minutes. GitHub only hosts the code and PRs.
+- macOS is not tested until the release pipeline (the Mac runs nothing heavy).
+
 ## Tooling
-- Rust via rustup (**not installed on this Mac yet** — `brew install rustup` then `rustup default stable`;
-  add `x86_64-pc-windows-msvc` target only if cross-checking locally).
-- Docker is available (Colima). gh is logged in as ravishar313.
-- **uv**: use it for the Python side — the verification harness (`uv run verify …`, same command on Windows/
-  macOS/Linux CI), and later the PyO3/maturin bindings and their tests. Not needed for the Rust CLI itself.
+- gh is logged in as ravishar313 (on the Mac).
+- **uv**: use it for the Python side — the verification harness (`uv run verify …`, same command on Linux
+  and Windows), and later the PyO3/maturin bindings and their tests. Not needed for the Rust CLI itself.
   Later distribution idea (needs Ravi's OK): ship the CLI as a PyPI wheel like ruff does, so
   `uv tool install samx` / `uvx samx` works on Windows.
 - Release tooling later: cargo-dist.
-- License: MIT OR Apache-2.0 (Rust norm); confirm noodles' license is compatible at scaffold time.
-
-## CI cost (repo is private)
-GitHub Free gives 2,000 private Actions minutes/month; Windows counts 2×, macOS **10×**.
-So: Linux + Windows on every PR push; macOS only on main merges or nightly; large-data tier locally, not in
-CI. Stop and ask Ravi if usage passes ~70% of the monthly quota.
+- License: MIT OR Apache-2.0 (Rust norm); noodles is MIT (compatible).
 
 ## How to run autonomously (fast, cheap, in scope)
 Files in the repo that hold state (so any session can resume):
@@ -116,9 +132,10 @@ Stop and ask Ravi when: a subcommand plateaus (no scoreboard gain over ~3 iterat
 change, anything needs publishing or an external message, or the scope would change.
 
 ## First steps for the new chat
-1. Read this file. Install rustup. Check `gh repo view ravishar313/samx` doesn't exist, then create it private.
-2. Scaffold: cargo workspace (`samx-core`, `samx` CLI, `xtask` or uv harness), SCOPE/PROGRESS/BACKLOG/
-   KNOWN_DIFFERENCES files, license, CI (Linux + Windows per PR, macOS on main).
-3. Reference Docker image with pinned samtools; small test tier; `verify` + scoreboard working end to end
-   on a trivial command (e.g. `view` of a tiny SAM) on Linux **and** Windows CI.
+(Done Dec 4 2026; see PROGRESS.md.)
+1. Read this file. Check `gh repo view ravishar313/samx` doesn't exist, then create it private.
+2. Scaffold: cargo workspace (`samx-core`, `samx` CLI, uv harness), SCOPE/PROGRESS/BACKLOG/
+   KNOWN_DIFFERENCES files, license. No Actions workflows (see "Where things run").
+3. Reference Docker image with pinned samtools on helium; small test tier; `verify` + scoreboard working
+   end to end on a trivial command (e.g. `view` of a tiny SAM) on Linux (helium) **and** the Windows VM.
 4. Then `samx view` per the loop above.

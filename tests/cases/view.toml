@@ -1,0 +1,32 @@
+subcommand = "view"
+# Scaffold set. The full in-scope flag list lands with the view milestone (docs/spec/view.md).
+in_scope_flags = ["-h", "-H", "-c", "--no-PG", "-o"]
+
+[[case]]
+id = "sam-default"
+args = ["{in:htslib/ce#1.sam}"]
+flags = []
+
+[[case]]
+id = "sam-with-header"
+args = ["-h", "{in:htslib/ce#5.sam}"]
+flags = ["-h"]
+
+[[case]]
+id = "sam-header-only"
+args = ["-H", "{in:htslib/ce#5.sam}"]
+flags = ["-H"]
+
+[[case]]
+id = "sam-count"
+args = ["-c", "{in:htslib/ce#1000.sam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "sam-no-pg-to-file"
+args = ["-h", "--no-PG", "-o", "{out:o.sam}", "{in:htslib/ce#5.sam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "sam" }]
+flags = ["-h", "--no-PG", "-o"]
+
