@@ -1,0 +1,76 @@
+"""`verify perf SUB`: wall time of samx vs samtools on tests/bench/<SUB>.toml (run on helium).
+
+Both tools run inside the reference container (same OS, same files, page cache warmed) under
+hyperfine; samx is the release build of this tree, mounted read-only. The gate is
+max(samx / samtools) <= 2.0 over the benchmark set. Results go to metrics/perf.json.
+
+Bench file:
+    [[bench]]
+    id = "bam-to-sam"
+    args = ["{large:hg002_chr20.bam}"]      # args after `view`; output is discarded by hyperfine
+    threads = 1                            # optional; adds `-@ N` to both tools when > 1
+
+Placeholders: {in:REL} = tests/data/small/REL, {large:REL} = /data/shared/samx-data/large/REL.
+"""
+
+from __future__ import annotations
+
+import json
+import shlex
+import subprocess
+import tempfile
+import tomllib
+from datetime import datetime
+from pathlib import Path
+
+from .paths import DATA, METRICS, REFERENCE_IMAGE, ROOT, scratch
+
+LARGE = Path("/data/shared/samx-data/large")
+
+
+def _render(a: str) -> str:
+    return a.replace("{in:", "/data/small/").replace("{large:", "/large/").replace("}", "")
+
+
+def run(sub: str, bin_: Path, runs: int = 5) -> int:
+    benches = tomllib.loads((ROOT / "tests" / "bench" / f"{sub}.toml").read_text()).get("bench", [])
+    if not benches:
+        print(f"no benchmarks in tests/bench/{sub}.toml")
+        return 2
+    results = {}
+    with tempfile.TemporaryDirectory(prefix="perf-", dir=scratch()) as tmp:
+        for b in benches:
+            args = [_render(a) for a in b["args"]]
+            if b.get("threads", 1) > 1:
+                args = ["-@", str(b["threads"]), *args]
+            cmds = [
+                " ".join(shlex.quote(x) for x in ["samtools", sub, *args]),
+                " ".join(shlex.quote(x) for x in ["/samx/samx", sub, *args]),
+            ]
+            out = f"/out/{b['id']}.json"
+            argv = [
+                "docker", "run", "--rm", "--network=none",
+                "-v", f"{DATA}:/data:ro", "-v", f"{tmp}:/out",
+                "-v", f"{bin_.resolve()}:/samx/samx:ro",
+            ]
+            if LARGE.exists():
+                argv += ["-v", f"{LARGE}:/large:ro"]
+            argv += [REFERENCE_IMAGE, "hyperfine", "-N", "--warmup", "1", "--runs", str(runs),
+                     "--style", "none", "--export-json", out, *cmds]
+            r = subprocess.run(argv, capture_output=True, text=True)
+            if r.returncode != 0:
+                print(f"  {b['id']}: hyperfine failed: {r.stderr.strip().splitlines()[-1:]}")
+                results[b["id"]] = {"error": True}
+                continue
+            data = json.loads((Path(tmp) / f"{b['id']}.json").read_text())["results"]
+            st, sx = data[0]["mean"], data[1]["mean"]
+            results[b["id"]] = {"samtools_s": round(st, 4), "samx_s": round(sx, 4), "ratio": round(sx / st, 3)}
+            print(f"  {b['id']}: samtools {st:.3f}s  samx {sx:.3f}s  ratio {sx / st:.2f}")
+    ratios = [r["ratio"] for r in results.values() if "ratio" in r]
+    worst = max(ratios) if ratios else None
+    p = METRICS / "perf.json"
+    allp = json.loads(p.read_text()) if p.exists() else {}
+    allp[sub] = {"ratio": worst, "benches": results, "at": datetime.now().isoformat(timespec="minutes")}
+    p.write_text(json.dumps(allp, indent=1, sort_keys=True) + "\n")
+    print(f"{sub}: worst ratio {worst}")
+    return 0 if worst is not None and worst <= 2.0 and len(ratios) == len(benches) else 1

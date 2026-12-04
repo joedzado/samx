@@ -4,6 +4,7 @@
     verify gen SUB [--case ID] [--check]      (needs Docker + reference image)
     verify scoreboard                          (rebuild metrics/scoreboard.{json,md})
     verify fuzz-record SUB MINUTES [--crashes N]
+    verify perf SUB [--runs N]                 (release build vs samtools, hyperfine in the reference image)
     verify remote HOST VERIFY-ARGS...          (helium = Linux reference runner, win = Windows VM)
 
 Output is deliberately compact: one line per subcommand plus the first few mismatches.
@@ -26,6 +27,12 @@ MAX_SHOWN = 5
 def _run(ns: argparse.Namespace) -> int:
     subs = ns.subcommands or casemod.all_subcommands()
     only = set(ns.case) if ns.case else None
+    if ns.match:
+        import re
+
+        pat = re.compile(ns.match)
+        only = {c.id for s in (ns.subcommands or casemod.all_subcommands())
+                for c in casemod.load(s).cases if pat.search(c.id)} | (only or set())
     bin_ = ns.bin or default_bin()
     if not bin_.exists():
         print(f"samx binary not found at {bin_} (cargo build first, or pass --bin)")
@@ -44,10 +51,10 @@ def _run(ns: argparse.Namespace) -> int:
         print(f"{s}: {res.passed}/{len(res.results)} cases pass, "
               f"flags {len(res.flags_covered)}/{len(res.flags_total)}"
               + (f", cross-read {scoreboard._cross(res)}" if cross else ""))
-        for r in bad[:MAX_SHOWN]:
+        for r in bad[:ns.show]:
             print(f"  FAIL {r.id}: {r.detail}")
-        if len(bad) > MAX_SHOWN:
-            print(f"  … {len(bad) - MAX_SHOWN} more failing: {' '.join(r.id for r in bad[MAX_SHOWN:])}")
+        if len(bad) > ns.show:
+            print(f"  … {len(bad) - ns.show} more failing: {' '.join(r.id for r in bad[ns.show:])}")
     if not ns.no_write and not only:
         scoreboard.write_platform_results(ns.platform or platform_name(), suites)
         scoreboard.write()
@@ -61,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sp.add_parser("run", help="run cases against samx")
     r.add_argument("subcommands", nargs="*")
     r.add_argument("--case", action="append")
+    r.add_argument("--match", help="only case ids matching this regex (e.g. '^(?!.*-bam$)')")
+    r.add_argument("--show", type=int, default=MAX_SHOWN, help="failures to print in full")
     r.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
     r.add_argument("--cross-read", action="store_true")
     r.add_argument("--no-write", action="store_true", help="don't update metrics/")
@@ -76,6 +85,10 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("subcommand")
     f.add_argument("minutes", type=float)
     f.add_argument("--crashes", type=int, default=0)
+    pf = sp.add_parser("perf", help="samx vs samtools wall time (tests/bench/SUB.toml)")
+    pf.add_argument("subcommand")
+    pf.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
+    pf.add_argument("--runs", type=int, default=5)
     rm = sp.add_parser("remote", help="run verify on a remote host (see harness/remote_hosts.toml)")
     rm.add_argument("host")
     rm.add_argument("verify_args", nargs=argparse.REMAINDER)
@@ -101,6 +114,12 @@ def main(argv: list[str] | None = None) -> int:
         p.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
         scoreboard.write()
         return 0
+    if ns.cmd == "perf":
+        from . import perf
+
+        bin_ = ns.bin or default_bin(prefer="release")
+        print(f"perf: {bin_}")
+        return perf.run(ns.subcommand, bin_, ns.runs)
     if ns.cmd == "remote":
         from . import remote
 

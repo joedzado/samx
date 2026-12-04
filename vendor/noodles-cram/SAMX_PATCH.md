@@ -1,0 +1,16 @@
+# samx patch of noodles-cram 0.104.0
+
+Pristine crates.io source except the changes listed here. Each is an upstream candidate; contacting
+upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed upstream.
+
+1. `src/record/quality_scores.rs`: `MISSING` is `0xff`, not `0`. When a CRAM record's quality
+   scores aren't stored, htslib fills them with 0xFF (BAM's "missing"), and SAM output shows `*`.
+   noodles filled them with 0, which prints as `!!!…`. Found by view case `cram-in-header`
+   (`htslib/ce#5b_java.cram`).
+2. `src/io/reader/container/slice.rs` (`get_or_insert_reference_sequence`): missing reference
+   sequence / bad reference ID return `io::Error` instead of panicking. Found by fuzzing
+   (`read_alignment` on the seed `samtools/test_input_1_a.cram` without `-T`). The same for the
+   single-reference slice path and a missing embedded-reference block.
+3. `src/io/reader/container/slice.rs`: multi-reference slices only fetch reference sequences when
+   the compression header's `RR` (external reference required) flag is set, as htslib does.
+   `samtools/test_input_1_a.cram` decodes without a reference in samtools but failed in noodles.

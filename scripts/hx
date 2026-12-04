@@ -19,7 +19,7 @@ if [ "$NAME" = samx ]; then KEY=main; DIR=/data/shared/samx; else KEY=$NAME; DIR
 E=/data/shared/samx-env
 cd "$ROOT"
 ssh -o BatchMode=yes "$HOST" "mkdir -p $DIR"
-rsync -a --delete --exclude=.git --exclude=.claude --filter=':- .gitignore' ./ "$HOST:$DIR/"
+rsync -a --delete --exclude=.git --exclude=.claude --exclude=/fuzz/corpus --exclude=/fuzz/artifacts --exclude='/fuzz/fuzz-*.log' --filter=':- .gitignore' ./ "$HOST:$DIR/"
 set +e
 ssh -o BatchMode=yes "$HOST" ". $E/env.sh && export CARGO_TARGET_DIR=$E/target/$KEY UV_PROJECT_ENVIRONMENT=$E/venv/$KEY && cd $DIR && { $*; }"
 rc=$?

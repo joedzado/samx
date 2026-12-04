@@ -18,13 +18,15 @@ def platform_name() -> str:
     return {"darwin": "macos", "windows": "windows", "linux": "linux"}.get(s, s)
 
 
-def default_bin() -> Path:
+def default_bin(prefer: str = "") -> Path:
     env = os.environ.get("SAMX_BIN")
     if env:
         return Path(env)
     exe = "samx.exe" if os.name == "nt" else "samx"
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-    for profile in ("release", "debug"):
+    # Correctness runs use the newest debug build unless only release exists; perf wants release.
+    order = ("release",) if prefer == "release" else ("debug", "release")
+    for profile in order:
         p = target / profile / exe
         if p.exists():
             return p

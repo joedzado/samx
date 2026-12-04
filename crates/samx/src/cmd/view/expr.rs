@@ -1,13 +1,30 @@
 //! `samx view -e` filter expressions: a port of htslib's `hts_expr.c` / `sam.c` filter
-//! semantics (samtools 1.25 / htslib 1.25). Owned by the `-e` worker.
+//! semantics (samtools 1.25 / htslib 1.25).
+//!
+//! htslib parses and evaluates in a single recursive-descent pass over the expression text, for every
+//! record; syntax errors therefore surface when the first record is evaluated (not when the filter is
+//! created). This port keeps that structure deliberately, including the value record `Val` (with its
+//! stale fields) because several observable behaviours (undefined/"null" propagation, `is_true`
+//! overrides, the regex cache keyed by evaluation order) depend on it.
+
+mod posix;
+
+use std::cmp::Ordering;
+use std::sync::Mutex;
 
 use noodles::sam::alignment::RecordBuf;
+use noodles::sam::alignment::record::cigar::op::Kind;
+use noodles::sam::alignment::record_buf::data::field::Value;
 use samx_core::header::Header;
 
-/// A compiled filter expression.
+const MAX_REGEX: usize = 10;
+const MAX_DEPTH: u32 = 100;
+
+/// A compiled filter expression (htslib `hts_filter_t`: just the text plus a regex cache).
 #[derive(Debug)]
 pub struct Filter {
-    _src: String,
+    src: Vec<u8>,
+    regexes: Mutex<Vec<regex::bytes::Regex>>,
 }
 
 /// Error compiling or evaluating an expression (htslib reports these and fails the command).
@@ -23,15 +40,1254 @@ impl std::fmt::Display for ExprError {
 impl std::error::Error for ExprError {}
 
 impl Filter {
-    /// Parse an expression (htslib `hts_filter_init`).
+    /// Parse an expression (htslib `hts_filter_init`). Like htslib this only stores the text; syntax
+    /// errors are reported when a record is evaluated.
     pub fn compile(src: &str) -> Result<Self, ExprError> {
-        Err(ExprError(format!(
-            "filter expressions are not implemented yet: {src}"
-        )))
+        Ok(Filter {
+            src: src.as_bytes().to_vec(),
+            regexes: Mutex::new(Vec::new()),
+        })
     }
 
     /// Evaluate for one record (htslib `sam_passes_filter`): Ok(true) keeps the record.
-    pub fn passes(&self, _header: &Header, _record: &RecordBuf) -> Result<bool, ExprError> {
-        Ok(true)
+    pub fn passes(&self, header: &Header, record: &RecordBuf) -> Result<bool, ExprError> {
+        let mut cache = self
+            .regexes
+            .lock()
+            .map_err(|_| ExprError("filter state poisoned".into()))?;
+        let mut ev = Ev {
+            src: &self.src,
+            rec: Rec {
+                h: header,
+                r: record,
+            },
+            depth: 0,
+            curr_regex: 0,
+            cache: &mut cache,
+        };
+        ev.eval().map_err(|()| {
+            ExprError(format!(
+                "Couldn't process filter expression \"{}\"",
+                String::from_utf8_lossy(&self.src)
+            ))
+        })
+    }
+}
+
+type R = Result<(), ()>;
+
+/// htslib `hts_expr_val_t`.
+#[derive(Clone, Default)]
+struct Val {
+    is_str: bool,
+    d: f64,
+    /// `s.s`; `None` models a NULL pointer (a null string), `Some` an allocated (possibly empty) one.
+    s: Option<Vec<u8>>,
+    is_true: bool,
+}
+
+impl Val {
+    fn exists(&self) -> bool {
+        !(self.is_str && self.s.is_none()) && !(!self.is_str && self.d.is_nan())
+    }
+
+    fn exists_t(&self) -> bool {
+        self.is_true || self.exists()
+    }
+
+    fn undef(&mut self) {
+        if let Some(s) = &mut self.s {
+            s.clear();
+        }
+        self.is_true = false;
+        self.is_str = false;
+        self.d = f64::NAN;
+    }
+
+    fn set_str(&mut self, bytes: Vec<u8>) {
+        self.s = Some(bytes);
+        self.is_str = true;
+    }
+
+    /// The string as C code sees it: up to the first NUL.
+    fn cstr(&self) -> Option<&[u8]> {
+        self.s
+            .as_deref()
+            .map(|s| &s[..s.iter().position(|&b| b == 0).unwrap_or(s.len())])
+    }
+
+    fn slen(&self) -> usize {
+        self.s.as_ref().map_or(0, Vec::len)
+    }
+
+    /// `is_true || (is_str && s.s) || d`
+    fn truthy(&self) -> bool {
+        self.is_true || (self.is_str && self.s.is_some()) || self.d != 0.0
+    }
+}
+
+fn is_valid(d: f64) -> bool {
+    const LIM: f64 = (1i64 << 53) as f64;
+    d.is_finite() && d > -LIM && d < LIM
+}
+
+struct Rec<'a> {
+    h: &'a Header,
+    r: &'a RecordBuf,
+}
+
+struct Ev<'a> {
+    src: &'a [u8],
+    rec: Rec<'a>,
+    depth: u32,
+    curr_regex: usize,
+    cache: &'a mut Vec<regex::bytes::Regex>,
+}
+
+impl Ev<'_> {
+    fn at(&self, i: usize) -> u8 {
+        self.src.get(i).copied().unwrap_or(0)
+    }
+
+    fn starts(&self, i: usize, pat: &[u8]) -> bool {
+        self.src.get(i..).is_some_and(|s| s.starts_with(pat))
+    }
+
+    fn ws(&self, mut i: usize) -> usize {
+        while matches!(self.at(i), b' ' | b'\t') {
+            i += 1;
+        }
+        i
+    }
+
+    /// `hts_filter_eval2` + `sam_passes_filter`.
+    fn eval(&mut self) -> Result<bool, ()> {
+        let mut res = Val::default();
+        let mut end = 0;
+        self.curr_regex = 0;
+        self.depth = 0;
+        self.expression(0, &mut end, &mut res)?;
+        if self.at(self.ws(end)) != 0 {
+            return Err(());
+        }
+        if res.is_str {
+            res.is_true |= res.s.is_some();
+            res.d = f64::from(u8::from(res.is_true));
+        } else if res.exists() {
+            res.is_true |= res.d != 0.0;
+        }
+        Ok(res.is_true)
+    }
+
+    fn expression(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            res.undef();
+            return Err(());
+        }
+        let r = self.and_expr(str, end, res);
+        self.depth -= 1;
+        r
+    }
+
+    // ---- functions -------------------------------------------------------------------------
+
+    fn func_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        let mut ok = false;
+        if self.starts(str, b"avg(") {
+            self.expression(str + 4, end, res)?;
+            if !res.is_str {
+                return Err(());
+            }
+            let v: f64 = res
+                .s
+                .as_deref()
+                .unwrap_or(&[])
+                .iter()
+                .map(|&b| f64::from(b))
+                .sum();
+            let l = res.slen();
+            res.is_str = false;
+            res.d = if l > 0 { v / l as f64 } else { v };
+            ok = true;
+        } else if self.starts(str, b"default(") {
+            self.expression(str + 8, end, res)?;
+            if self.at(*end) != b',' {
+                return Err(());
+            }
+            *end += 1;
+            let mut val = Val::default();
+            self.expression(self.ws(*end), end, &mut val)?;
+            ok = true;
+            if !res.exists_t() {
+                *res = val;
+            }
+        } else if self.starts(str, b"exists(") {
+            self.expression(str + 7, end, res)?;
+            ok = true;
+            res.is_true = res.exists_t();
+            res.d = f64::from(u8::from(res.is_true));
+            res.is_str = false;
+        } else if self.starts(str, b"exp(") {
+            self.expression(str + 4, end, res)?;
+            ok = true;
+            res.d = res.d.exp();
+            res.is_str = false;
+            if res.d.is_nan() {
+                res.undef();
+            }
+        } else if self.starts(str, b"length(") {
+            self.expression(str + 7, end, res)?;
+            if !res.is_str {
+                return Err(());
+            }
+            res.is_str = false;
+            res.d = res.slen() as f64;
+            ok = true;
+        } else if self.starts(str, b"log(") {
+            self.expression(str + 4, end, res)?;
+            ok = true;
+            res.d = res.d.ln();
+            res.is_str = false;
+            if res.d.is_nan() {
+                res.undef();
+            }
+        } else if self.starts(str, b"min(") || self.starts(str, b"max(") {
+            let is_min = self.at(str + 1) == b'i';
+            self.expression(str + 4, end, res)?;
+            if !res.is_str {
+                return Err(());
+            }
+            let bytes = res.s.as_deref().unwrap_or(&[]);
+            let m = if is_min {
+                bytes.iter().min()
+            } else {
+                bytes.iter().max()
+            };
+            res.d = m.map_or(f64::NAN, |&b| f64::from(b));
+            res.is_str = false;
+            ok = true;
+        } else if self.starts(str, b"pow(") {
+            self.expression(str + 4, end, res)?;
+            ok = true;
+            if self.at(*end) != b',' {
+                return Err(());
+            }
+            *end += 1;
+            let mut val = Val::default();
+            self.expression(self.ws(*end), end, &mut val)?;
+            if !res.exists() || !val.exists() {
+                res.undef();
+            } else if res.is_str || val.is_str {
+                return Err(());
+            } else {
+                res.d = res.d.powf(val.d);
+                res.is_str = false;
+            }
+            if res.d.is_nan() {
+                res.undef();
+            }
+        } else if self.starts(str, b"sqrt(") {
+            self.expression(str + 5, end, res)?;
+            ok = true;
+            res.d = res.d.sqrt();
+            res.is_str = false;
+            if res.d.is_nan() {
+                res.undef();
+            }
+        }
+        if !ok {
+            return Err(());
+        }
+        let s = self.ws(*end);
+        if self.at(s) != b')' {
+            return Err(());
+        }
+        *end = s + 1;
+        Ok(())
+    }
+
+    // ---- grammar ---------------------------------------------------------------------------
+
+    fn simple_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        let str = self.ws(str);
+        if self.at(str) == b'(' {
+            self.expression(str + 1, end, res)?;
+            let s = self.ws(*end);
+            if self.at(s) != b')' {
+                return Err(());
+            }
+            *end = s + 1;
+            return Ok(());
+        }
+
+        let (d, e) = str2dbl(self.src, str);
+        *end = e;
+        if str != e {
+            res.is_str = false;
+            res.d = d;
+            return Ok(());
+        }
+        if self.at(str) == b'"' {
+            res.is_str = true;
+            let mut e = str + 1;
+            let mut backslash = false;
+            while self.at(e) != 0 && self.at(e) != b'"' {
+                if self.at(e) == b'\\' {
+                    backslash = true;
+                    e += 1 + usize::from(self.at(e + 1) != 0);
+                } else {
+                    e += 1;
+                }
+            }
+            let raw = &self.src[(str + 1).min(self.src.len())..e.min(self.src.len())];
+            let mut s = Vec::with_capacity(raw.len());
+            if backslash {
+                let mut i = 0;
+                while i < raw.len() {
+                    s.push(raw[i]);
+                    if raw[i] == b'\\' {
+                        i += 1;
+                        let c = raw.get(i).copied().unwrap_or(0);
+                        match c {
+                            b'"' => *s.last_mut().unwrap() = b'"',
+                            b'\\' => *s.last_mut().unwrap() = b'\\',
+                            b't' => *s.last_mut().unwrap() = b'\t',
+                            b'n' => *s.last_mut().unwrap() = b'\n',
+                            b'r' => *s.last_mut().unwrap() = b'\r',
+                            _ => s.push(c),
+                        }
+                    }
+                    i += 1;
+                }
+            } else {
+                s.extend_from_slice(raw);
+            }
+            res.s = Some(s);
+            if self.at(e) != b'"' {
+                return Err(());
+            }
+            *end = e + 1;
+            return Ok(());
+        }
+        // Variable, else function.
+        if self.lookup(str, end, res).is_ok() {
+            return Ok(());
+        }
+        self.func_expr(str, end, res)
+    }
+
+    fn unary_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        let str = self.ws(str);
+        let mut err = false;
+        match self.at(str) {
+            c @ (b'+' | b'-') => {
+                self.simple_expr(str + 1, end, res)?;
+                if !res.exists() {
+                    res.undef();
+                } else {
+                    err |= res.is_str;
+                    if c == b'-' {
+                        res.d = -res.d;
+                    }
+                    res.is_true = res.d != 0.0;
+                }
+            }
+            b'!' => {
+                self.unary_expr(str + 1, end, res)?;
+                if res.is_true {
+                    res.d = 0.0;
+                    res.is_true = false;
+                } else if !res.exists() {
+                    res.is_true = !res.is_true;
+                    res.d = f64::from(u8::from(res.is_true));
+                } else if res.is_str {
+                    res.is_true = res.s.is_none();
+                    res.d = f64::from(u8::from(res.is_true));
+                } else if is_valid(res.d) {
+                    res.d = f64::from(u8::from(res.d as i64 == 0));
+                    res.is_true = res.d != 0.0;
+                } else {
+                    res.undef();
+                    err = true;
+                }
+                res.is_str = false;
+            }
+            b'~' => {
+                self.unary_expr(str + 1, end, res)?;
+                if !res.exists() {
+                    res.undef();
+                } else {
+                    err |= res.is_str;
+                    if is_valid(res.d) {
+                        res.d = !(res.d as i64) as f64;
+                        res.is_true = res.d != 0.0;
+                    } else {
+                        res.undef();
+                    }
+                }
+            }
+            _ => self.simple_expr(str, end, res)?,
+        }
+        if err { Err(()) } else { Ok(()) }
+    }
+
+    fn mul_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        self.unary_expr(str, end, res)?;
+        let mut str = *end;
+        let mut val = Val::default();
+        while self.at(str) != 0 {
+            str = self.ws(str);
+            let op = self.at(str);
+            if matches!(op, b'*' | b'/' | b'%') {
+                self.unary_expr(str + 1, end, &mut val)?;
+                if !val.exists() || !res.exists() {
+                    res.undef();
+                } else if val.is_str || res.is_str {
+                    return Err(());
+                }
+            }
+            match op {
+                b'*' => res.d *= val.d,
+                b'/' => res.d /= val.d,
+                b'%' => {
+                    if is_valid(res.d) && is_valid(val.d) && (val.d as i64) != 0 {
+                        res.d = ((res.d as i64).wrapping_rem(val.d as i64)) as f64;
+                    } else {
+                        res.undef();
+                    }
+                }
+                _ => break,
+            }
+            res.is_true = res.exists() && res.d != 0.0;
+            str = *end;
+        }
+        Ok(())
+    }
+
+    fn add_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        self.mul_expr(str, end, res)?;
+        let mut str = *end;
+        let mut val = Val::default();
+        while self.at(str) != 0 {
+            str = self.ws(str);
+            let op = self.at(str);
+            let mut undef = false;
+            if matches!(op, b'+' | b'-') {
+                self.mul_expr(str + 1, end, &mut val)?;
+                if !val.exists() || !res.exists() {
+                    undef = true;
+                } else if val.is_str || res.is_str {
+                    return Err(());
+                }
+            }
+            match op {
+                b'+' => res.d += val.d,
+                b'-' => res.d -= val.d,
+                _ => break,
+            }
+            if undef {
+                res.undef();
+            } else {
+                res.is_true = res.d != 0.0;
+            }
+            str = *end;
+        }
+        Ok(())
+    }
+
+    /// Shared body of the `&`, `^` and `|` levels.
+    fn bit_expr(&mut self, level: u8, str: usize, end: &mut usize, res: &mut Val) -> R {
+        self.bit_operand(level, str, end, res)?;
+        let mut val = Val::default();
+        let mut undef = false;
+        loop {
+            let s = self.ws(*end);
+            let (c, n) = (self.at(s), self.at(s + 1));
+            let is_op = match level {
+                0 => c == b'|' && n != b'|',
+                1 => c == b'^',
+                _ => c == b'&' && n != b'&',
+            };
+            if !is_op {
+                break;
+            }
+            self.bit_operand(level, s + 1, end, &mut val)?;
+            if !val.exists() || !res.exists() {
+                undef = true;
+            } else if res.is_str || val.is_str {
+                return Err(());
+            } else if is_valid(res.d) && is_valid(val.d) {
+                let (a, b) = (res.d as i64, val.d as i64);
+                res.d = match level {
+                    0 => a | b,
+                    1 => a ^ b,
+                    _ => a & b,
+                } as f64;
+                res.is_true = res.d != 0.0;
+            } else {
+                res.undef();
+                return Err(());
+            }
+        }
+        if undef {
+            res.undef();
+        }
+        Ok(())
+    }
+
+    /// The next-tighter level of `bit_expr`: or -> xor -> and -> add.
+    fn bit_operand(&mut self, level: u8, str: usize, end: &mut usize, res: &mut Val) -> R {
+        match level {
+            0 | 1 => self.bit_expr(level + 1, str, end, res),
+            _ => self.add_expr(str, end, res),
+        }
+    }
+
+    fn cmp_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        self.bit_expr(0, str, end, res)?;
+        let str = self.ws(*end);
+        let (c, n) = (self.at(str), self.at(str + 1));
+        let (len, test): (usize, fn(Ordering) -> bool) = match (c, n) {
+            (b'>', b'=') => (2, |o| o != Ordering::Less),
+            (b'>', _) => (1, |o| o == Ordering::Greater),
+            (b'<', b'=') => (2, |o| o != Ordering::Greater),
+            (b'<', _) => (1, |o| o == Ordering::Less),
+            _ => return Ok(()),
+        };
+        let mut val = Val::default();
+        self.cmp_expr(str + len, end, &mut val)?;
+        if !res.exists() || !val.exists() {
+            res.undef();
+        } else {
+            let v = if res.is_str && res.s.is_some() && val.is_str && val.s.is_some() {
+                test(res.cstr().cmp(&val.cstr()))
+            } else {
+                !res.is_str
+                    && !val.is_str
+                    && match res.d.partial_cmp(&val.d) {
+                        Some(o) => test(o),
+                        None => false,
+                    }
+            };
+            res.is_true = v;
+            res.d = f64::from(u8::from(v));
+            res.is_str = false;
+        }
+        if !val.exists() || !res.exists() {
+            res.undef();
+        }
+        Ok(())
+    }
+
+    fn eq_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        self.cmp_expr(str, end, res)?;
+        let str = self.ws(*end);
+        let (c, n) = (self.at(str), self.at(str + 1));
+        let mut val = Val::default();
+        if (c == b'=' && n == b'=') || (c == b'!' && n == b'=') {
+            let eq = c == b'=';
+            self.eq_expr(str + 2, end, &mut val)?;
+            if !res.exists() || !val.exists() {
+                res.undef();
+            } else {
+                let v = if res.is_str {
+                    match (res.cstr(), val.cstr()) {
+                        (Some(a), Some(b)) => (a == b) == eq,
+                        _ => !eq,
+                    }
+                } else if eq {
+                    !res.is_str && !val.is_str && res.d == val.d
+                } else {
+                    res.is_str != val.is_str || res.d != val.d
+                };
+                res.is_true = v;
+                res.d = f64::from(u8::from(v));
+            }
+            res.is_str = false;
+        } else if (c == b'=' || c == b'!') && n == b'~' {
+            self.eq_expr(str + 2, end, &mut val)?;
+            if !val.is_str || !res.is_str {
+                return Err(());
+            }
+            if let (Some(pat), Some(text)) = (val.cstr(), res.cstr()) {
+                let matched = self.regex_match(pat, text)?;
+                let v = matched == (c == b'=');
+                res.is_true = v;
+                res.d = f64::from(u8::from(v));
+                self.curr_regex += 1;
+            } else {
+                res.is_true = false;
+            }
+            res.is_str = false;
+        } else {
+            return Ok(());
+        }
+        if !val.exists() || !res.exists() {
+            res.undef();
+        }
+        Ok(())
+    }
+
+    /// `regcomp` (cached per evaluation position, as in htslib) + `regexec`.
+    fn regex_match(&mut self, pat: &[u8], text: &[u8]) -> Result<bool, ()> {
+        let idx = self.curr_regex;
+        if idx >= self.cache.len() {
+            // Sanity check for known cases that can cause memory exhaustion.
+            let mut nquant = 0;
+            for &b in pat {
+                if matches!(b, b'+' | b'*' | b'?') {
+                    nquant += 1;
+                    if nquant >= 5 {
+                        break;
+                    }
+                } else if b != b')' {
+                    nquant = 0;
+                }
+            }
+            if nquant >= 5 {
+                return Err(());
+            }
+            let re = posix::compile(pat).map_err(|_| ())?;
+            if idx < MAX_REGEX {
+                self.cache.push(re);
+            } else {
+                return Ok(re.is_match(text));
+            }
+        }
+        Ok(self.cache[idx].is_match(text))
+    }
+
+    fn and_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        self.eq_expr(str, end, res)?;
+        loop {
+            let mut val = Val::default();
+            let s = self.ws(*end);
+            let (c, n) = (self.at(s), self.at(s + 1));
+            if c == b'&' && n == b'&' {
+                self.eq_expr(s + 2, end, &mut val)?;
+                if !res.exists_t() || !val.exists_t() {
+                    res.undef();
+                    res.d = 0.0;
+                } else {
+                    let v = res.truthy() && val.truthy();
+                    res.is_true = v;
+                    res.d = f64::from(u8::from(v));
+                    res.is_str = false;
+                }
+            } else if c == b'|' && n == b'|' {
+                self.eq_expr(s + 2, end, &mut val)?;
+                if (!res.exists_t() && !val.exists_t())
+                    || (!res.exists_t() && !val.truthy())
+                    || (!val.exists_t() && !res.truthy())
+                {
+                    // Neither defined, or one undefined and the other false.
+                    res.undef();
+                    res.d = 0.0;
+                } else {
+                    let v = res.truthy() || val.truthy();
+                    res.is_true = v;
+                    res.d = f64::from(u8::from(v));
+                    res.is_str = false;
+                }
+            } else {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    // ---- symbols (htslib sam.c `bam_sym_lookup`) -------------------------------------------
+
+    fn lookup(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        res.is_str = false;
+        let r = self.rec.r;
+        let ops: Vec<(Kind, usize)> = r
+            .cigar()
+            .as_ref()
+            .iter()
+            .map(|o| (o.kind(), o.len()))
+            .collect();
+        let start0: i64 = r
+            .alignment_start()
+            .map_or(-1, |p| usize::from(p) as i64 - 1);
+        let mstart0: i64 = r
+            .mate_alignment_start()
+            .map_or(-1, |p| usize::from(p) as i64 - 1);
+        let flag = u16::from(r.flags());
+        let q = |name: &[u8]| self.starts(str, name);
+        let num = |res: &mut Val, end: &mut usize, n: usize, d: f64| {
+            *end = str + n;
+            res.d = d;
+            Ok(())
+        };
+        let ref_name = |id: Option<usize>| -> Vec<u8> {
+            id.and_then(|i| self.rec.h.parsed().reference_sequences().get_index(i))
+                .map_or_else(|| b"*".to_vec(), |(n, _)| n.to_vec())
+        };
+
+        if q(b"cigar") {
+            *end = str + 5;
+            let mut s = Vec::new();
+            if ops.is_empty() {
+                s.push(b'*');
+            } else {
+                for &(k, l) in &ops {
+                    s.extend_from_slice(l.to_string().as_bytes());
+                    s.push(op_char(k));
+                }
+            }
+            res.set_str(s);
+            return Ok(());
+        }
+        if q(b"endpos") {
+            let mut span = if flag & 0x4 != 0 { 0 } else { rlen(&ops) };
+            if span == 0 {
+                span = 1;
+            }
+            let end_pos = start0 + span;
+            return num(res, end, 6, end_pos as f64);
+        }
+        if q(b"flag") {
+            let mut e = str + 4;
+            *end = e;
+            if self.at(e) != b'.' {
+                res.d = f64::from(flag);
+                return Ok(());
+            }
+            e += 1;
+            const NAMES: &[(&[u8], u16)] = &[
+                (b"paired", 0x1),
+                (b"proper_pair", 0x2),
+                (b"unmap", 0x4),
+                (b"munmap", 0x8),
+                (b"reverse", 0x10),
+                (b"mreverse", 0x20),
+                (b"read1", 0x40),
+                (b"read2", 0x80),
+                (b"secondary", 0x100),
+                (b"qcfail", 0x200),
+                (b"dup", 0x400),
+                (b"supplementary", 0x800),
+            ];
+            for &(name, bit) in NAMES {
+                if self.starts(e, name) {
+                    *end = e + name.len();
+                    res.d = f64::from(flag & bit);
+                    return Ok(());
+                }
+            }
+            return Err(());
+        }
+        if q(b"hclen") {
+            let mut h = 0;
+            if let Some(&(Kind::HardClip, l)) = ops.first() {
+                h = l;
+            }
+            if ops.len() > 1
+                && let Some(&(Kind::HardClip, l)) = ops.last()
+            {
+                h += l;
+            }
+            return num(res, end, 5, h as f64);
+        }
+        if q(b"library") {
+            *end = str + 7;
+            res.set_str(self.library());
+            return Ok(());
+        }
+        if q(b"mapq") {
+            let mq = r.mapping_quality().map_or(255, |m| m.get());
+            return num(res, end, 4, f64::from(mq));
+        }
+        if q(b"mpos") {
+            return num(res, end, 4, (mstart0 + 1) as f64);
+        }
+        if q(b"mrname") {
+            *end = str + 6;
+            res.set_str(ref_name(r.mate_reference_sequence_id()));
+            return Ok(());
+        }
+        if q(b"mrefid") {
+            let id = r.mate_reference_sequence_id().map_or(-1, |i| i as i64);
+            return num(res, end, 6, id as f64);
+        }
+        if q(b"ncigar") {
+            return num(res, end, 6, ops.len() as f64);
+        }
+        if q(b"pos") {
+            return num(res, end, 3, (start0 + 1) as f64);
+        }
+        if q(b"pnext") {
+            return num(res, end, 5, (mstart0 + 1) as f64);
+        }
+        if q(b"qlen") {
+            return num(res, end, 4, qlen(&ops) as f64);
+        }
+        if q(b"qname") {
+            *end = str + 5;
+            res.set_str(r.name().map_or_else(Vec::new, |n| n.to_vec()));
+            return Ok(());
+        }
+        if q(b"qual") {
+            *end = str + 4;
+            let quals: &[u8] = r.quality_scores().as_ref();
+            let n = r.sequence().len();
+            let bytes = if quals.is_empty() {
+                vec![0xff; n]
+            } else {
+                quals.to_vec()
+            };
+            res.set_str(bytes);
+            return Ok(());
+        }
+        if q(b"rlen") {
+            return num(res, end, 4, rlen(&ops) as f64);
+        }
+        if q(b"rname") {
+            *end = str + 5;
+            res.set_str(ref_name(r.reference_sequence_id()));
+            return Ok(());
+        }
+        if q(b"rnext") {
+            *end = str + 5;
+            res.set_str(ref_name(r.mate_reference_sequence_id()));
+            return Ok(());
+        }
+        if q(b"refid") {
+            let id = r.reference_sequence_id().map_or(-1, |i| i as i64);
+            return num(res, end, 5, id as f64);
+        }
+        if q(b"seq") {
+            *end = str + 3;
+            let s = r
+                .sequence()
+                .as_ref()
+                .iter()
+                .map(|&b| nt16_char(b))
+                .collect();
+            res.set_str(s);
+            return Ok(());
+        }
+        if q(b"sclen") {
+            return num(res, end, 5, sclen(&ops) as f64);
+        }
+        if q(b"tlen") {
+            return num(res, end, 4, f64::from(r.template_length()));
+        }
+        if self.at(str) == b'['
+            && self.at(str + 1) != 0
+            && self.at(str + 2) != 0
+            && self.at(str + 3) == b']'
+        {
+            *end = str + 4;
+            return self.aux(self.at(str + 1), self.at(str + 2), res);
+        }
+        Err(())
+    }
+
+    fn aux(&self, a: u8, b: u8, res: &mut Val) -> R {
+        let Some(v) = self.rec.r.data().get(&[a, b]) else {
+            // Absent tags are false strings.
+            res.is_str = true;
+            if let Some(s) = &mut res.s {
+                s.clear();
+            }
+            res.d = 0.0;
+            res.is_true = false;
+            return Ok(());
+        };
+        res.is_true = true;
+        match v {
+            Value::String(s) | Value::Hex(s) => res.set_str(s.to_vec()),
+            Value::Character(c) => res.set_str(vec![*c]),
+            Value::Int8(n) => (res.is_str, res.d) = (false, f64::from(*n)),
+            Value::UInt8(n) => (res.is_str, res.d) = (false, f64::from(*n)),
+            Value::Int16(n) => (res.is_str, res.d) = (false, f64::from(*n)),
+            Value::UInt16(n) => (res.is_str, res.d) = (false, f64::from(*n)),
+            Value::Int32(n) => (res.is_str, res.d) = (false, f64::from(*n)),
+            Value::UInt32(n) => (res.is_str, res.d) = (false, f64::from(*n)),
+            Value::Float(f) => (res.is_str, res.d) = (false, f64::from(*f)),
+            // Array types: "not yet supported by filters".
+            Value::Array(_) => return Err(()),
+        }
+        Ok(())
+    }
+
+    /// htslib `bam_get_library`: LB of the @RG line whose ID is the record's RG tag.
+    fn library(&self) -> Vec<u8> {
+        let rg = match self.rec.r.data().get(b"RG") {
+            Some(Value::String(s)) => s.to_vec(),
+            _ => return Vec::new(),
+        };
+        for line in self.rec.h.text().split(|&b| b == b'\n') {
+            if !line.starts_with(b"@RG\t") {
+                continue;
+            }
+            if samx_core::header::line_tag(line, b"ID") == Some(rg.as_slice()) {
+                return samx_core::header::line_tag(line, b"LB")
+                    .map_or_else(Vec::new, |lb| lb[..lb.len().min(1023)].to_vec());
+            }
+        }
+        Vec::new()
+    }
+}
+
+fn op_char(k: Kind) -> u8 {
+    match k {
+        Kind::Match => b'M',
+        Kind::Insertion => b'I',
+        Kind::Deletion => b'D',
+        Kind::Skip => b'N',
+        Kind::SoftClip => b'S',
+        Kind::HardClip => b'H',
+        Kind::Pad => b'P',
+        Kind::SequenceMatch => b'=',
+        Kind::SequenceMismatch => b'X',
+    }
+}
+
+fn consumes_query(k: Kind) -> bool {
+    matches!(
+        k,
+        Kind::Match
+            | Kind::Insertion
+            | Kind::SoftClip
+            | Kind::SequenceMatch
+            | Kind::SequenceMismatch
+    )
+}
+
+fn consumes_ref(k: Kind) -> bool {
+    matches!(
+        k,
+        Kind::Match | Kind::Deletion | Kind::Skip | Kind::SequenceMatch | Kind::SequenceMismatch
+    )
+}
+
+fn qlen(ops: &[(Kind, usize)]) -> i64 {
+    ops.iter()
+        .filter(|(k, _)| consumes_query(*k))
+        .map(|&(_, l)| l as i64)
+        .sum()
+}
+
+fn rlen(ops: &[(Kind, usize)]) -> i64 {
+    ops.iter()
+        .filter(|(k, _)| consumes_ref(*k))
+        .map(|&(_, l)| l as i64)
+        .sum()
+}
+
+/// htslib `sclen`: soft clips, possibly inside hard clips, at both ends.
+fn sclen(ops: &[(Kind, usize)]) -> i64 {
+    let n = ops.len() as i64;
+    let mut sc = 0;
+    let mut left = 0;
+    if n > 0 && ops[0].0 == Kind::SoftClip {
+        sc += ops[0].1 as i64;
+    } else if n > 1 && ops[0].0 == Kind::HardClip && ops[1].0 == Kind::SoftClip {
+        left = 1;
+        sc += ops[1].1 as i64;
+    }
+    if n - 1 > left && ops[(n - 1) as usize].0 == Kind::SoftClip {
+        sc += ops[(n - 1) as usize].1 as i64;
+    } else if n - 2 > left
+        && ops[(n - 1) as usize].0 == Kind::HardClip
+        && ops[(n - 2) as usize].0 == Kind::SoftClip
+    {
+        sc += ops[(n - 2) as usize].1 as i64;
+    }
+    sc
+}
+
+/// htslib stores bases as 4-bit codes and prints them from "=ACMGRSVTWYHKDBN".
+fn nt16_char(b: u8) -> u8 {
+    match b.to_ascii_uppercase() {
+        c @ (b'=' | b'A' | b'C' | b'M' | b'G' | b'R' | b'S' | b'V' | b'T' | b'W' | b'Y' | b'H'
+        | b'K' | b'D' | b'B' | b'N') => c,
+        _ => b'N',
+    }
+}
+
+// ---- number parsing (htslib `hts_str2dbl`, which agrees with C `strtod`) --------------------
+
+/// Returns the parsed value and the end offset; `end == start` when nothing could be parsed.
+fn str2dbl(s: &[u8], start: usize) -> (f64, usize) {
+    let at = |i: usize| s.get(i).copied().unwrap_or(0);
+    let is_space = |b: u8| matches!(b, b' ' | b'\t' | b'\n' | b'\x0b' | b'\x0c' | b'\r');
+    let mut i = start;
+    while is_space(at(i)) {
+        i += 1;
+    }
+    let mut neg = false;
+    if at(i) == b'-' || at(i) == b'+' {
+        neg = at(i) == b'-';
+        i += 1;
+    }
+    let fail = (0.0, start);
+    let sign = |d: f64| if neg { -d } else { d };
+
+    // inf / infinity / nan
+    let lower = |j: usize, n: usize| -> Vec<u8> {
+        (j..j + n).map(|k| at(k).to_ascii_lowercase()).collect()
+    };
+    if lower(i, 3) == b"inf" {
+        let e = if lower(i, 8) == b"infinity" {
+            i + 8
+        } else {
+            i + 3
+        };
+        return (sign(f64::INFINITY), e);
+    }
+    if lower(i, 3) == b"nan" {
+        let mut e = i + 3;
+        if at(e) == b'(' {
+            let mut j = e + 1;
+            while at(j).is_ascii_alphanumeric() || at(j) == b'_' {
+                j += 1;
+            }
+            if at(j) == b')' {
+                e = j + 1;
+            }
+        }
+        return (sign(f64::NAN), e);
+    }
+
+    // hexadecimal
+    if at(i) == b'0' && matches!(at(i + 1), b'x' | b'X') {
+        let mut j = i + 2;
+        let mut mant = 0f64;
+        let mut digits = 0;
+        let mut exp = 0i32;
+        while let Some(v) = (at(j) as char).to_digit(16) {
+            mant = mant * 16.0 + f64::from(v);
+            digits += 1;
+            j += 1;
+        }
+        if at(j) == b'.' {
+            let mut k = j + 1;
+            let mut fd = 0;
+            let mut m2 = mant;
+            let mut e2 = 0;
+            while let Some(v) = (at(k) as char).to_digit(16) {
+                m2 = m2 * 16.0 + f64::from(v);
+                e2 -= 4;
+                fd += 1;
+                k += 1;
+            }
+            if digits + fd > 0 {
+                mant = m2;
+                exp = e2;
+                digits += fd;
+                j = k;
+            }
+        }
+        if digits == 0 {
+            // Just the "0" of "0x".
+            return (sign(0.0), i + 1);
+        }
+        if matches!(at(j), b'p' | b'P') {
+            let mut k = j + 1;
+            let mut eneg = false;
+            if at(k) == b'-' || at(k) == b'+' {
+                eneg = at(k) == b'-';
+                k += 1;
+            }
+            if at(k).is_ascii_digit() {
+                let mut e: i32 = 0;
+                while at(k).is_ascii_digit() {
+                    e = e.saturating_mul(10).saturating_add(i32::from(at(k) - b'0'));
+                    k += 1;
+                }
+                exp += if eneg { -e } else { e };
+                j = k;
+            }
+        }
+        return (sign(mant * 2f64.powi(exp)), j);
+    }
+
+    // decimal
+    let num_start = i;
+    let mut digits = 0;
+    while at(i).is_ascii_digit() {
+        i += 1;
+        digits += 1;
+    }
+    if at(i) == b'.' {
+        let mut k = i + 1;
+        let mut fd = 0;
+        while at(k).is_ascii_digit() {
+            k += 1;
+            fd += 1;
+        }
+        if digits + fd > 0 {
+            i = k;
+            digits += fd;
+        }
+    }
+    if digits == 0 {
+        return fail;
+    }
+    if matches!(at(i), b'e' | b'E') {
+        let mut k = i + 1;
+        if at(k) == b'-' || at(k) == b'+' {
+            k += 1;
+        }
+        if at(k).is_ascii_digit() {
+            while at(k).is_ascii_digit() {
+                k += 1;
+            }
+            i = k;
+        }
+    }
+    let text = std::str::from_utf8(&s[num_start..i]).unwrap_or("0");
+    let d: f64 = text.parse().unwrap_or(0.0);
+    (sign(d), i)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use noodles::sam::alignment::record::Flags;
+    use noodles::sam::alignment::record::cigar::Op;
+    use noodles::sam::alignment::record::data::field::Tag;
+
+    fn header() -> Header {
+        Header::from_text(
+            b"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:1000\n@SQ\tSN:chr2\tLN:500\n@RG\tID:g1\tLB:libA\n"
+                .to_vec(),
+        )
+        .unwrap()
+    }
+
+    fn record() -> RecordBuf {
+        use noodles::core::Position;
+        use noodles::sam::alignment::record::MappingQuality;
+        RecordBuf::builder()
+            .set_name("read1")
+            .set_flags(Flags::from(0x63))
+            .set_reference_sequence_id(1)
+            .set_alignment_start(Position::new(100).unwrap())
+            .set_mapping_quality(MappingQuality::new(30).unwrap())
+            .set_cigar(
+                [
+                    Op::new(Kind::SoftClip, 2),
+                    Op::new(Kind::Match, 6),
+                    Op::new(Kind::Deletion, 2),
+                    Op::new(Kind::Match, 2),
+                ]
+                .into_iter()
+                .collect(),
+            )
+            .set_sequence(b"acgtNNACGT".as_slice().into())
+            .set_quality_scores(vec![10u8, 20, 30, 0, 5, 6, 7, 8, 9, 40].into())
+            .set_data(
+                [
+                    (Tag::from(*b"NM"), Value::from(3i32)),
+                    (Tag::from(*b"XF"), Value::Float(1.5)),
+                    (Tag::from(*b"XZ"), Value::String("hello".into())),
+                    (Tag::from(*b"RG"), Value::String("g1".into())),
+                ]
+                .into_iter()
+                .collect(),
+            )
+            .build()
+    }
+
+    fn run(expr: &str) -> Result<bool, ExprError> {
+        Filter::compile(expr).unwrap().passes(&header(), &record())
+    }
+
+    fn t(expr: &str) {
+        assert!(run(expr).unwrap(), "{expr}");
+    }
+
+    fn f(expr: &str) {
+        assert!(!run(expr).unwrap(), "{expr}");
+    }
+
+    fn e(expr: &str) {
+        assert!(run(expr).is_err(), "{expr} should be an error");
+    }
+
+    #[test]
+    fn arithmetic_and_precedence() {
+        t("1+2*3 == 7");
+        t("(1+2)*3 == 9");
+        t("7 % 4 == 3");
+        t("7 / 2 == 3.5");
+        t("-3 + 5 == 2");
+        t("--3 == 3");
+        t("1 | 2 ^ 3 & 1 == 3");
+        t("~0 == -1");
+        t("!0");
+        f("!5");
+        t("0x10 == 16");
+        t("1e2 == 100");
+        e("");
+        e("1 +");
+        e("1 2");
+        e("(1");
+    }
+
+    #[test]
+    fn symbols() {
+        t("flag == 99 && mapq == 30 && pos == 100 && rname == \"chr2\"");
+        t("flag.paired && flag.proper_pair && !flag.unmap");
+        t("flag.reverse == 0 && flag.mreverse == 32");
+        e("flag.bogus");
+        t("cigar == \"2S6M2D2M\"");
+        t("sclen == 2 && hclen == 0 && rlen == 10 && qlen == 10 && ncigar == 4");
+        t("endpos == 109");
+        t("library == \"libA\"");
+        t("seq == \"ACGTNNACGT\"");
+        t("length(qual) == 10 && min(qual) == 0 && max(qual) == 40");
+        t("qname == \"read1\" && rnext == \"*\" && pnext == 0 && tlen == 0");
+    }
+
+    #[test]
+    fn tags() {
+        t("[NM] == 3 && [XF] == 1.5 && [XZ] == \"hello\"");
+        t("[XZ] =~ \"^h.*o$\" && [XZ] !~ \"^x\"");
+        f("[ZZ] == 1");
+        f("[ZZ] != 1");
+        t("![ZZ]");
+        t("exists([NM]) && !exists([ZZ])");
+        t("default([ZZ], 5) == 5 && default([NM], 5) == 3");
+        t("[ZZ] || [NM]");
+        f("[ZZ] && [NM]");
+        e("[NM");
+    }
+
+    #[test]
+    fn functions() {
+        t("length(\"abc\") == 3 && min(\"abc\") == 97 && max(\"abc\") == 99");
+        t("sqrt(16) == 4 && pow(2, 10) == 1024 && exp(0) == 1 && log(1) == 0");
+        f("sqrt(-1)");
+        e("length(3)");
+        e("length (\"a\")");
+        e("default([NM] , 1)");
+    }
+
+    #[test]
+    fn strings() {
+        t("\"a\\tb\" == \"a\\x\" || length(\"a\\tb\") == 3");
+        t("\"abc\" < \"abd\" && \"b\" > \"a\" && \"a\" <= \"a\" && \"a\" >= \"a\"");
+        f("\"a\" == 1");
+        t("\"a\" != 1");
+        e("\"abc");
+        e("1 + \"a\"");
+        e("\"a\" =~ 1");
+    }
+
+    #[test]
+    fn str2dbl_forms() {
+        assert_eq!(str2dbl(b"12.5x", 0), (12.5, 4));
+        assert_eq!(str2dbl(b"abc", 0).1, 0);
+        assert_eq!(str2dbl(b"1e", 0), (1.0, 1));
+        assert_eq!(str2dbl(b".5", 0), (0.5, 2));
+        assert_eq!(str2dbl(b"0x1F", 0), (31.0, 4));
+        assert_eq!(str2dbl(b"-", 0).1, 0);
     }
 }

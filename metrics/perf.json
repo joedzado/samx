@@ -1,0 +1,13 @@
+{
+ "view": {
+  "at": "2026-12-05T00:06",
+  "benches": {
+   "small-sam-to-sam": {
+    "ratio": 2.799,
+    "samtools_s": 0.0082,
+    "samx_s": 0.0229
+   }
+  },
+  "ratio": 2.799
+ }
+}

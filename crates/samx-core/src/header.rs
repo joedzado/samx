@@ -24,9 +24,9 @@ fn parse(text: &[u8]) -> io::Result<sam::Header> {
         if line.is_empty() {
             continue;
         }
-        parser
-            .parse_partial(line)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        // htslib accepts header lines noodles rejects (e.g. a bare `@CO`). The raw text is what
+        // samx writes, so a line noodles can't parse is only left out of the parsed copy.
+        let _ = parser.parse_partial(line);
     }
     Ok(parser.finish())
 }
@@ -46,10 +46,35 @@ pub fn line_tag<'a>(line: &'a [u8], tag: &[u8; 2]) -> Option<&'a [u8]> {
 }
 
 impl Header {
-    /// Build from raw header text. Trailing NUL padding (allowed in BAM `l_text`) is dropped.
+    /// Build from raw header text. Trailing NUL padding (allowed in BAM `l_text`) is dropped,
+    /// and CRLF line ends become LF (htslib reads SAM lines without the `\r`).
     pub fn from_text(mut text: Vec<u8>) -> io::Result<Self> {
         while text.last() == Some(&0) {
             text.pop();
+        }
+        if text.contains(&b'\r') {
+            let mut out = Vec::with_capacity(text.len());
+            let mut it = text.iter().peekable();
+            while let Some(&b) = it.next() {
+                if b == b'\r' && it.peek() == Some(&&b'\n') {
+                    continue;
+                }
+                out.push(b);
+            }
+            text = out;
+        }
+        // htslib stores a bare `@CO` line as an empty comment and writes it back as `@CO\t`.
+        if text.starts_with(b"@CO\n") || text.windows(5).any(|w| w == b"\n@CO\n") {
+            let mut out = Vec::with_capacity(text.len() + 8);
+            for line in text.split_inclusive(|&b| b == b'\n') {
+                if line == b"@CO\n" || line == b"@CO" {
+                    out.extend_from_slice(b"@CO\t");
+                    out.extend_from_slice(&line[3..]);
+                } else {
+                    out.extend_from_slice(line);
+                }
+            }
+            text = out;
         }
         let parsed = parse(&text)?;
         Ok(Self {
@@ -67,6 +92,16 @@ impl Header {
     ) -> io::Result<Self> {
         let mut h = Self::from_text(text)?;
         if h.parsed.reference_sequences().is_empty() && !refs.is_empty() {
+            // htslib adds @SQ lines for binary references missing from the text, at the end.
+            if !h.text.is_empty() && !h.text.ends_with(b"\n") {
+                h.text.push(b'\n');
+            }
+            for (name, map) in &refs {
+                h.text.extend_from_slice(b"@SQ\tSN:");
+                h.text.extend_from_slice(name);
+                h.text
+                    .extend_from_slice(format!("\tLN:{}\n", usize::from(map.length())).as_bytes());
+            }
             *h.parsed.reference_sequences_mut() = refs;
         }
         Ok(h)

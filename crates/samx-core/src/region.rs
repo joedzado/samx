@@ -3,12 +3,16 @@
 //! Region strings follow htslib `hts_parse_region` (`chr`, `chr:beg-end`, `chr:beg`, `chr:beg-`,
 //! commas in numbers, `{name}` for names containing `:`, `*` = unmapped, `.` = everything).
 
+use std::fs::File;
 use std::io;
+use std::path::PathBuf;
 
+use noodles::csi::BinningIndex;
 use noodles::sam::alignment::RecordBuf;
+use noodles::{bam, bgzf, cram, csi};
 
 use crate::header::Header;
-use crate::io::ReaderOptions;
+use crate::io::{AlignmentReader, Format, ReaderOptions};
 
 /// A parsed region. Coordinates are 1-based inclusive like the region syntax.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,45 +44,624 @@ impl std::fmt::Display for RegionError {
     }
 }
 
-/// Parse a region against the header's reference names.
-pub fn parse(s: &str, _header: &Header) -> Result<Region, RegionError> {
-    Err(RegionError::Invalid(s.to_string()))
+/// htslib `HTS_POS_MAX`-style "no end".
+const POS_MAX: u64 = i64::MAX as u64;
+
+/// htslib `hts_parse_decimal` with `HTS_PARSE_THOUSANDS_SEP`: optional sign, digits with commas,
+/// optional `.digits`, optional exponent or k/m/g suffix. Returns (value, rest); `rest` is the
+/// original input if there were no digits.
+fn parse_decimal(s: &str) -> (i64, &str) {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() && (b[i] as char).is_ascii_whitespace() {
+        i += 1;
+    }
+    let mut neg = false;
+    if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+        neg = b[i] == b'-';
+        i += 1;
+    }
+    let (mut n, mut digits, mut decimals, mut e): (u64, u32, i32, i32) = (0, 0, 0, 0);
+    while i < b.len() {
+        if b[i].is_ascii_digit() {
+            digits += 1;
+            n = n.wrapping_mul(10).wrapping_add(u64::from(b[i] - b'0'));
+            i += 1;
+        } else if b[i] == b',' {
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    if i < b.len() && b[i] == b'.' {
+        i += 1;
+        while i < b.len() && b[i].is_ascii_digit() {
+            decimals += 1;
+            digits += 1;
+            n = n.wrapping_mul(10).wrapping_add(u64::from(b[i] - b'0'));
+            i += 1;
+        }
+    }
+    if i < b.len() {
+        match b[i] {
+            b'e' | b'E' => {
+                i += 1;
+                let mut eneg = false;
+                if i < b.len() && (b[i] == b'+' || b[i] == b'-') {
+                    eneg = b[i] == b'-';
+                    i += 1;
+                }
+                while i < b.len() && b[i].is_ascii_digit() {
+                    e = e.wrapping_mul(10).wrapping_add(i32::from(b[i] - b'0'));
+                    i += 1;
+                }
+                if eneg {
+                    e = -e;
+                }
+            }
+            b'k' | b'K' => {
+                e += 3;
+                i += 1;
+            }
+            b'm' | b'M' => {
+                e += 6;
+                i += 1;
+            }
+            b'g' | b'G' => {
+                e += 9;
+                i += 1;
+            }
+            _ => {}
+        }
+    }
+    e -= decimals;
+    while e > 0 && n != 0 {
+        n = n.wrapping_mul(10);
+        e -= 1;
+    }
+    while e < 0 && n != 0 {
+        n /= 10;
+        e += 1;
+    }
+    // C semantics: unsigned wrap, then reinterpret as signed.
+    let v = if neg {
+        (n as i64).wrapping_neg()
+    } else {
+        n as i64
+    };
+    if digits == 0 { (0, s) } else { (v, &s[i..]) }
 }
 
-/// Indexed reader for BAM (BAI/CSI), CRAM (CRAI) and BGZF SAM (CSI/BAI).
+/// Parse a region like samtools `view` does (`sam_itr_querys` → `hts_parse_region` with
+/// `HTS_PARSE_THOUSANDS_SEP`). `.` and `*` are special; names that exist whole (even with `:`) win;
+/// `{name}` quoting resolves ambiguity.
+pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
+    let invalid = || RegionError::Invalid(s.to_string());
+    if s == "." {
+        return Ok(Region::All);
+    }
+    if s == "*" {
+        return Ok(Region::Unmapped);
+    }
+    let refs = header.parsed().reference_sequences();
+    let known = |name: &str| refs.contains_key(name.as_bytes());
+
+    let (name, coords): (&str, Option<&str>) = if let Some(rest) = s.strip_prefix('{') {
+        let close = rest.find('}').ok_or_else(invalid)?;
+        let name = &rest[..close];
+        let after = &rest[close + 1..];
+        match after.strip_prefix(':') {
+            Some(c) => (name, Some(c)),
+            None if after.is_empty() => (name, None),
+            // htslib ignores trailing junk after `}` that isn't `:`; treat as whole name.
+            None => (name, None),
+        }
+    } else {
+        match s.rfind(':') {
+            None => (s, None),
+            Some(colon) => {
+                if known(s) {
+                    if known(&s[..colon]) {
+                        // "Range is ambiguous. Use {..} or {..}.. instead"
+                        return Err(invalid());
+                    }
+                    (s, None)
+                } else {
+                    (&s[..colon], Some(&s[colon + 1..]))
+                }
+            }
+        }
+    };
+    if !known(name) {
+        return Err(invalid());
+    }
+    let whole = || Region::Ref {
+        name: name.as_bytes().to_vec(),
+        start: 1,
+        end: None,
+    };
+    let Some(c) = coords else { return Ok(whole()) };
+
+    // 0-based begin, exclusive end, as in htslib.
+    let (b, rest) = parse_decimal(c);
+    let mut beg = b.wrapping_sub(1);
+    let mut end: i64;
+    if beg < 0 {
+        if beg != -1 && rest.starts_with('-') && !c.is_empty() {
+            return Err(invalid()); // "Coordinates must be > 0"
+        }
+        let next = rest.as_bytes().first().copied();
+        if next.is_none_or(|ch| ch.is_ascii_digit() || ch == b',') {
+            // chr:-100 means chr:1-100
+            end = if beg == -1 {
+                POS_MAX as i64
+            } else {
+                beg.wrapping_add(1).wrapping_neg()
+            };
+            beg = 0;
+            return Ok(make(name, beg, end));
+        } else if beg < -1 {
+            return Err(invalid());
+        }
+    }
+    if rest.is_empty() {
+        end = POS_MAX as i64;
+    } else if let Some(r) = rest.strip_prefix('-') {
+        let (e, rest2) = parse_decimal(r);
+        if !(rest2.is_empty() || rest2.starts_with(',')) {
+            return Err(invalid());
+        }
+        end = e;
+    } else {
+        return Err(invalid());
+    }
+    if end == 0 {
+        end = POS_MAX as i64;
+    }
+    if beg >= end {
+        return Err(invalid());
+    }
+    Ok(make(name, beg, end))
+}
+
+fn make(name: &str, beg: i64, end: i64) -> Region {
+    Region::Ref {
+        name: name.as_bytes().to_vec(),
+        start: (beg.max(0) as u64) + 1,
+        end: if end as u64 >= POS_MAX {
+            None
+        } else {
+            Some(end as u64)
+        },
+    }
+}
+
+/// Reference span of a record as htslib `bam_endpos`: 0-based exclusive end; unmapped or
+/// zero-length alignments count as length 1.
+fn endpos(record: &RecordBuf, pos0: u64) -> u64 {
+    use noodles::sam::alignment::record::cigar::op::Kind;
+    let rlen: u64 = if record.flags().is_unmapped() {
+        0
+    } else {
+        record
+            .cigar()
+            .as_ref()
+            .iter()
+            .filter(|op| {
+                matches!(
+                    op.kind(),
+                    Kind::Match
+                        | Kind::Deletion
+                        | Kind::Skip
+                        | Kind::SequenceMatch
+                        | Kind::SequenceMismatch
+                )
+            })
+            .map(|op| op.len() as u64)
+            .sum()
+    };
+    pos0 + rlen.max(1)
+}
+
+fn pos0(record: &RecordBuf) -> Option<u64> {
+    record.alignment_start().map(|p| usize::from(p) as u64 - 1)
+}
+
+/// htslib index lookup (`hts_idx_check_local`): `X.csi`, `X-without-ext.csi`, then `.bai` (BAM)
+/// or `.crai` (CRAM) in the same two forms. `fn##idx##index` names the index explicitly.
+fn find_index(path: &str, second: &str) -> Option<PathBuf> {
+    let try_ext = |ext: &str| -> Option<PathBuf> {
+        let p = PathBuf::from(format!("{path}{ext}"));
+        if p.exists() {
+            return Some(p);
+        }
+        if let Some(dot) = path.rfind('.').filter(|&i| i > 0) {
+            let p = PathBuf::from(format!("{}{ext}", &path[..dot]));
+            if p.exists() {
+                return Some(p);
+            }
+        }
+        None
+    };
+    try_ext(".csi").or_else(|| try_ext(second))
+}
+
+fn no_random_access() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::Unsupported,
+        "Random alignment retrieval only works for indexed SAM.gz, BAM or CRAM files.",
+    )
+}
+
+type BamReader = bam::io::Reader<bgzf::io::Reader<File>>;
+
+enum Kind {
+    Bam {
+        reader: BamReader,
+        index: Box<dyn BinningIndex>,
+    },
+    Cram {
+        reader: cram::io::Reader<File>,
+        index: cram::crai::Index,
+        reference: Option<noodles::fasta::Repository>,
+    },
+}
+
+/// Indexed reader for BAM (BAI/CSI) and CRAM (CRAI). (Indexed BGZF SAM: not yet.)
 pub struct IndexedReader {
-    _private: (),
+    path: String,
+    opts: ReaderOptions,
+    kind: Kind,
+}
+
+/// Interval of one region on one reference, 0-based half-open.
+#[derive(Clone, Copy, Debug)]
+struct Span {
+    tid: usize,
+    beg: u64,
+    end: u64,
 }
 
 impl IndexedReader {
-    /// Open `path` with its index (`index` overrides the default `<path>.bai`/`.csi`/`.crai`
-    /// lookup, for `-X`). Fails with htslib's message if the input cannot be indexed or has
-    /// no index: "Random alignment retrieval only works for indexed SAM.gz, BAM or CRAM files."
-    pub fn open(_path: &str, _index: Option<&str>, _opts: &ReaderOptions) -> io::Result<Self> {
-        Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            "Random alignment retrieval only works for indexed SAM.gz, BAM or CRAM files.",
-        ))
+    /// Open `path` with its index (`index` overrides the default lookup, for `-X`; a
+    /// `path##idx##index` name works too). Errors with htslib's message when the input has no
+    /// usable index.
+    pub fn open(path: &str, index: Option<&str>, opts: &ReaderOptions) -> io::Result<Self> {
+        let (path, index) = match path.split_once("##idx##") {
+            Some((p, i)) => (p, Some(i.to_string())),
+            None => (path, index.map(str::to_string)),
+        };
+        let format = AlignmentReader::open(path, opts)?.format();
+        let index_path = |second: &str| -> io::Result<PathBuf> {
+            match &index {
+                Some(i) => Ok(PathBuf::from(i)),
+                None => find_index(path, second).ok_or_else(no_random_access),
+            }
+        };
+        let kind = match format {
+            Format::Bam => {
+                let ip = index_path(".bai")?;
+                let index: Box<dyn BinningIndex> = if ip.extension().is_some_and(|e| e == "csi") {
+                    Box::new(csi::fs::read(&ip)?)
+                } else {
+                    Box::new(bam::bai::fs::read(&ip)?)
+                };
+                let mut reader = bam::io::Reader::new(File::open(path)?);
+                reader.read_header()?;
+                Kind::Bam { reader, index }
+            }
+            Format::Cram => {
+                let ip = index_path(".crai")?;
+                let index = cram::crai::fs::read(&ip)?;
+                let repo = crate::io::reference_repository(opts.reference.as_deref())?;
+                let reference = opts.reference.is_some().then(|| repo.clone());
+                let mut reader = cram::io::reader::Builder::default()
+                    .set_reference_sequence_repository(repo)
+                    .build_from_path(path)?;
+                reader.read_header()?;
+                Kind::Cram {
+                    reader,
+                    index,
+                    reference,
+                }
+            }
+            Format::Sam | Format::SamGz => return Err(no_random_access()),
+        };
+        Ok(Self {
+            path: path.to_string(),
+            opts: opts.clone(),
+            kind,
+        })
     }
 
     pub fn read_header(&mut self) -> io::Result<Header> {
-        unimplemented!("region queries land with the core region work")
+        AlignmentReader::open(&self.path, &self.opts)?.read_header()
     }
 
-    /// Visit records overlapping `region` in file order (one region, like `sam_itr_querys`).
-    pub fn query<F>(&mut self, _header: &Header, _region: &Region, _f: F) -> io::Result<()>
+    fn span(header: &Header, region: &Region) -> Option<Span> {
+        match region {
+            Region::Ref { name, start, end } => {
+                let tid = header
+                    .parsed()
+                    .reference_sequences()
+                    .get_index_of(name.as_slice())?;
+                Some(Span {
+                    tid,
+                    beg: start - 1,
+                    end: end.unwrap_or(POS_MAX),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// Visit records overlapping `region` (one region, like `sam_itr_querys`), in file order.
+    pub fn query<F>(&mut self, header: &Header, region: &Region, mut f: F) -> io::Result<()>
     where
         F: FnMut(&RecordBuf) -> io::Result<bool>,
     {
-        unimplemented!("region queries land with the core region work")
+        match region {
+            Region::All => {
+                AlignmentReader::open(&self.path, &self.opts)?.for_each_record(header.parsed(), f)
+            }
+            Region::Unmapped => self.unmapped(header, &mut f).map(|_| ()),
+            Region::Ref { .. } => {
+                let Some(span) = Self::span(header, region) else {
+                    return Ok(());
+                };
+                self.spans(header, &[span], &mut f).map(|_| ())
+            }
+        }
     }
 
-    /// `-M` semantics (`sam_itr_regarray`): regions merged, each record visited once, in
-    /// coordinate order.
-    pub fn query_multi<F>(&mut self, _header: &Header, _regions: &[Region], _f: F) -> io::Result<()>
+    /// `-M` semantics (`sam_itr_regarray`): regions merged, each record visited once, in file
+    /// order; `*` adds the unplaced unmapped records at the end; `.` means everything.
+    pub fn query_multi<F>(
+        &mut self,
+        header: &Header,
+        regions: &[Region],
+        mut f: F,
+    ) -> io::Result<()>
     where
         F: FnMut(&RecordBuf) -> io::Result<bool>,
     {
-        unimplemented!("region queries land with the core region work")
+        if regions.contains(&Region::All) {
+            return self.query(header, &Region::All, f);
+        }
+        let mut spans: Vec<Span> = regions
+            .iter()
+            .filter_map(|r| Self::span(header, r))
+            .collect();
+        spans.sort_by_key(|s| (s.tid, s.beg, s.end));
+        let mut merged: Vec<Span> = Vec::new();
+        for s in spans {
+            match merged.last_mut() {
+                Some(m) if m.tid == s.tid && s.beg <= m.end => m.end = m.end.max(s.end),
+                _ => merged.push(s),
+            }
+        }
+        if !self.spans(header, &merged, &mut f)? {
+            return Ok(());
+        }
+        if regions.contains(&Region::Unmapped) {
+            self.unmapped(header, &mut f)?;
+        }
+        Ok(())
+    }
+
+    /// Records overlapping any of `spans` (sorted, merged), each once, in file order.
+    /// Returns false if `f` asked to stop.
+    fn spans<F>(&mut self, header: &Header, spans: &[Span], f: &mut F) -> io::Result<bool>
+    where
+        F: FnMut(&RecordBuf) -> io::Result<bool>,
+    {
+        let overlaps = |rec: &RecordBuf, tid: usize, beg: u64, end: u64| -> bool {
+            rec.reference_sequence_id() == Some(tid)
+                && pos0(rec).is_some_and(|p| p < end && endpos(rec, p) > beg)
+        };
+        match &mut self.kind {
+            Kind::Bam { reader, index } => {
+                // Gather chunks for every span, merge overlapping chunks, read each record once.
+                let mut chunks = Vec::new();
+                for s in spans {
+                    chunks.extend(index.query(s.tid, interval(s.beg, s.end)?)?);
+                }
+                chunks.sort_by_key(|c| c.start());
+                let mut merged: Vec<(bgzf::VirtualPosition, bgzf::VirtualPosition)> = Vec::new();
+                for c in chunks {
+                    match merged.last_mut() {
+                        Some(m) if c.start() <= m.1 => m.1 = m.1.max(c.end()),
+                        _ => merged.push((c.start(), c.end())),
+                    }
+                }
+                let max_tid = spans.iter().map(|s| s.tid).max();
+                let mut record = RecordBuf::default();
+                for (start, end) in merged {
+                    reader.get_mut().seek(start)?;
+                    while reader.get_ref().virtual_position() < end {
+                        if reader.read_record_buf(header.parsed(), &mut record)? == 0 {
+                            break;
+                        }
+                        let (Some(tid), Some(p)) = (record.reference_sequence_id(), pos0(&record))
+                        else {
+                            continue;
+                        };
+                        // Past everything requested on the last reference: stop (htslib breaks).
+                        if Some(tid) > max_tid {
+                            break;
+                        }
+                        let hit = spans.iter().any(|s| overlaps(&record, s.tid, s.beg, s.end));
+                        if hit && !f(&record)? {
+                            return Ok(false);
+                        }
+                        let _ = p;
+                    }
+                }
+                Ok(true)
+            }
+            Kind::Cram {
+                reader,
+                index,
+                reference,
+            } => {
+                // Per reference: one query over [min beg, max end), filtered to the spans.
+                let mut i = 0;
+                while i < spans.len() {
+                    let tid = spans[i].tid;
+                    let mut j = i;
+                    while j < spans.len() && spans[j].tid == tid {
+                        j += 1;
+                    }
+                    let group = &spans[i..j];
+                    let (beg, end) = (
+                        group[0].beg,
+                        group.iter().map(|s| s.end).max().unwrap_or(POS_MAX),
+                    );
+                    let name = header
+                        .parsed()
+                        .reference_sequences()
+                        .get_index(tid)
+                        .map(|(n, _)| n.clone())
+                        .ok_or_else(|| io::Error::other("bad reference id"))?;
+                    let region = noodles::core::Region::new(name.to_vec(), interval(beg, end)?);
+                    let query = reader.query(header.parsed(), index, &region)?;
+                    for result in query.records() {
+                        let mut record = result?;
+                        crate::io::fill_cram_md(
+                            &mut record,
+                            header.parsed().reference_sequences(),
+                            reference.as_ref(),
+                        )?;
+                        if group.iter().any(|s| overlaps(&record, s.tid, s.beg, s.end))
+                            && !f(&record)?
+                        {
+                            return Ok(false);
+                        }
+                    }
+                    i = j;
+                }
+                Ok(true)
+            }
+        }
+    }
+
+    /// Unplaced unmapped records (`*`), from the last mapped record's block to EOF.
+    fn unmapped<F>(&mut self, header: &Header, f: &mut F) -> io::Result<bool>
+    where
+        F: FnMut(&RecordBuf) -> io::Result<bool>,
+    {
+        match &mut self.kind {
+            Kind::Bam { reader, index } => {
+                let mut record = RecordBuf::default();
+                if let Some(pos) = index.last_first_record_start_position() {
+                    reader.get_mut().seek(pos)?;
+                    while reader.read_record_buf(header.parsed(), &mut record)? != 0 {
+                        if record.reference_sequence_id().is_none() && !f(&record)? {
+                            return Ok(false);
+                        }
+                    }
+                    Ok(true)
+                } else {
+                    let mut stop = false;
+                    AlignmentReader::open(&self.path, &self.opts)?.for_each_record(
+                        header.parsed(),
+                        |r| {
+                            if r.reference_sequence_id().is_none() && !f(r)? {
+                                stop = true;
+                                return Ok(false);
+                            }
+                            Ok(true)
+                        },
+                    )?;
+                    Ok(!stop)
+                }
+            }
+            Kind::Cram { .. } => {
+                let mut stop = false;
+                AlignmentReader::open(&self.path, &self.opts)?.for_each_record(
+                    header.parsed(),
+                    |r| {
+                        if r.reference_sequence_id().is_none() && !f(r)? {
+                            stop = true;
+                            return Ok(false);
+                        }
+                        Ok(true)
+                    },
+                )?;
+                Ok(!stop)
+            }
+        }
+    }
+}
+
+/// 0-based half-open [beg, end) → noodles 1-based inclusive interval.
+fn interval(beg: u64, end: u64) -> io::Result<noodles::core::region::Interval> {
+    use noodles::core::Position;
+    let start = Position::try_from(beg as usize + 1).map_err(io::Error::other)?;
+    if end >= POS_MAX {
+        Ok((start..).into())
+    } else {
+        let stop = Position::try_from(end as usize).map_err(io::Error::other)?;
+        Ok((start..=stop).into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hdr() -> Header {
+        Header::from_text(
+            b"@SQ\tSN:chr1\tLN:1000\n@SQ\tSN:chr1:100-200\tLN:10\n@SQ\tSN:c:2\tLN:10\n@SQ\tSN:c\tLN:5\n"
+                .to_vec(),
+        )
+        .unwrap()
+    }
+
+    fn r(name: &str, start: u64, end: Option<u64>) -> Region {
+        Region::Ref {
+            name: name.as_bytes().to_vec(),
+            start,
+            end,
+        }
+    }
+
+    #[test]
+    fn parses_like_htslib() {
+        let h = hdr();
+        assert_eq!(parse(".", &h).unwrap(), Region::All);
+        assert_eq!(parse("*", &h).unwrap(), Region::Unmapped);
+        assert_eq!(parse("chr1", &h).unwrap(), r("chr1", 1, None));
+        assert!(parse("chr1:100-200", &h).is_err()); // ambiguous: chr1 and chr1:100-200 exist
+        assert_eq!(
+            parse("{chr1}:100-200", &h).unwrap(),
+            r("chr1", 100, Some(200))
+        );
+        assert_eq!(
+            parse("{chr1:100-200}", &h).unwrap(),
+            r("chr1:100-200", 1, None)
+        );
+        assert_eq!(
+            parse("{chr1}:1,000-2,000", &h).unwrap(),
+            r("chr1", 1000, Some(2000))
+        );
+        assert_eq!(parse("{chr1}:100", &h).unwrap(), r("chr1", 100, None));
+        assert_eq!(parse("{chr1}:100-", &h).unwrap(), r("chr1", 100, None));
+        assert_eq!(parse("{chr1}:-100", &h).unwrap(), r("chr1", 1, Some(100)));
+        assert_eq!(
+            parse("{chr1}:2k-3k", &h).unwrap(),
+            r("chr1", 2000, Some(3000))
+        );
+        // htslib accepts a 0 start when followed by "-END" (beg = -1, clamped).
+        assert_eq!(parse("{chr1}:0-100", &h).unwrap(), r("chr1", 1, Some(100)));
+        assert!(parse("{chr1}:200-100", &h).is_err());
+        assert!(parse("{chr1}:1x", &h).is_err());
+        assert!(parse("nope", &h).is_err());
+        assert!(parse("c:2", &h).is_err()); // ambiguous: "c:2" and "c" both exist
+        // fuzz regressions: huge numbers wrap like C instead of panicking
+        let _ = parse("chr1:000000000000000000000200000000000000000000", &h);
+        let _ = parse("chr1:162e062e011", &h);
+        let _ = parse("chr1:1,44444444444444444444440000000000000000", &h);
+        let _ = parse("chr1:\x0c\n\n0000000000000001000000000000000000", &h);
     }
 }

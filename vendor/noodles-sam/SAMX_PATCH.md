@@ -1,0 +1,13 @@
+# samx patch of noodles-sam 0.95.0
+
+Pristine crates.io source except the changes listed here. Each is an upstream candidate; contacting
+upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed upstream.
+
+1. `H` (hex) aux values: reader (`io/reader/record_buf/data/field/value.rs`) and SAM writer
+   (`io/writer/record/data/field/value/hex.rs`) accept any even-length value, like htslib
+   `sam_parse1`; noodles required `[0-9A-F]` pairs and rejected e.g. `H1:H:dead00beef` in
+   `htslib/auxf#values.sam`. (The spec regex is uppercase-only; htslib is lenient.)
+2. SAM writer tag check (`io/writer/record/data/field/tag.rs`): any two-byte tag is written, like
+   htslib; noodles required `[A-Za-z][A-Za-z0-9]` (`A!:A:!` in `htslib/auxf#values.sam`).
+3. SAM reader aux types (`io/reader/record_buf/data/field/ty.rs`): `a`/`c`/`C` read as characters
+   and `I` as an integer, like htslib `sam_parse1` (`AS:I:50` in `samtools/test_input_1_d.sam`).

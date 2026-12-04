@@ -44,6 +44,8 @@ pub struct ReaderOptions {
 pub struct AlignmentReader {
     inner: Inner,
     format: Format,
+    /// Reference for CRAM MD/NM generation (htslib decode_md=auto); `None` without `-T`.
+    reference: Option<fasta::Repository>,
 }
 
 fn open_input(path: &str) -> io::Result<Input> {
@@ -59,7 +61,7 @@ fn open_input(path: &str) -> io::Result<Input> {
     Ok(Box::new(BufReader::with_capacity(1 << 16, file)))
 }
 
-fn reference_repository(reference: Option<&Path>) -> io::Result<fasta::Repository> {
+pub(crate) fn reference_repository(reference: Option<&Path>) -> io::Result<fasta::Repository> {
     match reference {
         None => Ok(fasta::Repository::default()),
         Some(p) => {
@@ -74,10 +76,18 @@ fn reference_repository(reference: Option<&Path>) -> io::Result<fasta::Repositor
 impl AlignmentReader {
     /// Open `path` (`-` for stdin) and detect its format from magic bytes.
     pub fn open(path: &str, opts: &ReaderOptions) -> io::Result<Self> {
-        let mut input = open_input(path)?;
+        Self::from_reader(open_input(path)?, opts)
+    }
+
+    /// Wrap an already-open input (used by fuzzing and tests).
+    pub fn from_reader(mut input: Box<dyn BufRead>, opts: &ReaderOptions) -> io::Result<Self> {
         let head = input.fill_buf()?;
+        let mut reference = None;
         let (inner, format) = if head.starts_with(b"CRAM") {
             let repo = reference_repository(opts.reference.as_deref())?;
+            if opts.reference.is_some() {
+                reference = Some(repo.clone());
+            }
             let r = cram::io::reader::Builder::default()
                 .set_reference_sequence_repository(repo)
                 .build_from_reader(input);
@@ -96,7 +106,11 @@ impl AlignmentReader {
         } else {
             (Inner::Sam(sam::io::Reader::new(input)), Format::Sam)
         };
-        Ok(Self { inner, format })
+        Ok(Self {
+            inner,
+            format,
+            reference,
+        })
     }
 
     pub fn format(&self) -> Format {
@@ -151,6 +165,7 @@ impl AlignmentReader {
         match &mut self.inner {
             Inner::Sam(r) => {
                 while r.read_record_buf(header, &mut record)? != 0 {
+                    normalize_sam_sequence(&mut record);
                     if !f(&record)? {
                         break;
                     }
@@ -158,6 +173,7 @@ impl AlignmentReader {
             }
             Inner::SamGz(r) => {
                 while r.read_record_buf(header, &mut record)? != 0 {
+                    normalize_sam_sequence(&mut record);
                     if !f(&record)? {
                         break;
                     }
@@ -171,8 +187,11 @@ impl AlignmentReader {
                 }
             }
             Inner::Cram(r) => {
+                let refs = header.reference_sequences();
                 for result in r.records(header) {
-                    if !f(&result?)? {
+                    let mut record = result?;
+                    fill_cram_md(&mut record, refs, self.reference.as_ref())?;
+                    if !f(&record)? {
                         break;
                     }
                 }
@@ -184,6 +203,67 @@ impl AlignmentReader {
 
 /// Open an output sink (`-` for stdout). Bytes are written verbatim on every
 /// platform (Rust never applies text-mode newline translation on Windows).
+/// htslib stores SAM SEQ as 4-bit codes (`seq_nt16_table`), so on output every base comes back
+/// as one of `=ACMGRSVTWYHKDBN`: lowercase is uppercased, `U` becomes `T`, anything else `N`.
+fn normalize_sam_sequence(record: &mut RecordBuf) {
+    const NT16: &[u8; 16] = b"=ACMGRSVTWYHKDBN";
+    fn code(b: u8) -> usize {
+        match b.to_ascii_uppercase() {
+            b'=' => 0,
+            b'A' => 1,
+            b'C' => 2,
+            b'M' => 3,
+            b'G' => 4,
+            b'R' => 5,
+            b'S' => 6,
+            b'V' => 7,
+            b'T' | b'U' => 8,
+            b'W' => 9,
+            b'Y' => 10,
+            b'H' => 11,
+            b'K' => 12,
+            b'D' => 13,
+            b'B' => 14,
+            _ => 15,
+        }
+    }
+    let seq = record.sequence_mut().as_mut();
+    if seq.iter().all(|&b| NT16[code(b)] == b) {
+        return;
+    }
+    for b in seq.iter_mut() {
+        *b = NT16[code(*b)];
+    }
+}
+
+/// htslib-compatible fix-ups of a decoded CRAM record: missing qualities, MD/NM auto-generation
+/// (MD/NM need the reference).
+pub(crate) fn fill_cram_md(
+    record: &mut RecordBuf,
+    refs: &sam::header::ReferenceSequences,
+    repo: Option<&fasta::Repository>,
+) -> io::Result<()> {
+    // Quality scores not stored in the CRAM come back as 0xFF (patched noodles-cram); htslib
+    // prints those as `*`, i.e. no qualities.
+    if record.quality_scores().as_ref().first() == Some(&0xff) {
+        *record.quality_scores_mut() = Default::default();
+    }
+    // htslib decodes unmapped CRAM records with MAPQ 0 (the MQ series is not stored for them).
+    if record.flags().is_unmapped() && record.mapping_quality().is_none() {
+        *record.mapping_quality_mut() = sam::alignment::record::MappingQuality::new(0);
+    }
+    let (Some(repo), Some(tid)) = (repo, record.reference_sequence_id()) else {
+        return Ok(());
+    };
+    let Some((name, _)) = refs.get_index(tid) else {
+        return Ok(());
+    };
+    if let Some(seq) = repo.get(name.as_ref()).transpose()? {
+        crate::cram_md::fill(record, seq.as_ref().as_ref());
+    }
+    Ok(())
+}
+
 /// Output sink type: `Send` so it can sit under a multithreaded BGZF writer.
 pub type Output = Box<dyn Write + Send>;
 
