@@ -69,7 +69,7 @@
     "total": 138
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 19,
     "missing": [],
@@ -107,7 +107,7 @@
     "total": 207
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 43,
     "missing": [],
@@ -126,7 +126,7 @@
     "total": 209
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 0,
     "missing": [],
@@ -160,11 +160,11 @@
   },
   "view_review": {
    "cases": {
-    "pass": 25,
-    "total": 25
+    "pass": 26,
+    "total": 26
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 0,
     "missing": [],

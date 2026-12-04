@@ -589,7 +589,7 @@ impl IndexedReader {
                         let mut record = result?;
                         crate::io::fill_cram_md(
                             &mut record,
-                            header.parsed().reference_sequences(),
+                            header.parsed(),
                             reference.as_ref(),
                             &mut cache,
                         )?;

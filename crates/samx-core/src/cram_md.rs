@@ -13,7 +13,7 @@ use noodles::sam::alignment::record_buf::data::field::Value;
 const CF: Tag = Tag::new(b'c', b'F');
 
 /// Fill MD/NM on `record` given its reference sequence bytes (whole reference, 0-based).
-pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
+pub fn fill(record: &mut RecordBuf, reference: &[u8], header: &noodles::sam::Header) {
     // cF: htslib strips it from the output and honours bits 1 (no MD) and 2 (no NM).
     let cf = shift_remove(record, CF).map(|v| match v {
         Value::UInt8(n) => u32::from(n),
@@ -99,11 +99,15 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
     }
     push_u32(&mut md, dist);
     // The read group decoded from the CRAM RG data series comes last from noodles; htslib adds it
-    // after the generated MD/NM.
-    let rg = if record.data().keys().last() == Some(Tag::READ_GROUP) {
-        shift_remove(record, Tag::READ_GROUP)
-    } else {
-        None
+    // after the generated MD/NM. An RG naming a read group missing from the header was stored as a
+    // plain aux tag (htslib warns "Missing @RG header" when writing), so it stays before MD/NM.
+    let rg = match record.data().iter().last() {
+        Some((Tag::READ_GROUP, Value::String(id)))
+            if header.read_groups().keys().any(|k| k.as_slice() == id.as_slice()) =>
+        {
+            shift_remove(record, Tag::READ_GROUP)
+        }
+        _ => None,
     };
     if !has_md {
         record

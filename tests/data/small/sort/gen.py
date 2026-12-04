@@ -125,7 +125,8 @@ write("mixed.sam", mixed_hdr, mixed)
 
 
 def cram_safe(r: str) -> str:
-    """The CRAM copy avoids two CRAM decoding details samx does not reproduce yet: a read group
+    """The CRAM copy avoids two CRAM decoding details samx did not reproduce when this was written
+    (both fixed since, covered by view_review/cram-rg-missing-and-unpaired-mate): a read group
     missing from the header (htslib keeps RG:Z as a plain tag, before the MD it generates) and
     mate fields on unpaired reads (htslib drops RNEXT but keeps PNEXT)."""
     f = r.replace("\tRG:Z:rgX", "").split("\t")

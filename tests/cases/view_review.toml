@@ -134,3 +134,11 @@ stdout = "sam"
 id = "cram-unmapped-placed-no-md"
 args = ['-h', '-T', '{in:htslib/ce.fa}', '{in:view_review/unmapped_placed.cram}']
 stdout = "sam"
+
+# CRAM decode details (found by the sort worker): an RG naming a read group missing from the
+# header stays a plain tag before the generated MD/NM; unpaired records decode RNEXT as `*` but
+# keep PNEXT/TLEN.
+[[case]]
+id = "cram-rg-missing-and-unpaired-mate"
+args = ['-T', '{in:htslib/ce.fa}', '{in:view_review/cram_quirks.cram}']
+stdout = "sam"

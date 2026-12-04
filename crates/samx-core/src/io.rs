@@ -199,11 +199,10 @@ impl AlignmentReader {
                 }
             }
             Inner::Cram(r) => {
-                let refs = header.reference_sequences();
                 let mut cache = RefCache::default();
                 for result in r.records(header) {
                     let mut record = result?;
-                    fill_cram_md(&mut record, refs, self.reference.as_ref(), &mut cache)?;
+                    fill_cram_md(&mut record, header, self.reference.as_ref(), &mut cache)?;
                     if !f(&record)? {
                         break;
                     }
@@ -290,10 +289,14 @@ pub(crate) struct RefCache {
 
 pub(crate) fn fill_cram_md(
     record: &mut RecordBuf,
-    refs: &sam::header::ReferenceSequences,
+    header: &sam::Header,
     repo: Option<&fasta::Repository>,
     cache: &mut RefCache,
 ) -> io::Result<()> {
+    // htslib decodes the mate reference of an unpaired CRAM record as `*` (it keeps PNEXT/TLEN).
+    if !record.flags().is_segmented() {
+        *record.mate_reference_sequence_id_mut() = None;
+    }
     // Quality scores not stored in the CRAM come back as 0xFF (patched noodles-cram); htslib
     // prints those as `*`, i.e. no qualities.
     if record.quality_scores().as_ref().first() == Some(&0xff) {
@@ -307,14 +310,14 @@ pub(crate) fn fill_cram_md(
         return Ok(());
     };
     if cache.tid != Some(tid) {
-        let Some((name, _)) = refs.get_index(tid) else {
+        let Some((name, _)) = header.reference_sequences().get_index(tid) else {
             return Ok(());
         };
         cache.seq = repo.get(name.as_ref()).transpose()?;
         cache.tid = Some(tid);
     }
     if let Some(seq) = &cache.seq {
-        crate::cram_md::fill(record, seq.as_ref().as_ref());
+        crate::cram_md::fill(record, seq.as_ref().as_ref(), header);
     }
     Ok(())
 }
