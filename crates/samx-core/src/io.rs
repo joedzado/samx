@@ -173,6 +173,16 @@ impl AlignmentReader {
         }
     }
 
+    /// The text after the header of a SAM or SAM.gz input, for callers that parse record lines
+    /// themselves (call after [`AlignmentReader::read_header`]); `None` for BAM and CRAM.
+    pub fn sam_body(&mut self) -> Option<&mut dyn BufRead> {
+        match &mut self.inner {
+            Inner::Sam(r) => Some(r.get_mut()),
+            Inner::SamGz(r) => Some(r.get_mut()),
+            _ => None,
+        }
+    }
+
     /// Visit every record in file order. `f` returns `Ok(false)` to stop early.
     pub fn for_each_record<F>(&mut self, header: &sam::Header, mut f: F) -> io::Result<()>
     where

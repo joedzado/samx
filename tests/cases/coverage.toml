@@ -618,3 +618,22 @@ id = "missing-file"
 args = ["{in:depth/nope.bam}"]
 stdout = "text"
 
+
+# FLAG bits above 0x800 count in filters (htslib keeps all 16 bits); hiflag.sam also has lines
+# the SAM fast path leaves to the general parser (B arrays, u32 integers, lowercase bases).
+[[case]]
+id = "sam-hiflag"
+args = ["{in:depth/hiflag.sam}"]
+stdout = "text"
+
+[[case]]
+id = "sam-hiflag-ff"
+args = ["--ff", "0x1000", "{in:depth/hiflag.sam}"]
+stdout = "text"
+flags = ["--ff"]
+
+[[case]]
+id = "sam-hiflag-rf"
+args = ["--rf", "0x2000", "{in:depth/hiflag.sam}"]
+stdout = "text"
+flags = ["--rf"]

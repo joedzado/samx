@@ -5,7 +5,7 @@
 //! are decoded by samx-core's readers on a helper thread that hands records over in batches,
 //! because those readers push records into a callback and the tools merge files by pulling.
 
-use std::io::{self, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
@@ -16,8 +16,10 @@ use samx_core::io::{AlignmentReader, Format, ReaderOptions};
 use samx_core::rawbam::{self, RawBamQuery, RawBamReader, RawRecord, RefSeq};
 use samx_core::region::{self, IndexedReader, Region};
 
+use super::samline::{SamParser, text_flag};
+
 /// The record fields `depth` and `coverage` use, in htslib's `bam1_core_t` terms.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rec {
     pub tid: i32,
     /// 0-based; -1 when unset.
@@ -129,7 +131,7 @@ pub struct Input {
     need: Need,
 }
 
-fn refs_of(header: &Header) -> Vec<RefSeq> {
+pub(crate) fn refs_of(header: &Header) -> Vec<RefSeq> {
     header
         .parsed()
         .reference_sequences()
@@ -420,7 +422,7 @@ fn check_lengths(r: &Rec) -> io::Result<()> {
     Ok(())
 }
 
-fn from_buf(r: &RecordBuf, need: Need) -> Rec {
+pub(crate) fn from_buf(r: &RecordBuf, need: Need) -> Rec {
     let l_qseq = r.sequence().len();
     let qual = if need.qual {
         let q = r.quality_scores().as_ref();
@@ -459,11 +461,57 @@ fn from_buf(r: &RecordBuf, need: Need) -> Rec {
     }
 }
 
+/// A decoded record in `depth`/`coverage` terms, with htslib's checks (`qual_ff`: CRAM without
+/// QUAL as a required field).
+fn convert(b: &RecordBuf, need: Need, qual_ff: bool) -> io::Result<Rec> {
+    let mut rec = from_buf(b, need);
+    check_lengths(&rec)?;
+    if qual_ff && need.qual {
+        rec.qual.clear();
+        rec.qual.resize(rec.l_qseq, 0xff);
+    }
+    Ok(rec)
+}
+
+/// SAM / SAM.gz record lines: [`SamParser`] where it can, noodles (exactly as
+/// `AlignmentReader::for_each_record` reads a line) where it can't.
+fn sam_lines(
+    body: &mut dyn BufRead,
+    h: &Header,
+    need: Need,
+    f: &mut dyn FnMut(Rec) -> io::Result<bool>,
+) -> io::Result<()> {
+    let mut parser = SamParser::new(&refs_of(h));
+    let mut line = Vec::with_capacity(1024);
+    let mut rb = RecordBuf::default();
+    loop {
+        line.clear();
+        if body.read_until(b'\n', &mut line)? == 0 {
+            return Ok(());
+        }
+        let text = line.strip_suffix(b"\n").unwrap_or(&line);
+        let mut rec = Rec::default();
+        if parser.parse(text, need, &mut rec).is_none() {
+            let mut r = noodles::sam::io::Reader::new(&line[..]);
+            if r.read_record_buf(h.parsed(), &mut rb)? == 0 {
+                return Ok(());
+            }
+            rec = from_buf(&rb, need);
+            if let Some(f) = text_flag(text) {
+                rec.flag = f;
+            }
+        }
+        check_lengths(&rec)?;
+        if !f(rec)? {
+            return Ok(());
+        }
+    }
+}
+
 const BATCH: usize = 2048;
 
 /// `AlignmentReader::open`, except that empty input fails like in htslib (no format detected).
 fn open_sequential(path: &str, ropts: &ReaderOptions) -> io::Result<AlignmentReader> {
-    use std::io::BufRead;
     if path != "-" {
         return AlignmentReader::open(path, ropts);
     }
@@ -489,13 +537,7 @@ fn feed(
     let mut batch = Vec::with_capacity(BATCH);
     let is_cram = std::cell::Cell::new(format == Some(Format::Cram));
     let qual_ff = opts.cram_qual_ff;
-    let mut push = |r: &RecordBuf| -> io::Result<bool> {
-        let mut rec = from_buf(r, need);
-        check_lengths(&rec)?;
-        if qual_ff && is_cram.get() && need.qual {
-            rec.qual.clear();
-            rec.qual.resize(rec.l_qseq, 0xff);
-        }
+    let mut push_rec = |rec: Rec| -> io::Result<bool> {
         batch.push(rec);
         if batch.len() == BATCH {
             let full = std::mem::replace(&mut batch, Vec::with_capacity(BATCH));
@@ -520,7 +562,12 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), None)))).is_err() {
                         return;
                     }
-                    r.for_each_record(h.parsed(), &mut push)
+                    match r.sam_body() {
+                        Some(body) => sam_lines(body, &h, need, &mut push_rec),
+                        None => r.for_each_record(h.parsed(), |b| {
+                            push_rec(convert(b, need, qual_ff && is_cram.get())?)
+                        }),
+                    }
                 }
             }
         }
@@ -549,7 +596,9 @@ fn feed(
                     match reg {
                         // Unplaced reads only: depth and coverage skip every one of them.
                         Region::Unmapped => Ok(()),
-                        _ => r.query(&h, &reg, &mut push),
+                        _ => r.query(&h, &reg, |b| {
+                            push_rec(convert(b, need, qual_ff && is_cram.get())?)
+                        }),
                     }
                 }
             }

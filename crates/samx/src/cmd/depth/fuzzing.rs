@@ -88,3 +88,47 @@ pub fn fuzz_depth(data: &[u8]) {
     let names = vec!["x".to_string(); nfiles];
     let _ = fastdepth_core(&opt, &names, &mut inputs, io::sink());
 }
+
+/// Differential check of the SAM fast path: every line it accepts must parse with noodles to
+/// the same fields. Input: SAM record lines against a fixed three-reference header.
+pub fn fuzz_sam_lines(data: &[u8]) {
+    use noodles::sam::alignment::RecordBuf;
+
+    use super::input::{Rec, from_buf, refs_of};
+    use super::samline::{SamParser, text_flag};
+
+    const HEADER: &[u8] = b"@SQ\tSN:chr1\tLN:1000\n@SQ\tSN:chr2\tLN:500\n@SQ\tSN:c=3\tLN:10\n";
+    let h = samx_core::header::Header::from_text(HEADER.to_vec()).expect("fixed header");
+    let mut parser = SamParser::new(&refs_of(&h));
+    for need in [
+        Need {
+            qual: true,
+            qname: true,
+        },
+        Need {
+            qual: false,
+            qname: false,
+        },
+    ] {
+        for line in data.split(|&b| b == b'\n') {
+            let mut fast = Rec::default();
+            if parser.parse(line, need, &mut fast).is_none() {
+                continue;
+            }
+            let mut full = line.to_vec();
+            full.push(b'\n');
+            let mut rb = RecordBuf::default();
+            let n = noodles::sam::io::Reader::new(&full[..]).read_record_buf(h.parsed(), &mut rb);
+            assert!(
+                matches!(n, Ok(x) if x > 0),
+                "fast path accepted a line noodles rejects: {:?} ({n:?})",
+                String::from_utf8_lossy(line)
+            );
+            let mut slow = from_buf(&rb, need);
+            if let Some(f) = text_flag(line) {
+                slow.flag = f;
+            }
+            assert_eq!(fast, slow, "{:?}", String::from_utf8_lossy(line));
+        }
+    }
+}

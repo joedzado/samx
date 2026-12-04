@@ -13,6 +13,7 @@
 pub mod fuzzing;
 pub(crate) mod getopt;
 pub(crate) mod input;
+mod samline;
 
 use std::collections::HashMap;
 use std::io::{self, Write};

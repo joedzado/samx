@@ -1,0 +1,4 @@
+r1	99	chr1	5	60	2S3M1D2M	=	20	30	ACGTACG	IIIII#I	NM:i:-12	XF:f:1.5e-3	XA:A:x	XH:H:0AFF	XZ:Z:a b
+r2	4	*	0	0	*	*	0	0	*	
+
+r3	0	c=3	1	255	0M3=1X	chr2	7	-5	AC=Tn	*	XB:B:c,1,2

@@ -6,7 +6,7 @@
 //! Region queries use the BAI/CSI index like htslib's `sam_itr_querys`.
 
 use std::fs::File;
-use std::io::{self, BufReader, Read, Seek};
+use std::io::{self, BufRead, BufReader, Read, Seek};
 
 use noodles::csi::BinningIndex;
 
@@ -51,6 +51,21 @@ impl<R: Read> RawBamReader<R> {
         Ok(())
     }
 
+    /// Read exactly `len` bytes into `buf`. Large lengths grow the buffer with the data actually
+    /// there, so a corrupt length field cannot allocate gigabytes before the stream runs out.
+    fn read_vec(&mut self, buf: &mut Vec<u8>, len: usize, what: &str) -> io::Result<()> {
+        if len <= 1 << 20 {
+            buf.resize(len, 0);
+            return self.read_exact_or(buf, what);
+        }
+        buf.clear();
+        (&mut self.bgzf).take(len as u64).read_to_end(buf)?;
+        if buf.len() != len {
+            return Err(bad(format!("truncated BAM {what}")));
+        }
+        Ok(())
+    }
+
     /// `bam_hdr_read`: the header text and the binary reference list.
     pub fn read_header(&mut self) -> io::Result<(Vec<u8>, Vec<RefSeq>)> {
         let mut magic = [0u8; 4];
@@ -64,8 +79,8 @@ impl<R: Read> RawBamReader<R> {
         if l_text < 0 {
             return Err(bad("invalid BAM header length"));
         }
-        let mut text = vec![0u8; l_text as usize];
-        self.read_exact_or(&mut text, "header")?;
+        let mut text = Vec::new();
+        self.read_vec(&mut text, l_text as usize, "header")?;
         self.read_exact_or(&mut n, "header")?;
         let n_ref = i32::from_le_bytes(n);
         if n_ref < 0 {
@@ -78,8 +93,8 @@ impl<R: Read> RawBamReader<R> {
             if l_name == 0 || l_name > (1 << 24) {
                 return Err(bad("invalid BAM reference name length"));
             }
-            let mut name = vec![0u8; l_name as usize];
-            self.read_exact_or(&mut name, "header")?;
+            let mut name = Vec::new();
+            self.read_vec(&mut name, l_name as usize, "header")?;
             if let Some(z) = name.iter().position(|&b| b == 0) {
                 name.truncate(z);
             }
@@ -96,20 +111,33 @@ impl<R: Read> RawBamReader<R> {
     /// Read the next record's bytes (everything after `block_size`) into `buf`, checked like
     /// htslib `bam_read1`. `Ok(false)` at end of file.
     pub fn read_record(&mut self, buf: &mut Vec<u8>) -> io::Result<bool> {
-        let mut n = [0u8; 4];
-        let got = self.bgzf.read(&mut n)?;
-        if got == 0 {
-            return Ok(false);
-        }
-        if got != 4 {
-            return Err(bad("truncated BAM record"));
-        }
-        let block_len = i32::from_le_bytes(n);
-        if block_len < 32 {
-            return Err(bad("invalid BAM record length"));
-        }
-        buf.resize(block_len as usize, 0);
-        self.read_exact_or(buf, "record")?;
+        // Fast path: the whole record is inside the current inflated block.
+        let avail = self.bgzf.fill_buf()?;
+        let block_len = match avail.first_chunk::<4>().map(|n| i32::from_le_bytes(*n)) {
+            Some(l) if l >= 32 && avail.len() - 4 >= l as usize => {
+                let l = l as usize;
+                buf.clear();
+                buf.extend_from_slice(&avail[4..4 + l]);
+                self.bgzf.consume(4 + l);
+                l as i32
+            }
+            _ => {
+                let mut n = [0u8; 4];
+                let got = self.bgzf.read(&mut n)?;
+                if got == 0 {
+                    return Ok(false);
+                }
+                if got != 4 {
+                    return Err(bad("truncated BAM record"));
+                }
+                let block_len = i32::from_le_bytes(n);
+                if block_len < 32 {
+                    return Err(bad("invalid BAM record length"));
+                }
+                self.read_vec(buf, block_len as usize, "record")?;
+                block_len
+            }
+        };
         let l_qname = u64::from(buf[8]);
         let n_cigar = u64::from(u16::from_le_bytes([buf[12], buf[13]]));
         let l_qseq = le_i32(buf, 16);

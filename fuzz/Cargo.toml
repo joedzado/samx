@@ -75,3 +75,10 @@ path = "fuzz_targets/coverage_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "sam_records"
+path = "fuzz_targets/sam_records.rs"
+test = false
+doc = false
+bench = false

@@ -259,3 +259,18 @@ for n, ln in REFS:
 (out / "list_stdin.txt").write_text("/dev/stdin\n")
 (out / "list_two.txt").write_text("/dev/stdin\n\n/dev/stdin  \n")
 (out / "list_missing.txt").write_text("no-such-file.bam\n")
+
+# --- hiflag.sam: FLAG bits above 0x800 (htslib keeps all 16) and lines with fields the samx
+# SAM fast path leaves to the general parser (B arrays, u32 integers, lowercase bases) ----------
+hf = [
+    mk("h1", 0x1000, "chr1", 100, 30, "40M", "*", 0, 0, seq(40), qual(40)),
+    mk("h2", 0x2000 | 0x10, "chr1", 110, 30, "40M", "*", 0, 0, seq(40), qual(40)),
+    mk("h3", 0x8000, "chr1", 120, 30, "40M", "*", 0, 0, seq(40), qual(40)),
+    mk("h4", 0, "chr1", 130, 30, "40M", "*", 0, 0, seq(40), qual(40)),
+    mk("h5", 0x1000 | 0x400, "chr1", 140, 30, "40M", "*", 0, 0, seq(40), qual(40)),
+]
+hf[1].append("XB:B:c,1,-2,3")
+hf[2].append("XU:i:4294967295")
+hf[3] = hf[3][:9] + [hf[3][9].lower(), hf[3][10], "XF:f:1e30"]
+hf[4].append("XB:B:f,1.5")
+write("hiflag.sam", header(), hf)
