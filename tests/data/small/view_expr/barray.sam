@@ -1,0 +1,5 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:1000
+b1	0	chr1	10	30	4M	*	0	0	ACGT	IIII	NM:i:1
+b2	0	chr1	20	30	4M	*	0	0	ACGT	IIII	XB:B:i,1,2,3
+b3	0	chr1	30	30	4M	*	0	0	ACGT	IIII	NM:i:2
