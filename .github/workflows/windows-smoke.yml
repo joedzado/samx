@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           rc=0
-          for s in view view_expr view_core view_review; do
+          for s in view view_expr view_core view_review index index_xread faidx; do
             uv run verify run "$s" --show 25 || rc=1
           done
           exit $rc
