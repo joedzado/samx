@@ -11,8 +11,11 @@ independent review, then the ≤2x perf gate on large data.
 
 Status of the view gate:
 - Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
-  which waits on helium's admin. One manual Windows smoke run on GitHub Actions was approved
-  (relayed from Ravi, 2026-12-05) but is not set up yet: see open questions.
+  which waits on helium's admin. Smoke check (Ravi approved, 2026-12-05): GitHub Actions
+  `windows-smoke` (manual dispatch only) passed 925/925 cases on windows-latest/MSVC
+  (run 47414358632, 2m25s). Earlier runs found two real Windows bugs, both fixed: `aux.sam` is a
+  reserved device name (checkout failed; `verify run` now rejects non-portable test paths), and a
+  stale `Cargo.lock` (`scripts/hx` now syncs it back). Total ~6.5 runner minutes over 4 runs.
 - Fuzz: `read_alignment`, `parse_region`, `view_expr` targets. First 30-min run found 8
   `parse_region` overflows (fixed in aa95fe3, kept as regressions). Re-run pending.
 - Perf: small bench 4.0 ms vs samtools 7 ms (after fixing quadratic `@PG` insertion). Large-tier
@@ -62,8 +65,5 @@ After the view gate: scope item 3, `index` / `faidx`.
   no Actions until the release pipeline. macOS untested until then.
 
 ## Open questions for Ravi
-- Windows smoke workflow: creating `.github/workflows/windows-smoke.yml` (dispatch-only) was blocked
-  by this session's permission check, because the approval arrived as a relay, not in this chat.
-  Needs Ravi's go-ahead here (or he adds the file himself).
 - Approve KNOWN_DIFFERENCES #1 (`@PG` says samx, not samtools)?
 - May samx offer the noodles patches upstream (each `vendor/*/SAMX_PATCH.md` entry)?
