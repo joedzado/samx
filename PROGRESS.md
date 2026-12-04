@@ -65,6 +65,9 @@ coverage).
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions
+- 2026-12-05 (Ravi): without `-@`, samx uses a few threads (`min(4, cores)` in total); `-@ N` as in
+  samtools. Default threads may change speed and CPU use only: output, index offsets, `-m` memory
+  and temp files stay as single-threaded samtools (`samx_core::threads`).
 - 2026-12-05 (Ravi): speed gate is now ≤1× samtools on every benchmark at the same thread count
   (was ≤2×); the aim is several times faster. SCOPE.md, HANDOFF.md and `verify perf` updated.
 - 2026-12-04: noodles 0.121 (MIT) used directly. `noodles-util` is not used: its latest release (0.90)
