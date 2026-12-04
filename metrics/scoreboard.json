@@ -18,8 +18,8 @@
     "missing": [],
     "total": 22
    },
-   "fuzz_minutes": 0,
-   "perf_ratio": null,
+   "fuzz_minutes": 30.0,
+   "perf_ratio": 0.539,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -37,8 +37,8 @@
     "missing": [],
     "total": 11
    },
-   "fuzz_minutes": 0,
-   "perf_ratio": null,
+   "fuzz_minutes": 30.0,
+   "perf_ratio": 1.75,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -75,8 +75,8 @@
     "missing": [],
     "total": 43
    },
-   "fuzz_minutes": 36.0,
-   "perf_ratio": 1.85,
+   "fuzz_minutes": 66.0,
+   "perf_ratio": 6.003,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
