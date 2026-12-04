@@ -53,7 +53,8 @@ pub fn fill(record: &mut RecordBuf, reference: &[u8]) {
         match op.kind() {
             Kind::Match | Kind::SequenceMatch | Kind::SequenceMismatch => {
                 // Fast path: the whole op matches the reference (the common case).
-                if let (Some(q), Some(r)) = (seq.get(qpos..qpos + len), reference.get(rpos..rpos + len))
+                if let (Some(q), Some(r)) =
+                    (seq.get(qpos..qpos + len), reference.get(rpos..rpos + len))
                     && q.eq_ignore_ascii_case(r)
                 {
                     dist += len as u32;
