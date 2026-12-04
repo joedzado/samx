@@ -11,6 +11,7 @@ pub mod pg;
 pub mod rawbam;
 pub mod region;
 pub mod sort;
+pub mod threads;
 
 /// Version reported in `@PG VN:` and `--version`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

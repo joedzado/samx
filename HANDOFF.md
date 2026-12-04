@@ -66,7 +66,8 @@ any samtools subcommand not listed.
 - Cross-reading passes both ways.
 - Fuzzing ≥30 min per new parser path with no crash (local).
 - `verify` green on Linux (helium) + Windows (the VM on helium). See "Where things run".
-- Wall time ≤2× samtools on the benchmark set (≤1× is a later goal, not a gate).
+- Wall time ≤1× samtools on every benchmark, at the same thread count; the aim is several times
+  faster (Ravi, 2026-12-05; was ≤2×).
 
 ### Scoreboard
 `verify` writes `metrics/scoreboard.json` (+ a short markdown summary) per subcommand: cases pass/total,
