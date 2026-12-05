@@ -1,0 +1,41 @@
+# Benchmarks for `verify perf flagstat` (gate: samx <= 1x samtools wall time on every entry).
+# Every entry also compares the two tools' stdout (md5).
+
+[[bench]]
+id = "small-bam"
+args = ["{in:flagstat/mix.bam}"]
+check = "stdout"
+
+# ~2.3M reads of HG002 chr20:30-31 Mb (derived by scripts/fetch-large.sh).
+[[bench]]
+id = "2m-bam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-4t"
+args = ["{large:chr20_2M.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-json"
+args = ["-O", "json", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram"
+args = ["{large:chr20_2M.cram}"]
+check = "stdout"
+
+# HG002 GRCh38 300x chr20: 11.3 GB BAM (>4 GB).
+[[bench]]
+id = "large-bam-8t"
+args = ["{large:HG002.GRCh38.300x_chr20.bam}"]
+threads = 8
+check = "stdout"

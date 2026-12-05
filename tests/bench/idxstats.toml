@@ -1,0 +1,40 @@
+# Benchmarks for `verify perf idxstats` (gate: samx <= 1x samtools wall time on every entry).
+# Every entry also compares the two tools' stdout (md5). chr20_2M.* have no index next to them, so
+# they take the counting (slow) path; HG002's BAI is used for the index path.
+
+[[bench]]
+id = "small-bam-index"
+args = ["{in:flagstat/mix.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-count"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-count-4t"
+args = ["{large:chr20_2M.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "2m-sam-count"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram-count"
+args = ["{large:chr20_2M.cram}"]
+check = "stdout"
+
+# HG002 GRCh38 300x chr20 (11.3 GB BAM) with its BAI: reads only the index.
+[[bench]]
+id = "large-bam-index"
+args = ["{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-bam-explicit-index"
+args = ["-X", "{large:HG002.GRCh38.300x_chr20.bam}", "{large:HG002.GRCh38.300x_chr20.bam.bai}"]
+check = "stdout"

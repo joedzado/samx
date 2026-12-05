@@ -23,6 +23,9 @@ pub struct Rec {
     pub end: i64,
     pub flag: u16,
     pub qname: Vec<u8>,
+    /// Mate reference id and mapping quality (used by `flagstat`).
+    pub mtid: i32,
+    pub mapq: u8,
 }
 
 impl Rec {
@@ -66,8 +69,25 @@ fn le_i32(b: &[u8]) -> i32 {
     i32::from_le_bytes([b[0], b[1], b[2], b[3]])
 }
 
+/// A byte stream the BAM header reader can pull from (a BGZF reader or the raw scanner).
+pub trait ByteSource {
+    /// Read until `buf` is full or the stream ends; returns the count.
+    fn read_bytes(&mut self, buf: &mut [u8]) -> std::io::Result<usize>;
+    /// Skip up to `n` bytes; returns how many were skipped.
+    fn skip_bytes(&mut self, n: u64) -> std::io::Result<u64>;
+}
+
+impl<R: Read> ByteSource for Reader<R> {
+    fn read_bytes(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.read(buf)
+    }
+    fn skip_bytes(&mut self, n: u64) -> std::io::Result<u64> {
+        self.skip(n)
+    }
+}
+
 /// Read up to `n` bytes without trusting `n` for the allocation.
-fn read_vec<R: Read>(r: &mut Reader<R>, n: usize) -> std::io::Result<Vec<u8>> {
+fn read_vec<S: ByteSource>(r: &mut S, n: usize) -> std::io::Result<Vec<u8>> {
     // At most 64 KiB is added per step, so a bogus `n` cannot force a huge allocation; only the
     // bytes about to be read are zeroed (header names are short).
     let mut out = Vec::new();
@@ -75,7 +95,7 @@ fn read_vec<R: Read>(r: &mut Reader<R>, n: usize) -> std::io::Result<Vec<u8>> {
         let at = out.len();
         let want = (n - at).min(1 << 16);
         out.resize(at + want, 0);
-        let got = r.read(&mut out[at..])?;
+        let got = r.read_bytes(&mut out[at..])?;
         out.truncate(at + got);
         if got < want {
             break;
@@ -94,21 +114,21 @@ fn io_msg(e: std::io::Error) -> String {
 }
 
 /// `bam_hdr_read`: the reference dictionary (the text is skipped).
-pub fn read_bam_header<R: Read>(r: &mut Reader<R>) -> Result<Vec<Target>, String> {
+pub fn read_bam_header<S: ByteSource>(r: &mut S) -> Result<Vec<Target>, String> {
     const INVALID: &str = "[E::bam_hdr_read] Invalid BAM binary header";
     const TRUNCATED: &str = "[E::bam_hdr_read] Truncated BAM header";
     let mut b4 = [0u8; 4];
-    if r.read(&mut b4).map_err(io_msg)? != 4 || &b4 != b"BAM\x01" {
+    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 || &b4 != b"BAM\x01" {
         return Err(INVALID.into());
     }
-    if r.read(&mut b4).map_err(io_msg)? != 4 {
+    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
         return Err(TRUNCATED.into());
     }
     let l_text = u32::from_le_bytes(b4) as u64;
-    if r.skip(l_text).map_err(io_msg)? != l_text {
+    if r.skip_bytes(l_text).map_err(io_msg)? != l_text {
         return Err(TRUNCATED.into());
     }
-    if r.read(&mut b4).map_err(io_msg)? != 4 {
+    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
         return Err(TRUNCATED.into());
     }
     let n_targets = i32::from_le_bytes(b4);
@@ -117,7 +137,7 @@ pub fn read_bam_header<R: Read>(r: &mut Reader<R>) -> Result<Vec<Target>, String
     }
     let mut targets = Vec::new();
     for _ in 0..n_targets {
-        if r.read(&mut b4).map_err(io_msg)? != 4 {
+        if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
             return Err(TRUNCATED.into());
         }
         let name_len = i32::from_le_bytes(b4);
@@ -131,7 +151,7 @@ pub fn read_bam_header<R: Read>(r: &mut Reader<R>) -> Result<Vec<Target>, String
         if let Some(nul) = name.iter().position(|&b| b == 0) {
             name.truncate(nul);
         }
-        if r.read(&mut b4).map_err(io_msg)? != 4 {
+        if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
             return Err(TRUNCATED.into());
         }
         targets.push(Target {
@@ -217,6 +237,7 @@ fn find_cg(aux: &[u8]) -> Result<Option<usize>, ()> {
 pub struct BamRecords {
     n_targets: i32,
     buf: Vec<u8>,
+    want_qname: bool,
 }
 
 impl BamRecords {
@@ -224,7 +245,38 @@ impl BamRecords {
         Self {
             n_targets: n_targets as i32,
             buf: Vec::new(),
+            want_qname: true,
         }
+    }
+
+    /// Skip copying each record's name into [`Rec::qname`] (callers that only need the core
+    /// fields).
+    pub fn skip_qname(&mut self) {
+        self.want_qname = false;
+    }
+
+    /// Parse the record at the start of `buf` (a stream of BAM records already in memory).
+    /// `Ok(Some(n))`: one record of `n` bytes; `Ok(None)`: `buf` holds only part of the next
+    /// record (or nothing); `Err`: corrupt.
+    pub fn parse_slice(&self, buf: &[u8], rec: &mut Rec) -> Result<Option<usize>, String> {
+        let Some(b4) = buf.first_chunk::<4>() else {
+            return Ok(None);
+        };
+        let block_len = i32::from_le_bytes(*b4);
+        if block_len < 32 {
+            return Err(CORRUPT.into());
+        }
+        let Some(core) = buf.get(4..36) else {
+            return Ok(None);
+        };
+        let core: &[u8; 32] = core.try_into().expect("32 bytes");
+        let want = check_core(core, block_len)?;
+        let end = 36 + want;
+        let Some(data) = buf.get(36..end) else {
+            return Ok(None);
+        };
+        parse_record(core, data, want, self.n_targets, self.want_qname, rec)?;
+        Ok(Some(end))
     }
 
     /// Next record, `Ok(None)` at a clean EOF.
@@ -245,7 +297,14 @@ impl BamRecords {
             if total <= rest.len() {
                 let core: &[u8; 32] = rest[4..36].try_into().expect("32 bytes");
                 let want = check_core(core, block_len)?;
-                parse_record(core, &rest[36..total], want, self.n_targets, rec)?;
+                parse_record(
+                    core,
+                    &rest[36..total],
+                    want,
+                    self.n_targets,
+                    self.want_qname,
+                    rec,
+                )?;
                 r.consume_block(total);
                 return Ok(true);
             }
@@ -280,7 +339,14 @@ impl BamRecords {
                 return Err(CORRUPT.into());
             }
         }
-        parse_record(&core, &self.buf[..want], want, self.n_targets, rec)?;
+        parse_record(
+            &core,
+            &self.buf[..want],
+            want,
+            self.n_targets,
+            self.want_qname,
+            rec,
+        )?;
         Ok(true)
     }
 }
@@ -316,6 +382,7 @@ fn parse_record(
     data: &[u8],
     want: usize,
     n_targets: i32,
+    want_qname: bool,
     rec: &mut Rec,
 ) -> Result<(), String> {
     debug_assert_eq!(data.len(), want);
@@ -394,8 +461,12 @@ fn parse_record(
     rec.pos = pos as i64;
     rec.end = pos as i64 + rlen;
     rec.flag = flag;
+    rec.mtid = mtid;
+    rec.mapq = core[9];
     rec.qname.clear();
-    rec.qname.extend_from_slice(qname_of(&data[..l_qname]));
+    if want_qname {
+        rec.qname.extend_from_slice(qname_of(&data[..l_qname]));
+    }
     Ok(())
 }
 
