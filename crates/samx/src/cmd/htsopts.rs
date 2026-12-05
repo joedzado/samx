@@ -345,6 +345,9 @@ pub struct Global {
     pub in_opts: Vec<(String, String)>,
     pub reference: Option<String>,
     pub nthreads: i32,
+    /// `-@` was given: then `-@ 0` means one thread, as in samtools; without it samx uses its
+    /// default threads (samx_core::threads).
+    pub threads_given: bool,
     pub write_index: bool,
 }
 
@@ -364,6 +367,7 @@ impl Global {
             _ if c == '@' as u32 => match parse_int_value(optarg) {
                 Some(n) => {
                     self.nthreads = n;
+                    self.threads_given = true;
                     true
                 }
                 None => {
@@ -455,6 +459,9 @@ impl Global {
         if self.nthreads > 0 {
             let n = (self.nthreads as usize).max(2);
             return (n, n);
+        }
+        if self.threads_given {
+            return (1, 1);
         }
         let n = 1 + samx_core::threads::default_extra();
         (n, if kind == OutKind::Bam { n } else { 1 })
