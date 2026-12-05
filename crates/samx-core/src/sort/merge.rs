@@ -43,6 +43,8 @@ pub struct MergeConfig {
     pub out_kind: OutKind,
     /// htslib compression level (-1 = default).
     pub level: i32,
+    /// CRAM output's settings (`--output-fmt-option`s, the reference).
+    pub cram: Option<crate::cram_write::CramOptions>,
     pub write_index: bool,
     /// Output compression threads (at least 1).
     pub threads: usize,
@@ -251,6 +253,8 @@ struct Feed {
     done: bool,
     first: bool,
     tbl: TransTbl,
+    /// The first record, read (and translated) before the output is opened.
+    stash: Option<Vec<u8>>,
 }
 
 fn append_z(rec: &mut Vec<u8>, tag: [u8; 2], value: &[u8]) {
@@ -342,8 +346,23 @@ impl Feed {
     }
 }
 
+impl Feed {
+    /// `bam_merge_core2` reads each input's first record before it opens the output.
+    fn prime(&mut self) -> Result<(), SortError> {
+        let mut r = Vec::new();
+        if self.next(&mut r)? {
+            self.stash = Some(r);
+        }
+        Ok(())
+    }
+}
+
 impl DynSource for Feed {
     fn next(&mut self, rec: &mut Vec<u8>) -> Result<bool, SortError> {
+        if let Some(s) = self.stash.take() {
+            *rec = s;
+            return Ok(true);
+        }
         loop {
             if self.at < self.buf.len() {
                 let b = &self.buf[self.at..];
@@ -523,7 +542,7 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
             }
         }
     }
-    let feeds: Vec<Feed> = pending
+    let mut feeds: Vec<Feed> = pending
         .into_iter()
         .zip(tbls)
         .enumerate()
@@ -535,8 +554,12 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
             done: false,
             first: true,
             tbl,
+            stash: None,
         })
         .collect();
+    for f in &mut feeds {
+        f.prime()?;
+    }
 
     // The output.
     let fnout = cfg.output.as_str();
@@ -558,7 +581,14 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
             ))
         })?;
     }
-    let mut w = RecordWriter::new(out, cfg.out_kind, cfg.level, cfg.threads);
+    let mut w = RecordWriter::open(
+        out,
+        cfg.out_kind,
+        cfg.level,
+        cfg.threads,
+        cfg.cram.as_ref(),
+        fnout,
+    );
     if let Err(e) = w.write_header(&hout) {
         return Err(SortError::sort(format!(
             "failed to write header to \"{fnout}\": {}",
@@ -581,9 +611,10 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
                 };
                 (i, ms)
             }
+            None if cfg.out_kind == OutKind::Cram => (format!("{path}.crai"), 14),
             None => (format!("{path}.csi"), 14),
         };
-        if w.start_index(&hout, min_shift).is_err() {
+        if w.start_index_named(&hout, min_shift, &name).is_err() {
             let _ = w.finish();
             return Err(SortError::raw(format!(
                 "[auto_index] failed to open index \"{name}\" for writing"
@@ -739,6 +770,7 @@ pub(super) fn fuzz_translate(texts: [&[u8]; 2], flags: u8, seed: i64, recs: Vec<
             done: true,
             first: true,
             tbl,
+            stash: None,
         };
         for r in &recs {
             let mut r = r.clone();

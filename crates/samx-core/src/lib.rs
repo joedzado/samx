@@ -4,6 +4,7 @@
 pub mod bamscan;
 pub mod cram_md;
 mod cram_ref;
+pub mod cram_write;
 /// The reference repository samx's CRAM readers use (`-T`, then htslib's `M5`/`UR` lookups).
 pub use cram_ref::repository_for as cram_repository;
 pub mod faidx;

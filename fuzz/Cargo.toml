@@ -180,3 +180,10 @@ path = "fuzz_targets/split_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "cram_write"
+path = "fuzz_targets/cram_write.rs"
+test = false
+doc = false
+bench = false

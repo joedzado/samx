@@ -1,0 +1,194 @@
+subcommand = "view"
+# Cross-read of CRAM written by samx-core's encoder, both ways. tests/data/small/cramw/*.samx.*
+# are CRAM files and on-the-fly .crai indexes written by samx (make_samx.sh); *.samtools.* are the
+# same encodings written by samtools (make.sh). samtools (expected) and samx read every file;
+# region queries go through the indexes. Reference-based files carry no UR (remove_ur), so the
+# cases pass -T.
+in_scope_flags = []
+
+[[case]]
+id = "auto-samx-all"
+args = ["-h", "--no-PG", "{in:cramw/auto.samx.cram}"]
+
+[[case]]
+id = "auto-samx-regions"
+args = ["--no-PG", "-X", "{in:cramw/auto.samx.cram}", "{in:cramw/auto.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "auto-samx-count"
+args = ["-c", "{in:cramw/auto.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "auto-samx-default-index"
+args = ["--no-PG", "{in:cramw/auto.samx.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "ref-samx-all"
+args = ["-h", "--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/ref.samx.cram}"]
+
+[[case]]
+id = "ref-samx-regions"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/ref.samx.cram}", "{in:cramw/ref.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "ref-samx-count"
+args = ["-c", "-T", "{in:sort/ref.fa}", "{in:cramw/ref.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "ref-samx-default-index"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/ref.samx.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "v30-samx-all"
+args = ["-h", "--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/v30.samx.cram}"]
+
+[[case]]
+id = "v30-samx-regions"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/v30.samx.cram}", "{in:cramw/v30.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "v30-samx-count"
+args = ["-c", "-T", "{in:sort/ref.fa}", "{in:cramw/v30.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "v30-samx-default-index"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/v30.samx.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "archive-samx-all"
+args = ["-h", "--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/archive.samx.cram}"]
+
+[[case]]
+id = "archive-samx-regions"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/archive.samx.cram}", "{in:cramw/archive.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "archive-samx-count"
+args = ["-c", "-T", "{in:sort/ref.fa}", "{in:cramw/archive.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "archive-samx-default-index"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/archive.samx.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "noref-samx-all"
+args = ["-h", "--no-PG", "{in:cramw/noref.samx.cram}"]
+
+[[case]]
+id = "noref-samx-regions"
+args = ["--no-PG", "-X", "{in:cramw/noref.samx.cram}", "{in:cramw/noref.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "noref-samx-count"
+args = ["-c", "{in:cramw/noref.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "noref-samx-default-index"
+args = ["--no-PG", "{in:cramw/noref.samx.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "multi-samx-all"
+args = ["-h", "--no-PG", "{in:cramw/multi.samx.cram}"]
+
+[[case]]
+id = "multi-samx-regions"
+args = ["--no-PG", "-X", "{in:cramw/multi.samx.cram}", "{in:cramw/multi.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "multi-samx-count"
+args = ["-c", "{in:cramw/multi.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "multi-samx-default-index"
+args = ["--no-PG", "{in:cramw/multi.samx.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "unsorted-samx-all"
+args = ["-h", "--no-PG", "{in:cramw/unsorted.samx.cram}"]
+
+[[case]]
+id = "lossy-samx-all"
+args = ["-h", "--no-PG", "{in:cramw/lossy.samx.cram}"]
+
+[[case]]
+id = "sort-samx-all"
+args = ["-h", "--no-PG", "{in:cramw/sort.samx.cram}"]
+
+[[case]]
+id = "sort-samx-regions"
+args = ["--no-PG", "-X", "{in:cramw/sort.samx.cram}", "{in:cramw/sort.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "sort-samx-count"
+args = ["-c", "{in:cramw/sort.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "sort-samx-default-index"
+args = ["--no-PG", "{in:cramw/sort.samx.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "ref-samtools-all"
+args = ["-h", "--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/ref.samtools.cram}"]
+
+[[case]]
+id = "ref-samtools-regions"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/ref.samtools.cram}", "{in:cramw/ref.samtools.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "ref-samtools-count"
+args = ["-c", "-T", "{in:sort/ref.fa}", "{in:cramw/ref.samtools.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "ref-samtools-default-index"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/ref.samtools.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "archive-samtools-all"
+args = ["-h", "--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/archive.samtools.cram}"]
+
+[[case]]
+id = "archive-samtools-regions"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/archive.samtools.cram}", "{in:cramw/archive.samtools.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "archive-samtools-count"
+args = ["-c", "-T", "{in:sort/ref.fa}", "{in:cramw/archive.samtools.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "archive-samtools-default-index"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/archive.samtools.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "multi-samtools-all"
+args = ["-h", "--no-PG", "{in:cramw/multi.samtools.cram}"]
+
+[[case]]
+id = "multi-samtools-regions"
+args = ["--no-PG", "-X", "{in:cramw/multi.samtools.cram}", "{in:cramw/multi.samtools.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "multi-samtools-count"
+args = ["-c", "{in:cramw/multi.samtools.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "multi-samtools-default-index"
+args = ["--no-PG", "{in:cramw/multi.samtools.cram}", "chrB:500-1500"]
+
+[[case]]
+id = "lossy-samtools-all"
+args = ["-h", "--no-PG", "{in:cramw/lossy.samtools.cram}"]
+
+[[case]]
+id = "lossy-samx-fields"
+args = ["--no-PG", "-c", "{in:cramw/lossy.samx.cram}"]
+stdout = "text"

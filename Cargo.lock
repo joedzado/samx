@@ -409,6 +409,7 @@ dependencies = [
  "libdeflate-sys",
  "lzma-rust2",
  "md-5",
+ "memchr",
  "noodles-bam",
  "noodles-core",
  "noodles-fasta",
@@ -555,6 +556,7 @@ version = "0.0.1"
 dependencies = [
  "flate2",
  "libdeflate-sys",
+ "md-5",
  "memchr",
  "noodles",
 ]

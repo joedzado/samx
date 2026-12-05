@@ -343,11 +343,20 @@ pub fn run(args: &[String]) -> Result<u8> {
                 };
                 (i.to_string(), ms)
             }
+            None if kind == OutKind::Cram => (format!("{out_fn}.crai"), 14),
             None => (format!("{out_fn}.csi"), 14),
         })
     });
 
-    let mut w = RecordWriter::new(out, kind, level, threads);
+    let cram = if kind == OutKind::Cram {
+        match ga.cram_options(uncompressed.then_some(0)) {
+            Some(o) => Some(o),
+            None => return Ok(1),
+        }
+    } else {
+        None
+    };
+    let mut w = RecordWriter::open(out, kind, level, threads, cram.as_ref(), out_fn);
     let res = mark_duplicates(&mut p, &mut input, &mut header, &mut w, index);
     let closed = w.finish();
     let mut code = 0u8;

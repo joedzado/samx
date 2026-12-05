@@ -27,6 +27,8 @@ pub(crate) struct Record<'c> {
     pub(crate) alignment_span_delta: isize,
     pub(crate) read_group_id: Option<usize>,
     pub(crate) name: Option<Name<'c>>,
+    /// samx patch: `name` was generated (see `crate::Record::name_generated`).
+    pub(crate) name_generated: bool,
     pub(crate) mate_reference_sequence_id: Option<usize>,
     pub(crate) mate_alignment_start: Option<Position>,
     pub(crate) template_length: i32,
@@ -87,6 +89,10 @@ impl<'c> Record<'c> {
             alignment_span_delta: self.alignment_span_delta,
             read_group_id: self.read_group_id,
             name: self.name.as_ref().map(|name| name.as_ref()),
+            name_generated: self.name_generated,
+            reference_n_free: self
+                .reference_sequence_index
+                .map_or((0, 0), |i| reference_sequences.n_free(i, self.alignment_start)),
             mate_reference_sequence_id: self.mate_reference_sequence_id,
             mate_alignment_start: self.mate_alignment_start,
             template_length: self.template_length,
@@ -112,6 +118,7 @@ impl Default for Record<'_> {
             alignment_span_delta: 0,
             read_group_id: None,
             name: None,
+            name_generated: false,
             mate_reference_sequence_id: None,
             mate_alignment_start: None,
             template_length: 0,

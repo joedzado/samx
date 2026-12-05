@@ -106,6 +106,7 @@ impl Input {
         };
         let buffered: Box<dyn BufRead> = Box::new(BufReader::with_capacity(1 << 16, chained));
         let mut reader = AlignmentReader::from_reader(buffered, &opts).map_err(OpenError::Open)?;
+        reader.set_name_prefix(path);
         let sam = matches!(reader.format(), Format::Sam | Format::SamGz);
         let mut header = reader.read_header().map_err(|_| OpenError::Header)?;
         if sam && header.text().windows(2).any(|w| w == b"\r\n") {

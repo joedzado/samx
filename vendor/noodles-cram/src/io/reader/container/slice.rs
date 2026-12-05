@@ -152,6 +152,7 @@ impl<'c> Slice<'c> {
             core_data_reader,
             external_data_readers,
             reference_sequence_context,
+            self.header.stored_alignment_start,
             initial_id,
             skip,
         )?;
@@ -173,7 +174,8 @@ impl<'c> Slice<'c> {
                     &self.header,
                     external_data_srcs,
                 )? {
-                    ReferenceSequences::One(sequence)
+                    let n_runs = NRuns::new(&sequence, &self.header);
+                    ReferenceSequences::One(sequence, n_runs)
                 } else {
                     ReferenceSequences::None
                 }
@@ -218,7 +220,7 @@ impl<'c> Slice<'c> {
             if !record.bam_flags.is_unmapped() && !record.cram_flags.sequence_is_missing() {
                 record.reference_sequence_index = match &mut reference_sequences {
                     ReferenceSequences::None => None,
-                    ReferenceSequences::One(_) => Some(0),
+                    ReferenceSequences::One(..) => Some(0),
                     ReferenceSequences::Many(sequences) => {
                         let reference_sequence_id =
                             record.reference_sequence_id.ok_or_else(|| {
@@ -311,12 +313,12 @@ pub fn read_slice<'c>(src: &mut &'c [u8]) -> io::Result<Slice<'c>> {
 /// samx patch: `generate_names` is false when read names are not decoded (minimal decoding):
 /// records keep no name instead of a generated one.
 fn resolve_mates(records: &mut [Record], generate_names: bool) -> io::Result<()> {
-    for i in 0..records.len() {
-        let record = &mut records[i];
+    if generate_names && records.iter().any(|r| r.name.is_none()) {
+        generate_missing_names(records);
+    }
 
-        if generate_names && record.name.is_none() {
-            record.name = Some(Name::from(record.id));
-        }
+    for i in 0..records.len() {
+        let record = &records[i];
 
         let Some(mate_index) = next_mate_index(record, i) else {
             continue;
@@ -330,6 +332,53 @@ fn resolve_mates(records: &mut [Record], generate_names: bool) -> io::Result<()>
     }
 
     Ok(())
+}
+
+/// samx patch: htslib's names for records stored without one (`cram_to_bam`). Each record's
+/// `mate_line` is the next record of its mate chain, or for the last record of a chain its first
+/// (`cram_decode_slice_xref`). A nameless record takes the stored name of its `mate_line`
+/// record, else the number `record_counter + n + 1`, where `n` is its `mate_line` when that comes
+/// before it and its own index otherwise (the file name prefix is added when encoding).
+fn generate_missing_names(records: &mut [Record]) {
+    let n = records.len();
+    let mut mate_line: Vec<Option<usize>> = records
+        .iter()
+        .enumerate()
+        .map(|(i, r)| next_mate_index(r, i).filter(|&m| m < n))
+        .collect();
+    let mut seen = vec![false; n];
+    for rec in 0..n {
+        if mate_line[rec].is_none() || seen[rec] {
+            continue;
+        }
+        let mut j = rec;
+        loop {
+            seen[j] = true;
+            match mate_line[j] {
+                None => {
+                    mate_line[j] = Some(rec);
+                    break;
+                }
+                // A malformed chain (htslib rejects the slice; noodles resolves what it can).
+                Some(m) if m <= j => break,
+                Some(m) => j = m,
+            }
+        }
+    }
+    let stored: Vec<bool> = records.iter().map(|r| r.name.is_some()).collect();
+    for i in 0..n {
+        if stored[i] {
+            continue;
+        }
+        let m = mate_line[i];
+        if let Some(m) = m.filter(|&m| stored[m]) {
+            records[i].name = records[m].name.clone();
+        } else {
+            let k = m.filter(|&m| m < i).unwrap_or(i);
+            records[i].name = Some(Name::from(records[k].id + 1));
+            records[i].name_generated = true;
+        }
+    }
 }
 
 fn next_mate_index(record: &Record<'_>, i: usize) -> Option<usize> {
@@ -526,15 +575,108 @@ where
 #[derive(Clone, Debug)]
 enum ReferenceSequences<'c> {
     None,
-    One(ReferenceSequence<'c>),
+    // samx patch: with where its window holds `N`s.
+    One(ReferenceSequence<'c>, NRuns),
     Many(Vec<(usize, Arc<fasta::record::Sequence>)>),
 }
 
+/// samx patch: where a slice's reference holds `N`s (either case): the runs of them in its
+/// window (the embedded reference, or the external one over the slice's alignment span). samx's
+/// MD/NM generation counts a reference `N` as a mismatch; a record gets the `N`-free stretch
+/// around its alignment start from this, instead of scanning its span. Not built (an empty
+/// window) when the window is long for the slice's record count or holds very many runs.
+#[derive(Clone, Debug, Default)]
+struct NRuns {
+    lo: usize,
+    hi: usize,
+    runs: Vec<(usize, usize)>,
+}
+
+impl NRuns {
+    const MAX_RUNS: usize = 4096;
+
+    fn new(sequence: &ReferenceSequence<'_>, slice_header: &Header) -> Self {
+        let (bases, lo, hi): (&[u8], usize, usize) = match sequence {
+            ReferenceSequence::Embedded { sequence, .. } => (sequence, 0, sequence.len()),
+            ReferenceSequence::External { sequence } => {
+                let ReferenceSequenceContext::Some(context) =
+                    slice_header.reference_sequence_context()
+                else {
+                    return Self::default();
+                };
+                let bases: &[u8] = (**sequence).as_ref();
+                let lo = context.stored_alignment_start().saturating_sub(1);
+                (bases, lo, usize::from(context.alignment_end()))
+            }
+        };
+        let hi = hi.min(bases.len());
+        let lo = lo.min(hi);
+        if hi - lo > slice_header.record_count().saturating_mul(512) {
+            return Self::default();
+        }
+        const ALL_N: u64 = u64::from_ne_bytes([b'n'; 8]);
+        const CASE: u64 = u64::from_ne_bytes([0x20; 8]);
+        let w = &bases[lo..hi];
+        let mut runs = Vec::new();
+        let mut i = 0;
+        while let Some(k) = memchr::memchr2(b'N', b'n', &w[i..]) {
+            let start = i + k;
+            let mut end = start + 1;
+            while let Some(chunk) = w.get(end..end + 8)
+                && u64::from_ne_bytes(chunk.try_into().expect("8 bytes")) | CASE == ALL_N
+            {
+                end += 8;
+            }
+            while w.get(end).is_some_and(|&b| b | 0x20 == b'n') {
+                end += 1;
+            }
+            if runs.len() == Self::MAX_RUNS {
+                return Self::default();
+            }
+            runs.push((lo + start, lo + end));
+            i = end;
+        }
+        Self { lo, hi, runs }
+    }
+
+    /// The stretch of the window around index `at` without `N`s (empty if `at` is outside
+    /// the window or on an `N`).
+    fn around(&self, at: usize) -> (usize, usize) {
+        if !(self.lo..self.hi).contains(&at) {
+            return (0, 0);
+        }
+        let k = self.runs.partition_point(|r| r.1 <= at);
+        let from = k.checked_sub(1).map_or(self.lo, |k| self.runs[k].1);
+        match self.runs.get(k) {
+            Some(r) if r.0 <= at => (0, 0),
+            Some(r) => (from, r.0),
+            None => (from, self.hi),
+        }
+    }
+}
+
 impl ReferenceSequences<'_> {
+    /// samx patch: the `N`-free stretch of reference `i` around a record's alignment start, as
+    /// indices into the bases `Record::slice_reference` gives (empty: unknown).
+    fn n_free(&self, i: usize, alignment_start: Option<Position>) -> (usize, usize) {
+        let (Self::One(sequence, n_runs), 0, Some(start)) = (self, i, alignment_start) else {
+            return (0, 0);
+        };
+        let first = match sequence {
+            ReferenceSequence::Embedded {
+                reference_start, ..
+            } => *reference_start,
+            ReferenceSequence::External { .. } => 1,
+        };
+        usize::from(start)
+            .checked_sub(first)
+            .map_or((0, 0), |at| n_runs.around(at))
+    }
+
     fn get(&self, i: usize) -> Option<crate::record::ReferenceSequence<'_>> {
         match self {
             Self::None => None,
-            Self::One(sequence) => {
+            Self::One(sequence, _) => {
                 if i == 0 {
                     Some(sequence.as_slice())
                 } else {
@@ -555,7 +697,7 @@ impl ReferenceSequences<'_> {
 #[derive(Clone, Debug)]
 enum ReferenceSequence<'c> {
     Embedded {
-        reference_start: Position,
+        reference_start: usize,
         sequence: &'c [u8],
     },
     External {
@@ -600,7 +742,29 @@ fn get_slice_reference_sequence<'c>(
     let embedded_reference_bases_block_content_id =
         slice_header.embedded_reference_bases_block_content_id();
 
-    if external_reference_sequence_is_required {
+    // samx patch: htslib uses a slice's embedded reference whenever it has one, and the external
+    // reference only otherwise (when the compression header requires it).
+    if let Some(block_content_id) = embedded_reference_bases_block_content_id {
+        let sequence = external_data_srcs
+            .iter()
+            .find(|(id, _)| *id == block_content_id)
+            .map(|(_, src)| src)
+            .ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "invalid block content ID")
+            })?;
+
+        Ok(Some(ReferenceSequence::Embedded {
+            reference_start: context.stored_alignment_start(),
+            sequence,
+        }))
+    } else if external_reference_sequence_is_required {
+        // samx patch: htslib cannot fetch a reference range starting at 0.
+        if context.stored_alignment_start() == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "unable to fetch reference for a slice starting at 0",
+            ));
+        }
         let reference_sequence_name = header
             .reference_sequences()
             .get_index(context.reference_sequence_id())
@@ -634,19 +798,6 @@ fn get_slice_reference_sequence<'c>(
         }
 
         Ok(Some(ReferenceSequence::External { sequence }))
-    } else if let Some(block_content_id) = embedded_reference_bases_block_content_id {
-        let sequence = external_data_srcs
-            .iter()
-            .find(|(id, _)| *id == block_content_id)
-            .map(|(_, src)| src)
-            .ok_or_else(|| {
-                io::Error::new(io::ErrorKind::InvalidData, "invalid block content ID")
-            })?;
-
-        Ok(Some(ReferenceSequence::Embedded {
-            reference_start: context.alignment_start(),
-            sequence,
-        }))
     } else {
         Ok(None)
     }
@@ -788,11 +939,12 @@ mod tests {
 
         resolve_mates(&mut records, true)?;
 
-        let name_1 = b"1".as_bstr();
+        // samx patch: htslib's generated names (`record_counter + n + 1`; the last record of a
+        // chain takes its first's number, the others their own).
 
         assert_eq!(
             records[0].name.as_ref().map(|n| n.as_ref().as_bstr()),
-            Some(name_1)
+            Some(b"2".as_bstr())
         );
         assert_eq!(
             records[0].mate_reference_sequence_id,
@@ -803,7 +955,7 @@ mod tests {
 
         assert_eq!(
             records[1].name.as_ref().map(|n| n.as_ref().as_bstr()),
-            Some(name_1)
+            Some(b"3".as_bstr())
         );
         assert_eq!(
             records[1].mate_reference_sequence_id,
@@ -811,16 +963,14 @@ mod tests {
         );
         assert_eq!(records[1].mate_alignment_start, records[3].alignment_start);
         assert_eq!(records[1].template_length, -12);
-
-        let name_3 = b"3".as_bstr();
         assert_eq!(
             records[2].name.as_ref().map(|n| n.as_ref().as_bstr()),
-            Some(name_3)
+            Some(b"4".as_bstr())
         );
 
         assert_eq!(
             records[3].name.as_ref().map(|n| n.as_ref().as_bstr()),
-            Some(name_1)
+            Some(b"2".as_bstr())
         );
         assert_eq!(
             records[3].mate_reference_sequence_id,
@@ -829,11 +979,9 @@ mod tests {
         assert_eq!(records[3].mate_alignment_start, records[0].alignment_start);
         assert_eq!(records[3].template_length, -12);
 
-        let name_5 = b"5".as_bstr();
-
         assert_eq!(
             records[4].name.as_ref().map(|n| n.as_ref().as_bstr()),
-            Some(name_5)
+            Some(b"6".as_bstr())
         );
         assert_eq!(
             records[4].mate_reference_sequence_id,
@@ -844,7 +992,7 @@ mod tests {
 
         assert_eq!(
             records[5].name.as_ref().map(|n| n.as_ref().as_bstr()),
-            Some(name_5)
+            Some(b"7".as_bstr())
         );
         assert_eq!(
             records[5].mate_reference_sequence_id,
@@ -855,7 +1003,7 @@ mod tests {
 
         assert_eq!(
             records[6].name.as_ref().map(|n| n.as_ref().as_bstr()),
-            Some(name_5)
+            Some(b"6".as_bstr())
         );
         assert_eq!(
             records[6].mate_reference_sequence_id,

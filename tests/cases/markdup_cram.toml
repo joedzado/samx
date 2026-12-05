@@ -1,0 +1,44 @@
+subcommand = "markdup"
+# CRAM output of samx markdup (decoded comparison).
+in_scope_flags = []
+
+[[case]]
+id = "O-cram"
+args = ["--no-PG", "-O", "cram", "{in:markdup/dups.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "write-index"
+args = ["--no-PG", "-O", "cram", "--write-index", "{in:markdup/dups.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "r-cram"
+args = ["--no-PG", "-r", "-O", "cram", "{in:markdup/dups.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "reference-embed1"
+args = ["--no-PG", "-O", "cram,embed_ref=1,remove_ur=1", "--reference", "{in:markdup/ref.fa}", "{in:markdup/dups.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "threads2"
+args = ["--no-PG", "-@", "2", "-O", "cram", "--write-index", "{in:markdup/dups.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "output-fmt-option"
+args = ["--no-PG", "-O", "cram", "--output-fmt-option", "archive", "{in:markdup/dups.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "stdout-cram"
+args = ["--no-PG", "-O", "cram", "{in:markdup/dups.bam}", "-"]
+stdout = "bam"

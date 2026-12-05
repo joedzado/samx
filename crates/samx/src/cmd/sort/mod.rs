@@ -405,10 +405,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
     let out_kind = match fmt_code {
         Some('b') => OutKind::Bam,
-        Some(_) => {
-            error("CRAM output is not supported yet");
-            return Ok(1);
-        }
+        Some(_) => OutKind::Cram,
         None if fastx => {
             error("FASTQ/FASTA output is not supported");
             return Ok(1);
@@ -420,6 +417,14 @@ pub fn run(args: &[String]) -> Result<u8> {
     if let Some((_, v)) = out_opts.iter().rev().find(|(n, _)| n == "level") {
         out_level = v.trim().parse().unwrap_or(out_level);
     }
+    let cram = if out_kind == OutKind::Cram {
+        match super::htsopts::cram_options((level >= 0).then_some(level), &out_opts) {
+            Some(o) => Some(o),
+            None => return Ok(1),
+        }
+    } else {
+        None
+    };
 
     if tmpprefix.is_empty() {
         if fnout != "-" {
@@ -471,6 +476,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         output: fnout,
         out_kind,
         level: out_level,
+        cram,
         write_index,
         pg: (!no_pg).then(samx_core::pg::command_line),
         verbose: verbosity >= 2,

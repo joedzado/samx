@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+use samx_core::cram_write::CramOptions;
 use samx_core::header::{Header, line_tag};
 use samx_core::sort::OutKind;
 
@@ -337,6 +338,20 @@ pub fn mode_from_extension(name: &str) -> Option<&'static str> {
     }
 }
 
+/// htslib's CRAM writer settings for `hts_open(fn, "wc<digit>")` followed by `opts` (the
+/// `--output-fmt-option`s and `--reference`, in the order given). `None` after printing the
+/// message for a value samx cannot write.
+pub fn cram_options(digit: Option<i32>, opts: &[(String, String)]) -> Option<CramOptions> {
+    let mut o = CramOptions::new(digit.map(|d| d.min(9)));
+    match o.apply(opts) {
+        Ok(()) => Some(o),
+        Err(m) => {
+            eprintln!("{m}");
+            None
+        }
+    }
+}
+
 /// samtools' global options as parsed by `parse_sam_global_opt`.
 #[derive(Default)]
 pub struct Global {
@@ -402,6 +417,11 @@ impl Global {
     }
 
     /// The input reference (`--input-fmt-option reference=` or `--reference`, last wins).
+    /// [`cram_options`] for this command's output (`digit`: the mode's level digit).
+    pub fn cram_options(&self, digit: Option<i32>) -> Option<CramOptions> {
+        cram_options(digit, &self.out_opts)
+    }
+
     pub fn input_reference(&self) -> Option<PathBuf> {
         self.in_opts
             .iter()
@@ -438,7 +458,7 @@ impl Global {
         }
         let kind = match fmt_code {
             Some('b') => OutKind::Bam,
-            Some(_) => return Err("CRAM output is not supported yet"),
+            Some(_) => OutKind::Cram,
             None if fastx => return Err("FASTQ/FASTA output is not supported"),
             None if z => OutKind::SamGz,
             None => OutKind::Sam,
@@ -468,7 +488,14 @@ impl Global {
             0 => 1,
             e => e.max(2),
         };
-        (n, if kind == OutKind::Bam { n } else { 1 })
+        (
+            n,
+            if matches!(kind, OutKind::Bam | OutKind::Cram) {
+                n
+            } else {
+                1
+            },
+        )
     }
 }
 

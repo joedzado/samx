@@ -66,13 +66,13 @@ impl<'c> Reader<'c> {
         core_data_reader: BitReader<'c>,
         external_data_readers: ExternalDataReaders<'c>,
         reference_sequence_context: ReferenceSequenceContext,
+        stored_alignment_start: usize,
         initial_id: u64,
         skip: Skip,
     ) -> io::Result<Self> {
-        let initial_alignment_start = match reference_sequence_context {
-            ReferenceSequenceContext::Some(context) => Some(context.alignment_start()),
-            _ => None,
-        };
+        // samx patch: deltas count from the slice's stored start (0 gives none, i.e. from 0),
+        // in unmapped and multi-reference slices too, as in htslib (`last_apos = ref_seq_start`).
+        let initial_alignment_start = Position::new(stored_alignment_start);
 
         let preservation_map = compression_header.preservation_map();
 
@@ -149,6 +149,7 @@ impl<'c> Reader<'c> {
             alignment_span_delta,
             read_group_id,
             name,
+            name_generated: false,
             mate_reference_sequence_id,
             mate_alignment_start,
             template_length,
@@ -698,7 +699,9 @@ impl<'c> Reader<'c> {
     }
 
     fn read_sequence(&mut self, read_length: usize) -> io::Result<Cow<'c, [u8]>> {
-        if self.skip.bases {
+        // samx patch: htslib reads an unmapped read's bases only when it has some, so a slice of
+        // reads without SEQ needs no BA encoding.
+        if self.skip.bases || read_length == 0 {
             return Ok(Cow::from(&[]));
         }
         self.data_series_encodings.bases.decode_take(

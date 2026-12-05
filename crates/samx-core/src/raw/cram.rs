@@ -1,30 +1,39 @@
 //! CRAM records as raw BAM records: noodles-cram decodes each record, `encode_bam` (vendored
-//! patch) writes its BAM bytes, and htslib's CRAM decode fix-ups are applied to the bytes. The
-//! result is what [`crate::io::fill_cram_md`] gives on a converted `RecordBuf`, without building
-//! one.
+//! patch) writes its BAM bytes, and htslib's CRAM decode fix-ups are applied to the bytes: `cF`
+//! is dropped, and `MD`/`NM` are generated from the reference the slice decodes against (an
+//! embedded reference, else the external one; none for a slice without a reference), as
+//! htslib's `cram_decode_seq` does.
 
 use std::collections::BTreeMap;
 use std::io::{self, Read};
 use std::panic::{self, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, mpsc};
 
 use noodles::cram;
 use noodles::cram::record::bam::BamScratch;
 use noodles::{fasta, sam};
 
-use crate::io::RefCache;
-use crate::sort::record::{RawRecord, aux2i, aux2z};
+use crate::sort::record::{RawRecord, aux2i};
 
 const BAM_FPAIRED: u16 = 1;
 const BAM_FUNMAP: u16 = 4;
 
+/// htslib's `fd->prefix` for an input path: the name after the last `/` (`-` for stdin). Names
+/// generated for records stored without one are `<prefix>:<number>`.
+pub fn name_prefix(path: &str) -> Vec<u8> {
+    let base = path.rsplit_once('/').map_or(path, |(_, b)| b);
+    // `cram_to_bam` truncates the prefix so a name fits BAM_MAX_QNAME_LEN (254).
+    base.as_bytes()[..base.len().min(254 - 21)].to_vec()
+}
+
 /// Converts CRAM records to raw BAM records (see the module docs).
 pub struct CramRaw<'a> {
-    header: &'a sam::Header,
-    repo: Option<&'a fasta::Repository>,
+    // Kept for the API: callers tie a converter to the header it was made for.
+    header: std::marker::PhantomData<&'a sam::Header>,
     n_targets: usize,
     core_only: bool,
-    cache: RefCache,
+    md_nm: bool,
     scratch: BamScratch,
     md: Vec<u8>,
     tail: Vec<u8>,
@@ -32,34 +41,40 @@ pub struct CramRaw<'a> {
 }
 
 impl<'a> CramRaw<'a> {
-    /// `repo` is the reference for MD/NM (`None`: no MD/NM, as with minimal decoding);
-    /// `core_only` leaves out names, sequences, qualities and tags (minimal decoding).
-    pub fn new(
-        header: &'a sam::Header,
-        repo: Option<&'a fasta::Repository>,
-        core_only: bool,
-    ) -> Self {
+    /// `core_only` leaves out names, sequences, qualities and tags (minimal decoding);
+    /// `prefix` is the input's [`name_prefix`].
+    pub fn new(header: &'a sam::Header, core_only: bool, prefix: &[u8]) -> Self {
+        let mut scratch = BamScratch::default();
+        scratch.name_prefix = prefix.to_vec();
         Self {
-            header,
-            repo,
+            header: std::marker::PhantomData,
             n_targets: header.reference_sequences().len(),
             core_only,
-            cache: RefCache::default(),
-            scratch: BamScratch::default(),
+            md_nm: true,
+            scratch,
             md: Vec::new(),
             tail: Vec::new(),
             rec: Vec::new(),
         }
     }
 
+    /// Leaves out MD/NM generation (and the `cF` drop), for callers that read no tags.
+    pub fn without_md_nm(mut self) -> Self {
+        self.md_nm = false;
+        self
+    }
+
     /// The raw BAM record for `record`.
     pub fn encode(&mut self, record: &cram::Record<'_>) -> io::Result<&[u8]> {
         record.encode_bam(&mut self.rec, &mut self.scratch, self.core_only)?;
-        self.fixup()?;
+        let reference = record
+            .slice_reference()
+            .map(|(r, start)| (r, start, record.slice_reference_n_free()));
+        self.fixup(reference, record.series_read_group().is_some())?;
         Ok(&self.rec)
     }
 
-    fn fixup(&mut self) -> io::Result<()> {
+    fn fixup(&mut self, reference: Option<SliceRef<'_>>, series_rg: bool) -> io::Result<()> {
         let rec = &mut self.rec;
         let (tid, mtid) = (rec.tid(), rec.mtid());
         if tid >= self.n_targets as i32 || mtid >= self.n_targets as i32 {
@@ -78,17 +93,14 @@ impl<'a> CramRaw<'a> {
         if flag & BAM_FUNMAP != 0 && rec[9] == 255 {
             rec[9] = 0;
         }
-        let (Some(repo), Ok(tid)) = (self.repo, usize::try_from(tid)) else {
+        if self.core_only || !self.md_nm {
             return Ok(());
-        };
-        let Some(reference) = self.cache.get(self.header, repo, tid)? else {
-            return Ok(());
-        };
+        }
         fill_md(
             rec,
             &self.scratch,
             reference,
-            self.header,
+            series_rg,
             &mut self.md,
             &mut self.tail,
         );
@@ -96,13 +108,19 @@ impl<'a> CramRaw<'a> {
     }
 }
 
+/// A record's slice reference: its bases, the 1-based position of `bases[0]`, and the indices
+/// the reader found free of `N`.
+type SliceRef<'r> = (&'r [u8], usize, std::ops::Range<usize>);
+
 /// [`crate::cram_md::fill`] on raw bytes: drop `cF`, then add `MD`/`NM` (unless present or
 /// `cF` says not to) after the stored tags, with a read group from the header moved after them.
+/// `reference` is the slice's reference as `(bases, 1-based position of bases[0])`; without
+/// one only `cF` is dropped.
 fn fill_md(
     rec: &mut Vec<u8>,
     scratch: &BamScratch,
-    reference: &[u8],
-    header: &sam::Header,
+    reference: Option<SliceRef<'_>>,
+    series_rg: bool,
     md: &mut Vec<u8>,
     tail: &mut Vec<u8>,
 ) {
@@ -117,22 +135,32 @@ fn fill_md(
     let fields = &scratch.fields;
     let len = rec.len();
     let range = |i: usize| (fields[i].1, fields.get(i + 1).map_or(len, |f| f.1));
-    let cf_at = fields.iter().position(|f| f.0 == *b"cF");
+    // htslib drops a `cF:C` (one byte) tag only.
+    let cf_at = fields
+        .iter()
+        .position(|f| f.0 == *b"cF")
+        .filter(|&i| rec[fields[i].1 + 2] == b'C');
     let cf_range = cf_at.map(range);
     let cf = cf_range.map_or(0, |(s, _)| aux2i(&rec[s + 2..]) as u32);
     let has_md = cf & 1 != 0 || fields.iter().any(|f| f.0 == *b"MD");
     let has_nm = cf & 2 != 0 || fields.iter().any(|f| f.0 == *b"NM");
     let flag = rec.flag();
-    if (has_md && has_nm) || flag & BAM_FUNMAP != 0 || rec.l_seq() == 0 || rec.pos() < 0 {
+    // `rpos`: the record's position as an index into `reference`.
+    let at = reference.and_then(|(r, start, n_free)| {
+        let rpos = i64::from(rec.pos()) - (start as i64 - 1);
+        (rec.tid() >= 0 && rec.pos() >= 0 && rpos >= 0).then_some((r, rpos as usize, n_free))
+    });
+    let Some((reference, mut rpos, n_free)) =
+        at.filter(|_| !(has_md && has_nm) && flag & BAM_FUNMAP == 0 && rec.l_seq() != 0)
+    else {
         if let Some((s, e)) = cf_range {
             rec.drain(s..e);
         }
         rec.extend_from_slice(tail);
         return;
-    }
+    };
 
     let seq = &scratch.seq[..];
-    let mut rpos = rec.pos() as usize;
     let mut qpos = 0usize;
     md.clear();
     let mut dist: u32 = 0;
@@ -142,10 +170,14 @@ fn fill_md(
         let len = (w >> 4) as usize;
         match w & 0xf {
             0 | 7 | 8 => {
+                // A reference `N` is a mismatch whatever the read has (htslib's
+                // `cram_decode_seq`); the reader found where the reference has none.
+                let n_free = n_free.start <= rpos && rpos + len <= n_free.end;
                 // Fast path: the whole op matches the reference (the common case).
                 if let (Some(q), Some(r)) =
                     (seq.get(qpos..qpos + len), reference.get(rpos..rpos + len))
                     && (q == r || q.eq_ignore_ascii_case(r))
+                    && (n_free || !has_ref_n(r))
                 {
                     dist += len as u32;
                 } else {
@@ -156,6 +188,14 @@ fn fill_md(
                         let r = reference.get(rpos + k..).unwrap_or_default();
                         let n = (len - k).min(q.len()).min(r.len());
                         let same = common_prefix(&q[..n], &r[..n]);
+                        let same = if !n_free && has_ref_n(&r[..same]) {
+                            r[..same]
+                                .iter()
+                                .position(|&b| b | 0x20 == b'n')
+                                .unwrap_or(same)
+                        } else {
+                            same
+                        };
                         dist += same as u32;
                         k += same;
                         if k >= len {
@@ -163,7 +203,7 @@ fn fill_md(
                         }
                         let q = seq.get(qpos + k).map(|b| b.to_ascii_uppercase());
                         match (q, rbase(rpos + k)) {
-                            (Some(q), Some(r)) if q == r => dist += 1,
+                            (Some(q), Some(r)) if q == r && r != b'N' => dist += 1,
                             (_, Some(r)) => {
                                 push_u32(md, dist);
                                 md.push(r);
@@ -199,19 +239,9 @@ fn fill_md(
     }
     push_u32(md, dist);
 
-    // The read group decoded from the CRAM RG data series comes last; htslib adds it after the
-    // generated MD/NM. An RG naming a read group missing from the header was stored as a plain
-    // tag, so it stays before MD/NM. "Last" is after dropping `cF`.
-    let rg_range = (0..fields.len())
-        .rev()
-        .find(|&i| Some(i) != cf_at)
-        .map(range)
-        .filter(|&(s, e)| {
-            rec[s..s + 2] == *b"RG"
-                && rec[s + 2] == b'Z'
-                && aux2z(&rec[s + 2..e])
-                    .is_some_and(|id| header.read_groups().keys().any(|k| k.as_slice() == id))
-        });
+    // The read group decoded from the CRAM RG data series (`encode_bam` wrote it last) goes
+    // after the generated MD/NM, as htslib adds it; stored tags, an `RG` among them, stay put.
+    let rg_range = fields.len().checked_sub(1).filter(|_| series_rg).map(range);
     // Keep RG's bytes after the CG tail in `tail`, drop cF and RG (the later range first),
     // then append MD, NM, RG and CG.
     let cg_len = tail.len();
@@ -246,6 +276,22 @@ fn fill_md(
     rec.extend_from_slice(&tail[..cg_len]);
 }
 
+/// A raw record as [`CramRaw::encode`] gives it, decoded into `record`.
+pub(crate) fn decode_buf(
+    raw: &[u8],
+    record: &mut noodles::sam::alignment::RecordBuf,
+) -> io::Result<()> {
+    let mut src = raw;
+    noodles::bam::record::codec::decoder::decode(&mut src, record)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+/// Whether reference bases `r` hold an `N` (either case), for reads outside the window the
+/// reader already checked.
+fn has_ref_n(r: &[u8]) -> bool {
+    memchr::memchr2(b'N', b'n', r).is_some()
+}
+
 /// The length of the common prefix of `a` and `b` (equal lengths), compared 8 bytes at a time.
 fn common_prefix(a: &[u8], b: &[u8]) -> usize {
     let n = a.len().min(b.len());
@@ -275,13 +321,15 @@ struct Batch {
     err: Option<io::Error>,
 }
 
-/// What the decode threads need: the header, the reference for MD/NM (`repo`) and for slice
-/// decoding (`decode_repo`), minimal decoding, and how many threads.
+/// What the decode threads need: the header, the reference for slice decoding (`decode_repo`),
+/// minimal decoding, the input's [`name_prefix`], and how many threads.
 pub(crate) struct Threads<'a> {
     pub header: &'a sam::Header,
-    pub repo: Option<&'a fasta::Repository>,
     pub decode_repo: &'a fasta::Repository,
     pub minimal: bool,
+    /// Full decoding without the tags ([`crate::io::AlignmentReader::set_cram_skip_tags`]).
+    pub skip_tags: bool,
+    pub prefix: &'a [u8],
     pub workers: usize,
 }
 
@@ -290,8 +338,9 @@ pub(crate) struct Threads<'a> {
 pub(crate) fn for_each_threaded<R, F>(
     reader: &mut cram::io::Reader<R>,
     header: &sam::Header,
-    repo: Option<&fasta::Repository>,
     minimal: bool,
+    skip_tags: bool,
+    prefix: &[u8],
     workers: usize,
     f: F,
 ) -> io::Result<bool>
@@ -302,9 +351,10 @@ where
     let decode_repo = reader.reference_sequence_repository().clone();
     let t = Threads {
         header,
-        repo,
         decode_repo: &decode_repo,
         minimal,
+        skip_tags,
+        prefix,
         workers,
     };
     for_each_threaded_with(
@@ -339,34 +389,58 @@ where
     let (job_tx, job_rx) = mpsc::channel::<(usize, cram::io::reader::Container, Q)>();
     let (done_tx, done_rx) = mpsc::channel();
     let job_rx = Mutex::new(job_rx);
+    // Set once `f` has what it wants (or the loop failed): the containers still queued or being
+    // decoded are not needed, so workers drop them (`samtools head` stops after its records).
+    let stop = AtomicBool::new(false);
 
     std::thread::scope(|s| {
         for _ in 0..t.workers.max(1) {
             let done_tx = done_tx.clone();
             let job_rx = &job_rx;
+            let stop = &stop;
             s.spawn(move || {
-                let mut conv = CramRaw::new(t.header, t.repo, t.minimal);
+                let mut conv = CramRaw::new(t.header, t.minimal, t.prefix);
+                let skip_tags = t.skip_tags && !t.minimal;
+                if skip_tags {
+                    conv = conv.without_md_nm();
+                }
                 loop {
                     let job = job_rx.lock().expect("unpoisoned").recv();
                     let Ok((i, container, q)) = job else { break };
+                    if stop.load(Ordering::Relaxed) {
+                        break;
+                    }
                     let mut batch = Batch::default();
                     let result = panic::catch_unwind(AssertUnwindSafe(|| {
-                        cram::io::reader::visit_container_with(
-                            t.header,
-                            &container,
-                            t.decode_repo,
-                            t.minimal,
-                            &mut |rec| {
-                                if pre(&q, rec) {
-                                    let raw = conv.encode(rec)?;
-                                    if post(&q, raw) {
-                                        batch.recs.extend_from_slice(raw);
-                                        batch.ends.push(batch.recs.len());
-                                    }
+                        let mut visit = |rec: &cram::Record<'_>| {
+                            if stop.load(Ordering::Relaxed) {
+                                return Ok(false);
+                            }
+                            if pre(&q, rec) {
+                                let raw = conv.encode(rec)?;
+                                if post(&q, raw) {
+                                    batch.recs.extend_from_slice(raw);
+                                    batch.ends.push(batch.recs.len());
                                 }
-                                Ok(true)
-                            },
-                        )
+                            }
+                            Ok(true)
+                        };
+                        if skip_tags {
+                            cram::io::reader::visit_container_without_tags(
+                                t.header,
+                                &container,
+                                t.decode_repo,
+                                &mut visit,
+                            )
+                        } else {
+                            cram::io::reader::visit_container_with(
+                                t.header,
+                                &container,
+                                t.decode_repo,
+                                t.minimal,
+                                &mut visit,
+                            )
+                        }
                     }));
                     match result {
                         Ok(r) => batch.err = r.err(),
@@ -388,8 +462,11 @@ where
             });
         }
         drop(done_tx);
-        // `job_tx` is dropped when this returns, which ends the workers.
-        run_in_order(next, job_tx, &done_rx, 2 * t.workers.max(1), f)
+        let r = run_in_order(next, &job_tx, &done_rx, 2 * t.workers.max(1), f);
+        stop.store(true, Ordering::Relaxed);
+        // Ends the workers once the queue is drained.
+        drop(job_tx);
+        r
     })
 }
 
@@ -399,7 +476,7 @@ type Job<Q> = (usize, cram::io::reader::Container, Q);
 /// being decoded at once.
 fn run_in_order<Q, N, F>(
     mut next_container: N,
-    job_tx: mpsc::Sender<Job<Q>>,
+    job_tx: &mpsc::Sender<Job<Q>>,
     done_rx: &mpsc::Receiver<(usize, cram::io::reader::Container, Batch)>,
     ahead: usize,
     mut f: F,
