@@ -83,3 +83,29 @@ fn sort_records_regressions() {
         samx_core::sort::fuzzing::fuzz_records(&data);
     }
 }
+
+/// The raw CRAM path (`for_each_raw_cram`, full and minimal decoding) and the decoded path, as
+/// the `cram_raw` fuzz target runs them; none may panic.
+#[test]
+fn cram_raw_regressions() {
+    let all = inputs("cram_raw");
+    assert!(!all.is_empty());
+    for data in all {
+        for minimal in [false, true] {
+            let input: Box<dyn std::io::BufRead> = Box::new(std::io::Cursor::new(data.clone()));
+            let opts = ReaderOptions {
+                minimal,
+                ..Default::default()
+            };
+            if let Ok(mut r) = AlignmentReader::from_reader(input, &opts)
+                && let Ok(h) = r.read_header()
+            {
+                let _ = r.for_each_raw_cram(h.parsed(), |rec| {
+                    let _ = samx_core::raw::endpos(rec);
+                    Ok(true)
+                });
+            }
+        }
+        read_alignment(&data);
+    }
+}

@@ -58,3 +58,6 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     `io::Read`, with the same end-of-input error.
 12. `src/codecs/name_tokenizer/decode.rs`: name digits are written without `write!` (performance
     only; a unit test checks the output against `format!`).
+13. `src/codecs/rans_nx16/decode.rs`: `read_alphabet` returns `InvalidData` when a symbol run
+    goes past 255 (htslib `decode_alphabet` fails there) instead of overflowing `u8` (a panic with
+    overflow checks; found by the `cram_raw` fuzz target).

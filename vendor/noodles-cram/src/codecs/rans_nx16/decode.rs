@@ -90,7 +90,11 @@ fn read_alphabet(src: &mut &[u8]) -> io::Result<[bool; ALPHABET_SIZE]> {
 
             for _ in 0..len {
                 alphabet[usize::from(sym)] = true;
-                sym += 1;
+                // samx patch: a run past 255 is an error (htslib `decode_alphabet`), not an
+                // overflow panic.
+                sym = sym.checked_add(1).ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "invalid alphabet run")
+                })?;
             }
         }
 
@@ -173,6 +177,22 @@ fn split_off<'a>(src: &mut &'a [u8], len: usize) -> io::Result<&'a [u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_read_alphabet_run_past_255() {
+        // 0xfd, then 0xfe starts a run of 1: 0xfd..=0xff.
+        let mut src = &[0xfd, 0xfe, 0x01, 0x00][..];
+        let alphabet = read_alphabet(&mut src).unwrap();
+        assert!(alphabet[0xfd] && alphabet[0xfe] && alphabet[0xff]);
+        assert_eq!(alphabet.iter().filter(|&&a| a).count(), 3);
+
+        // A run of 2 from 0xfe would end at 0x100.
+        let mut src = &[0xfd, 0xfe, 0x02, 0x00][..];
+        assert_eq!(
+            read_alphabet(&mut src).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+    }
 
     #[test]
     fn test_symbol_table_matches_scan() {
