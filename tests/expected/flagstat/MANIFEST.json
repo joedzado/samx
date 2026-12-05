@@ -1,5 +1,11 @@
 {
  "files": {
+  "cram-trunc-threads/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cram-trunc-threads/stdout": "f491c7a6feac5002fcd69dc0f57df7ce9cc3afa1e8c813d52c6523f4491c3310",
+  "cram-trunc/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cram-trunc/stdout": "f491c7a6feac5002fcd69dc0f57df7ce9cc3afa1e8c813d52c6523f4491c3310",
+  "cram-v21/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cram-v21/stdout": "f491c7a6feac5002fcd69dc0f57df7ce9cc3afa1e8c813d52c6523f4491c3310",
   "default-flagstat-auxtags.sam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "default-flagstat-auxtags.sam/stdout": "a62c7241c813b462a84d7f25658db6420113df6739a0ee96516b2e7db6cebf86",
   "default-flagstat-bad_cigar.sam/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",

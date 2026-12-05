@@ -467,6 +467,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             return Ok(1);
         }
     };
+    reader.set_hts_thread_pool(threads.is_some_and(|n| n > 0));
     let mut s = Stat::default();
     if reader
         .for_each(|c| {

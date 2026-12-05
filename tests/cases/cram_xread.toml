@@ -192,3 +192,126 @@ args = ["-h", "--no-PG", "{in:cramw/lossy.samtools.cram}"]
 id = "lossy-samx-fields"
 args = ["--no-PG", "-c", "{in:cramw/lossy.samx.cram}"]
 stdout = "text"
+
+# CRAM 2.0 / 2.1 (samtools- and samx-written), a header-only CRAM 1.0 file and files that end
+# without the EOF container (htslib warns at close, but not with -@ once a container was read).
+[[case]]
+id = "v20-samtools-all"
+args = ["-h", "--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/v20.samtools.cram}"]
+
+[[case]]
+id = "v20-samtools-regions"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/v20.samtools.cram}", "{in:cramw/v20.samtools.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "v20-samtools-count"
+args = ["-c", "-T", "{in:sort/ref.fa}", "{in:cramw/v20.samtools.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "v21-samtools-all"
+args = ["-h", "--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/v21.samtools.cram}"]
+
+[[case]]
+id = "v21-samtools-regions"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/v21.samtools.cram}", "{in:cramw/v21.samtools.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "v21-samtools-count"
+args = ["-c", "-T", "{in:sort/ref.fa}", "{in:cramw/v21.samtools.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "v21multi-samtools-all"
+args = ["-h", "--no-PG", "{in:cramw/v21multi.samtools.cram}"]
+
+[[case]]
+id = "v21multi-samtools-regions"
+args = ["--no-PG", "-X", "{in:cramw/v21multi.samtools.cram}", "{in:cramw/v21multi.samtools.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "v21multi-samtools-count"
+args = ["-c", "{in:cramw/v21multi.samtools.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "v21-samx-all"
+args = ["-h", "--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/v21.samx.cram}"]
+
+[[case]]
+id = "v21-samx-regions"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/v21.samx.cram}", "{in:cramw/v21.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "v21-samx-count"
+args = ["-c", "-T", "{in:sort/ref.fa}", "{in:cramw/v21.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "v20noref-samx-all"
+args = ["-h", "--no-PG", "{in:cramw/v20noref.samx.cram}"]
+
+[[case]]
+id = "v20noref-samx-regions"
+args = ["--no-PG", "-X", "{in:cramw/v20noref.samx.cram}", "{in:cramw/v20noref.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "v20noref-samx-count"
+args = ["-c", "{in:cramw/v20noref.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "v21sort-samx-all"
+args = ["-h", "--no-PG", "{in:cramw/v21sort.samx.cram}"]
+
+[[case]]
+id = "v21sort-samx-regions"
+args = ["--no-PG", "-X", "{in:cramw/v21sort.samx.cram}", "{in:cramw/v21sort.samx.cram.crai}", "chrA:100-600", "chrB", "chrC:1-50", "*"]
+
+[[case]]
+id = "v21sort-samx-count"
+args = ["-c", "{in:cramw/v21sort.samx.cram}", "chrA", "chrB:200-900", "chrD"]
+stdout = "text"
+
+[[case]]
+id = "v21-samtools-threads"
+args = ["--no-PG", "-@", "2", "-T", "{in:sort/ref.fa}", "{in:cramw/v21.samtools.cram}"]
+
+[[case]]
+id = "v21noref-samtools-all"
+args = ["-h", "--no-PG", "{in:cramw/v21noref.samtools.cram}"]
+
+[[case]]
+id = "v10-samtools-all"
+args = ["-h", "--no-PG", "{in:cramw/v10.samtools.cram}"]
+
+[[case]]
+id = "v10-samtools-count"
+args = ["-c", "{in:cramw/v10.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v10-samtools-threads"
+args = ["-c", "-@", "2", "{in:cramw/v10.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "trunc-samtools-all"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/trunc.samtools.cram}"]
+
+[[case]]
+id = "trunc-samtools-count"
+args = ["-c", "{in:cramw/trunc.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "trunc-samtools-threads"
+args = ["--no-PG", "-@", "2", "-T", "{in:sort/ref.fa}", "{in:cramw/trunc.samtools.cram}"]
+
+[[case]]
+id = "trunc-samtools-head"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-X", "{in:cramw/trunc.samtools.cram}", "{in:cramw/ref.samtools.cram.crai}", "chrA:1-50"]
+
+[[case]]
+id = "v21trunc-samtools-all"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "{in:cramw/v21trunc.samtools.cram}"]

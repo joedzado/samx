@@ -36,3 +36,9 @@ files = [{ name = "o.cram", compare = "bam" }]
 id = "stdout-cram"
 args = ["--no-PG", "-O", "cram", "-o", "-", "{in:merge/a.bam}", "{in:merge/c.bam}"]
 stdout = "bam"
+
+[[case]]
+id = "version-2.0"
+args = ["--no-PG", "-c", "-p", "-O", "cram,version=2.0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]

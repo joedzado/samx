@@ -74,7 +74,9 @@ const SUBST_MATRIX: &[u8; 20] = b"CGTNGTANCATNGCANACGT";
 /// Encoder settings (htslib `cram_fd` fields set from `--output-fmt-option`).
 #[derive(Clone, Debug)]
 pub struct EncOpts {
-    /// CRAM 3 minor version (0 or 1).
+    /// CRAM major version (2 or 3).
+    pub major: u8,
+    /// CRAM minor version (0 or 1).
     pub minor: u8,
     pub level: i32,
     pub use_bzip2: bool,
@@ -88,6 +90,13 @@ pub struct EncOpts {
     pub ap_delta: bool,
     /// `lossy_names`: attached reads lose their names (also `tlen_approx`, `tlen_zero`).
     pub lossy_names: i32,
+}
+
+impl EncOpts {
+    /// htslib's `CRAM_ge31`: the 3.1 codecs and unmapped-slice layout.
+    pub fn ge31(&self) -> bool {
+        self.major > 3 || (self.major == 3 && self.minor >= 1)
+    }
 }
 
 /// How a container treats the reference.
@@ -474,8 +483,13 @@ impl<'a> Enc<'a> {
             cf_tag |= if has_nm { 0 } else { 2 };
         }
         let ref_id = b.tid();
-        let mut cram_flags = CF_PRESERVE_QUAL;
-        if len <= 0 {
+        let v3 = self.sh.opts.major >= 3;
+        // CRAM 2 without a reference stores every base as a 'B' feature with its quality.
+        let mut cram_flags = 0;
+        if !no_ref || v3 {
+            cram_flags |= CF_PRESERVE_QUAL;
+        }
+        if len <= 0 && v3 {
             cram_flags |= CF_NO_SEQ;
         }
         let apos = b.pos() as i64 + 1;
@@ -559,7 +573,17 @@ impl<'a> Enc<'a> {
                             apos0 += l;
                         }
                         if l < cig_len && len > 0 {
-                            if no_ref {
+                            if no_ref && !v3 {
+                                while l < cig_len && spos < len {
+                                    let base = self.seq[spos as usize];
+                                    let q = qual[spos as usize];
+                                    f.add(b'B', spos + 1);
+                                    f.buf.byte(ds::BA, base);
+                                    f.buf.byte(ds::QS, q);
+                                    l += 1;
+                                    spos += 1;
+                                }
+                            } else if no_ref {
                                 // 'b': a run of bases.
                                 let n = cig_len - l;
                                 f.add(b'b', spos + 1);
@@ -676,7 +700,16 @@ impl<'a> Enc<'a> {
                             f.buf.byte(ds::SC, base);
                         }
                         f.buf.byte(ds::SC, 0);
-                        spos += cig_len;
+                        if no_ref && cram_flags & CF_PRESERVE_QUAL == 0 {
+                            for _ in 0..cig_len {
+                                let q = if len > 0 { seq_at(qual, spos) } else { 0xff };
+                                f.add(b'Q', spos + 1);
+                                f.buf.byte(ds::QS, q);
+                                spos += 1;
+                            }
+                        } else {
+                            spos += cig_len;
+                        }
                     }
                     // H
                     5 => {
@@ -706,6 +739,7 @@ impl<'a> Enc<'a> {
                 put_uint(&mut self.md, apos0 - md_last);
             }
         } else {
+            cram_flags |= CF_PRESERVE_QUAL;
             aend = apos.min(ref_end);
             aend_dec = apos;
             for &base in &self.seq {
@@ -728,8 +762,19 @@ impl<'a> Enc<'a> {
             cf_tag,
         )?;
 
-        // Qualities (CRAM_FLAG_PRESERVE_QUAL_SCORES is always set for CRAM 3).
-        let rl = if len == 0 {
+        // Qualities (CRAM_FLAG_PRESERVE_QUAL_SCORES is always set for CRAM 3; CRAM 2 without a
+        // reference stored them with the features).
+        let rl = if cram_flags & CF_PRESERVE_QUAL == 0 {
+            if len == 0 {
+                if fake_qual >= 0 {
+                    fake_qual
+                } else {
+                    aend - apos + 1
+                }
+            } else {
+                len
+            }
+        } else if len == 0 {
             if fake_qual > 0 {
                 let q = &mut buf.ds[ds::QS];
                 q.resize(q.len() + fake_qual as usize, 0xff);
@@ -935,7 +980,7 @@ fn compress(o: &EncOpts, kind: Kind, src: &[u8], lens: &[usize]) -> (u8, Vec<u8>
     if o.level == 0 || src.len() < 16 {
         return (method::RAW, src.to_vec());
     }
-    let v31 = o.minor >= 1;
+    let v31 = o.ge31();
     let gz = || fmt::gzip(src, o.level.clamp(1, 12)).map(|d| (method::GZIP, d));
     let order1 = src.len() >= 64;
     let entropy = |o1: bool| -> Option<(u8, Vec<u8>)> {
@@ -1069,7 +1114,8 @@ fn put_map(out: &mut Vec<u8>, n: usize, body: &[u8]) {
     out.extend_from_slice(&inner);
 }
 
-fn compression_header(dict: &Dict, ap_delta: bool, rr: bool, rn: bool) -> Vec<u8> {
+/// `v3`: CRAM 3 (CRAM 2 has no BB series).
+fn compression_header(dict: &Dict, ap_delta: bool, rr: bool, rn: bool, v3: bool) -> Vec<u8> {
     let mut out = Vec::new();
     // Preservation map.
     let mut pm = Vec::new();
@@ -1093,7 +1139,12 @@ fn compression_header(dict: &Dict, ap_delta: bool, rr: bool, rn: bool) -> Vec<u8
 
     // Data series encodings.
     let mut de = Vec::new();
+    let mut n_series = 0;
     for (key, s) in SERIES_KEYS {
+        if s == ds::BB && !v3 {
+            continue;
+        }
+        n_series += 1;
         de.extend_from_slice(key);
         let id = s as i32;
         match s {
@@ -1109,7 +1160,7 @@ fn compression_header(dict: &Dict, ap_delta: bool, rr: bool, rn: bool) -> Vec<u8
             _ => enc_external(&mut de, id),
         }
     }
-    put_map(&mut out, SERIES_KEYS.len(), &de);
+    put_map(&mut out, n_series, &de);
 
     // Tag encodings.
     let mut te = Vec::new();
@@ -1228,7 +1279,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
         // CRAM 3.1 writes unmapped slices as -1/0/0; 3.0 keeps the positions.
         let (ref_id, start) = if job.multi {
             (-2, 0)
-        } else if tid0 < 0 && sh.opts.minor >= 1 {
+        } else if tid0 < 0 && sh.opts.ge31() {
             (-1, 0)
         } else {
             (tid0, min_ap)
@@ -1344,7 +1395,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
             buf.int(ds::NP, o.np as i32);
             buf.int(ds::TS, o.tlen as i32);
         }
-        let span = if ref_id >= 0 || (ref_id == -1 && sh.opts.minor == 0) {
+        let span = if ref_id >= 0 || (ref_id == -1 && !sh.opts.ge31()) {
             (last - start + 1).max(0)
         } else {
             0
@@ -1389,10 +1440,12 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
 
     // Compression header.
     let rr = matches!(job.mode, RefMode::Ref);
-    let ch = compression_header(&enc.dict, pos_sorted, rr, sh.opts.lossy_names == 0);
+    let v3 = sh.opts.major >= 3;
+    let ch = compression_header(&enc.dict, pos_sorted, rr, sh.opts.lossy_names == 0, v3);
     let mut body = Vec::new();
     put_block(
         &mut body,
+        v3,
         method::RAW,
         content_type::COMPRESSION_HEADER,
         0,
@@ -1417,6 +1470,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
             let (m, d) = compress(&sh.opts, series_kind(id), data, &s.buf.rls);
             put_block(
                 &mut blocks,
+                v3,
                 m,
                 content_type::EXTERNAL,
                 id as i32,
@@ -1438,6 +1492,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
             let (m, d) = compress(&sh.opts, kind, data, &[]);
             put_block(
                 &mut blocks,
+                v3,
                 m,
                 content_type::EXTERNAL,
                 *key as i32,
@@ -1452,6 +1507,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
             let (m, d) = compress(&sh.opts, Kind::Bases, e, &[]);
             put_block(
                 &mut blocks,
+                v3,
                 m,
                 content_type::EXTERNAL,
                 EMBED_ID,
@@ -1468,7 +1524,11 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
         put_itf8(&mut sh_b, s.start as i32);
         put_itf8(&mut sh_b, s.span as i32);
         put_itf8(&mut sh_b, s.n as i32);
-        put_ltf8(&mut sh_b, counter);
+        if v3 {
+            put_ltf8(&mut sh_b, counter);
+        } else {
+            put_itf8(&mut sh_b, counter as i32);
+        }
         counter += s.n as i64;
         put_itf8(&mut sh_b, n);
         put_itf8(&mut sh_b, ids.len() as i32);
@@ -1479,6 +1539,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
         sh_b.extend_from_slice(&s.md5);
         put_block(
             &mut body,
+            v3,
             method::RAW,
             content_type::SLICE_HEADER,
             0,
@@ -1486,7 +1547,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
             &sh_b,
         );
         // Core block (empty: every series is external).
-        put_block(&mut body, method::RAW, content_type::CORE, 0, 0, &[]);
+        put_block(&mut body, v3, method::RAW, content_type::CORE, 0, 0, &[]);
         body.extend_from_slice(&blocks);
         n_blocks += 1 + n;
         infos.push(SliceInfo {
@@ -1514,6 +1575,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
     let mut out = Vec::with_capacity(body.len() + 64);
     put_container_header(
         &mut out,
+        v3,
         &ContainerHeader {
             length: body.len() as i32,
             ref_id: c_ref,
@@ -1555,6 +1617,7 @@ mod tests {
     #[test]
     fn fqzcomp_skips_empty_reads() {
         let o = EncOpts {
+            major: 3,
             minor: 1,
             level: 5,
             use_bzip2: false,

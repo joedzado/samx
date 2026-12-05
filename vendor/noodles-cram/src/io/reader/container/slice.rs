@@ -14,7 +14,7 @@ use self::{
     reader::{ExternalDataReaders, Reader},
     records::{Record, record::Name},
 };
-use super::read_block_as;
+use super::read_block_as_with;
 use crate::{
     calculate_normalized_sequence_digest,
     container::{
@@ -32,6 +32,8 @@ use crate::{
 pub struct Slice<'c> {
     header: Header,
     src: &'c [u8],
+    // samx patch: CRAM 2.x block framing.
+    legacy: bool,
 }
 
 impl<'c> Slice<'c> {
@@ -55,13 +57,13 @@ impl<'c> Slice<'c> {
     ) -> io::Result<(Cow<'c, [u8]>, Vec<(block::ContentId, Cow<'c, [u8]>)>)> {
         let mut src = self.src;
 
-        let block = read_block_as(&mut src, ContentType::CoreData)?;
+        let block = read_block_as_with(&mut src, ContentType::CoreData, self.legacy)?;
         let core_data_src = block.decode()?;
 
         let external_data_block_count = self.header.block_count() - 1;
         let mut external_data_srcs = Vec::with_capacity(external_data_block_count);
         for _ in 0..external_data_block_count {
-            let block = read_block_as(&mut src, ContentType::ExternalData)?;
+            let block = read_block_as_with(&mut src, ContentType::ExternalData, self.legacy)?;
             if !skip.contains(&block.content_id) {
                 external_data_srcs.push((block.content_id, block.decode()?));
             }
@@ -305,9 +307,14 @@ thread_local! {
         const { std::cell::Cell::new((SizeHint { len: 0, records: 0 }, SizeHint { len: 0, records: 0 })) };
 }
 
-pub fn read_slice<'c>(src: &mut &'c [u8]) -> io::Result<Slice<'c>> {
-    let header = read_header(src)?;
-    Ok(Slice { header, src })
+/// Reads a slice (samx patch: of a CRAM 2.x container when `legacy`).
+pub fn read_slice_with<'c>(src: &mut &'c [u8], legacy: bool) -> io::Result<Slice<'c>> {
+    let header = read_header(src, legacy)?;
+    Ok(Slice {
+        header,
+        src,
+        legacy,
+    })
 }
 
 /// samx patch: `generate_names` is false when read names are not decoded (minimal decoding):

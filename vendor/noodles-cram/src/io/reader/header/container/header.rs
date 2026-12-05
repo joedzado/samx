@@ -4,15 +4,16 @@ use flate2::CrcReader;
 
 use crate::io::reader::num::{read_i32_le, read_itf8, read_itf8_as, read_ltf8, read_u32_le};
 
-pub(crate) fn read_header<R>(reader: &mut R) -> io::Result<u64>
+/// samx patch: `legacy` is CRAM 2.x (no CRC32, an ITF8 record counter).
+pub(crate) fn read_header<R>(reader: &mut R, legacy: bool) -> io::Result<u64>
 where
     R: Read,
 {
     let mut crc_reader = CrcReader::new(reader);
-    read_header_inner(&mut crc_reader)
+    read_header_inner(&mut crc_reader, legacy)
 }
 
-fn read_header_inner<R>(reader: &mut CrcReader<R>) -> io::Result<u64>
+fn read_header_inner<R>(reader: &mut CrcReader<R>, legacy: bool) -> io::Result<u64>
 where
     R: Read,
 {
@@ -24,10 +25,18 @@ where
     let _alignment_start = read_itf8(reader)?;
     let _alignment_span = read_itf8(reader)?;
     let _record_count = read_itf8(reader)?;
-    let _record_counter = read_ltf8(reader)?;
+    if legacy {
+        read_itf8(reader)?;
+    } else {
+        read_ltf8(reader)?;
+    }
     let _base_count = read_ltf8(reader)?;
     let _block_count = read_itf8(reader)?;
     read_landmarks(reader)?;
+
+    if legacy {
+        return Ok(length);
+    }
 
     let actual_crc32 = reader.crc().sum();
     let expected_crc32 = read_u32_le(reader.get_mut())?;

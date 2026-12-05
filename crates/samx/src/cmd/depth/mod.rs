@@ -898,6 +898,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             qname: needs_names,
         },
         cram_qual_ff: false,
+        hts_pool: nthreads.is_some_and(|n| n > 0),
     };
     let mut inputs = Vec::with_capacity(nfiles);
     for i in 0..nfiles {

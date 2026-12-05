@@ -160,3 +160,33 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     blocks a tag shares with a series still read are decoded), for callers that write no tags
     (htslib's `required_fields` without `SAM_AUX`, as `samtools fastq`/`fasta` set it). Records
     come without stored tags; the read group from the RG series is still set. Off unless called.
+40. `src/io/reader/container/slice.rs`: a slice that decodes against an external reference asks
+    the repository for the slice's span only (`fasta::Repository::get_range`, noodles-fasta
+    SAMX_PATCH 1), as htslib's `cram_get_ref` does: the whole sequence when the span covers half
+    of it or more (or it is cached), otherwise just the span (`ReferenceSequence::Portion`,
+    which records index like an embedded reference). The MD5 check covers the span clamped to
+    the sequence. `samx head -n 1` on chr20 no longer loads 64 MB of reference.
+41. `src/io/reader.rs`, `src/io/reader/builder.rs`, `src/io/reader/header.rs`,
+    `src/io/reader/header/container.rs`, `src/io/reader/header/container/header.rs`,
+    `src/io/reader/container.rs`, `.../container/header.rs`, `.../container/block.rs`,
+    `.../container/compression_header.rs`, `.../container/slice.rs`, `.../slice/header.rs`:
+    CRAM 2.x and header-only 1.x files, as htslib 1.25 reads them. The reader and its header
+    reader share the file's version (`major << 8 | minor`, set by `read_format_version`, also
+    when the header is read through `header_reader`). CRAM 2.x: no CRC32 after container headers
+    or blocks, ITF8 record counters in container and slice headers, an 11-byte EOF container
+    (record decoding is the same as CRAM 3.0). CRAM 1.x: the header is an `int32` length and
+    the text (no container); its containers are reported as unsupported (htslib 1.25 cannot
+    write them), so a header-only file reads as empty. `read_container_with` / `read_slice_with`
+    / `read_compression_header_with` / `read_block_as_with` take the 2.x flag; the CRAM 3-only
+    `read_container` / `read_slice` / `read_compression_header` / `read_block_as` are gone.
+42. `src/io/reader.rs`: as `cram_read_container`, a stream that ends where a container length
+    would start (or within it) ends the input instead of failing; when the last container read
+    was not the EOF container, `Reader::eof_marker_absent` is set (htslib's `fd->eof == 2`,
+    which `hts_close` reports as "EOF marker is absent"), except in CRAM 2.0, which has no EOF
+    container. `Reader::read_any_container` tells whether any container was read (htslib with
+    a thread pool warns only then).
+43. `src/record/quality_scores.rs` (`iter.rs` removed), `src/record/bam.rs`: quality scores of a
+    record that does not store them as an array (CRAM 2.x without a reference writes them as
+    `B`/`Q` features) as htslib's `cram_decode_seq` makes them: missing (0xFF), but each quality
+    feature first fills the read with 30 (`?`) when its first score is still missing. One
+    function (`quality_scores::from_features`) serves both the `Record` API and `encode_bam`.

@@ -164,6 +164,25 @@ fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
     changed.then_some(out)
 }
 
+/// A record write that failed (`check_sam_write1`), to the unselected-reads output when `un`.
+#[derive(Debug)]
+struct WriteFailed {
+    un: bool,
+    err: std::io::Error,
+}
+
+impl std::fmt::Display for WriteFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.err.fmt(f)
+    }
+}
+
+impl std::error::Error for WriteFailed {}
+
+fn write_failed(un: bool) -> impl FnOnce(std::io::Error) -> std::io::Error {
+    move |err| std::io::Error::other(WriteFailed { un, err })
+}
+
 struct Ctx<'a> {
     s: &'a Settings,
     header: &'a Header,
@@ -205,21 +224,26 @@ impl Ctx<'_> {
                 self.out
                     .as_mut()
                     .expect("output open when not counting")
-                    .write_record(self.header, r)?;
+                    .write_record(self.header, r)
+                    .map_err(write_failed(false))?;
             }
             self.count += 1;
         } else if self.unmap {
             let r = filter::unmap_record(rec);
             match self.un_out.as_mut() {
-                Some(w) => w.write_record(self.header, &r)?,
+                Some(w) => w
+                    .write_record(self.header, &r)
+                    .map_err(write_failed(true))?,
                 None => self
                     .out
                     .as_mut()
                     .expect("output open when not counting")
-                    .write_record(self.header, &r)?,
+                    .write_record(self.header, &r)
+                    .map_err(write_failed(false))?,
             }
         } else if let Some(w) = self.un_out.as_mut() {
-            w.write_record(self.header, rec)?;
+            w.write_record(self.header, rec)
+                .map_err(write_failed(true))?;
         }
         Ok(())
     }
@@ -238,11 +262,12 @@ impl Ctx<'_> {
                 self.out
                     .as_mut()
                     .expect("output open when not counting")
-                    .write_raw(&self.names, rec)?;
+                    .write_raw(&self.names, rec)
+                    .map_err(write_failed(false))?;
             }
             self.count += 1;
         } else if let Some(w) = self.un_out.as_mut() {
-            w.write_raw(&self.names, rec)?;
+            w.write_raw(&self.names, rec).map_err(write_failed(true))?;
         }
         Ok(())
     }
@@ -317,6 +342,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         }
         Exit(1)
     })?;
+    reader.set_hts_thread_pool(s.ga.threads_given && s.ga.nthreads > 0);
     let sam_input = matches!(reader.format(), Format::Sam | Format::SamGz);
     let header_fail = || {
         eprintln!(
@@ -562,6 +588,24 @@ fn run_records(
     };
 
     let fail = |e: std::io::Error| -> Exit {
+        // `check_sam_write1`, then `stream_view`'s read error, both with htslib's errno.
+        if let Some(w) = e.get_ref().and_then(|x| x.downcast_ref::<WriteFailed>()) {
+            let suffix = match w.err.raw_os_error() {
+                Some(_) => format!(": {}", errno_text(&w.err)),
+                None => String::new(),
+            };
+            let name = if w.un {
+                s.fn_un_out.as_deref()
+            } else {
+                s.fn_out.as_deref()
+            };
+            match name {
+                Some(f) => error(format!("writing to \"{f}\" failed{suffix}")),
+                None => error(format!("writing to standard output failed{suffix}")),
+            }
+            error(format!("error reading file \"{}\"{suffix}", s.fn_in));
+            return Exit(1);
+        }
         error(format!(
             "error reading file \"{}\": {}",
             s.fn_in,

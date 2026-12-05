@@ -11,11 +11,12 @@ use self::{
     preservation_map::read_preservation_map,
     tag_encodings::read_tag_encodings,
 };
-use super::read_block_as;
+use super::read_block_as_with;
 use crate::container::{CompressionHeader, block::ContentType};
 
-pub fn read_compression_header(src: &mut &[u8]) -> io::Result<CompressionHeader> {
-    let block = read_block_as(src, ContentType::CompressionHeader)?;
+/// Reads a compression header (samx patch: CRAM 2.x block framing when `legacy`).
+pub fn read_compression_header_with(src: &mut &[u8], legacy: bool) -> io::Result<CompressionHeader> {
+    let block = read_block_as_with(src, ContentType::CompressionHeader, legacy)?;
     let buf = block.decode()?;
     read_compression_header_inner(&mut &buf[..])
 }

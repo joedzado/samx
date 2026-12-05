@@ -18,4 +18,7 @@ S=../sort; F=../fixmate
 "$B" view --no-PG -C -o unsorted.samx.cram $S/mixed.bam
 "$B" view --no-PG -C -O cram,lossy_names=1 -o lossy.samx.cram $F/pairs.bam
 "$B" sort --no-PG -O cram --write-index -o sort.samx.cram $S/mixed.bam
+"$B" view --no-PG -C -T $S/ref.fa -O cram,version=2.1,remove_ur=1 --write-index -o v21.samx.cram $S/mixed.samtools.bam
+"$B" view --no-PG -C -O cram,version=2.0,no_ref=1,seqs_per_slice=30 --write-index -o v20noref.samx.cram $S/mixed.samtools.bam
+"$B" sort --no-PG -O cram,version=2.1 --write-index -o v21sort.samx.cram $S/mixed.bam
 ls -l ./*.samx.*

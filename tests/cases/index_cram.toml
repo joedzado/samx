@@ -163,3 +163,46 @@ id = "crai-samx-sort"
 args = ["-o", "{out:o.crai}", "{in:cramw/sort.samx.cram}"]
 stdout = "none"
 files = [{ name = "o.crai", compare = "gz" }]
+
+# CRAM 2.0 / 2.1, a header-only CRAM 1.0 file and files without the EOF container.
+[[case]]
+id = "crai-cramw-v20-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v20.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v21-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v21.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v21multi-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v21multi.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v21noref-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v21noref.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v10-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v10.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-trunc-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/trunc.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v21trunc-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v21trunc.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
