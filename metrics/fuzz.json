@@ -25,9 +25,10 @@
  },
  "view": {
   "crashes": 13,
-  "last": "2026-12-05T06:54+05:30",
-  "minutes": 156.0,
+  "last": "2026-12-05T09:21+05:30",
+  "minutes": 186.0,
   "targets": {
+   "cram_raw": 30.0,
    "parse_region": 30.0,
    "read_alignment": 150.0,
    "view_expr": 60.0
