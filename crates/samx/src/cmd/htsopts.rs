@@ -446,13 +446,18 @@ impl Global {
         Ok((kind, level))
     }
 
-    /// Worker threads for samx's BGZF reader/writer: samtools attaches a pool for any `-@ > 0`.
-    pub fn io_threads(&self) -> usize {
+    /// Threads for samx's BGZF reader and writer, `(read, write)`. With `-@ N` both get samtools'
+    /// pool (it attaches one for any `N > 0`). Without `-@`, samx still uses a few threads
+    /// ([`samx_core::threads::default_extra`]) where the result is the same as single-threaded
+    /// samtools: decoding the input and compressing BAM. SAM and BGZF SAM output stay on one
+    /// thread, as htslib's threaded SAM writer and index amending differ from its plain path.
+    pub fn io_threads(&self, kind: OutKind) -> (usize, usize) {
         if self.nthreads > 0 {
-            (self.nthreads as usize).max(2)
-        } else {
-            1
+            let n = (self.nthreads as usize).max(2);
+            return (n, n);
         }
+        let n = 1 + samx_core::threads::default_extra();
+        (n, if kind == OutKind::Bam { n } else { 1 })
     }
 }
 

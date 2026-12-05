@@ -1,0 +1,36 @@
+# Benchmarks for `verify perf markdup` (gate: samx <= 1x samtools wall time on every entry).
+# Output goes to stdout as BAM with --no-PG, so `check = "stdout"` also compares the bytes;
+# -S temporary files go to the container's /tmp.
+# chr20_2M.markdup-in.bam (scripts/fetch-large.sh): chr20_2M.byname.bam through samtools
+# fixmate -m and sort, ~2.3M reads of HG002 chr20:30-31 Mb by coordinate.
+
+[[bench]]
+id = "small-dups"
+args = ["--no-PG", "{in:markdup/dups.bam}", "-"]
+check = "stdout"
+
+[[bench]]
+id = "large-default"
+args = ["--no-PG", "{large:chr20_2M.markdup-in.bam}", "-"]
+check = "stdout"
+
+[[bench]]
+id = "large-default-4t"
+args = ["--no-PG", "{large:chr20_2M.markdup-in.bam}", "-"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-optical-tags"
+args = ["--no-PG", "-t", "-d", "2500", "{large:chr20_2M.markdup-in.bam}", "-"]
+check = "stdout"
+
+[[bench]]
+id = "large-supplementary"
+args = ["--no-PG", "-S", "-T", "/tmp/mdbench", "{large:chr20_2M.markdup-in.bam}", "-"]
+check = "stdout"
+
+[[bench]]
+id = "large-remove-stats"
+args = ["--no-PG", "-r", "-s", "--duplicate-count", "{large:chr20_2M.markdup-in.bam}", "-"]
+check = "stdout"

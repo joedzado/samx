@@ -5,6 +5,7 @@
 //! `-z` sanitizer and `-M` base-modification tags) and written in input order.
 
 pub mod basemod;
+pub mod fuzzing;
 pub mod sanitize;
 
 use std::fs::File;
@@ -148,8 +149,8 @@ pub fn run(args: &[String]) -> Result<u8> {
             return Ok(1);
         }
     };
-    let threads = ga.io_threads();
-    let (mut input, mut header) = match Input::open(in_fn, ga.input_reference(), threads) {
+    let (read_threads, threads) = ga.io_threads(kind);
+    let (mut input, mut header) = match Input::open(in_fn, ga.input_reference(), read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             print_error(&format!("cannot open input file: {}", errno_text(&e)));
@@ -205,7 +206,7 @@ fn fail(m: impl Into<String>) -> Fail {
 
 /// `bam_mating_core`
 fn mating_core(
-    input: &mut Input,
+    input: &mut impl Records,
     header: &mut Header,
     w: &mut RecordWriter,
     o: &Opts,
@@ -250,7 +251,7 @@ fn mating_core(
         group.clear();
         Ok(())
     };
-    let read = input.for_each(&hdr, |rec| -> Result<(), Fail> {
+    let read = input.each(&hdr, |rec| -> Result<(), Fail> {
         let mut r = std::mem::take(rec);
         if sanitize(&ref_lens, &mut r, o.sanitize).is_err() {
             return Err(fail("samx fixmate: Couldn't read from input file"));

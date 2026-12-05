@@ -69,4 +69,6 @@ derive chr20_2M.sam "samtools view -h --no-PG -o /large/chr20_2M.sam /large/chr2
 derive chr20_2M.cram "samtools view -C --no-PG -T /large/GRCh38_full_analysis_set_plus_decoy_hla.fa -o /large/chr20_2M.cram /large/chr20_2M.bam"
 # Name-collated copy for sort/fixmate benches.
 derive chr20_2M.byname.bam "samtools sort -n -l 1 -@ 8 --no-PG -o /large/chr20_2M.byname.bam /large/chr20_2M.bam"
+# fixmate -m then coordinate sort: the markdup bench input.
+derive chr20_2M.markdup-in.bam "samtools fixmate -m -@ 8 --no-PG /large/chr20_2M.byname.bam - | samtools sort -@ 8 --no-PG -o /large/chr20_2M.markdup-in.bam -"
 ls -la "$LARGE"

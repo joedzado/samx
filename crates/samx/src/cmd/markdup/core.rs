@@ -12,11 +12,11 @@ use std::io::{self, BufReader, BufWriter, Read, Write};
 
 use regex::bytes::Regex;
 use samx_core::header::{Header, line_tag};
+use samx_core::sort::RecordWriter;
 use samx_core::sort::record::{RawRecord, ReadError};
-use samx_core::sort::{Input, RecordWriter};
 
 use super::names::{self, CoordRegex, Coords, WARNING_MAX, do_hash, print_error};
-use crate::cmd::rawbam::{self as rb, *};
+use crate::cmd::rawbam::{self as rb, Records, *};
 
 const O_FF: i8 = 2;
 const O_RR: i8 = 3;
@@ -1435,7 +1435,7 @@ impl Drop for TempName {
 /// name to start (`auto_index`) or an error message.
 pub fn mark_duplicates(
     p: &mut Params,
-    input: &mut Input,
+    input: &mut impl Records,
     header: &mut Header,
     w: &mut RecordWriter,
     index: Option<Result<(String, i32), ()>>,
@@ -1524,7 +1524,7 @@ pub fn mark_duplicates(
         sink,
         check: Vec::new(),
     };
-    let read = input.for_each(&hdr, |rec| md.on_read(std::mem::take(rec)));
+    let read = input.each(&hdr, |rec| md.on_read(std::mem::take(rec)));
     match read {
         Ok(()) => {}
         Err(Ok(e)) => return Err(e),

@@ -61,3 +61,17 @@ path = "fuzz_targets/sort_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fixmate_records"
+path = "fuzz_targets/fixmate_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "markdup_records"
+path = "fuzz_targets/markdup_records.rs"
+test = false
+doc = false
+bench = false

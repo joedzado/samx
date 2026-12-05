@@ -258,7 +258,9 @@ fn trim_mm(pre: &[u8], cur: &mut Vec<u8>, end5: i64, end3: i64, mm: usize, ml: O
     // The tag string (with its NUL) is edited in a copy and written back below.
     let mm_end = rb::skip_aux(cur, mm).unwrap_or(cur.len());
     let mut s: Vec<u8> = cur[mm + 1..mm_end].to_vec();
-    let ml = ml.filter(|&m| cur.get(m) == Some(&b'B') && cur.get(m + 1) == Some(&b'C'));
+    let ml = ml.filter(|&m| {
+        cur.get(m) == Some(&b'B') && cur.get(m + 1) == Some(&b'C') && m + 6 <= cur.len()
+    });
     // ML values: positions are offsets from the array start; out-of-range reads give 0 and
     // out-of-range writes are dropped (htslib would run off the array there).
     let (ml_vals_at, ml_n) = match ml {

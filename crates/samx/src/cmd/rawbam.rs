@@ -7,12 +7,28 @@
 //! edits here go to the end of the written aux data, so [`cg_last`] moves such a `CG` tag back to
 //! the end before the record is written.
 
-use samx_core::sort::record::{RawRecord, aux_get, cigar_lens, le_i32, real_cigar};
+use samx_core::header::Header;
+use samx_core::sort::Input;
+use samx_core::sort::record::{RawRecord, ReadError, aux_get, cigar_lens, le_i32, real_cigar};
 
 pub use samx_core::sort::record::{
-    BAM_FMREVERSE, BAM_FMUNMAP, BAM_FPAIRED, BAM_FREVERSE, BAM_FUNMAP, CorruptAux, aux2i, aux2z,
-    endpos,
+    BAM_FMREVERSE, BAM_FMUNMAP, BAM_FPAIRED, BAM_FREVERSE, BAM_FUNMAP, CorruptAux, aux2z, endpos,
 };
+
+/// `bam_aux2i` on a tag value starting at its type byte; 0 for non-integer types and for a value
+/// cut short by the end of the record (htslib's checks reject such tags before reading them).
+pub fn aux2i(v: &[u8]) -> i64 {
+    let need = match v.first() {
+        Some(b'c' | b'C') => 2,
+        Some(b's' | b'S') => 3,
+        Some(b'i' | b'I') => 5,
+        _ => return 0,
+    };
+    if v.len() < need {
+        return 0;
+    }
+    samx_core::sort::record::aux2i(v)
+}
 
 pub const BAM_FPROPER_PAIR: u16 = 2;
 pub const BAM_FREAD1: u16 = 64;
@@ -357,6 +373,40 @@ pub fn quality_score(rec: &[u8]) -> i64 {
         .filter(|&&q| q >= 15)
         .map(|&q| q as i64)
         .sum()
+}
+
+/// Where `fixmate` and `markdup` read records from: a file ([`Input`]) or, for the fuzz targets,
+/// records already in memory ([`MemRecords`]).
+pub trait Records {
+    /// Call `f` with every record in written form; `f`'s error is `Err(Ok(e))`, a read failure
+    /// `Err(Err(_))` (as [`Input::for_each`]).
+    fn each<E, F>(&mut self, header: &Header, f: F) -> Result<(), Result<E, ReadError>>
+    where
+        F: FnMut(&mut Vec<u8>) -> Result<(), E>;
+}
+
+impl Records for Input {
+    fn each<E, F>(&mut self, header: &Header, f: F) -> Result<(), Result<E, ReadError>>
+    where
+        F: FnMut(&mut Vec<u8>) -> Result<(), E>,
+    {
+        self.for_each(header, f)
+    }
+}
+
+/// Records held in memory (already validated).
+pub struct MemRecords(pub Vec<Vec<u8>>);
+
+impl Records for MemRecords {
+    fn each<E, F>(&mut self, _header: &Header, mut f: F) -> Result<(), Result<E, ReadError>>
+    where
+        F: FnMut(&mut Vec<u8>) -> Result<(), E>,
+    {
+        for mut r in self.0.drain(..) {
+            f(&mut r).map_err(Ok)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
