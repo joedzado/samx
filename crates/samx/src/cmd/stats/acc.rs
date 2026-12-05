@@ -745,7 +745,7 @@ impl Stats {
                 }
             }
             // Separately, so that it vectorizes.
-            self.sum_qual += r.quals.iter().map(|&q| u32::from(q)).sum::<u32>() as u64;
+            self.sum_qual += r.quals.iter().map(|&q| u64::from(q)).sum::<u64>();
         }
         if order == READ_ORDER_FIRST {
             self.collect_barcode_stats(r, aux);
@@ -1200,14 +1200,14 @@ impl Stats {
         }
         let aux: AuxTags<'_> = r.aux_scan(&AUX_TAGS);
         if let Some(rg_hash) = &self.rg_hash {
-            match aux[AUX_RG] {
-                Some(v) if v[0] == b'Z' => {
-                    let s = samx_core::sort::record::aux2z(v).unwrap_or(b"");
-                    if !rg_hash.contains(s) {
-                        return Ok(());
-                    }
-                }
-                _ => return Ok(()),
+            // samtools looks up `rg + 1` as a C string whatever the tag's type.
+            let Some(v) = aux[AUX_RG] else {
+                return Ok(());
+            };
+            let v = &v[1..];
+            let s = &v[..v.iter().position(|&b| b == 0).unwrap_or(v.len())];
+            if !rg_hash.contains(s) {
+                return Ok(());
             }
         }
         let flag = i32::from(r.flag);

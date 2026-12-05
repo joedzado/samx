@@ -299,8 +299,9 @@ impl SamFast {
             if nd != 0 || self.cigar.is_empty() || self.cigar.len() > 0xffff {
                 return None;
             }
-            // The BAM writer refuses a sequence whose length differs from the CIGAR's.
-            if l_qseq > 0 && qlen > 0 && qlen != l_qseq as u64 {
+            // The BAM writer (or `bam_read1`'s check, when the CIGAR has no query bases)
+            // refuses a sequence whose length differs from the CIGAR's.
+            if l_qseq > 0 && qlen != l_qseq as u64 {
                 return None;
             }
         }
@@ -501,6 +502,8 @@ mod tests {
             b"r1\t0\tchr1\t5\t60\t*\t*\t0\t0\t*\t*\r",
             b"r1\t0\tchr1\t5\t60\t3M\t*\t0\t0\tAC\t*",
             b"*\t0\tchr1\t5\t60\t*\t*\t0\t0\t*\t*",
+            b"r1\t0\tchr1\t5\t60\t000M\t*\t0\t0\tAC\t*",
+            b"r1\t0\tchr1\t5\t60\t4D\t*\t0\t0\tACGT\t*",
         ] {
             assert!(!p.encode(bad, &mut out), "{}", String::from_utf8_lossy(bad));
         }

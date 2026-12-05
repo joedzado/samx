@@ -116,8 +116,8 @@ impl<'a> Rec<'a> {
     }
 
     /// `bam_aux_get` of each of `tags` in one pass over the aux data: the value bytes starting
-    /// at the type byte of each tag's first occurrence. A corrupt field ends the pass, so (as
-    /// with `bam_aux_get`) only tags before it are found.
+    /// at the type byte of each tag's first occurrence, `None` where `bam_aux_get` fails: a
+    /// corrupt field ends the pass, and an unterminated Z/H value is not found.
     pub fn aux_scan<const N: usize>(&self, tags: &[[u8; 2]; N]) -> [Option<&'a [u8]>; N] {
         let aux = self.aux;
         let mut out = [None; N];
@@ -125,16 +125,21 @@ impl<'a> Rec<'a> {
         let mut s = 0usize;
         while left > 0 && aux.len().saturating_sub(s) >= 3 {
             let t = [aux[s], aux[s + 1]];
+            // A corrupt field ends the search (absent from here on), as in `bam_aux_get`.
+            let Some(e) = samx_core::sort::record::skip_aux(aux, s + 2) else {
+                break;
+            };
+            // ... and an unterminated Z/H value is absent itself.
+            let ok = !matches!(aux[s + 2], b'Z' | b'H') || aux[e - 1] == 0;
             for (k, want) in tags.iter().enumerate() {
                 if *want == t && out[k].is_none() {
-                    out[k] = Some(&aux[s + 2..]);
+                    if ok {
+                        out[k] = Some(&aux[s + 2..]);
+                    }
                     left -= 1;
                 }
             }
-            match samx_core::sort::record::skip_aux(aux, s + 2) {
-                Some(n) => s = n,
-                None => break,
-            }
+            s = e;
         }
         out
     }
@@ -146,5 +151,46 @@ impl<'a> Rec<'a> {
             .ok()
             .flatten()
             .map(|i| &aux[i..])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A record with no CIGAR or sequence and the given aux bytes.
+    fn raw(aux: &[u8]) -> Vec<u8> {
+        let mut r = vec![0u8; 32];
+        r[..4].copy_from_slice(&(-1i32).to_le_bytes());
+        r[4..8].copy_from_slice(&(-1i32).to_le_bytes());
+        r[8] = 2;
+        r[14] = 4;
+        r[20..24].copy_from_slice(&(-1i32).to_le_bytes());
+        r[24..28].copy_from_slice(&(-1i32).to_le_bytes());
+        r.extend_from_slice(b"r\0");
+        r.extend_from_slice(aux);
+        r
+    }
+
+    /// `aux_scan` finds what `bam_aux_get` finds, tag by tag.
+    #[test]
+    fn aux_scan_matches_aux_get() {
+        let tags = [*b"NM", *b"RG", *b"XA"];
+        for aux in [
+            &b"NMC\x05RGZab\0XAAx"[..],
+            b"NMi\x01\x00",
+            b"NMC",
+            b"RGZab",
+            b"RGZab\0NMi\x01",
+            b"XAAxNMC\x01NMC\x02",
+            b"XYB",
+        ] {
+            let data = raw(aux);
+            let r = Rec::new(&data);
+            let got = r.aux_scan(&tags);
+            for (k, t) in tags.iter().enumerate() {
+                assert_eq!(got[k], r.aux_get(*t), "{t:?} in {aux:?}");
+            }
+        }
     }
 }
