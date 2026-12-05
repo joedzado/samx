@@ -204,6 +204,10 @@ lines("auxtags.sam", HDR, [
     f"a6\t0\tchr1\t14\t30\t50M\t=\t0\t0\t{S}\t*",
     f"a7\t0\tchr1\t15\t255\t50M\tchr2\t100\t-77\t{S}\t{'I' * 50}",
 ])
+# CIGAR operation lengths: 2^28 - 1 is the largest htslib takes; the fuzzer found 2^28 and up
+lines("cigar_max.sam", HDR, [f"m1\t0\tchr1\t10\t30\t268435455D\t*\t0\t0\t*\t*"])
+lines("cigar_toolong.sam", HDR, [f"m1\t0\tchr1\t10\t30\t268435456D\t*\t0\t0\t*\t*"])
+lines("cigar_huge.sam", HDR, [f"m1\t0\tchr1\t10\t30\t99999999999D\t*\t0\t0\t*\t*"])
 # bad field values: each makes htslib fail the file
 for tag, line in {
     "flag": f"x\tabc\tchr1\t10\t30\t50M\t*\t0\t0\t{S}\t*",

@@ -267,6 +267,10 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
             rec.cigar.clear();
             let mut qlen = 0usize;
             for op in rb.cigar().as_ref() {
+                // htslib `parse_cigar`: an operation length must fit 28 bits.
+                if op.len() >= 1 << 28 {
+                    return Err("CIGAR length too long".into());
+                }
                 rec.cigar.push(0);
                 if op.kind().consumes_read() {
                     qlen += op.len();

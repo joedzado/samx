@@ -407,6 +407,21 @@ args = ["{in:flagstat/cigarlen_bad.sam}"]
 stdout = "text"
 
 [[case]]
+id = "slow-flagstat-cigar_max.sam"
+args = ["{in:flagstat/cigar_max.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-cigar_toolong.sam"
+args = ["{in:flagstat/cigar_toolong.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-cigar_huge.sam"
+args = ["{in:flagstat/cigar_huge.sam}"]
+stdout = "text"
+
+[[case]]
 id = "slow-flagstat-cigarlen_bad_unmapped.sam"
 args = ["{in:flagstat/cigarlen_bad_unmapped.sam}"]
 stdout = "text"
