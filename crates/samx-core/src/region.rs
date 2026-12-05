@@ -1151,6 +1151,7 @@ where
         header: parsed,
         decode_repo: &decode_repo,
         minimal,
+        skip_tags: false,
         prefix,
         workers: threads,
     };

@@ -154,3 +154,9 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     decoder does (`last_apos = ref_seq_start`). samtools writes a CRAM 3.0 slice of unmapped
     reads placed at a position with that position as its start and every delta 0; was read from
     0, which put the reads at POS 0.
+39. `src/io/reader/records.rs`, `src/io/reader.rs`, `.../slice/reader/skip.rs`:
+    `visit_container_without_tags`, full decoding with the tag values left unread where that is
+    safe (`skip::tags`, the same fixpoint as minimal decoding started from the tag group alone:
+    blocks a tag shares with a series still read are decoded), for callers that write no tags
+    (htslib's `required_fields` without `SAM_AUX`, as `samtools fastq`/`fasta` set it). Records
+    come without stored tags; the read group from the RG series is still set. Off unless called.

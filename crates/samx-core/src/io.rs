@@ -81,6 +81,8 @@ pub struct AlignmentReader {
     /// CRAM: htslib's name prefix for records stored without a name
     /// ([`crate::raw::cram::name_prefix`] of the input path; `-` until set).
     cram_prefix: Vec<u8>,
+    /// CRAM: [`Self::for_each_raw_cram`] leaves the tags undecoded ([`Self::set_cram_skip_tags`]).
+    cram_skip_tags: bool,
 }
 
 pub(crate) fn open_input(path: &str) -> io::Result<Input> {
@@ -117,6 +119,14 @@ impl AlignmentReader {
         self.cram_prefix = crate::raw::cram::name_prefix(path);
     }
 
+    /// [`Self::for_each_raw_cram`] decodes CRAM records without their tags where that is safe,
+    /// as htslib does when `required_fields` lacks `SAM_AUX` (`samtools fastq`/`fasta` without
+    /// tag options): records then carry no stored tags and no `MD`/`NM` (the read group from the
+    /// RG series is kept). Off by default; full decoding otherwise.
+    pub fn set_cram_skip_tags(&mut self, on: bool) {
+        self.cram_skip_tags = on;
+    }
+
     /// Wrap an already-open input (used by fuzzing and tests).
     pub fn from_reader(mut input: Box<dyn BufRead>, opts: &ReaderOptions) -> io::Result<Self> {
         let head = input.fill_buf()?;
@@ -145,6 +155,7 @@ impl AlignmentReader {
             minimal: opts.minimal,
             threads: opts.threads,
             cram_prefix: b"-".to_vec(),
+            cram_skip_tags: false,
         })
     }
 
@@ -170,6 +181,7 @@ impl AlignmentReader {
             minimal: opts.minimal,
             threads: opts.threads,
             cram_prefix: b"-".to_vec(),
+            cram_skip_tags: false,
         })
     }
 
@@ -277,11 +289,13 @@ impl AlignmentReader {
         let Inner::Cram(r) = &mut self.inner else {
             return Ok(None);
         };
+        let skip_tags = self.cram_skip_tags && !self.minimal;
         if self.threads > 0 {
             return crate::raw::cram::for_each_threaded(
                 r,
                 header,
                 self.minimal,
+                skip_tags,
                 &self.cram_prefix,
                 self.threads,
                 f,
@@ -290,6 +304,24 @@ impl AlignmentReader {
         }
         let mut conv = crate::raw::cram::CramRaw::new(header, self.minimal, &self.cram_prefix);
         let mut done = true;
+        if skip_tags {
+            let mut conv = conv.without_md_nm();
+            let repo = r.reference_sequence_repository().clone();
+            let mut container = noodles::cram::io::reader::Container::default();
+            let mut visit = |rec: &noodles::cram::Record<'_>| {
+                let more = f(conv.encode(rec)?)?;
+                done &= more;
+                Ok(more)
+            };
+            while r.read_container(&mut container)? != 0 {
+                if !noodles::cram::io::reader::visit_container_without_tags(
+                    header, &container, &repo, &mut visit,
+                )? {
+                    break;
+                }
+            }
+            return Ok(Some(done));
+        }
         r.for_each_record(header, |rec| {
             let more = f(conv.encode(rec)?)?;
             done &= more;
@@ -622,4 +654,83 @@ pub fn read_all(path: &str) -> io::Result<Vec<u8>> {
     let mut buf = Vec::new();
     open_input(path)?.read_to_end(&mut buf)?;
     Ok(buf)
+}
+
+#[cfg(test)]
+mod cram_skip_tags_tests {
+    use super::{AlignmentReader, ReaderOptions};
+
+    /// Where a raw BAM record's tags start.
+    fn aux_start(r: &[u8]) -> usize {
+        let l_read_name = r[8] as usize;
+        let n_cigar = u16::from_le_bytes([r[12], r[13]]) as usize;
+        let l_seq = u32::from_le_bytes([r[16], r[17], r[18], r[19]]) as usize;
+        32 + l_read_name + 4 * n_cigar + l_seq.div_ceil(2) + l_seq
+    }
+
+    /// Decoding CRAM without tags gives the fully decoded records without their tags (the read
+    /// group from the RG series aside, which comes last in both), with and without threads.
+    #[test]
+    fn cram_skip_tags_matches_full_decoding_without_tags() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/small");
+        let files = [
+            "flagstat/mix.cram",
+            "flagstat/mix_v30.cram",
+            "flagstat/mix_multi.cram",
+            "flagstat/mix_embed.cram",
+            "flagstat/mix_noref.cram",
+            "htslib/range.cram",
+            "htslib/auxf#values_java.cram",
+            "samtools/test_input_1_a.cram",
+            "sort/mixed.cram",
+            "view_review/cram_quirks.cram",
+            "view_review/count_pair.cram",
+        ];
+        let collect = |path: &str, threads: usize, skip: bool| -> Option<Vec<Vec<u8>>> {
+            let opts = ReaderOptions {
+                threads,
+                ..Default::default()
+            };
+            let mut r = AlignmentReader::open(path, &opts).ok()?;
+            r.set_cram_skip_tags(skip);
+            let header = r.read_header().ok()?;
+            let mut out = Vec::new();
+            r.for_each_raw_cram(header.parsed(), |rec| {
+                out.push(rec.to_vec());
+                Ok(true)
+            })
+            .ok()?;
+            Some(out)
+        };
+        let (mut checked, mut tagged) = (0, 0);
+        for f in files {
+            let path = root.join(f);
+            let path = path.to_str().unwrap();
+            if !std::path::Path::new(path).exists() {
+                continue;
+            }
+            // Inputs the full decoder rejects (e.g. a missing reference) are not compared.
+            let Some(full) = collect(path, 0, false) else {
+                continue;
+            };
+            for threads in [0, 2] {
+                let skipped = collect(path, threads, true).unwrap_or_else(|| panic!("{f}"));
+                assert_eq!(skipped.len(), full.len(), "{f} threads={threads}");
+                for (i, (s, w)) in skipped.iter().zip(&full).enumerate() {
+                    let at = aux_start(w);
+                    assert_eq!(s[..at], w[..at], "{f} #{i} threads={threads}");
+                    let aux = &s[at..];
+                    // Only a series read group is left, the last tag of the full record too.
+                    assert!(
+                        aux.is_empty() || (aux.starts_with(b"RGZ") && w.ends_with(aux)),
+                        "{f} #{i} threads={threads}: {aux:?}"
+                    );
+                    tagged += usize::from(w.len() > at && aux.is_empty());
+                }
+                checked += full.len();
+            }
+        }
+        assert!(checked > 500, "only {checked} records compared");
+        assert!(tagged > 100, "only {tagged} records had tags dropped");
+    }
 }

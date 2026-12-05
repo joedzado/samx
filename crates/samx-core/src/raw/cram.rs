@@ -327,6 +327,8 @@ pub(crate) struct Threads<'a> {
     pub header: &'a sam::Header,
     pub decode_repo: &'a fasta::Repository,
     pub minimal: bool,
+    /// Full decoding without the tags ([`crate::io::AlignmentReader::set_cram_skip_tags`]).
+    pub skip_tags: bool,
     pub prefix: &'a [u8],
     pub workers: usize,
 }
@@ -337,6 +339,7 @@ pub(crate) fn for_each_threaded<R, F>(
     reader: &mut cram::io::Reader<R>,
     header: &sam::Header,
     minimal: bool,
+    skip_tags: bool,
     prefix: &[u8],
     workers: usize,
     f: F,
@@ -350,6 +353,7 @@ where
         header,
         decode_repo: &decode_repo,
         minimal,
+        skip_tags,
         prefix,
         workers,
     };
@@ -396,6 +400,10 @@ where
             let stop = &stop;
             s.spawn(move || {
                 let mut conv = CramRaw::new(t.header, t.minimal, t.prefix);
+                let skip_tags = t.skip_tags && !t.minimal;
+                if skip_tags {
+                    conv = conv.without_md_nm();
+                }
                 loop {
                     let job = job_rx.lock().expect("unpoisoned").recv();
                     let Ok((i, container, q)) = job else { break };
@@ -404,25 +412,35 @@ where
                     }
                     let mut batch = Batch::default();
                     let result = panic::catch_unwind(AssertUnwindSafe(|| {
-                        cram::io::reader::visit_container_with(
-                            t.header,
-                            &container,
-                            t.decode_repo,
-                            t.minimal,
-                            &mut |rec| {
-                                if stop.load(Ordering::Relaxed) {
-                                    return Ok(false);
+                        let mut visit = |rec: &cram::Record<'_>| {
+                            if stop.load(Ordering::Relaxed) {
+                                return Ok(false);
+                            }
+                            if pre(&q, rec) {
+                                let raw = conv.encode(rec)?;
+                                if post(&q, raw) {
+                                    batch.recs.extend_from_slice(raw);
+                                    batch.ends.push(batch.recs.len());
                                 }
-                                if pre(&q, rec) {
-                                    let raw = conv.encode(rec)?;
-                                    if post(&q, raw) {
-                                        batch.recs.extend_from_slice(raw);
-                                        batch.ends.push(batch.recs.len());
-                                    }
-                                }
-                                Ok(true)
-                            },
-                        )
+                            }
+                            Ok(true)
+                        };
+                        if skip_tags {
+                            cram::io::reader::visit_container_without_tags(
+                                t.header,
+                                &container,
+                                t.decode_repo,
+                                &mut visit,
+                            )
+                        } else {
+                            cram::io::reader::visit_container_with(
+                                t.header,
+                                &container,
+                                t.decode_repo,
+                                t.minimal,
+                                &mut visit,
+                            )
+                        }
                     }));
                     match result {
                         Ok(r) => batch.err = r.err(),
