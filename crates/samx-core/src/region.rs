@@ -340,43 +340,70 @@ fn read_crai_fast(path: &Path) -> Option<cram::crai::Index> {
             text
         }
     };
-    fn num(f: &[u8]) -> Option<u64> {
-        if f.is_empty() || f.len() > 19 || !f.iter().all(u8::is_ascii_digit) {
-            return None;
-        }
-        Some(f.iter().fold(0u64, |n, &d| n * 10 + u64::from(d - b'0')))
-    }
-    let body = text.strip_suffix(b"\n").unwrap_or(&text);
+    parse_crai_text(&text)
+}
+
+/// The records of an inflated `.crai`, in one pass over the bytes: lines of six tab-separated
+/// unsigned decimal fields (at most 19 digits each; the first may be `-1`), an optional `\r`
+/// before each line end, at most one trailing newline. `None` for anything else (noodles then
+/// parses the file and reports the error).
+fn parse_crai_text(text: &[u8]) -> Option<cram::crai::Index> {
     if text.is_empty() {
         return Some(Vec::new());
     }
-    let mut index = Vec::new();
-    for line in body.split(|&b| b == b'\n') {
-        let line = line.strip_suffix(b"\r").unwrap_or(line);
-        let mut f = line.split(|&b| b == b'\t');
-        let tid = f.next()?;
-        let tid = match tid {
-            b"-1" => None,
-            _ => Some(usize::try_from(i32::try_from(num(tid)?).ok()?).ok()?),
-        };
-        let start = noodles::core::Position::new(usize::try_from(num(f.next()?)?).ok()?);
-        let span = usize::try_from(num(f.next()?)?).ok()?;
-        let offset = num(f.next()?)?;
-        let landmark = num(f.next()?)?;
-        let slice_length = num(f.next()?)?;
-        if f.next().is_some() {
-            return None;
+    let body = text.strip_suffix(b"\n").unwrap_or(text);
+    let n = body.len();
+    let mut index = Vec::with_capacity(n / 24 + 1);
+    let mut i = 0;
+    loop {
+        let mut fields = [0u64; 6];
+        let mut no_tid = false;
+        for (k, field) in fields.iter_mut().enumerate() {
+            if k == 0 && body[i..].starts_with(b"-1\t") {
+                no_tid = true;
+                i += 2;
+            } else {
+                let at = i;
+                let mut v = 0u64;
+                while let Some(&d) = body.get(i).filter(|d| d.is_ascii_digit()) {
+                    v = v.wrapping_mul(10).wrapping_add(u64::from(d - b'0'));
+                    i += 1;
+                }
+                if i == at || i - at > 19 {
+                    return None;
+                }
+                *field = v;
+            }
+            if k < 5 {
+                if body.get(i) != Some(&b'\t') {
+                    return None;
+                }
+                i += 1;
+            }
         }
+        if body.get(i) == Some(&b'\r') {
+            i += 1;
+        }
+        let [tid, start, span, offset, landmark, slice_length] = fields;
+        let tid = if no_tid {
+            None
+        } else {
+            Some(usize::try_from(i32::try_from(tid).ok()?).ok()?)
+        };
         index.push(cram::crai::Record::new(
             tid,
-            start,
-            span,
+            noodles::core::Position::new(usize::try_from(start).ok()?),
+            usize::try_from(span).ok()?,
             offset,
             landmark,
             slice_length,
         ));
+        match body.get(i) {
+            None => return Some(index),
+            Some(b'\n') => i += 1,
+            Some(_) => return None,
+        }
     }
-    Some(index)
 }
 
 enum BgzfRecords {
@@ -1189,6 +1216,54 @@ mod tests {
             name: name.as_bytes().to_vec(),
             start,
             end,
+        }
+    }
+
+    #[test]
+    fn crai_text_parses_like_noodles() {
+        use std::io::Write;
+        let noodles = |text: &[u8]| {
+            let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            gz.write_all(text).unwrap();
+            let gz = gz.finish().unwrap();
+            cram::crai::io::Reader::new(&gz[..]).read_index().ok()
+        };
+        let ok: &[&[u8]] = &[
+            b"",
+            b"0\t9996\t25884\t98990\t603\t686366\n",
+            b"0\t1\t2\t3\t4\t5\n-1\t0\t1\t2\t3\t4\n",
+            b"0\t1\t2\t3\t4\t5",
+            b"0\t1\t2\t3\t4\t5\r\n1\t1\t2\t3\t4\t9999999999999999999\r\n",
+            b"2147483647\t1\t0\t0\t0\t0\n",
+        ];
+        for &text in ok {
+            let got = parse_crai_text(text);
+            assert!(got.is_some(), "{:?}", String::from_utf8_lossy(text));
+            assert_eq!(got, noodles(text), "{:?}", String::from_utf8_lossy(text));
+        }
+        // A final `\r` without a newline is a line end too (as the previous parser read it).
+        assert_eq!(
+            parse_crai_text(b"0\t1\t2\t3\t4\t5\r"),
+            parse_crai_text(b"0\t1\t2\t3\t4\t5\n")
+        );
+        // Not taken by the fast parser (noodles decides).
+        let other: &[&[u8]] = &[
+            b"\n",
+            b"0\t1\t2\t3\t4\t5\n\n",
+            b"0\t1\t2\t3\t4\n",
+            b"0\t1\t2\t3\t4\t5\t6\n",
+            b"0\t1\t2\t3\t4\t5\r\r\n",
+            b"-2\t1\t2\t3\t4\t5\n",
+            b"-1\n",
+            b"+1\t1\t2\t3\t4\t5\n",
+            b"0\t1 \t2\t3\t4\t5\n",
+            b"2147483648\t1\t2\t3\t4\t5\n",
+            b"0\t1\t2\t3\t4\t99999999999999999999\n",
+            b"0\t\t2\t3\t4\t5\n",
+        ];
+        for &text in other {
+            let got = parse_crai_text(text);
+            assert!(got.is_none(), "{:?}", String::from_utf8_lossy(text));
         }
     }
 
