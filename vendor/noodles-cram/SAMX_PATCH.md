@@ -79,3 +79,6 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 17. `src/record/bam.rs`: tag values are written as BAM bytes straight from the CRAM value
     (scalars, strings, hex; arrays still go through `SamValue`), with the same type codes,
     validation and errors as `ty::encode` + `write_value` (a unit test compares the two).
+18. `src/codecs/aac/model.rs`: `Model::decode` returns `InvalidData` when the decoded frequency
+    lies past every symbol (corrupt data; htslib's `decodeSymbol` fails there) instead of
+    indexing past the table (a panic; found by the `cram_raw` fuzz target).

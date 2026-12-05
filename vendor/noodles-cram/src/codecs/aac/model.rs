@@ -42,6 +42,15 @@ impl Model {
         while acc + self.frequencies[x] <= freq {
             acc += self.frequencies[x];
             x += 1;
+
+            // samx patch: a frequency past every symbol (corrupt data) is an error, as in
+            // htslib's `decodeSymbol`, not an out-of-bounds panic.
+            if x == self.frequencies.len() {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "invalid arithmetic coder frequency",
+                ));
+            }
         }
 
         range_coder.range_decode(src, acc, self.frequencies[x])?;
