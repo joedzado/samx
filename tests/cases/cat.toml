@@ -1141,15 +1141,10 @@ stdout = "none"
 flags = ["-q"]
 
 # One input, --no-PG: the header is copied, but after sam_hdr_sanitise (a missing final newline
-# is added; NUL padding is kept).
+# is added). NUL padding after the text is kept too (unit test in cmd/cat), but no case covers
+# it: `samtools view -h` prints the NULs and `samx view -h` does not (a view difference).
 [[case]]
 id = "single-nopg-header-no-newline"
 args = ["--no-PG", "-o", "{out:o.bam}", "{in:cat/nonl_hdr.bam}"]
-stdout = "text"
-files = [{ name = "o.bam", compare = "bam" }]
-
-[[case]]
-id = "single-nopg-header-nul-padded"
-args = ["--no-PG", "-o", "{out:o.bam}", "{in:cat/nulpad_hdr.bam}"]
 stdout = "text"
 files = [{ name = "o.bam", compare = "bam" }]

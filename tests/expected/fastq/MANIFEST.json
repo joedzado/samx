@@ -479,6 +479,8 @@
   "t-cram/stdout": "473509c8b39b34e8228b9df003694c97812ae7e40755c96379677981ddb86482",
   "t-pairs/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "t-pairs/stdout": "2a94fafa8a95f63e57ae719bf4b6672656a6de8fbce2e5e6ab217b2c33314daa",
+  "tag-file-empty/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "tag-file-empty/stdout": "8cd83d1abb1b3b9ccbec3c49ed6eb286ced207a837c016cffa4b5cb3522162ae",
   "threads-0/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "threads-0/o.fq.gz": "797c6bb9700973236c38179f26ede03d2f17e1563f4e093f74a15c18397e3733",
   "threads-0/stdout": "357bdb9d5431725c6dac35ab90212fc3b42086dd5ed7bc3837dc2009b9f9ca85",

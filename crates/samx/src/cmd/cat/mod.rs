@@ -636,9 +636,14 @@ mod sanitise_tests {
 
     #[test]
     fn adds_missing_newline() {
-        assert_eq!(sanitise_raw_header(hdr(b"@HD\tVN:1.6")), hdr(b"@HD\tVN:1.6\n"));
-        assert_eq!(sanitise_raw_header(hdr(b"@HD\tVN:1.6\0\0")), hdr(b"@HD\tVN:1.6\n\0"));
-        assert_eq!(sanitise_raw_header(hdr(b"@HD\tVN:1.6\n\0")), hdr(b"@HD\tVN:1.6\n\0"));
-        assert_eq!(sanitise_raw_header(hdr(b"")), hdr(b""));
+        let cases: [(&[u8], &[u8]); 4] = [
+            (b"@HD\tVN:1.6", b"@HD\tVN:1.6\n"),
+            (b"@HD\tVN:1.6\0\0", b"@HD\tVN:1.6\n\0"),
+            (b"@HD\tVN:1.6\n\0", b"@HD\tVN:1.6\n\0"),
+            (b"", b""),
+        ];
+        for (input, want) in cases {
+            assert_eq!(sanitise_raw_header(hdr(input)), hdr(want));
+        }
     }
 }

@@ -8,8 +8,8 @@
  "subcommands": {
   "cat": {
    "cases": {
-    "pass": 173,
-    "total": 173
+    "pass": 174,
+    "total": 175
    },
    "ci": {},
    "cross_read": "pass",
@@ -21,7 +21,7 @@
    "fuzz_minutes": 30.0,
    "perf_ratio": 0.924,
    "platforms": {
-    "linux": "green",
+    "linux": "red",
     "windows": "deferred"
    }
   },
@@ -46,8 +46,8 @@
   },
   "collate": {
    "cases": {
-    "pass": 158,
-    "total": 158
+    "pass": 160,
+    "total": 160
    },
    "ci": {},
    "cross_read": "pass",
@@ -56,7 +56,7 @@
     "missing": [],
     "total": 17
    },
-   "fuzz_minutes": 0,
+   "fuzz_minutes": 30.0,
    "perf_ratio": 0.975,
    "platforms": {
     "linux": "green",
@@ -160,8 +160,8 @@
   },
   "fastq": {
    "cases": {
-    "pass": 189,
-    "total": 189
+    "pass": 190,
+    "total": 190
    },
    "ci": {},
    "cross_read": "not-run",
