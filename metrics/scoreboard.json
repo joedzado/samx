@@ -44,6 +44,44 @@
     "windows": "deferred"
    }
   },
+  "collate": {
+   "cases": {
+    "pass": 158,
+    "total": 158
+   },
+   "ci": {},
+   "cross_read": "pass",
+   "flags": {
+    "covered": 17,
+    "missing": [],
+    "total": 17
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": 0.975,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
+  "collate_xread": {
+   "cases": {
+    "pass": 9,
+    "total": 9
+   },
+   "ci": {},
+   "cross_read": "pass",
+   "flags": {
+    "covered": 0,
+    "missing": [],
+    "total": 0
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
   "coverage": {
    "cases": {
     "pass": 114,
@@ -145,7 +183,7 @@
     "total": 77
    },
    "ci": {},
-   "cross_read": "not-run",
+   "cross_read": "pass",
    "flags": {
     "covered": 17,
     "missing": [],
@@ -179,8 +217,8 @@
   },
   "flagstat": {
    "cases": {
-    "pass": 199,
-    "total": 199
+    "pass": 214,
+    "total": 214
    },
    "ci": {},
    "cross_read": "not-run",
@@ -198,8 +236,8 @@
   },
   "idxstats": {
    "cases": {
-    "pass": 189,
-    "total": 189
+    "pass": 204,
+    "total": 204
    },
    "ci": {},
    "cross_read": "not-run",
@@ -259,7 +297,7 @@
     "total": 94
    },
    "ci": {},
-   "cross_read": "not-run",
+   "cross_read": "pass",
    "flags": {
     "covered": 34,
     "missing": [],
@@ -297,7 +335,7 @@
     "total": 212
    },
    "ci": {},
-   "cross_read": "not-run",
+   "cross_read": "pass",
    "flags": {
     "covered": 28,
     "missing": [],
@@ -335,7 +373,7 @@
     "total": 158
    },
    "ci": {},
-   "cross_read": "not-run",
+   "cross_read": "pass",
    "flags": {
     "covered": 19,
     "missing": [],
@@ -373,14 +411,14 @@
     "total": 270
    },
    "ci": {},
-   "cross_read": "not-run",
+   "cross_read": "pass",
    "flags": {
     "covered": 18,
     "missing": [],
     "total": 18
    },
    "fuzz_minutes": 0,
-   "perf_ratio": 1.996,
+   "perf_ratio": 0.998,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -411,7 +449,7 @@
     "total": 207
    },
    "ci": {},
-   "cross_read": "not-run",
+   "cross_read": "pass",
    "flags": {
     "covered": 43,
     "missing": [],

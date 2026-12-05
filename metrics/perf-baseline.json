@@ -1,0 +1,83 @@
+{
+ "collate/large-default-bam": {
+  "at": "2026-12-05T23:44",
+  "cmd": "samtools collate -O /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 16.2012
+ },
+ "collate/large-default-bam-4t": {
+  "at": "2026-12-05T23:45",
+  "cmd": "samtools collate -@ 4 -O /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 5.984
+ },
+ "collate/large-default-l5-file": {
+  "at": "2026-12-05T23:52",
+  "cmd": "samtools collate -l 5 -o /tmp/collate-bench.bam /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 27.5965
+ },
+ "collate/large-default-n8": {
+  "at": "2026-12-05T23:54",
+  "cmd": "samtools collate -n 8 -O /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 14.6092
+ },
+ "collate/large-default-sam": {
+  "at": "2026-12-05T23:40",
+  "cmd": "samtools collate --no-PG -o - /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "2e1846d50a73c6b55ed85c801c4cc1f5",
+  "samtools_s": 10.7214
+ },
+ "collate/large-default-sam-4t": {
+  "at": "2026-12-05T23:41",
+  "cmd": "samtools collate -@ 4 --no-PG -o - /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "2e1846d50a73c6b55ed85c801c4cc1f5",
+  "samtools_s": 5.028
+ },
+ "collate/large-default-uncompressed": {
+  "at": "2026-12-05T23:47",
+  "cmd": "samtools collate -O -u /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 10.4052
+ },
+ "collate/large-fast-bam": {
+  "at": "2026-12-05T23:57",
+  "cmd": "samtools collate -f -O /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 6.315
+ },
+ "collate/large-fast-bam-4t": {
+  "at": "2026-12-05T23:57",
+  "cmd": "samtools collate -@ 4 -f -O /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 3.0193
+ },
+ "collate/large-fast-r100-uncompressed": {
+  "at": "2026-12-05T23:59",
+  "cmd": "samtools collate -f -r 100 -O -u /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 9.5358
+ },
+ "collate/large-fast-sam": {
+  "at": "2026-12-05T23:55",
+  "cmd": "samtools collate --no-PG -f -o - /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "dfd087d1418c41c1ceb06c190946820b",
+  "samtools_s": 2.7523
+ },
+ "collate/small-default": {
+  "at": "2026-12-05T23:38",
+  "cmd": "samtools collate -O /data/small/collate/pairs.bam",
+  "cpus": "40-47",
+  "samtools_s": 0.0764
+ },
+ "collate/small-fast": {
+  "at": "2026-12-05T23:38",
+  "cmd": "samtools collate -O -f /data/small/collate/pairs.bam",
+  "cpus": "40-47",
+  "samtools_s": 0.0765
+ }
+}
