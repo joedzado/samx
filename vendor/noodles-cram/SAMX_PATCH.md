@@ -90,3 +90,7 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     its callback, instead of in a second pass over the whole slice when it is dropped (fewer cache
     misses; same records, order and early-stop behaviour). Used by `visit_container_with` and
     the minimal `for_each_record`.
+21. `src/io/reader/container/slice.rs`: with minimal decoding (read names skipped), records
+    without a stored name keep none instead of getting a generated one (nothing reads it; minimal
+    records carry no name). `src/record/bam.rs`: `encode_bam` writes the 32 fixed-size BAM bytes
+    in one step (performance only).

@@ -107,20 +107,26 @@ impl Record<'_> {
         };
         let mapq = self.mapping_quality.map_or(255, |q| q.get());
 
-        dst.reserve(32 + name.len() + 1 + 4 * scratch.cigar.len().min(2) + l_seq * 2);
-        dst.extend_from_slice(&tid.to_le_bytes());
-        dst.extend_from_slice(&pos.to_le_bytes());
-        dst.push((name.len() + 1) as u8);
-        dst.push(mapq);
-        dst.extend_from_slice(&bin.to_le_bytes());
         let n_cigar = if overflow { 2 } else { scratch.cigar.len() as u16 };
-        dst.extend_from_slice(&n_cigar.to_le_bytes());
-        dst.extend_from_slice(&self.bam_flags.bits().to_le_bytes());
         let l_seq32 = u32::try_from(l_seq).map_err(|_| invalid("sequence too long"))?;
-        dst.extend_from_slice(&l_seq32.to_le_bytes());
-        dst.extend_from_slice(&id(self.mate_reference_sequence_id)?.to_le_bytes());
-        dst.extend_from_slice(&position(self.mate_alignment_start)?.to_le_bytes());
-        dst.extend_from_slice(&self.template_length.to_le_bytes());
+        let mtid = id(self.mate_reference_sequence_id)?;
+        let mpos = position(self.mate_alignment_start)?;
+        // The fixed-size fields, written in one go.
+        let mut core = [0u8; 32];
+        core[0..4].copy_from_slice(&tid.to_le_bytes());
+        core[4..8].copy_from_slice(&pos.to_le_bytes());
+        core[8] = (name.len() + 1) as u8;
+        core[9] = mapq;
+        core[10..12].copy_from_slice(&bin.to_le_bytes());
+        core[12..14].copy_from_slice(&n_cigar.to_le_bytes());
+        core[14..16].copy_from_slice(&self.bam_flags.bits().to_le_bytes());
+        core[16..20].copy_from_slice(&l_seq32.to_le_bytes());
+        core[20..24].copy_from_slice(&mtid.to_le_bytes());
+        core[24..28].copy_from_slice(&mpos.to_le_bytes());
+        core[28..32].copy_from_slice(&self.template_length.to_le_bytes());
+
+        dst.reserve(32 + name.len() + 1 + 4 * scratch.cigar.len().min(2) + l_seq * 2);
+        dst.extend_from_slice(&core);
         dst.extend_from_slice(name);
         dst.push(0);
 

@@ -34,6 +34,22 @@ enum Inner {
     Cram(cram::io::Reader<Input>),
 }
 
+/// The CRAM file definition and SAM header container: the header, keeping its raw text.
+pub(crate) fn read_cram_header<R: Read>(r: &mut cram::io::Reader<R>) -> io::Result<Header> {
+    let mut text = Vec::new();
+    let mut hr = r.header_reader();
+    hr.read_magic_number()?;
+    hr.read_format_version()?;
+    hr.read_file_id()?;
+    let mut cr = hr.container_reader()?;
+    {
+        let mut raw = cr.raw_sam_header_reader()?;
+        raw.read_to_end(&mut text)?;
+    }
+    cr.discard_to_end()?;
+    Header::from_text(text)
+}
+
 /// Options for opening an alignment input.
 #[derive(Clone, Debug, Default)]
 pub struct ReaderOptions {
@@ -167,17 +183,7 @@ impl AlignmentReader {
                 Header::from_text_and_refs(text, refs)
             }
             Inner::Cram(r) => {
-                let mut hr = r.header_reader();
-                hr.read_magic_number()?;
-                hr.read_format_version()?;
-                hr.read_file_id()?;
-                let mut cr = hr.container_reader()?;
-                {
-                    let mut raw = cr.raw_sam_header_reader()?;
-                    raw.read_to_end(&mut text)?;
-                }
-                cr.discard_to_end()?;
-                let header = Header::from_text(text)?;
+                let header = read_cram_header(r)?;
                 if let Some(refs) = &self.header_refs {
                     refs.set(header.parsed());
                 }

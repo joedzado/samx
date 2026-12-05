@@ -340,48 +340,46 @@ fn read_crai_fast(path: &Path) -> Option<cram::crai::Index> {
             text
         }
     };
-    parse_crai_text(&text)
+    parse_crai_text(text)
 }
 
 /// The records of an inflated `.crai`, in one pass over the bytes: lines of six tab-separated
 /// unsigned decimal fields (at most 19 digits each; the first may be `-1`), an optional `\r`
 /// before each line end, at most one trailing newline. `None` for anything else (noodles then
-/// parses the file and reports the error).
-fn parse_crai_text(text: &[u8]) -> Option<cram::crai::Index> {
+/// parses the file and reports the error). Digits are read eight bytes at a time.
+fn parse_crai_text(mut text: Vec<u8>) -> Option<cram::crai::Index> {
     if text.is_empty() {
         return Some(Vec::new());
     }
-    let body = text.strip_suffix(b"\n").unwrap_or(text);
-    let n = body.len();
+    if text.last() == Some(&b'\n') {
+        text.pop();
+    }
+    let n = text.len();
+    // Eight NULs (not digits) so every 8-byte load at or before `n` is in bounds.
+    text.extend_from_slice(&[0; 8]);
+    let body = &text[..];
     let mut index = Vec::with_capacity(n / 24 + 1);
     let mut i = 0;
     loop {
         let mut fields = [0u64; 6];
         let mut no_tid = false;
         for (k, field) in fields.iter_mut().enumerate() {
-            if k == 0 && body[i..].starts_with(b"-1\t") {
+            if k == 0 && body[i..n].starts_with(b"-1\t") {
                 no_tid = true;
                 i += 2;
             } else {
-                let at = i;
-                let mut v = 0u64;
-                while let Some(&d) = body.get(i).filter(|d| d.is_ascii_digit()) {
-                    v = v.wrapping_mul(10).wrapping_add(u64::from(d - b'0'));
-                    i += 1;
-                }
-                if i == at || i - at > 19 {
-                    return None;
-                }
+                let (v, digits) = crai_number(body, i)?;
+                i += digits;
                 *field = v;
             }
             if k < 5 {
-                if body.get(i) != Some(&b'\t') {
+                if i >= n || body[i] != b'\t' {
                     return None;
                 }
                 i += 1;
             }
         }
-        if body.get(i) == Some(&b'\r') {
+        if i < n && body[i] == b'\r' {
             i += 1;
         }
         let [tid, start, span, offset, landmark, slice_length] = fields;
@@ -398,12 +396,72 @@ fn parse_crai_text(text: &[u8]) -> Option<cram::crai::Index> {
             landmark,
             slice_length,
         ));
-        match body.get(i) {
-            None => return Some(index),
-            Some(b'\n') => i += 1,
-            Some(_) => return None,
+        if i == n {
+            return Some(index);
+        }
+        if body[i] != b'\n' {
+            return None;
+        }
+        i += 1;
+    }
+}
+
+/// The decimal number at `s[i..]` (1 to 19 digits, accumulated modulo 2^64) and its digit
+/// count; `None` without digits or with more than 19. `s` holds at least 8 bytes past any digit
+/// run, ending in a non-digit.
+#[inline(always)]
+fn crai_number(s: &[u8], mut i: usize) -> Option<(u64, usize)> {
+    const POW10: [u64; 9] = [
+        1,
+        10,
+        100,
+        1_000,
+        10_000,
+        100_000,
+        1_000_000,
+        10_000_000,
+        100_000_000,
+    ];
+    let at = i;
+    let mut v = 0u64;
+    loop {
+        let (d, len) = eight_digits(s[i..i + 8].try_into().expect("8 bytes"));
+        v = v.wrapping_mul(POW10[len]).wrapping_add(d);
+        i += len;
+        if len < 8 || i - at > 19 {
+            break;
         }
     }
+    let digits = i - at;
+    (digits > 0 && digits <= 19).then_some((v, digits))
+}
+
+/// The leading ASCII digits of `b` (first byte first): their value and count (0 to 8).
+#[inline(always)]
+fn eight_digits(b: [u8; 8]) -> (u64, usize) {
+    const ONES: u64 = 0x0101_0101_0101_0101;
+    let x = u64::from_le_bytes(b);
+    // A byte is a digit when its high nibble is 3 and adding 6 keeps it 3. A carry out of a
+    // byte only reaches later bytes, past the first non-digit, so it cannot hide one.
+    let hi = x & (0xf0 * ONES);
+    let hi6 = x.wrapping_add(6 * ONES) & (0xf0 * ONES);
+    let bad = (hi ^ (0x30 * ONES)) | (hi6 ^ (0x30 * ONES));
+    // High bit of each byte that is non-zero in `bad`, without carries between bytes.
+    let nz = (((bad & (0x7f * ONES)) + 0x7f * ONES) | bad) & (0x80 * ONES);
+    let len = (nz.trailing_zeros() / 8) as usize;
+    if len == 0 {
+        return (0, 0);
+    }
+    // Digit values; a borrow from a non-digit byte only reaches later bytes, shifted out here,
+    // which leaves the digits right-aligned behind leading zeros.
+    let t = x.wrapping_sub(0x30 * ONES) << (8 * (8 - len));
+    let t = t.wrapping_mul(10).wrapping_add(t >> 8);
+    let mask = 0x0000_00ff_0000_00ff;
+    let v = ((t & mask)
+        .wrapping_mul(100 + (1_000_000 << 32))
+        .wrapping_add(((t >> 16) & mask).wrapping_mul(1 + (10_000 << 32))))
+        >> 32;
+    (v, len)
 }
 
 /// The BGZF reader for region queries: inflating on `opts.threads` workers when threads are on
@@ -474,6 +532,8 @@ pub struct IndexedReader {
     path: String,
     opts: ReaderOptions,
     kind: Kind,
+    /// The header, when opening already read it (CRAM), for the first [`Self::read_header`].
+    header: Option<Header>,
 }
 
 /// Interval of one region on one reference, 0-based half-open.
@@ -489,6 +549,17 @@ impl IndexedReader {
     /// `path##idx##index` name works too). Errors with htslib's message when the input has no
     /// usable index.
     pub fn open(path: &str, index: Option<&str>, opts: &ReaderOptions) -> io::Result<Self> {
+        Self::open_with_header(path, index, opts, None)
+    }
+
+    /// [`Self::open`] for a caller that already read the file's header: a CRAM header is then
+    /// not read (or parsed) a second time.
+    pub fn open_with_header(
+        path: &str,
+        index: Option<&str>,
+        opts: &ReaderOptions,
+        known: Option<&Header>,
+    ) -> io::Result<Self> {
         let (path, index) = match path.split_once("##idx##") {
             Some((p, i)) => (p, Some(i.to_string())),
             None => (path, index.map(str::to_string)),
@@ -505,6 +576,7 @@ impl IndexedReader {
                 None => find_index(path, second).ok_or_else(no_random_access),
             }
         };
+        let mut header = None;
         let kind = match format {
             Format::Bam => {
                 let ip = index_path(".bai")?;
@@ -535,7 +607,16 @@ impl IndexedReader {
                     .set_reference_sequence_repository(repo)
                     .build_from_path(path)?;
                 reader.set_minimal_decoding(opts.minimal);
-                refs.set(&reader.read_header()?);
+                // Queries seek by the index, so the header container is only read when the
+                // caller has no header yet (then `read_header` hands it out).
+                match known {
+                    Some(h) => refs.set(h.parsed()),
+                    None => {
+                        let parsed = crate::io::read_cram_header(&mut reader)?;
+                        refs.set(parsed.parsed());
+                        header = Some(parsed);
+                    }
+                }
                 Kind::Cram {
                     reader,
                     index,
@@ -548,11 +629,15 @@ impl IndexedReader {
             path: path.to_string(),
             opts: opts.clone(),
             kind,
+            header,
         })
     }
 
     pub fn read_header(&mut self) -> io::Result<Header> {
-        AlignmentReader::open(&self.path, &self.opts)?.read_header()
+        match self.header.take() {
+            Some(h) => Ok(h),
+            None => AlignmentReader::open(&self.path, &self.opts)?.read_header(),
+        }
     }
 
     fn span(header: &Header, region: &Region) -> Option<Span> {
@@ -1242,14 +1327,14 @@ mod tests {
             b"2147483647\t1\t0\t0\t0\t0\n",
         ];
         for &text in ok {
-            let got = parse_crai_text(text);
+            let got = parse_crai_text(text.to_vec());
             assert!(got.is_some(), "{:?}", String::from_utf8_lossy(text));
             assert_eq!(got, noodles(text), "{:?}", String::from_utf8_lossy(text));
         }
         // A final `\r` without a newline is a line end too (as the previous parser read it).
         assert_eq!(
-            parse_crai_text(b"0\t1\t2\t3\t4\t5\r"),
-            parse_crai_text(b"0\t1\t2\t3\t4\t5\n")
+            parse_crai_text(b"0\t1\t2\t3\t4\t5\r".to_vec()),
+            parse_crai_text(b"0\t1\t2\t3\t4\t5\n".to_vec())
         );
         // Not taken by the fast parser (noodles decides).
         let other: &[&[u8]] = &[
@@ -1267,8 +1352,125 @@ mod tests {
             b"0\t\t2\t3\t4\t5\n",
         ];
         for &text in other {
-            let got = parse_crai_text(text);
+            let got = parse_crai_text(text.to_vec());
             assert!(got.is_none(), "{:?}", String::from_utf8_lossy(text));
+        }
+    }
+
+    #[test]
+    fn crai_text_parser_matches_bytewise_parser() {
+        // The previous one-byte-at-a-time parser, as the reference.
+        /// The records of an inflated `.crai`, in one pass over the bytes: lines of six tab-separated
+        /// unsigned decimal fields (at most 19 digits each; the first may be `-1`), an optional `\r`
+        /// before each line end, at most one trailing newline. `None` for anything else (noodles then
+        /// parses the file and reports the error).
+        fn bytewise(text: &[u8]) -> Option<cram::crai::Index> {
+            if text.is_empty() {
+                return Some(Vec::new());
+            }
+            let body = text.strip_suffix(b"\n").unwrap_or(text);
+            let n = body.len();
+            let mut index = Vec::with_capacity(n / 24 + 1);
+            let mut i = 0;
+            loop {
+                let mut fields = [0u64; 6];
+                let mut no_tid = false;
+                for (k, field) in fields.iter_mut().enumerate() {
+                    if k == 0 && body[i..].starts_with(b"-1\t") {
+                        no_tid = true;
+                        i += 2;
+                    } else {
+                        let at = i;
+                        let mut v = 0u64;
+                        while let Some(&d) = body.get(i).filter(|d| d.is_ascii_digit()) {
+                            v = v.wrapping_mul(10).wrapping_add(u64::from(d - b'0'));
+                            i += 1;
+                        }
+                        if i == at || i - at > 19 {
+                            return None;
+                        }
+                        *field = v;
+                    }
+                    if k < 5 {
+                        if body.get(i) != Some(&b'\t') {
+                            return None;
+                        }
+                        i += 1;
+                    }
+                }
+                if body.get(i) == Some(&b'\r') {
+                    i += 1;
+                }
+                let [tid, start, span, offset, landmark, slice_length] = fields;
+                let tid = if no_tid {
+                    None
+                } else {
+                    Some(usize::try_from(i32::try_from(tid).ok()?).ok()?)
+                };
+                index.push(cram::crai::Record::new(
+                    tid,
+                    noodles::core::Position::new(usize::try_from(start).ok()?),
+                    usize::try_from(span).ok()?,
+                    offset,
+                    landmark,
+                    slice_length,
+                ));
+                match body.get(i) {
+                    None => return Some(index),
+                    Some(b'\n') => i += 1,
+                    Some(_) => return None,
+                }
+            }
+        }
+
+        // Random lines from a few field shapes: digit runs of 0-21 digits, separators, `-1`,
+        // `\r`, stray bytes, all at every alignment.
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        for _ in 0..20_000 {
+            let mut text = Vec::new();
+            for _ in 0..=next(3) {
+                for k in 0..6 {
+                    match next(40) {
+                        0 => text.extend_from_slice(b"-1"),
+                        1 => {}
+                        2 => text.push(b"/:+ x"[next(5) as usize]),
+                        _ => {
+                            let len = if next(4) == 0 { next(22) } else { 1 + next(12) };
+                            for _ in 0..len {
+                                text.push(b'0' + next(10) as u8);
+                            }
+                        }
+                    }
+                    if k < 5 {
+                        text.push(if next(60) == 0 { b' ' } else { b'\t' });
+                    }
+                }
+                match next(20) {
+                    0 => text.extend_from_slice(b"\r\n"),
+                    1 => text.push(b'\r'),
+                    2 => {}
+                    _ => text.push(b'\n'),
+                }
+            }
+            assert_eq!(
+                parse_crai_text(text.clone()),
+                bytewise(&text),
+                "{:?}",
+                String::from_utf8_lossy(&text)
+            );
+        }
+        for v in [0u64, 7, 12_345_678, 123_456_789, 9_999_999_999_999_999_999] {
+            let line = format!("0\t{v}\t1\t2\t3\t4\n");
+            assert_eq!(
+                parse_crai_text(line.clone().into_bytes()),
+                bytewise(line.as_bytes())
+            );
         }
     }
 

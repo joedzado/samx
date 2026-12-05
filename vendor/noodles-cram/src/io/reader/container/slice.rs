@@ -146,6 +146,7 @@ impl<'c> Slice<'c> {
         let reference_sequence_context = self.header.reference_sequence_context();
         let initial_id = self.header.record_counter();
 
+        let generate_names = !skip.names;
         let mut reader = Reader::new(
             compression_header,
             core_data_reader,
@@ -243,13 +244,13 @@ impl<'c> Slice<'c> {
                 };
             }
 
-            has_mates |= record.name.is_none() || record.mate_distance.is_some();
+            has_mates |= (generate_names && record.name.is_none()) || record.mate_distance.is_some();
 
             records.push(record);
         }
 
         if has_mates {
-            resolve_mates(&mut records)?;
+            resolve_mates(&mut records, generate_names)?;
         }
 
         LAST_SLICE.with(|h| {
@@ -307,11 +308,13 @@ pub fn read_slice<'c>(src: &mut &'c [u8]) -> io::Result<Slice<'c>> {
     Ok(Slice { header, src })
 }
 
-fn resolve_mates(records: &mut [Record]) -> io::Result<()> {
+/// samx patch: `generate_names` is false when read names are not decoded (minimal decoding):
+/// records keep no name instead of a generated one.
+fn resolve_mates(records: &mut [Record], generate_names: bool) -> io::Result<()> {
     for i in 0..records.len() {
         let record = &mut records[i];
 
-        if record.name.is_none() {
+        if generate_names && record.name.is_none() {
             record.name = Some(Name::from(record.id));
         }
 
@@ -783,7 +786,7 @@ mod tests {
             },
         ];
 
-        resolve_mates(&mut records)?;
+        resolve_mates(&mut records, true)?;
 
         let name_1 = b"1".as_bstr();
 

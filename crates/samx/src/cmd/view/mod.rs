@@ -459,7 +459,7 @@ fn run_records(
     let need_index = idx_file.is_some() || !regions.is_empty() || s.multi_region;
     let mut indexed = None;
     if need_index {
-        match IndexedReader::open(&s.fn_in, idx_file.as_deref(), ropts) {
+        match IndexedReader::open_with_header(&s.fn_in, idx_file.as_deref(), ropts, Some(header)) {
             Ok(ir) => indexed = Some(ir),
             Err(_) => {
                 error(NO_INDEX_MSG);
