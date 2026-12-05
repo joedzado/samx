@@ -1,0 +1,45 @@
+# Benchmarks for `verify perf cat` (gate: samx <= 1x samtools wall time on every entry).
+# samtools cat has no -@, so there are no `threads = 4` entries: the single-thread samx run is
+# pinned to one CPU and the harness also times samx with its default threads. Output goes to
+# stdout (discarded by hyperfine) or to a file under /out (the harness' scratch directory).
+# chr20_2M.chunkN.bam / partN.bam come from scripts/fetch-large.sh: four BAMs of consecutive
+# quarters / every 4th read of chr20_2M.bam (~54 MB each). `--no-PG` makes the output identical to
+# samtools' (`check = "stdout"` compares the md5 of both).
+
+[[bench]]
+id = "small-two-way"
+args = ["--no-PG", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "small-big-header-blocks"
+args = ["--no-PG", "{in:cat/big1.bam}", "{in:cat/big2.bam}", "{in:cat/bighdr.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-chunks-4way"
+args = ["--no-PG", "{large:chr20_2M.chunk0.bam}", "{large:chr20_2M.chunk1.bam}", "{large:chr20_2M.chunk2.bam}", "{large:chr20_2M.chunk3.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-chunks-4way-pg"
+args = ["{large:chr20_2M.chunk0.bam}", "{large:chr20_2M.chunk1.bam}", "{large:chr20_2M.chunk2.bam}", "{large:chr20_2M.chunk3.bam}"]
+
+[[bench]]
+id = "large-chunks-4way-file"
+args = ["--no-PG", "-o", "/out/cat-bench.bam", "{large:chr20_2M.chunk0.bam}", "{large:chr20_2M.chunk1.bam}", "{large:chr20_2M.chunk2.bam}", "{large:chr20_2M.chunk3.bam}"]
+
+[[bench]]
+id = "large-parts-4way"
+args = ["--no-PG", "{large:chr20_2M.part0.bam}", "{large:chr20_2M.part1.bam}", "{large:chr20_2M.part2.bam}", "{large:chr20_2M.part3.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-single"
+args = ["--no-PG", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+# -h FILE: a new header, same raw copy
+[[bench]]
+id = "large-chunks-4way-h"
+args = ["--no-PG", "-h", "{in:cat/hdrx.sam}", "{large:chr20_2M.chunk0.bam}", "{large:chr20_2M.chunk1.bam}", "{large:chr20_2M.chunk2.bam}", "{large:chr20_2M.chunk3.bam}"]
