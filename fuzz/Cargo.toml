@@ -117,3 +117,31 @@ path = "fuzz_targets/markdup_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fastq_records"
+path = "fuzz_targets/fastq_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "collate_records"
+path = "fuzz_targets/collate_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cat_records"
+path = "fuzz_targets/cat_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "split_records"
+path = "fuzz_targets/split_records.rs"
+test = false
+doc = false
+bench = false

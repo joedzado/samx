@@ -20,6 +20,11 @@ Commands:
   merge          merge sorted alignment files
   fixmate        fix mate information
   markdup        mark duplicates
+  fastq          converts a BAM to a FASTQ
+  fasta          converts a BAM to a FASTA
+  collate        shuffle and group alignments by name
+  cat            concatenate BAMs
+  split          splits a file by read group
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -70,6 +75,11 @@ fn main() -> ExitCode {
         "merge" => cmd::merge::run(rest),
         "fixmate" => cmd::fixmate::run(rest),
         "markdup" => cmd::markdup::run(rest),
+        "fastq" => cmd::fastq::run(rest),
+        "fasta" => cmd::fastq::run_fasta(rest),
+        "collate" => cmd::collate::run(rest),
+        "cat" => cmd::cat::run(rest),
+        "split" => cmd::split::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

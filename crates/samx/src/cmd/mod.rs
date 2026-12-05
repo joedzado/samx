@@ -1,6 +1,9 @@
+pub mod cat;
+pub mod collate;
 pub mod coverage;
 pub mod depth;
 pub mod faidx;
+pub mod fastq;
 pub mod fixmate;
 pub mod flagstat;
 pub mod htsopts;
@@ -10,4 +13,5 @@ pub mod markdup;
 pub mod merge;
 pub mod rawbam;
 pub mod sort;
+pub mod split;
 pub mod view;

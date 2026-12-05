@@ -37,10 +37,11 @@ GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # give samx `-@ 0` there, so the gate compares equal thread counts; samx's default is timed too.
 DEFAULT_THREADED = {
     "view", "index", "sort", "flagstat", "idxstats", "depth", "coverage", "merge", "fixmate", "markdup",
+    "fastq", "fasta", "collate", "cat", "split",
 }
 # Subcommands without `-@` (samtools rejects it): the single-thread samx run is pinned to one CPU
 # instead, so `available_parallelism` is 1 and samx_core::threads::default_extra() is 0.
-NO_THREAD_OPTION = {"coverage"}
+NO_THREAD_OPTION = {"coverage", "cat"}
 
 
 def _render(a: str) -> str:
