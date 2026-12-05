@@ -1,0 +1,33 @@
+# Benchmarks for `verify perf reference` (gate: samx <= 1x samtools wall time on every entry).
+# Single-threaded samx runs with -@ 0 (perf.py DEFAULT_THREADED). chr20_2M.bam carries MD:Z;
+# chr20_2M.embed.cram is chr20_2M.bam as CRAM with embedded reference slices (fetch-large.sh).
+
+[[bench]]
+id = "small-md-bam"
+args = ["{in:consensus/m1md.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-md-bam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-md-sam"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "region-md-bam"
+args = ["-r", "chr20:30000000-31000000", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-embedded-cram"
+args = ["-e", "{large:chr20_2M.embed.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-embedded-cram-region"
+args = ["-e", "-r", "chr20:30200000-30800000", "{large:chr20_2M.embed.cram}"]
+check = "stdout"

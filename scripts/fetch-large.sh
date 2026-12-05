@@ -80,4 +80,20 @@ done
 
 # fixmate -m then coordinate sort: the markdup bench input.
 derive chr20_2M.markdup-in.bam "samtools fixmate -m -@ 8 --no-PG /large/chr20_2M.byname.bam - | samtools sort -@ 8 --no-PG -o /large/chr20_2M.markdup-in.bam -"
+
+# consensus/reference/depad: chr20_2M as CRAM with embedded reference slices (reference -e), and
+# a padded chr20 with chr20_2M moved onto it (depad; scripts/pad-bench.pl, a pad every 10 bases).
+derive chr20_2M.embed.cram "samtools view -O cram,embed_ref=1 --no-PG -T /large/GRCh38_full_analysis_set_plus_decoy_hla.fa -o /large/chr20_2M.embed.cram /large/chr20_2M.bam && samtools index /large/chr20_2M.embed.cram"
+PAD="$(cd "$(dirname "$0")" && pwd)/pad-bench.pl"
+pad() { # name, command (pad-bench.pl is /pad.pl)
+  local name=$1; shift
+  if [ ! -f "$LARGE/$name.done" ]; then
+    echo "deriving $name"
+    docker run --rm -v "$LARGE:/large" -v "$PAD:/pad.pl:ro" "$IMAGE" sh -c "$*"
+    touch "$LARGE/$name.done"
+  fi
+  pin "$name"
+}
+pad chr20_pad.fa "samtools faidx /large/GRCh38_full_analysis_set_plus_decoy_hla.fa chr20 | perl /pad.pl fa 10 > /large/chr20_pad.fa && samtools faidx /large/chr20_pad.fa"
+pad chr20_2M.padded.bam "samtools view -h /large/chr20_2M.bam | perl /pad.pl sam 10 | samtools view -b --no-PG -o /large/chr20_2M.padded.bam -"
 ls -la "$LARGE"

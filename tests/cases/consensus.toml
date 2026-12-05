@@ -1,0 +1,6335 @@
+subcommand = "consensus"
+# samtools consensus. Fixtures: tests/data/small/consensus (make.sh): samtools 1.25 test/consensus
+# (st* are its consensus.reg commands; "-t" ids add its "-@4 -Z4" variant, the block algorithm),
+# mpileup.1 reads (m1*) and hand-written edge cases (edge.sam: odd CIGARs, flags and qualities).
+# Cases whose exit status is non-zero check the status only.
+in_scope_flags = ["-r", "--region", "--regions-file", "-f", "--format", "-l", "--line-len", "-o", "--output", "-m", "--mode", "-a", "--rf", "--incl-flags", "--ff", "--excl-flags", "--min-MQ", "--min-BQ", "--show-del", "--show-ins", "--mark-ins", "-A", "--ambig", "-d", "--min-depth", "-Z", "--block-size", "--ref-qual", "-q", "--use-qual", "--no-use-qual", "-c", "--call-fract", "-H", "--het-fract", "-C", "--cutoff", "--adj-qual", "--no-adj-qual", "--use-MQ", "--no-use-MQ", "--adj-MQ", "--no-adj-MQ", "--NM-halo", "--SC-cost", "--scale-MQ", "--low-MQ", "--high-MQ", "--P-het", "--P-indel", "--het-scale", "-p", "--homopoly-fix", "--homopoly-score", "--homopoly-redux", "-t", "--qual-calibration", "-X", "--config", "--default-qual", "--het-only", "--input-fmt-option", "-T", "--reference", "-@", "--threads", "--verbosity", "--output-fmt", "--write-index"]
+
+[[case]]
+id = "st1"
+args = ["{in:consensus/consen1.bam}", "--mode", "simple", "-c", "0.6"]
+stdout = "text"
+flags = ["--mode", "-c"]
+
+[[case]]
+id = "st1-thr"
+args = ["-@4", "-Z4", "{in:consensus/consen1.bam}", "--mode", "simple", "-c", "0.6"]
+stdout = "text"
+flags = ["--mode", "-c", "-@", "-Z"]
+
+[[case]]
+id = "st2"
+args = ["{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-del", "yes"]
+stdout = "text"
+flags = ["-m", "--show-del"]
+
+[[case]]
+id = "st2-thr"
+args = ["-@4", "-Z4", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-del", "yes"]
+stdout = "text"
+flags = ["-m", "--show-del", "-@", "-Z"]
+
+[[case]]
+id = "st3"
+args = ["{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-ins", "no"]
+stdout = "text"
+flags = ["--show-ins"]
+
+[[case]]
+id = "st3-thr"
+args = ["-@4", "-Z4", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-ins", "no"]
+stdout = "text"
+flags = ["--show-ins", "-@", "-Z"]
+
+[[case]]
+id = "st4"
+args = ["{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-del", "yes", "--show-ins", "no"]
+stdout = "text"
+
+[[case]]
+id = "st4-thr"
+args = ["-@4", "-Z4", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-del", "yes", "--show-ins", "no"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st1q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "st1q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6"]
+stdout = "text"
+flags = ["-f", "-@", "-Z"]
+
+[[case]]
+id = "st2q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-del", "yes"]
+stdout = "text"
+
+[[case]]
+id = "st2q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-del", "yes"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st3q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-ins", "no"]
+stdout = "text"
+
+[[case]]
+id = "st3q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-ins", "no"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st4q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-del", "yes", "--show-ins", "no"]
+stdout = "text"
+
+[[case]]
+id = "st4q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--show-del", "yes", "--show-ins", "no"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st1p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6"]
+stdout = "text"
+
+[[case]]
+id = "st1p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st1q-cf600"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "--call-fract", "0.600"]
+stdout = "text"
+flags = ["--call-fract"]
+
+[[case]]
+id = "st1q-cf600-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "--call-fract", "0.600"]
+stdout = "text"
+flags = ["--call-fract", "-@", "-Z"]
+
+[[case]]
+id = "st5q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "--call-fract", "0.601"]
+stdout = "text"
+
+[[case]]
+id = "st5q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "--call-fract", "0.601"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st1p-cf600"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "--call-fract", "0.600"]
+stdout = "text"
+
+[[case]]
+id = "st1p-cf600-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "--call-fract", "0.600"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st5p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "--call-fract", "0.601"]
+stdout = "text"
+
+[[case]]
+id = "st5p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "--call-fract", "0.601"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st1q-hf67"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "--het-fract", "0.67"]
+stdout = "text"
+flags = ["-A", "--het-fract"]
+
+[[case]]
+id = "st1q-hf67-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "--het-fract", "0.67"]
+stdout = "text"
+flags = ["-A", "--het-fract", "-@", "-Z"]
+
+[[case]]
+id = "st1p-hf67"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "--het-fract", "0.67"]
+stdout = "text"
+
+[[case]]
+id = "st1p-hf67-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "--het-fract", "0.67"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st6q-66"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.66"]
+stdout = "text"
+flags = ["-H"]
+
+[[case]]
+id = "st6q-66-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.66"]
+stdout = "text"
+flags = ["-H", "-@", "-Z"]
+
+[[case]]
+id = "st6p-66"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.66"]
+stdout = "text"
+
+[[case]]
+id = "st6p-66-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.66"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st6q-34"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.34"]
+stdout = "text"
+
+[[case]]
+id = "st6q-34-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.34"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st6p-34"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.34"]
+stdout = "text"
+
+[[case]]
+id = "st6p-34-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.34"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st7q-33"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.33"]
+stdout = "text"
+
+[[case]]
+id = "st7q-33-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.33"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st7p-33"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.33"]
+stdout = "text"
+
+[[case]]
+id = "st7p-33-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.33"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st7q-26"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.26"]
+stdout = "text"
+
+[[case]]
+id = "st7q-26-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.26"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st7p-26"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.26"]
+stdout = "text"
+
+[[case]]
+id = "st7p-26-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.26"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st8q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.25"]
+stdout = "text"
+
+[[case]]
+id = "st8q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.25"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st8p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.25"]
+stdout = "text"
+
+[[case]]
+id = "st8p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-A", "-c", "0.6", "-H", "0.25"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st9q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "--call-fract", "0.666"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "st9q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "--call-fract", "0.666"]
+stdout = "text"
+flags = ["-q", "-@", "-Z"]
+
+[[case]]
+id = "st9p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "--call-fract", "0.666"]
+stdout = "text"
+
+[[case]]
+id = "st9p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "--call-fract", "0.666"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st9.1q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "--call-fract", "0.667"]
+stdout = "text"
+
+[[case]]
+id = "st9.1q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "--call-fract", "0.667"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st9.1p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "--call-fract", "0.667"]
+stdout = "text"
+
+[[case]]
+id = "st9.1p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "--call-fract", "0.667"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st10q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "-A", "-H", "0.375"]
+stdout = "text"
+
+[[case]]
+id = "st10q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "-A", "-H", "0.375"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st10.1q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "-A", "-H", "0.376"]
+stdout = "text"
+
+[[case]]
+id = "st10.1q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "-A", "-H", "0.376"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st10q-c"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "-A", "-H", "0.375", "-c", "0.916"]
+stdout = "text"
+
+[[case]]
+id = "st10q-c-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "-A", "-H", "0.375", "-c", "0.916"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st10.1q-c"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "-A", "-H", "0.375", "-c", "0.917"]
+stdout = "text"
+
+[[case]]
+id = "st10.1q-c-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-q", "-A", "-H", "0.375", "-c", "0.917"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st11.3q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-d", "5", "--show-del", "yes"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "st11.3q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-d", "5", "--show-del", "yes"]
+stdout = "text"
+flags = ["-d", "-@", "-Z"]
+
+[[case]]
+id = "st11.3p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-d", "5", "--show-del", "yes"]
+stdout = "text"
+
+[[case]]
+id = "st11.3p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-d", "5", "--show-del", "yes"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st11.6q"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-d", "6", "--show-del", "yes"]
+stdout = "text"
+
+[[case]]
+id = "st11.6q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-d", "6", "--show-del", "yes"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st11.6p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-d", "6", "--show-del", "yes"]
+stdout = "text"
+
+[[case]]
+id = "st11.6p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-d", "6", "--show-del", "yes"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st12q"
+args = ["-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple"]
+stdout = "text"
+
+[[case]]
+id = "st12q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st13q"
+args = ["-f", "fastq", "-a", "{in:consensus/consen2.bam}", "-m", "simple"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "st13q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "{in:consensus/consen2.bam}", "-m", "simple"]
+stdout = "text"
+flags = ["-a", "-@", "-Z"]
+
+[[case]]
+id = "st12p"
+args = ["-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple"]
+stdout = "text"
+
+[[case]]
+id = "st12p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st13p"
+args = ["-f", "pileup", "-a", "{in:consensus/consen2.bam}", "-m", "simple"]
+stdout = "text"
+
+[[case]]
+id = "st13p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-a", "{in:consensus/consen2.bam}", "-m", "simple"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st-empty-q1"
+args = ["-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-r", "c2:1-2"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "st-empty-q1-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-r", "c2:1-2"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "st-empty-q2"
+args = ["-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-r", "c2:13-14"]
+stdout = "text"
+
+[[case]]
+id = "st-empty-q2-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-r", "c2:13-14"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st-empty-p1"
+args = ["-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-r", "c2:1-2"]
+stdout = "text"
+
+[[case]]
+id = "st-empty-p1-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-r", "c2:1-2"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st-empty-p2"
+args = ["-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-r", "c2:13-14"]
+stdout = "text"
+
+[[case]]
+id = "st-empty-p2-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-r", "c2:13-14"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st14q1"
+args = ["-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:1-2"]
+stdout = "text"
+
+[[case]]
+id = "st14q1-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:1-2"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st14q2"
+args = ["-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:14-15"]
+stdout = "text"
+
+[[case]]
+id = "st14q2-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:14-15"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st14p"
+args = ["-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:1-2"]
+stdout = "text"
+
+[[case]]
+id = "st14p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:1-2"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st15p"
+args = ["-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:14-15"]
+stdout = "text"
+
+[[case]]
+id = "st15p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:14-15"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st16q"
+args = ["-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:2-13"]
+stdout = "text"
+
+[[case]]
+id = "st16q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:2-13"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st16p"
+args = ["-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:2-13"]
+stdout = "text"
+
+[[case]]
+id = "st16p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-r", "c2:2-13"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st17q"
+args = ["-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-l", "7"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "st17q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen2.bam}", "-m", "simple", "-a", "-l", "7"]
+stdout = "text"
+flags = ["-l", "-@", "-Z"]
+
+[[case]]
+id = "st22p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-MQ", "40", "-d", "5"]
+stdout = "text"
+flags = ["--min-MQ"]
+
+[[case]]
+id = "st22p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-MQ", "40", "-d", "5"]
+stdout = "text"
+flags = ["--min-MQ", "-@", "-Z"]
+
+[[case]]
+id = "st23p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-MQ", "41", "-d", "4"]
+stdout = "text"
+
+[[case]]
+id = "st23p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-MQ", "41", "-d", "4"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st24p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-MQ", "41", "-d", "5"]
+stdout = "text"
+
+[[case]]
+id = "st24p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-MQ", "41", "-d", "5"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st25p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-BQ", "5", "-d", "2"]
+stdout = "text"
+flags = ["--min-BQ"]
+
+[[case]]
+id = "st25p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-BQ", "5", "-d", "2"]
+stdout = "text"
+flags = ["--min-BQ", "-@", "-Z"]
+
+[[case]]
+id = "st26p"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-BQ", "6", "-d", "2"]
+stdout = "text"
+
+[[case]]
+id = "st26p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--min-BQ", "6", "-d", "2"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st18q"
+args = ["-f", "fastq", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "0", "-m", "bayesian"]
+stdout = "text"
+flags = ["--no-use-MQ", "-C"]
+
+[[case]]
+id = "st18q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "0", "-m", "bayesian"]
+stdout = "text"
+flags = ["--no-use-MQ", "-C", "-@", "-Z"]
+
+[[case]]
+id = "st19q"
+args = ["-f", "fastq", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "19"]
+stdout = "text"
+
+[[case]]
+id = "st19q-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "19"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st18p"
+args = ["-f", "pileup", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "0"]
+stdout = "text"
+
+[[case]]
+id = "st18p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "0"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st19p"
+args = ["-f", "pileup", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "19"]
+stdout = "text"
+
+[[case]]
+id = "st19p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "19"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st20p"
+args = ["-f", "pileup", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "30", "-A"]
+stdout = "text"
+
+[[case]]
+id = "st20p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "30", "-A"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st21p"
+args = ["-f", "pileup", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "31", "-A"]
+stdout = "text"
+
+[[case]]
+id = "st21p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "{in:consensus/consen1.bam}", "-C", "31", "-A"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st30"
+args = ["-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st30-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st30T"
+args = ["-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T"]
+
+[[case]]
+id = "st30T-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T", "-@", "-Z"]
+
+[[case]]
+id = "st31"
+args = ["-a", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st31-thr"
+args = ["-@4", "-Z4", "-a", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st31T"
+args = ["-a", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T"]
+
+[[case]]
+id = "st31T-thr"
+args = ["-@4", "-Z4", "-a", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T", "-@", "-Z"]
+
+[[case]]
+id = "st32"
+args = ["-aa", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st32-thr"
+args = ["-@4", "-Z4", "-aa", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st32T"
+args = ["-aa", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T"]
+
+[[case]]
+id = "st32T-thr"
+args = ["-@4", "-Z4", "-aa", "-f", "fastq", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T", "-@", "-Z"]
+
+[[case]]
+id = "st40"
+args = ["-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st40-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st40T"
+args = ["-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T"]
+
+[[case]]
+id = "st40T-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T", "-@", "-Z"]
+
+[[case]]
+id = "st41"
+args = ["-a", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st41-thr"
+args = ["-@4", "-Z4", "-a", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st41T"
+args = ["-a", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T"]
+
+[[case]]
+id = "st41T-thr"
+args = ["-@4", "-Z4", "-a", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T", "-@", "-Z"]
+
+[[case]]
+id = "st42"
+args = ["-aa", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st42-thr"
+args = ["-@4", "-Z4", "-aa", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st42T"
+args = ["-aa", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T"]
+
+[[case]]
+id = "st42T-thr"
+args = ["-@4", "-Z4", "-aa", "-f", "pileup", "--show-del", "yes", "--show-ins", "no", "-m", "bayesian", "-C0", "--ref-qual", "20", "{in:consensus/consen1c.bam}", "-T", "{in:consensus/consen1c.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-T", "-@", "-Z"]
+
+[[case]]
+id = "stbf1"
+args = ["--regions-file", "{in:consensus/consen4.bed}", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "stbf1-thr"
+args = ["-@4", "-Z4", "--regions-file", "{in:consensus/consen4.bed}", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "stbf2"
+args = ["-a", "--regions-file", "{in:consensus/consen4.bed}", "{in:consensus/consen4.bam}"]
+stdout = "text"
+
+[[case]]
+id = "stbf2-thr"
+args = ["-@4", "-Z4", "-a", "--regions-file", "{in:consensus/consen4.bed}", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "stbp1"
+args = ["-f", "pileup", "--regions-file", "{in:consensus/consen4.bed}", "{in:consensus/consen4.bam}"]
+stdout = "text"
+
+[[case]]
+id = "stbp1-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--regions-file", "{in:consensus/consen4.bed}", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "stbp2"
+args = ["-f", "pileup", "-a", "--regions-file", "{in:consensus/consen4.bed}", "{in:consensus/consen4.bam}"]
+stdout = "text"
+
+[[case]]
+id = "stbp2-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-a", "--regions-file", "{in:consensus/consen4.bed}", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "st1q-o"
+args = ["-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-o", "{out:cons.txt}"]
+stdout = "text"
+files = [{ name = "cons.txt", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "st1q-o-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "-o", "{out:cons.txt}"]
+stdout = "text"
+files = [{ name = "cons.txt", compare = "text" }]
+flags = ["-o", "-@", "-Z"]
+
+[[case]]
+id = "st1p-output"
+args = ["-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--output", "{out:cons.txt}"]
+stdout = "text"
+files = [{ name = "cons.txt", compare = "text" }]
+flags = ["--output"]
+
+[[case]]
+id = "st1p-output-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/consen1.bam}", "-m", "simple", "-c", "0.6", "--output", "{out:cons.txt}"]
+stdout = "text"
+files = [{ name = "cons.txt", compare = "text" }]
+flags = ["--output", "-@", "-Z"]
+
+[[case]]
+id = "consen1b-fa"
+args = ["{in:consensus/consen1b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen1b-fa-thr"
+args = ["-@4", "-Z4", "{in:consensus/consen1b.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen1b-p"
+args = ["-f", "pileup", "--show-del", "yes", "{in:consensus/consen1b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen1b-p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-del", "yes", "{in:consensus/consen1b.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen1b-aa-q"
+args = ["-aa", "-f", "fastq", "{in:consensus/consen1b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen1b-aa-q-thr"
+args = ["-@4", "-Z4", "-aa", "-f", "fastq", "{in:consensus/consen1b.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen1b-simple-A"
+args = ["-m", "simple", "-A", "-f", "pileup", "{in:consensus/consen1b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen1b-simple-A-thr"
+args = ["-@4", "-Z4", "-m", "simple", "-A", "-f", "pileup", "{in:consensus/consen1b.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen3-fa"
+args = ["{in:consensus/consen3.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen3-fa-thr"
+args = ["-@4", "-Z4", "{in:consensus/consen3.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen3-p"
+args = ["-f", "pileup", "--show-del", "yes", "{in:consensus/consen3.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen3-p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-del", "yes", "{in:consensus/consen3.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen3-aa-q"
+args = ["-aa", "-f", "fastq", "{in:consensus/consen3.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen3-aa-q-thr"
+args = ["-@4", "-Z4", "-aa", "-f", "fastq", "{in:consensus/consen3.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen3-simple-A"
+args = ["-m", "simple", "-A", "-f", "pileup", "{in:consensus/consen3.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen3-simple-A-thr"
+args = ["-@4", "-Z4", "-m", "simple", "-A", "-f", "pileup", "{in:consensus/consen3.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen4-fa"
+args = ["{in:consensus/consen4.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen4-fa-thr"
+args = ["-@4", "-Z4", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen4-p"
+args = ["-f", "pileup", "--show-del", "yes", "{in:consensus/consen4.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen4-p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-del", "yes", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen4-aa-q"
+args = ["-aa", "-f", "fastq", "{in:consensus/consen4.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen4-aa-q-thr"
+args = ["-@4", "-Z4", "-aa", "-f", "fastq", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen4-simple-A"
+args = ["-m", "simple", "-A", "-f", "pileup", "{in:consensus/consen4.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen4-simple-A-thr"
+args = ["-@4", "-Z4", "-m", "simple", "-A", "-f", "pileup", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen1c-fa"
+args = ["{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen1c-fa-thr"
+args = ["-@4", "-Z4", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen1c-p"
+args = ["-f", "pileup", "--show-del", "yes", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen1c-p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-del", "yes", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen1c-aa-q"
+args = ["-aa", "-f", "fastq", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen1c-aa-q-thr"
+args = ["-@4", "-Z4", "-aa", "-f", "fastq", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "consen1c-simple-A"
+args = ["-m", "simple", "-A", "-f", "pileup", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "consen1c-simple-A-thr"
+args = ["-@4", "-Z4", "-m", "simple", "-A", "-f", "pileup", "{in:consensus/consen1c.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fasta"
+args = ["-f", "fasta", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fasta-a"
+args = ["-f", "fasta", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fasta-aa"
+args = ["-f", "fasta", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fasta-del"
+args = ["-f", "fasta", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fasta-del-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fasta-noins"
+args = ["-f", "fasta", "--show-ins", "no", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fasta-noins-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--show-ins", "no", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fasta-markins"
+args = ["-f", "fasta", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins"]
+
+[[case]]
+id = "edge-fasta-markins-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins", "-@", "-Z"]
+
+[[case]]
+id = "edge-fasta-del-mark-a"
+args = ["-f", "fasta", "--show-del", "yes", "--mark-ins", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins"]
+
+[[case]]
+id = "edge-fasta-del-mark-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--show-del", "yes", "--mark-ins", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins", "-@", "-Z"]
+
+[[case]]
+id = "edge-fastq"
+args = ["-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fastq-a"
+args = ["-f", "fastq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fastq-aa"
+args = ["-f", "fastq", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fastq-del"
+args = ["-f", "fastq", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fastq-del-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fastq-noins"
+args = ["-f", "fastq", "--show-ins", "no", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-fastq-noins-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--show-ins", "no", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-fastq-markins"
+args = ["-f", "fastq", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins"]
+
+[[case]]
+id = "edge-fastq-markins-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins", "-@", "-Z"]
+
+[[case]]
+id = "edge-fastq-del-mark-a"
+args = ["-f", "fastq", "--show-del", "yes", "--mark-ins", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins"]
+
+[[case]]
+id = "edge-fastq-del-mark-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--show-del", "yes", "--mark-ins", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins", "-@", "-Z"]
+
+[[case]]
+id = "edge-pileup"
+args = ["-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-pileup-a"
+args = ["-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-pileup-aa"
+args = ["-f", "pileup", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-pileup-del"
+args = ["-f", "pileup", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-pileup-del-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-pileup-noins"
+args = ["-f", "pileup", "--show-ins", "no", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-pileup-noins-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-ins", "no", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-pileup-markins"
+args = ["-f", "pileup", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins"]
+
+[[case]]
+id = "edge-pileup-markins-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins", "-@", "-Z"]
+
+[[case]]
+id = "edge-pileup-del-mark-a"
+args = ["-f", "pileup", "--show-del", "yes", "--mark-ins", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins"]
+
+[[case]]
+id = "edge-pileup-del-mark-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--show-del", "yes", "--mark-ins", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mark-ins", "-@", "-Z"]
+
+[[case]]
+id = "edge-m-simple"
+args = ["-f", "pileup", "-m", "simple", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-m-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-mode-simple-fq"
+args = ["-f", "fastq", "--mode", "simple", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode"]
+
+[[case]]
+id = "edge-mode-simple-fq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mode", "simple", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode", "-@", "-Z"]
+
+[[case]]
+id = "edge-m-bayesian"
+args = ["-f", "pileup", "-m", "bayesian", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-m-bayesian-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "bayesian", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-mode-bayesian-fq"
+args = ["-f", "fastq", "--mode", "bayesian", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode"]
+
+[[case]]
+id = "edge-mode-bayesian-fq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mode", "bayesian", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode", "-@", "-Z"]
+
+[[case]]
+id = "edge-m-bayesian_r"
+args = ["-f", "pileup", "-m", "bayesian_r", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-m-bayesian_r-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "bayesian_r", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-mode-bayesian_r-fq"
+args = ["-f", "fastq", "--mode", "bayesian_r", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode"]
+
+[[case]]
+id = "edge-mode-bayesian_r-fq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mode", "bayesian_r", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode", "-@", "-Z"]
+
+[[case]]
+id = "edge-m-bayesian_p"
+args = ["-f", "pileup", "-m", "bayesian_p", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-m-bayesian_p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "bayesian_p", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-mode-bayesian_p-fq"
+args = ["-f", "fastq", "--mode", "bayesian_p", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode"]
+
+[[case]]
+id = "edge-mode-bayesian_p-fq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mode", "bayesian_p", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode", "-@", "-Z"]
+
+[[case]]
+id = "edge-m-bayesian_m"
+args = ["-f", "pileup", "-m", "bayesian_m", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-m-bayesian_m-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "bayesian_m", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-mode-bayesian_m-fq"
+args = ["-f", "fastq", "--mode", "bayesian_m", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode"]
+
+[[case]]
+id = "edge-mode-bayesian_m-fq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mode", "bayesian_m", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode", "-@", "-Z"]
+
+[[case]]
+id = "edge-m-bayesian_116"
+args = ["-f", "pileup", "-m", "bayesian_116", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-m-bayesian_116-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "bayesian_116", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-mode-bayesian_116-fq"
+args = ["-f", "fastq", "--mode", "bayesian_116", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode"]
+
+[[case]]
+id = "edge-mode-bayesian_116-fq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mode", "bayesian_116", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode", "-@", "-Z"]
+
+[[case]]
+id = "edge-m-simple-uc"
+args = ["-f", "pileup", "-m", "SIMPLE", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-m-simple-uc-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "SIMPLE", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-mode-simple-uc-fq"
+args = ["-f", "fastq", "--mode", "SIMPLE", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode"]
+
+[[case]]
+id = "edge-mode-simple-uc-fq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mode", "SIMPLE", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode", "-@", "-Z"]
+
+[[case]]
+id = "edge-m-bayesian_m-uc"
+args = ["-f", "pileup", "-m", "Bayesian_M", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-m-bayesian_m-uc-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "Bayesian_M", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-mode-bayesian_m-uc-fq"
+args = ["-f", "fastq", "--mode", "Bayesian_M", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode"]
+
+[[case]]
+id = "edge-mode-bayesian_m-uc-fq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--mode", "Bayesian_M", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--mode", "-@", "-Z"]
+
+[[case]]
+id = "edge-A-bayesian"
+args = ["-f", "pileup", "-A", "-m", "bayesian", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-A-bayesian-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "-m", "bayesian", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-ambig-bayesian"
+args = ["-f", "fasta", "--ambig", "-m", "bayesian", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ambig"]
+
+[[case]]
+id = "edge-ambig-bayesian-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--ambig", "-m", "bayesian", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ambig", "-@", "-Z"]
+
+[[case]]
+id = "edge-p-bayesian"
+args = ["-f", "pileup", "-p", "-m", "bayesian", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "edge-p-bayesian-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-p", "-m", "bayesian", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p", "-@", "-Z"]
+
+[[case]]
+id = "edge-nomq-bayesian"
+args = ["-f", "pileup", "--no-use-MQ", "-m", "bayesian", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-nomq-bayesian-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "-m", "bayesian", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-noadjq-bayesian"
+args = ["-f", "pileup", "--no-adj-qual", "-m", "bayesian", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual"]
+
+[[case]]
+id = "edge-noadjq-bayesian-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-adj-qual", "-m", "bayesian", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-A-bayesian_p"
+args = ["-f", "pileup", "-A", "-m", "bayesian_p", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-A-bayesian_p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "-m", "bayesian_p", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-ambig-bayesian_p"
+args = ["-f", "fasta", "--ambig", "-m", "bayesian_p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ambig"]
+
+[[case]]
+id = "edge-ambig-bayesian_p-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--ambig", "-m", "bayesian_p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ambig", "-@", "-Z"]
+
+[[case]]
+id = "edge-p-bayesian_p"
+args = ["-f", "pileup", "-p", "-m", "bayesian_p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "edge-p-bayesian_p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-p", "-m", "bayesian_p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p", "-@", "-Z"]
+
+[[case]]
+id = "edge-nomq-bayesian_p"
+args = ["-f", "pileup", "--no-use-MQ", "-m", "bayesian_p", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-nomq-bayesian_p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "-m", "bayesian_p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-noadjq-bayesian_p"
+args = ["-f", "pileup", "--no-adj-qual", "-m", "bayesian_p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual"]
+
+[[case]]
+id = "edge-noadjq-bayesian_p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-adj-qual", "-m", "bayesian_p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-A-bayesian_m"
+args = ["-f", "pileup", "-A", "-m", "bayesian_m", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-A-bayesian_m-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "-m", "bayesian_m", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-ambig-bayesian_m"
+args = ["-f", "fasta", "--ambig", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ambig"]
+
+[[case]]
+id = "edge-ambig-bayesian_m-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--ambig", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ambig", "-@", "-Z"]
+
+[[case]]
+id = "edge-p-bayesian_m"
+args = ["-f", "pileup", "-p", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "edge-p-bayesian_m-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-p", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p", "-@", "-Z"]
+
+[[case]]
+id = "edge-nomq-bayesian_m"
+args = ["-f", "pileup", "--no-use-MQ", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-nomq-bayesian_m-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-noadjq-bayesian_m"
+args = ["-f", "pileup", "--no-adj-qual", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual"]
+
+[[case]]
+id = "edge-noadjq-bayesian_m-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-adj-qual", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-A-bayesian_116"
+args = ["-f", "pileup", "-A", "-m", "bayesian_116", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-A-bayesian_116-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "-m", "bayesian_116", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-ambig-bayesian_116"
+args = ["-f", "fasta", "--ambig", "-m", "bayesian_116", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ambig"]
+
+[[case]]
+id = "edge-ambig-bayesian_116-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--ambig", "-m", "bayesian_116", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ambig", "-@", "-Z"]
+
+[[case]]
+id = "edge-p-bayesian_116"
+args = ["-f", "pileup", "-p", "-m", "bayesian_116", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "edge-p-bayesian_116-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-p", "-m", "bayesian_116", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p", "-@", "-Z"]
+
+[[case]]
+id = "edge-nomq-bayesian_116"
+args = ["-f", "pileup", "--no-use-MQ", "-m", "bayesian_116", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "edge-nomq-bayesian_116-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "-m", "bayesian_116", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "edge-noadjq-bayesian_116"
+args = ["-f", "pileup", "--no-adj-qual", "-m", "bayesian_116", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual"]
+
+[[case]]
+id = "edge-noadjq-bayesian_116-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-adj-qual", "-m", "bayesian_116", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-X-hifi"
+args = ["-f", "pileup", "-X", "hifi", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "edge-X-hifi-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-X", "hifi", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X", "-@", "-Z"]
+
+[[case]]
+id = "edge-config-hifi"
+args = ["-f", "fastq", "--config", "hifi", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config"]
+
+[[case]]
+id = "edge-config-hifi-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--config", "hifi", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config", "-@", "-Z"]
+
+[[case]]
+id = "edge-X-hiseq"
+args = ["-f", "pileup", "-X", "hiseq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "edge-X-hiseq-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-X", "hiseq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X", "-@", "-Z"]
+
+[[case]]
+id = "edge-config-hiseq"
+args = ["-f", "fastq", "--config", "hiseq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config"]
+
+[[case]]
+id = "edge-config-hiseq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--config", "hiseq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config", "-@", "-Z"]
+
+[[case]]
+id = "edge-X-r10.4_sup"
+args = ["-f", "pileup", "-X", "r10.4_sup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "edge-X-r10.4_sup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-X", "r10.4_sup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X", "-@", "-Z"]
+
+[[case]]
+id = "edge-config-r10.4_sup"
+args = ["-f", "fastq", "--config", "r10.4_sup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config"]
+
+[[case]]
+id = "edge-config-r10.4_sup-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--config", "r10.4_sup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config", "-@", "-Z"]
+
+[[case]]
+id = "edge-X-r10.4_dup"
+args = ["-f", "pileup", "-X", "r10.4_dup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "edge-X-r10.4_dup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-X", "r10.4_dup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X", "-@", "-Z"]
+
+[[case]]
+id = "edge-config-r10.4_dup"
+args = ["-f", "fastq", "--config", "r10.4_dup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config"]
+
+[[case]]
+id = "edge-config-r10.4_dup-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--config", "r10.4_dup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config", "-@", "-Z"]
+
+[[case]]
+id = "edge-X-ultima"
+args = ["-f", "pileup", "-X", "ultima", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "edge-X-ultima-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-X", "ultima", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X", "-@", "-Z"]
+
+[[case]]
+id = "edge-config-ultima"
+args = ["-f", "fastq", "--config", "ultima", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config"]
+
+[[case]]
+id = "edge-config-ultima-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--config", "ultima", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config", "-@", "-Z"]
+
+[[case]]
+id = "edge-X-hifi-uc"
+args = ["-f", "pileup", "-X", "HiFi", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "edge-X-hifi-uc-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-X", "HiFi", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X", "-@", "-Z"]
+
+[[case]]
+id = "edge-config-hifi-uc"
+args = ["-f", "fastq", "--config", "HiFi", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config"]
+
+[[case]]
+id = "edge-config-hifi-uc-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--config", "HiFi", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--config", "-@", "-Z"]
+
+[[case]]
+id = "edge-X-bad"
+args = ["-X", "nope", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "edge-t-hifi"
+args = ["-f", "pileup", "-t", ":hifi", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-hifi-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-t", ":hifi", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t", "-@", "-Z"]
+
+[[case]]
+id = "edge-qualcal-hifi"
+args = ["-f", "fastq", "--qual-calibration", ":hifi", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration"]
+
+[[case]]
+id = "edge-qualcal-hifi-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--qual-calibration", ":hifi", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration", "-@", "-Z"]
+
+[[case]]
+id = "edge-t-hiseq"
+args = ["-f", "pileup", "-t", ":hiseq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-hiseq-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-t", ":hiseq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t", "-@", "-Z"]
+
+[[case]]
+id = "edge-qualcal-hiseq"
+args = ["-f", "fastq", "--qual-calibration", ":hiseq", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration"]
+
+[[case]]
+id = "edge-qualcal-hiseq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--qual-calibration", ":hiseq", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration", "-@", "-Z"]
+
+[[case]]
+id = "edge-t-sup"
+args = ["-f", "pileup", "-t", ":r10.4_sup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-sup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-t", ":r10.4_sup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t", "-@", "-Z"]
+
+[[case]]
+id = "edge-qualcal-sup"
+args = ["-f", "fastq", "--qual-calibration", ":r10.4_sup", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration"]
+
+[[case]]
+id = "edge-qualcal-sup-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--qual-calibration", ":r10.4_sup", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration", "-@", "-Z"]
+
+[[case]]
+id = "edge-t-dup"
+args = ["-f", "pileup", "-t", ":r10.4_dup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-dup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-t", ":r10.4_dup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t", "-@", "-Z"]
+
+[[case]]
+id = "edge-qualcal-dup"
+args = ["-f", "fastq", "--qual-calibration", ":r10.4_dup", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration"]
+
+[[case]]
+id = "edge-qualcal-dup-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--qual-calibration", ":r10.4_dup", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration", "-@", "-Z"]
+
+[[case]]
+id = "edge-t-ultima"
+args = ["-f", "pileup", "-t", ":ultima", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-ultima-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-t", ":ultima", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t", "-@", "-Z"]
+
+[[case]]
+id = "edge-qualcal-ultima"
+args = ["-f", "fastq", "--qual-calibration", ":ultima", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration"]
+
+[[case]]
+id = "edge-qualcal-ultima-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--qual-calibration", ":ultima", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration", "-@", "-Z"]
+
+[[case]]
+id = "edge-t-flat"
+args = ["-f", "pileup", "-t", ":flat", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-flat-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-t", ":flat", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t", "-@", "-Z"]
+
+[[case]]
+id = "edge-qualcal-flat"
+args = ["-f", "fastq", "--qual-calibration", ":flat", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration"]
+
+[[case]]
+id = "edge-qualcal-flat-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--qual-calibration", ":flat", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration", "-@", "-Z"]
+
+[[case]]
+id = "edge-t-file"
+args = ["-f", "pileup", "-t", "{in:consensus/qcal.txt}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-file-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-t", "{in:consensus/qcal.txt}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t", "-@", "-Z"]
+
+[[case]]
+id = "edge-qualcal-file"
+args = ["-f", "fastq", "--qual-calibration", "{in:consensus/qcal.txt}", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration"]
+
+[[case]]
+id = "edge-qualcal-file-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--qual-calibration", "{in:consensus/qcal.txt}", "-m", "bayesian_m", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--qual-calibration", "-@", "-Z"]
+
+[[case]]
+id = "edge-t-bad-order"
+args = ["-t", "{in:consensus/qcal_bad.txt}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-junk"
+args = ["-t", "{in:consensus/qcal_junk.txt}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-missing"
+args = ["-t", "/nonexistent/qcal", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+
+[[case]]
+id = "edge-t-stdin"
+args = ["-f", "pileup", "-t", "-", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-t"]
+stdin = "consensus/qcal.txt"
+
+[[case]]
+id = "edge-flags0"
+args = ["-f", "pileup", "--rf", "0x10", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "edge-flags0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--rf", "0x10", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--rf", "-@", "-Z"]
+
+[[case]]
+id = "edge-flags1"
+args = ["-f", "pileup", "--incl-flags", "REVERSE", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--incl-flags"]
+
+[[case]]
+id = "edge-flags1-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--incl-flags", "REVERSE", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--incl-flags", "-@", "-Z"]
+
+[[case]]
+id = "edge-flags2"
+args = ["-f", "pileup", "--rf", "PAIRED", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "edge-flags2-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--rf", "PAIRED", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--rf", "-@", "-Z"]
+
+[[case]]
+id = "edge-flags3"
+args = ["-f", "pileup", "--ff", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ff"]
+
+[[case]]
+id = "edge-flags3-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--ff", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ff", "-@", "-Z"]
+
+[[case]]
+id = "edge-flags4"
+args = ["-f", "pileup", "--excl-flags", "UNMAP,DUP", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--excl-flags"]
+
+[[case]]
+id = "edge-flags4-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--excl-flags", "UNMAP,DUP", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--excl-flags", "-@", "-Z"]
+
+[[case]]
+id = "edge-flags5"
+args = ["-f", "pileup", "--ff", "SECONDARY,QCFAIL,DUP,UNMAP,SUPPLEMENTARY", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ff"]
+
+[[case]]
+id = "edge-flags5-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--ff", "SECONDARY,QCFAIL,DUP,UNMAP,SUPPLEMENTARY", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ff", "-@", "-Z"]
+
+[[case]]
+id = "edge-flags6"
+args = ["-f", "pileup", "--ff", "1024", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ff"]
+
+[[case]]
+id = "edge-flags6-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--ff", "1024", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ff", "-@", "-Z"]
+
+[[case]]
+id = "edge-rf-bad"
+args = ["--rf", "NOPE", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "edge-ff-bad"
+args = ["--ff", "DUP,,", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--ff"]
+
+[[case]]
+id = "edge-minmq0"
+args = ["-f", "pileup", "--min-MQ", "0", "-m", "simple", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-MQ"]
+
+[[case]]
+id = "edge-minmq0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--min-MQ", "0", "-m", "simple", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-minmq30"
+args = ["-f", "pileup", "--min-MQ", "30", "-m", "simple", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-MQ"]
+
+[[case]]
+id = "edge-minmq30-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--min-MQ", "30", "-m", "simple", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-minmq60"
+args = ["-f", "pileup", "--min-MQ", "60", "-m", "simple", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-MQ"]
+
+[[case]]
+id = "edge-minmq60-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--min-MQ", "60", "-m", "simple", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-minmq61"
+args = ["-f", "pileup", "--min-MQ", "61", "-m", "simple", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-MQ"]
+
+[[case]]
+id = "edge-minmq61-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--min-MQ", "61", "-m", "simple", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-minbq0"
+args = ["-f", "pileup", "--min-BQ", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-BQ"]
+
+[[case]]
+id = "edge-minbq0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--min-BQ", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-BQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-minbq3"
+args = ["-f", "pileup", "--min-BQ", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-BQ"]
+
+[[case]]
+id = "edge-minbq3-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--min-BQ", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-BQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-minbq40"
+args = ["-f", "pileup", "--min-BQ", "40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-BQ"]
+
+[[case]]
+id = "edge-minbq40-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--min-BQ", "40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-BQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-minbq41"
+args = ["-f", "pileup", "--min-BQ", "41", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-BQ"]
+
+[[case]]
+id = "edge-minbq41-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--min-BQ", "41", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-BQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__P_het0p1"
+args = ["-f", "pileup", "-A", "--P-het", "0.1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-het"]
+
+[[case]]
+id = "edge__P_het0p1-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--P-het", "0.1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-het", "-@", "-Z"]
+
+[[case]]
+id = "edge__P_het0p1-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--P-het", "0.1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-het"]
+
+[[case]]
+id = "edge__P_het0p1-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--P-het", "0.1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-het", "-@", "-Z"]
+
+[[case]]
+id = "edge__P_het1e-6"
+args = ["-f", "pileup", "-A", "--P-het", "1e-6", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-het"]
+
+[[case]]
+id = "edge__P_het1e-6-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--P-het", "1e-6", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-het", "-@", "-Z"]
+
+[[case]]
+id = "edge__P_het1e-6-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--P-het", "1e-6", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-het"]
+
+[[case]]
+id = "edge__P_het1e-6-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--P-het", "1e-6", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-het", "-@", "-Z"]
+
+[[case]]
+id = "edge__P_indel0p01"
+args = ["-f", "pileup", "-A", "--P-indel", "0.01", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-indel"]
+
+[[case]]
+id = "edge__P_indel0p01-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--P-indel", "0.01", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-indel", "-@", "-Z"]
+
+[[case]]
+id = "edge__P_indel0p01-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--P-indel", "0.01", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-indel"]
+
+[[case]]
+id = "edge__P_indel0p01-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--P-indel", "0.01", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-indel", "-@", "-Z"]
+
+[[case]]
+id = "edge__P_indel1e-7"
+args = ["-f", "pileup", "-A", "--P-indel", "1e-7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-indel"]
+
+[[case]]
+id = "edge__P_indel1e-7-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--P-indel", "1e-7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-indel", "-@", "-Z"]
+
+[[case]]
+id = "edge__P_indel1e-7-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--P-indel", "1e-7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-indel"]
+
+[[case]]
+id = "edge__P_indel1e-7-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--P-indel", "1e-7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--P-indel", "-@", "-Z"]
+
+[[case]]
+id = "edge__het_scale0p2"
+args = ["-f", "pileup", "-A", "--het-scale", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-scale"]
+
+[[case]]
+id = "edge__het_scale0p2-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--het-scale", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-scale", "-@", "-Z"]
+
+[[case]]
+id = "edge__het_scale0p2-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--het-scale", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-scale"]
+
+[[case]]
+id = "edge__het_scale0p2-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--het-scale", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-scale", "-@", "-Z"]
+
+[[case]]
+id = "edge__het_scale3"
+args = ["-f", "pileup", "-A", "--het-scale", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-scale"]
+
+[[case]]
+id = "edge__het_scale3-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--het-scale", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-scale", "-@", "-Z"]
+
+[[case]]
+id = "edge__het_scale3-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--het-scale", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-scale"]
+
+[[case]]
+id = "edge__het_scale3-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--het-scale", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-scale", "-@", "-Z"]
+
+[[case]]
+id = "edge__NM_halo3"
+args = ["-f", "pileup", "-A", "--NM-halo", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--NM-halo"]
+
+[[case]]
+id = "edge__NM_halo3-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--NM-halo", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--NM-halo", "-@", "-Z"]
+
+[[case]]
+id = "edge__NM_halo3-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--NM-halo", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--NM-halo"]
+
+[[case]]
+id = "edge__NM_halo3-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--NM-halo", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--NM-halo", "-@", "-Z"]
+
+[[case]]
+id = "edge__NM_halo0"
+args = ["-f", "pileup", "-A", "--NM-halo", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--NM-halo"]
+
+[[case]]
+id = "edge__NM_halo0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--NM-halo", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--NM-halo", "-@", "-Z"]
+
+[[case]]
+id = "edge__NM_halo0-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--NM-halo", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--NM-halo"]
+
+[[case]]
+id = "edge__NM_halo0-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--NM-halo", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--NM-halo", "-@", "-Z"]
+
+[[case]]
+id = "edge__SC_cost0"
+args = ["-f", "pileup", "-A", "--SC-cost", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--SC-cost"]
+
+[[case]]
+id = "edge__SC_cost0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--SC-cost", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--SC-cost", "-@", "-Z"]
+
+[[case]]
+id = "edge__SC_cost0-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--SC-cost", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--SC-cost"]
+
+[[case]]
+id = "edge__SC_cost0-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--SC-cost", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--SC-cost", "-@", "-Z"]
+
+[[case]]
+id = "edge__SC_cost200"
+args = ["-f", "pileup", "-A", "--SC-cost", "200", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--SC-cost"]
+
+[[case]]
+id = "edge__SC_cost200-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--SC-cost", "200", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--SC-cost", "-@", "-Z"]
+
+[[case]]
+id = "edge__SC_cost200-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--SC-cost", "200", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--SC-cost"]
+
+[[case]]
+id = "edge__SC_cost200-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--SC-cost", "200", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--SC-cost", "-@", "-Z"]
+
+[[case]]
+id = "edge__scale_MQ0p5"
+args = ["-f", "pileup", "-A", "--scale-MQ", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--scale-MQ"]
+
+[[case]]
+id = "edge__scale_MQ0p5-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--scale-MQ", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--scale-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__scale_MQ0p5-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--scale-MQ", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--scale-MQ"]
+
+[[case]]
+id = "edge__scale_MQ0p5-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--scale-MQ", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--scale-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__scale_MQ3"
+args = ["-f", "pileup", "-A", "--scale-MQ", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--scale-MQ"]
+
+[[case]]
+id = "edge__scale_MQ3-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--scale-MQ", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--scale-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__scale_MQ3-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--scale-MQ", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--scale-MQ"]
+
+[[case]]
+id = "edge__scale_MQ3-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--scale-MQ", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--scale-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__low_MQ20"
+args = ["-f", "pileup", "-A", "--low-MQ", "20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--low-MQ"]
+
+[[case]]
+id = "edge__low_MQ20-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--low-MQ", "20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--low-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__low_MQ20-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--low-MQ", "20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--low-MQ"]
+
+[[case]]
+id = "edge__low_MQ20-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--low-MQ", "20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--low-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__low_MQ0"
+args = ["-f", "pileup", "-A", "--low-MQ", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--low-MQ"]
+
+[[case]]
+id = "edge__low_MQ0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--low-MQ", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--low-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__low_MQ0-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--low-MQ", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--low-MQ"]
+
+[[case]]
+id = "edge__low_MQ0-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--low-MQ", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--low-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__high_MQ30"
+args = ["-f", "pileup", "-A", "--high-MQ", "30", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--high-MQ"]
+
+[[case]]
+id = "edge__high_MQ30-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--high-MQ", "30", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--high-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__high_MQ30-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--high-MQ", "30", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--high-MQ"]
+
+[[case]]
+id = "edge__high_MQ30-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--high-MQ", "30", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--high-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__high_MQ100"
+args = ["-f", "pileup", "-A", "--high-MQ", "100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--high-MQ"]
+
+[[case]]
+id = "edge__high_MQ100-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--high-MQ", "100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--high-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__high_MQ100-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--high-MQ", "100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--high-MQ"]
+
+[[case]]
+id = "edge__high_MQ100-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--high-MQ", "100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--high-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge__default_qual30"
+args = ["-f", "pileup", "-A", "--default-qual", "30", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--default-qual"]
+
+[[case]]
+id = "edge__default_qual30-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--default-qual", "30", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--default-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge__default_qual30-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--default-qual", "30", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--default-qual"]
+
+[[case]]
+id = "edge__default_qual30-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--default-qual", "30", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--default-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge__default_qual0"
+args = ["-f", "pileup", "-A", "--default-qual", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--default-qual"]
+
+[[case]]
+id = "edge__default_qual0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--default-qual", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--default-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge__default_qual0-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--default-qual", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--default-qual"]
+
+[[case]]
+id = "edge__default_qual0-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--default-qual", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--default-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge__homopoly_score0p2"
+args = ["-f", "pileup", "-A", "--homopoly-score", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-score"]
+
+[[case]]
+id = "edge__homopoly_score0p2-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--homopoly-score", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-score", "-@", "-Z"]
+
+[[case]]
+id = "edge__homopoly_score0p2-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--homopoly-score", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-score"]
+
+[[case]]
+id = "edge__homopoly_score0p2-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--homopoly-score", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-score", "-@", "-Z"]
+
+[[case]]
+id = "edge__homopoly_score0"
+args = ["-f", "pileup", "-A", "--homopoly-score", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-score"]
+
+[[case]]
+id = "edge__homopoly_score0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--homopoly-score", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-score", "-@", "-Z"]
+
+[[case]]
+id = "edge__homopoly_score0-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--homopoly-score", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-score"]
+
+[[case]]
+id = "edge__homopoly_score0-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--homopoly-score", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-score", "-@", "-Z"]
+
+[[case]]
+id = "edge__homopoly_redux1"
+args = ["-f", "pileup", "-A", "--homopoly-redux", "1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-redux"]
+
+[[case]]
+id = "edge__homopoly_redux1-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--homopoly-redux", "1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-redux", "-@", "-Z"]
+
+[[case]]
+id = "edge__homopoly_redux1-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--homopoly-redux", "1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-redux"]
+
+[[case]]
+id = "edge__homopoly_redux1-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--homopoly-redux", "1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-redux", "-@", "-Z"]
+
+[[case]]
+id = "edge__homopoly_redux0p5"
+args = ["-f", "pileup", "-A", "--homopoly-redux", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-redux"]
+
+[[case]]
+id = "edge__homopoly_redux0p5-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--homopoly-redux", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-redux", "-@", "-Z"]
+
+[[case]]
+id = "edge__homopoly_redux0p5-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--homopoly-redux", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-redux"]
+
+[[case]]
+id = "edge__homopoly_redux0p5-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--homopoly-redux", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-redux", "-@", "-Z"]
+
+[[case]]
+id = "edge_C0"
+args = ["-f", "pileup", "-A", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-C"]
+
+[[case]]
+id = "edge_C0-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-C", "-@", "-Z"]
+
+[[case]]
+id = "edge_C0-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-C"]
+
+[[case]]
+id = "edge_C0-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "-C", "0", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-C", "-@", "-Z"]
+
+[[case]]
+id = "edge__cutoff40"
+args = ["-f", "pileup", "-A", "--cutoff", "40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--cutoff"]
+
+[[case]]
+id = "edge__cutoff40-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--cutoff", "40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--cutoff", "-@", "-Z"]
+
+[[case]]
+id = "edge__cutoff40-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--cutoff", "40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--cutoff"]
+
+[[case]]
+id = "edge__cutoff40-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--cutoff", "40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--cutoff", "-@", "-Z"]
+
+[[case]]
+id = "edge_d3"
+args = ["-f", "pileup", "-A", "-d", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "edge_d3-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "-d", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-d", "-@", "-Z"]
+
+[[case]]
+id = "edge_d3-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "-d", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "edge_d3-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "-d", "3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-d", "-@", "-Z"]
+
+[[case]]
+id = "edge__min_depth2"
+args = ["-f", "pileup", "-A", "--min-depth", "2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-depth"]
+
+[[case]]
+id = "edge__min_depth2-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--min-depth", "2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-depth", "-@", "-Z"]
+
+[[case]]
+id = "edge__min_depth2-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--min-depth", "2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-depth"]
+
+[[case]]
+id = "edge__min_depth2-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--min-depth", "2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--min-depth", "-@", "-Z"]
+
+[[case]]
+id = "edge__ref_qual45"
+args = ["-f", "pileup", "-A", "--ref-qual", "45", "{in:consensus/edge.bam}", "-T", "{in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--ref-qual"]
+
+[[case]]
+id = "edge__ref_qual45-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--ref-qual", "45", "{in:consensus/edge.bam}", "-T", "{in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge__ref_qual45-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--ref-qual", "45", "{in:consensus/edge.bam}", "-T", "{in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--ref-qual"]
+
+[[case]]
+id = "edge__ref_qual45-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--ref-qual", "45", "{in:consensus/edge.bam}", "-T", "{in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge__ref_qual200"
+args = ["-f", "pileup", "-A", "--ref-qual", "200", "{in:consensus/edge.bam}", "-T", "{in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--ref-qual"]
+
+[[case]]
+id = "edge__ref_qual200-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-A", "--ref-qual", "200", "{in:consensus/edge.bam}", "-T", "{in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge__ref_qual200-fq-mixed"
+args = ["-f", "fastq", "-a", "-m", "bayesian_m", "--ref-qual", "200", "{in:consensus/edge.bam}", "-T", "{in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--ref-qual"]
+
+[[case]]
+id = "edge__ref_qual200-fq-mixed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "-m", "bayesian_m", "--ref-qual", "200", "{in:consensus/edge.bam}", "-T", "{in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--ref-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__adj_qual"
+args = ["-f", "pileup", "--adj-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--adj-qual"]
+
+[[case]]
+id = "edge-opt__adj_qual-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--adj-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--adj-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__adj_qual-simple"
+args = ["-f", "pileup", "-m", "simple", "--adj-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--adj-qual"]
+
+[[case]]
+id = "edge-opt__adj_qual-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--adj-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--adj-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__no_adj_qual"
+args = ["-f", "pileup", "--no-adj-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual"]
+
+[[case]]
+id = "edge-opt__no_adj_qual-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-adj-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__no_adj_qual-simple"
+args = ["-f", "pileup", "-m", "simple", "--no-adj-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual"]
+
+[[case]]
+id = "edge-opt__no_adj_qual-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--no-adj-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__use_MQ"
+args = ["-f", "pileup", "--use-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--use-MQ"]
+
+[[case]]
+id = "edge-opt__use_MQ-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--use-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--use-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__use_MQ-simple"
+args = ["-f", "pileup", "-m", "simple", "--use-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--use-MQ"]
+
+[[case]]
+id = "edge-opt__use_MQ-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--use-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--use-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__no_use_MQ"
+args = ["-f", "pileup", "--no-use-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-use-MQ"]
+
+[[case]]
+id = "edge-opt__no_use_MQ-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-use-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__no_use_MQ-simple"
+args = ["-f", "pileup", "-m", "simple", "--no-use-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-use-MQ"]
+
+[[case]]
+id = "edge-opt__no_use_MQ-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--no-use-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-use-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__adj_MQ"
+args = ["-f", "pileup", "--adj-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--adj-MQ"]
+
+[[case]]
+id = "edge-opt__adj_MQ-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--adj-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--adj-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__adj_MQ-simple"
+args = ["-f", "pileup", "-m", "simple", "--adj-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--adj-MQ"]
+
+[[case]]
+id = "edge-opt__adj_MQ-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--adj-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--adj-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__no_adj_MQ"
+args = ["-f", "pileup", "--no-adj-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-MQ"]
+
+[[case]]
+id = "edge-opt__no_adj_MQ-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-adj-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__no_adj_MQ-simple"
+args = ["-f", "pileup", "-m", "simple", "--no-adj-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-MQ"]
+
+[[case]]
+id = "edge-opt__no_adj_MQ-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--no-adj-MQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-adj-MQ", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__use_qual"
+args = ["-f", "pileup", "--use-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--use-qual"]
+
+[[case]]
+id = "edge-opt__use_qual-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--use-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--use-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__use_qual-simple"
+args = ["-f", "pileup", "-m", "simple", "--use-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--use-qual"]
+
+[[case]]
+id = "edge-opt__use_qual-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--use-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--use-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__no_use_qual"
+args = ["-f", "pileup", "--no-use-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-use-qual"]
+
+[[case]]
+id = "edge-opt__no_use_qual-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--no-use-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-use-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__no_use_qual-simple"
+args = ["-f", "pileup", "-m", "simple", "--no-use-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-use-qual"]
+
+[[case]]
+id = "edge-opt__no_use_qual-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--no-use-qual", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--no-use-qual", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__het_only"
+args = ["-f", "pileup", "--het-only", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-only"]
+
+[[case]]
+id = "edge-opt__het_only-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--het-only", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-only", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__het_only-simple"
+args = ["-f", "pileup", "-m", "simple", "--het-only", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-only"]
+
+[[case]]
+id = "edge-opt__het_only-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--het-only", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-only", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__homopoly_fix"
+args = ["-f", "pileup", "--homopoly-fix", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-fix"]
+
+[[case]]
+id = "edge-opt__homopoly_fix-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--homopoly-fix", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-fix", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt__homopoly_fix-simple"
+args = ["-f", "pileup", "-m", "simple", "--homopoly-fix", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-fix"]
+
+[[case]]
+id = "edge-opt__homopoly_fix-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "--homopoly-fix", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--homopoly-fix", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt_q"
+args = ["-f", "pileup", "-q", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "edge-opt_q-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-q", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-q", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt_q-simple"
+args = ["-f", "pileup", "-m", "simple", "-q", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "edge-opt_q-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "-q", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-q", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt_p"
+args = ["-f", "pileup", "-p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "edge-opt_p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p", "-@", "-Z"]
+
+[[case]]
+id = "edge-opt_p-simple"
+args = ["-f", "pileup", "-m", "simple", "-p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "edge-opt_p-simple-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-m", "simple", "-p", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-p", "-@", "-Z"]
+
+[[case]]
+id = "edge-simple_c0p5"
+args = ["-f", "fastq", "-m", "simple", "-A", "-c", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "edge-simple_c0p5-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "simple", "-A", "-c", "0.5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-c", "-@", "-Z"]
+
+[[case]]
+id = "edge-simple__call_fract0p9"
+args = ["-f", "fastq", "-m", "simple", "-A", "--call-fract", "0.9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--call-fract"]
+
+[[case]]
+id = "edge-simple__call_fract0p9-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "simple", "-A", "--call-fract", "0.9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--call-fract", "-@", "-Z"]
+
+[[case]]
+id = "edge-simple_H0p2"
+args = ["-f", "fastq", "-m", "simple", "-A", "-H", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-H"]
+
+[[case]]
+id = "edge-simple_H0p2-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "simple", "-A", "-H", "0.2", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-H", "-@", "-Z"]
+
+[[case]]
+id = "edge-simple__het_fract0p9"
+args = ["-f", "fastq", "-m", "simple", "-A", "--het-fract", "0.9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-fract"]
+
+[[case]]
+id = "edge-simple__het_fract0p9-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "simple", "-A", "--het-fract", "0.9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-fract", "-@", "-Z"]
+
+[[case]]
+id = "edge-l0"
+args = ["-l", "0", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "edge-l0-thr"
+args = ["-@4", "-Z4", "-l", "0", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-l", "-@", "-Z"]
+
+[[case]]
+id = "edge-l5"
+args = ["--line-len", "5", "-aa", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--line-len"]
+
+[[case]]
+id = "edge-l5-thr"
+args = ["-@4", "-Z4", "--line-len", "5", "-aa", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--line-len", "-@", "-Z"]
+
+[[case]]
+id = "edge-l-neg"
+args = ["-l", "-3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "edge-l-neg-thr"
+args = ["-@4", "-Z4", "-l", "-3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-l", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-fasta"
+args = ["-f", "fasta", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-fasta"
+args = ["-f", "fasta", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-fasta-a"
+args = ["-f", "fasta", "-T", "{in:consensus/edge.fa}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-T", "{in:consensus/edge.fa}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-fasta-a"
+args = ["-f", "fasta", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-fasta-aa"
+args = ["-f", "fasta", "-T", "{in:consensus/edge.fa}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-T", "{in:consensus/edge.fa}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-fasta-aa"
+args = ["-f", "fasta", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-fasta-a-del"
+args = ["-f", "fasta", "-T", "{in:consensus/edge.fa}", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-fasta-a-del-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-T", "{in:consensus/edge.fa}", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-fasta-a-del"
+args = ["-f", "fasta", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-fasta-a-del-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-fastq"
+args = ["-f", "fastq", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-fastq"
+args = ["-f", "fastq", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-fastq-a"
+args = ["-f", "fastq", "-T", "{in:consensus/edge.fa}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-T", "{in:consensus/edge.fa}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-fastq-a"
+args = ["-f", "fastq", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-fastq-aa"
+args = ["-f", "fastq", "-T", "{in:consensus/edge.fa}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-T", "{in:consensus/edge.fa}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-fastq-aa"
+args = ["-f", "fastq", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-fastq-a-del"
+args = ["-f", "fastq", "-T", "{in:consensus/edge.fa}", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-fastq-a-del-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-T", "{in:consensus/edge.fa}", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-fastq-a-del"
+args = ["-f", "fastq", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-fastq-a-del-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-pileup"
+args = ["-f", "pileup", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-pileup"
+args = ["-f", "pileup", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-pileup-a"
+args = ["-f", "pileup", "-T", "{in:consensus/edge.fa}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-T", "{in:consensus/edge.fa}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-pileup-a"
+args = ["-f", "pileup", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-pileup-aa"
+args = ["-f", "pileup", "-T", "{in:consensus/edge.fa}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-T", "{in:consensus/edge.fa}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-pileup-aa"
+args = ["-f", "pileup", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-T-pileup-a-del"
+args = ["-f", "pileup", "-T", "{in:consensus/edge.fa}", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "edge-T-pileup-a-del-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-T", "{in:consensus/edge.fa}", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T", "-@", "-Z"]
+
+[[case]]
+id = "edge-ref-pileup-a-del"
+args = ["-f", "pileup", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-ref-pileup-a-del-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--reference", "{in:consensus/edge.fa}", "--ref-qual", "7", "-a", "--show-del", "yes", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--reference", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-fasta"
+args = ["-f", "fasta", "-r", "e1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-fasta-a"
+args = ["-f", "fasta", "-r", "e1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-fasta-aa"
+args = ["-f", "fasta", "-r", "e1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-fastq"
+args = ["-f", "fastq", "-r", "e1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-fastq-a"
+args = ["-f", "fastq", "-r", "e1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-fastq-aa"
+args = ["-f", "fastq", "-r", "e1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-pileup"
+args = ["-f", "pileup", "-r", "e1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-pileup-a"
+args = ["-f", "pileup", "-r", "e1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1-pileup-aa"
+args = ["-f", "pileup", "-r", "e1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-fasta"
+args = ["-f", "fasta", "-r", "e1:5-20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:5-20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-fasta-a"
+args = ["-f", "fasta", "-r", "e1:5-20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:5-20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-fasta-aa"
+args = ["-f", "fasta", "-r", "e1:5-20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:5-20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-fastq"
+args = ["-f", "fastq", "-r", "e1:5-20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:5-20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-fastq-a"
+args = ["-f", "fastq", "-r", "e1:5-20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:5-20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-fastq-aa"
+args = ["-f", "fastq", "-r", "e1:5-20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:5-20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-pileup"
+args = ["-f", "pileup", "-r", "e1:5-20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:5-20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-pileup-a"
+args = ["-f", "pileup", "-r", "e1:5-20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:5-20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_5-20-pileup-aa"
+args = ["-f", "pileup", "-r", "e1:5-20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_5-20-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:5-20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-fasta"
+args = ["-f", "fasta", "-r", "e1:1-1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:1-1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-fasta-a"
+args = ["-f", "fasta", "-r", "e1:1-1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:1-1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-fasta-aa"
+args = ["-f", "fasta", "-r", "e1:1-1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:1-1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-fastq"
+args = ["-f", "fastq", "-r", "e1:1-1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:1-1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-fastq-a"
+args = ["-f", "fastq", "-r", "e1:1-1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:1-1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-fastq-aa"
+args = ["-f", "fastq", "-r", "e1:1-1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:1-1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-pileup"
+args = ["-f", "pileup", "-r", "e1:1-1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:1-1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-pileup-a"
+args = ["-f", "pileup", "-r", "e1:1-1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:1-1", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_1-1-pileup-aa"
+args = ["-f", "pileup", "-r", "e1:1-1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_1-1-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:1-1", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-fasta"
+args = ["-f", "fasta", "-r", "e1:39-40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:39-40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-fasta-a"
+args = ["-f", "fasta", "-r", "e1:39-40", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:39-40", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-fasta-aa"
+args = ["-f", "fasta", "-r", "e1:39-40", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:39-40", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-fastq"
+args = ["-f", "fastq", "-r", "e1:39-40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:39-40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-fastq-a"
+args = ["-f", "fastq", "-r", "e1:39-40", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:39-40", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-fastq-aa"
+args = ["-f", "fastq", "-r", "e1:39-40", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:39-40", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-pileup"
+args = ["-f", "pileup", "-r", "e1:39-40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:39-40", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-pileup-a"
+args = ["-f", "pileup", "-r", "e1:39-40", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:39-40", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_39-40-pileup-aa"
+args = ["-f", "pileup", "-r", "e1:39-40", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_39-40-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:39-40", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-fasta"
+args = ["-f", "fasta", "-r", "e1:30-100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:30-100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-fasta-a"
+args = ["-f", "fasta", "-r", "e1:30-100", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:30-100", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-fasta-aa"
+args = ["-f", "fasta", "-r", "e1:30-100", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:30-100", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-fastq"
+args = ["-f", "fastq", "-r", "e1:30-100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:30-100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-fastq-a"
+args = ["-f", "fastq", "-r", "e1:30-100", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:30-100", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-fastq-aa"
+args = ["-f", "fastq", "-r", "e1:30-100", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:30-100", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-pileup"
+args = ["-f", "pileup", "-r", "e1:30-100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:30-100", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-pileup-a"
+args = ["-f", "pileup", "-r", "e1:30-100", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:30-100", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_30-100-pileup-aa"
+args = ["-f", "pileup", "-r", "e1:30-100", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_30-100-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:30-100", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-fasta"
+args = ["-f", "fasta", "-r", "e2:3-12", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e2:3-12", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-fasta-a"
+args = ["-f", "fasta", "-r", "e2:3-12", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e2:3-12", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-fasta-aa"
+args = ["-f", "fasta", "-r", "e2:3-12", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e2:3-12", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-fastq"
+args = ["-f", "fastq", "-r", "e2:3-12", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e2:3-12", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-fastq-a"
+args = ["-f", "fastq", "-r", "e2:3-12", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e2:3-12", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-fastq-aa"
+args = ["-f", "fastq", "-r", "e2:3-12", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e2:3-12", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-pileup"
+args = ["-f", "pileup", "-r", "e2:3-12", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e2:3-12", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-pileup-a"
+args = ["-f", "pileup", "-r", "e2:3-12", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e2:3-12", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_3-12-pileup-aa"
+args = ["-f", "pileup", "-r", "e2:3-12", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_3-12-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e2:3-12", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-fasta"
+args = ["-f", "fasta", "-r", "e3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-fasta-a"
+args = ["-f", "fasta", "-r", "e3", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e3", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-fasta-aa"
+args = ["-f", "fasta", "-r", "e3", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e3", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-fastq"
+args = ["-f", "fastq", "-r", "e3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-fastq-a"
+args = ["-f", "fastq", "-r", "e3", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e3", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-fastq-aa"
+args = ["-f", "fastq", "-r", "e3", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e3", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-pileup"
+args = ["-f", "pileup", "-r", "e3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e3", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-pileup-a"
+args = ["-f", "pileup", "-r", "e3", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e3", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3-pileup-aa"
+args = ["-f", "pileup", "-r", "e3", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e3", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-fasta"
+args = ["-f", "fasta", "-r", "e3:5-9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e3:5-9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-fasta-a"
+args = ["-f", "fasta", "-r", "e3:5-9", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e3:5-9", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-fasta-aa"
+args = ["-f", "fasta", "-r", "e3:5-9", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e3:5-9", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-fastq"
+args = ["-f", "fastq", "-r", "e3:5-9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e3:5-9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-fastq-a"
+args = ["-f", "fastq", "-r", "e3:5-9", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e3:5-9", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-fastq-aa"
+args = ["-f", "fastq", "-r", "e3:5-9", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e3:5-9", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-pileup"
+args = ["-f", "pileup", "-r", "e3:5-9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e3:5-9", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-pileup-a"
+args = ["-f", "pileup", "-r", "e3:5-9", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e3:5-9", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e3_5-9-pileup-aa"
+args = ["-f", "pileup", "-r", "e3:5-9", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e3_5-9-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e3:5-9", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-fasta"
+args = ["-f", "fasta", "-r", "e4:1-25", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e4:1-25", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-fasta-a"
+args = ["-f", "fasta", "-r", "e4:1-25", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e4:1-25", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-fasta-aa"
+args = ["-f", "fasta", "-r", "e4:1-25", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e4:1-25", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-fastq"
+args = ["-f", "fastq", "-r", "e4:1-25", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e4:1-25", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-fastq-a"
+args = ["-f", "fastq", "-r", "e4:1-25", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e4:1-25", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-fastq-aa"
+args = ["-f", "fastq", "-r", "e4:1-25", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e4:1-25", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-pileup"
+args = ["-f", "pileup", "-r", "e4:1-25", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e4:1-25", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-pileup-a"
+args = ["-f", "pileup", "-r", "e4:1-25", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e4:1-25", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e4_1-25-pileup-aa"
+args = ["-f", "pileup", "-r", "e4:1-25", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e4_1-25-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e4:1-25", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-fasta"
+args = ["-f", "fasta", "-r", "e1:20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-fasta-a"
+args = ["-f", "fasta", "-r", "e1:20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-fasta-aa"
+args = ["-f", "fasta", "-r", "e1:20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e1:20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-fastq"
+args = ["-f", "fastq", "-r", "e1:20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-fastq-a"
+args = ["-f", "fastq", "-r", "e1:20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-fastq-aa"
+args = ["-f", "fastq", "-r", "e1:20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e1:20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-pileup"
+args = ["-f", "pileup", "-r", "e1:20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:20", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-pileup-a"
+args = ["-f", "pileup", "-r", "e1:20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:20", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e1_20-pileup-aa"
+args = ["-f", "pileup", "-r", "e1:20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e1_20-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:20", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fasta"
+args = ["-f", "fasta", "-r", "e2:1,0-2,5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e2:1,0-2,5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fasta-a"
+args = ["-f", "fasta", "-r", "e2:1,0-2,5", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e2:1,0-2,5", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fasta-aa"
+args = ["-f", "fasta", "-r", "e2:1,0-2,5", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-r", "e2:1,0-2,5", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fastq"
+args = ["-f", "fastq", "-r", "e2:1,0-2,5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e2:1,0-2,5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fastq-a"
+args = ["-f", "fastq", "-r", "e2:1,0-2,5", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e2:1,0-2,5", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fastq-aa"
+args = ["-f", "fastq", "-r", "e2:1,0-2,5", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-r", "e2:1,0-2,5", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-pileup"
+args = ["-f", "pileup", "-r", "e2:1,0-2,5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e2:1,0-2,5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-pileup-a"
+args = ["-f", "pileup", "-r", "e2:1,0-2,5", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e2:1,0-2,5", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-pileup-aa"
+args = ["-f", "pileup", "-r", "e2:1,0-2,5", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-e2_1c0-2c5-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e2:1,0-2,5", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-region-T"
+args = ["--region", "e1:10-30", "-T", "{in:consensus/edge.fa}", "-a", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--region"]
+
+[[case]]
+id = "edge-region-T-thr"
+args = ["-@4", "-Z4", "--region", "e1:10-30", "-T", "{in:consensus/edge.fa}", "-a", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--region", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-dot"
+args = ["-r", ".", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-star"
+args = ["-r", "*", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-unknown"
+args = ["-r", "zz:1-5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-unknown-thr"
+args = ["-@4", "-Z4", "-r", "zz:1-5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-r-bad"
+args = ["-r", "e1:10-5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "edge-r-bad-thr"
+args = ["-@4", "-Z4", "-r", "e1:10-5", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-fasta"
+args = ["-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-fasta-a"
+args = ["-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-fasta-a-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-fasta-aa"
+args = ["-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-fasta-aa-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-fasta-a-ref"
+args = ["-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "-a", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-fasta-a-ref-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "-a", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-fastq"
+args = ["-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-fastq-a"
+args = ["-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-fastq-a-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-fastq-aa"
+args = ["-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-fastq-aa-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-fastq-a-ref"
+args = ["-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "-a", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-fastq-a-ref-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "-a", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-pileup"
+args = ["-f", "pileup", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-pileup-a"
+args = ["-f", "pileup", "--regions-file", "{in:consensus/edge.bed}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-pileup-a-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--regions-file", "{in:consensus/edge.bed}", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-pileup-aa"
+args = ["-f", "pileup", "--regions-file", "{in:consensus/edge.bed}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-pileup-aa-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--regions-file", "{in:consensus/edge.bed}", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-pileup-a-ref"
+args = ["-f", "pileup", "--regions-file", "{in:consensus/edge.bed}", "-a", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-pileup-a-ref-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "--regions-file", "{in:consensus/edge.bed}", "-a", "-T", "{in:consensus/edge.fa}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-nomatch"
+args = ["--regions-file", "{in:consensus/nomatch.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-nomatch-thr"
+args = ["-@4", "-Z4", "--regions-file", "{in:consensus/nomatch.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "edge-bed-missing"
+args = ["--regions-file", "/nonexistent.bed", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "edge-bed-and-r"
+args = ["--regions-file", "{in:consensus/edge.bed}", "-r", "e1", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-r"]
+
+[[case]]
+id = "edge-r-and-bed"
+args = ["-r", "e1", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--regions-file", "-r"]
+
+[[case]]
+id = "in-edge_sam-fasta"
+args = ["-f", "fasta", "-a", "{in:consensus/edge.sam}"]
+stdout = "text"
+
+[[case]]
+id = "in-edge_sam-fastq"
+args = ["-f", "fastq", "-a", "{in:consensus/edge.sam}"]
+stdout = "text"
+
+[[case]]
+id = "in-edge_sam-pileup"
+args = ["-f", "pileup", "-a", "{in:consensus/edge.sam}"]
+stdout = "text"
+
+[[case]]
+id = "in-edge_sam_gz-fasta"
+args = ["-f", "fasta", "-a", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "in-edge_sam_gz-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-a", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "in-edge_sam_gz-fastq"
+args = ["-f", "fastq", "-a", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "in-edge_sam_gz-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "in-edge_sam_gz-pileup"
+args = ["-f", "pileup", "-a", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "in-edge_sam_gz-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-a", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "in-edge_sam_gz-r"
+args = ["-f", "pileup", "-r", "e1:3-25", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "in-edge_sam_gz-r-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:3-25", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "in-edge_sam_gz-bed"
+args = ["-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "in-edge_sam_gz-bed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "in-edge_cram-fasta"
+args = ["-f", "fasta", "-a", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-edge_cram-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "-a", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@", "-Z"]
+
+[[case]]
+id = "in-edge_cram-fastq"
+args = ["-f", "fastq", "-a", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-edge_cram-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@", "-Z"]
+
+[[case]]
+id = "in-edge_cram-pileup"
+args = ["-f", "pileup", "-a", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-edge_cram-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-a", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@", "-Z"]
+
+[[case]]
+id = "in-edge_cram-r"
+args = ["-f", "pileup", "-r", "e1:3-25", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "in-edge_cram-r-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "e1:3-25", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["-r", "-@", "-Z"]
+
+[[case]]
+id = "in-edge_cram-bed"
+args = ["-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["--regions-file"]
+
+[[case]]
+id = "in-edge_cram-bed-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "--regions-file", "{in:consensus/edge.bed}", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["--regions-file", "-@", "-Z"]
+
+[[case]]
+id = "in-stdin"
+args = ["-f", "pileup", "-a", "-"]
+stdout = "text"
+stdin = "consensus/edge.sam"
+
+[[case]]
+id = "in-stdin-fq"
+args = ["-f", "fastq", "-aa", "-"]
+stdout = "text"
+stdin = "consensus/edge.sam"
+
+[[case]]
+id = "noidx-threads-fasta"
+args = ["-@", "2", "-f", "fasta", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads-fasta-a"
+args = ["-@", "2", "-f", "fasta", "-a", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads-fasta-aa"
+args = ["-@", "2", "-f", "fasta", "-aa", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads-fastq"
+args = ["-@", "2", "-f", "fastq", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads-fastq-a"
+args = ["-@", "2", "-f", "fastq", "-a", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads-fastq-aa"
+args = ["-@", "2", "-f", "fastq", "-aa", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads-pileup"
+args = ["-@", "2", "-f", "pileup", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads-pileup-a"
+args = ["-@", "2", "-f", "pileup", "-a", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads-pileup-aa"
+args = ["-@", "2", "-f", "pileup", "-aa", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "noidx-threads0"
+args = ["-@0", "-f", "pileup", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["--threads", "3", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "blk-Z2-fasta"
+args = ["-@", "3", "-Z", "2", "-f", "fasta", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-fasta-a"
+args = ["-@", "3", "-Z", "2", "-f", "fasta", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-fasta-aa"
+args = ["-@", "3", "-Z", "2", "-f", "fasta", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-fasta-del-mark"
+args = ["-@", "3", "-Z", "2", "-f", "fasta", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-fastq"
+args = ["-@", "3", "-Z", "2", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-fastq-a"
+args = ["-@", "3", "-Z", "2", "-f", "fastq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-fastq-aa"
+args = ["-@", "3", "-Z", "2", "-f", "fastq", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-fastq-del-mark"
+args = ["-@", "3", "-Z", "2", "-f", "fastq", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-pileup"
+args = ["-@", "3", "-Z", "2", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-pileup-a"
+args = ["-@", "3", "-Z", "2", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-pileup-aa"
+args = ["-@", "3", "-Z", "2", "-f", "pileup", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z2-pileup-del-mark"
+args = ["-@", "3", "-Z", "2", "-f", "pileup", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-bs2"
+args = ["-@", "2", "--block-size", "2", "-T", "{in:consensus/edge.fa}", "-a", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs2-r"
+args = ["-@", "2", "--block-size", "2", "-a", "-f", "pileup", "-r", "e1:3-33", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs2-bed"
+args = ["-@", "2", "--block-size", "2", "-a", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-Z3-fasta"
+args = ["-@", "3", "-Z", "3", "-f", "fasta", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-fasta-a"
+args = ["-@", "3", "-Z", "3", "-f", "fasta", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-fasta-aa"
+args = ["-@", "3", "-Z", "3", "-f", "fasta", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-fasta-del-mark"
+args = ["-@", "3", "-Z", "3", "-f", "fasta", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-fastq"
+args = ["-@", "3", "-Z", "3", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-fastq-a"
+args = ["-@", "3", "-Z", "3", "-f", "fastq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-fastq-aa"
+args = ["-@", "3", "-Z", "3", "-f", "fastq", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-fastq-del-mark"
+args = ["-@", "3", "-Z", "3", "-f", "fastq", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-pileup"
+args = ["-@", "3", "-Z", "3", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-pileup-a"
+args = ["-@", "3", "-Z", "3", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-pileup-aa"
+args = ["-@", "3", "-Z", "3", "-f", "pileup", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z3-pileup-del-mark"
+args = ["-@", "3", "-Z", "3", "-f", "pileup", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-bs3"
+args = ["-@", "2", "--block-size", "3", "-T", "{in:consensus/edge.fa}", "-a", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs3-r"
+args = ["-@", "2", "--block-size", "3", "-a", "-f", "pileup", "-r", "e1:3-33", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs3-bed"
+args = ["-@", "2", "--block-size", "3", "-a", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-Z7-fasta"
+args = ["-@", "3", "-Z", "7", "-f", "fasta", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-fasta-a"
+args = ["-@", "3", "-Z", "7", "-f", "fasta", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-fasta-aa"
+args = ["-@", "3", "-Z", "7", "-f", "fasta", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-fasta-del-mark"
+args = ["-@", "3", "-Z", "7", "-f", "fasta", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-fastq"
+args = ["-@", "3", "-Z", "7", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-fastq-a"
+args = ["-@", "3", "-Z", "7", "-f", "fastq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-fastq-aa"
+args = ["-@", "3", "-Z", "7", "-f", "fastq", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-fastq-del-mark"
+args = ["-@", "3", "-Z", "7", "-f", "fastq", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-pileup"
+args = ["-@", "3", "-Z", "7", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-pileup-a"
+args = ["-@", "3", "-Z", "7", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-pileup-aa"
+args = ["-@", "3", "-Z", "7", "-f", "pileup", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z7-pileup-del-mark"
+args = ["-@", "3", "-Z", "7", "-f", "pileup", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-bs7"
+args = ["-@", "2", "--block-size", "7", "-T", "{in:consensus/edge.fa}", "-a", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs7-r"
+args = ["-@", "2", "--block-size", "7", "-a", "-f", "pileup", "-r", "e1:3-33", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs7-bed"
+args = ["-@", "2", "--block-size", "7", "-a", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-Z1-fasta"
+args = ["-@", "3", "-Z", "1", "-f", "fasta", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-fasta-a"
+args = ["-@", "3", "-Z", "1", "-f", "fasta", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-fasta-aa"
+args = ["-@", "3", "-Z", "1", "-f", "fasta", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-fasta-del-mark"
+args = ["-@", "3", "-Z", "1", "-f", "fasta", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-fastq"
+args = ["-@", "3", "-Z", "1", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-fastq-a"
+args = ["-@", "3", "-Z", "1", "-f", "fastq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-fastq-aa"
+args = ["-@", "3", "-Z", "1", "-f", "fastq", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-fastq-del-mark"
+args = ["-@", "3", "-Z", "1", "-f", "fastq", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-pileup"
+args = ["-@", "3", "-Z", "1", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-pileup-a"
+args = ["-@", "3", "-Z", "1", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-pileup-aa"
+args = ["-@", "3", "-Z", "1", "-f", "pileup", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z1-pileup-del-mark"
+args = ["-@", "3", "-Z", "1", "-f", "pileup", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-bs1"
+args = ["-@", "2", "--block-size", "1", "-T", "{in:consensus/edge.fa}", "-a", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs1-r"
+args = ["-@", "2", "--block-size", "1", "-a", "-f", "pileup", "-r", "e1:3-33", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs1-bed"
+args = ["-@", "2", "--block-size", "1", "-a", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-Z0-fasta"
+args = ["-@", "3", "-Z", "0", "-f", "fasta", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-fasta-a"
+args = ["-@", "3", "-Z", "0", "-f", "fasta", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-fasta-aa"
+args = ["-@", "3", "-Z", "0", "-f", "fasta", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-fasta-del-mark"
+args = ["-@", "3", "-Z", "0", "-f", "fasta", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-fastq"
+args = ["-@", "3", "-Z", "0", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-fastq-a"
+args = ["-@", "3", "-Z", "0", "-f", "fastq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-fastq-aa"
+args = ["-@", "3", "-Z", "0", "-f", "fastq", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-fastq-del-mark"
+args = ["-@", "3", "-Z", "0", "-f", "fastq", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-pileup"
+args = ["-@", "3", "-Z", "0", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-pileup-a"
+args = ["-@", "3", "-Z", "0", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-pileup-aa"
+args = ["-@", "3", "-Z", "0", "-f", "pileup", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z0-pileup-del-mark"
+args = ["-@", "3", "-Z", "0", "-f", "pileup", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-bs0"
+args = ["-@", "2", "--block-size", "0", "-T", "{in:consensus/edge.fa}", "-a", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs0-r"
+args = ["-@", "2", "--block-size", "0", "-a", "-f", "pileup", "-r", "e1:3-33", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs0-bed"
+args = ["-@", "2", "--block-size", "0", "-a", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-Z100000-fasta"
+args = ["-@", "3", "-Z", "100000", "-f", "fasta", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-fasta-a"
+args = ["-@", "3", "-Z", "100000", "-f", "fasta", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-fasta-aa"
+args = ["-@", "3", "-Z", "100000", "-f", "fasta", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-fasta-del-mark"
+args = ["-@", "3", "-Z", "100000", "-f", "fasta", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-fastq"
+args = ["-@", "3", "-Z", "100000", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-fastq-a"
+args = ["-@", "3", "-Z", "100000", "-f", "fastq", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-fastq-aa"
+args = ["-@", "3", "-Z", "100000", "-f", "fastq", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-fastq-del-mark"
+args = ["-@", "3", "-Z", "100000", "-f", "fastq", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-pileup"
+args = ["-@", "3", "-Z", "100000", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-pileup-a"
+args = ["-@", "3", "-Z", "100000", "-f", "pileup", "-a", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-pileup-aa"
+args = ["-@", "3", "-Z", "100000", "-f", "pileup", "-aa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-Z100000-pileup-del-mark"
+args = ["-@", "3", "-Z", "100000", "-f", "pileup", "--show-del", "yes", "--mark-ins", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-bs100000"
+args = ["-@", "2", "--block-size", "100000", "-T", "{in:consensus/edge.fa}", "-a", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs100000-r"
+args = ["-@", "2", "--block-size", "100000", "-a", "-f", "pileup", "-r", "e1:3-33", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-bs100000-bed"
+args = ["-@", "2", "--block-size", "100000", "-a", "-f", "fasta", "--regions-file", "{in:consensus/edge.bed}", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--block-size"]
+
+[[case]]
+id = "blk-cram"
+args = ["-@", "2", "-Z", "5", "-aa", "-f", "pileup", "--input-fmt-option", "reference={in:consensus/edge.fa}", "{in:consensus/edge.cram}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-samgz"
+args = ["-@", "2", "-Z", "5", "-aa", "-f", "fastq", "{in:consensus/edge.sam.gz}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-consen4-aa"
+args = ["-@", "2", "-Z", "3", "-aa", "-f", "fasta", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-consen4-aa-p"
+args = ["-@", "2", "-Z", "3", "-aa", "-f", "pileup", "{in:consensus/consen4.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "blk-consen1c-cram"
+args = ["-@", "2", "-Z", "3", "-aa", "-f", "pileup", "--input-fmt-option", "reference={in:consensus/consen1c.fa}", "{in:consensus/consen1c.cram}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-fasta"
+args = ["-f", "fasta", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-fastq"
+args = ["-f", "fastq", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-pileup"
+args = ["-f", "pileup", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-simple"
+args = ["-f", "fastq", "-m", "simple", "-A", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-simple-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "simple", "-A", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-bayesian_p"
+args = ["-f", "fastq", "-m", "bayesian_p", "-A", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-bayesian_p-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "bayesian_p", "-A", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-bayesian_m"
+args = ["-f", "fastq", "-m", "bayesian_m", "-A", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-bayesian_m-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "bayesian_m", "-A", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-bayesian_116"
+args = ["-f", "fastq", "-m", "bayesian_116", "-A", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-bayesian_116-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "bayesian_116", "-A", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-Xhifi"
+args = ["-f", "pileup", "-r", "17:100-400", "-X", "hifi", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-Xhifi-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:100-400", "-X", "hifi", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-Xultima"
+args = ["-f", "pileup", "-r", "17:100-400", "-X", "ultima", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-Xultima-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:100-400", "-X", "ultima", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-Xhiseq"
+args = ["-f", "pileup", "-r", "17:100-400", "-X", "hiseq", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-Xhiseq-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:100-400", "-X", "hiseq", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-p-A"
+args = ["-f", "fastq", "-p", "-A", "-a", "--show-del", "yes", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-p-A-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-p", "-A", "-a", "--show-del", "yes", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-nm"
+args = ["-f", "pileup", "-r", "17:200-700", "--NM-halo", "10", "--SC-cost", "30", "--scale-MQ", "1.3", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-nm-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:200-700", "--NM-halo", "10", "--SC-cost", "30", "--scale-MQ", "1.3", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-T"
+args = ["-f", "fastq", "-aa", "-T", "{in:consensus/m1.fa}", "--ref-qual", "13", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-T-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-aa", "-T", "{in:consensus/m1.fa}", "--ref-qual", "13", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-fasta"
+args = ["-f", "fasta", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-fasta-thr"
+args = ["-@4", "-Z4", "-f", "fasta", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-fastq"
+args = ["-f", "fastq", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-fastq-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-pileup"
+args = ["-f", "pileup", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-pileup-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-simple"
+args = ["-f", "fastq", "-m", "simple", "-A", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-simple-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "simple", "-A", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-bayesian_p"
+args = ["-f", "fastq", "-m", "bayesian_p", "-A", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-bayesian_p-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "bayesian_p", "-A", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-bayesian_m"
+args = ["-f", "fastq", "-m", "bayesian_m", "-A", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-bayesian_m-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "bayesian_m", "-A", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-bayesian_116"
+args = ["-f", "fastq", "-m", "bayesian_116", "-A", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-bayesian_116-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-m", "bayesian_116", "-A", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-Xhifi"
+args = ["-f", "pileup", "-r", "17:100-400", "-X", "hifi", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-Xhifi-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:100-400", "-X", "hifi", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-Xultima"
+args = ["-f", "pileup", "-r", "17:100-400", "-X", "ultima", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-Xultima-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:100-400", "-X", "ultima", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-Xhiseq"
+args = ["-f", "pileup", "-r", "17:100-400", "-X", "hiseq", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-Xhiseq-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:100-400", "-X", "hiseq", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-p-A"
+args = ["-f", "fastq", "-p", "-A", "-a", "--show-del", "yes", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-p-A-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-p", "-A", "-a", "--show-del", "yes", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-nm"
+args = ["-f", "pileup", "-r", "17:200-700", "--NM-halo", "10", "--SC-cost", "30", "--scale-MQ", "1.3", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-nm-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:200-700", "--NM-halo", "10", "--SC-cost", "30", "--scale-MQ", "1.3", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1md-T"
+args = ["-f", "fastq", "-aa", "-T", "{in:consensus/m1.fa}", "--ref-qual", "13", "{in:consensus/m1md.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1md-T-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-aa", "-T", "{in:consensus/m1.fa}", "--ref-qual", "13", "{in:consensus/m1md.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-r"
+args = ["-f", "pileup", "-r", "17:1000-1100", "{in:consensus/m1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-r-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-r", "17:1000-1100", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-cram"
+args = ["-f", "fastq", "-a", "--input-fmt-option", "reference={in:consensus/m1.fa}", "{in:consensus/m1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "m1-cram-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "--input-fmt-option", "reference={in:consensus/m1.fa}", "{in:consensus/m1.cram}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-samgz"
+args = ["-f", "fastq", "-a", "{in:consensus/m1.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "m1-samgz-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-a", "{in:consensus/m1.sam.gz}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "m1-sam"
+args = ["-f", "fastq", "-a", "{in:consensus/m1.sam}"]
+stdout = "text"
+
+[[case]]
+id = "m1-blk100"
+args = ["-@", "3", "-Z", "100", "-f", "fastq", "-a", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-blk100-p"
+args = ["-@", "3", "-Z", "100", "-f", "pileup", "--show-del", "yes", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-blk100-cram"
+args = ["-@", "3", "-Z", "100", "-f", "fasta", "--input-fmt-option", "reference={in:consensus/m1.fa}", "{in:consensus/m1.cram}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-blk777"
+args = ["-@", "3", "-Z", "777", "-f", "fastq", "-a", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-blk777-p"
+args = ["-@", "3", "-Z", "777", "-f", "pileup", "--show-del", "yes", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-blk777-cram"
+args = ["-@", "3", "-Z", "777", "-f", "fasta", "--input-fmt-option", "reference={in:consensus/m1.fa}", "{in:consensus/m1.cram}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-blk3000"
+args = ["-@", "3", "-Z", "3000", "-f", "fastq", "-a", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-blk3000-p"
+args = ["-@", "3", "-Z", "3000", "-f", "pileup", "--show-del", "yes", "{in:consensus/m1.bam}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "m1-blk3000-cram"
+args = ["-@", "3", "-Z", "3000", "-f", "fasta", "--input-fmt-option", "reference={in:consensus/m1.fa}", "{in:consensus/m1.cram}"]
+stdout = "text"
+flags = ["-Z"]
+
+[[case]]
+id = "beyond"
+args = ["-f", "fastq", "-aa", "{in:consensus/beyond.bam}"]
+stdout = "text"
+
+[[case]]
+id = "beyond-thr"
+args = ["-@4", "-Z4", "-f", "fastq", "-aa", "{in:consensus/beyond.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "beyond-p"
+args = ["-f", "pileup", "-a", "{in:consensus/beyond.bam}"]
+stdout = "text"
+
+[[case]]
+id = "beyond-p-thr"
+args = ["-@4", "-Z4", "-f", "pileup", "-a", "{in:consensus/beyond.bam}"]
+stdout = "text"
+flags = ["-@", "-Z"]
+
+[[case]]
+id = "unsorted"
+args = ["-f", "pileup", "{in:consensus/unsorted.sam}"]
+stdout = "text"
+
+[[case]]
+id = "unsorted-fa"
+args = ["{in:consensus/unsorted.sam}"]
+stdout = "text"
+
+[[case]]
+id = "r-no-index"
+args = ["-r", "e1", "{in:consensus/edge.sam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "missing-input"
+args = ["/nonexistent/in.bam"]
+stdout = "text"
+
+[[case]]
+id = "T-missing"
+args = ["-T", "/nonexistent/ref.fa", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-T"]
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "two-inputs"
+args = ["{in:consensus/edge.bam}", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bad-opt"
+args = ["--nope", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bad-short"
+args = ["-5", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bad-mode"
+args = ["-m", "fancy", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-m"]
+
+[[case]]
+id = "bad-format"
+args = ["-f", "bam", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "format-uc"
+args = ["--format", "FASTQ", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--format"]
+
+[[case]]
+id = "output-fmt"
+args = ["--output-fmt", "sam", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "output-fmt-bad"
+args = ["--output-fmt", "nope", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "-f", "fastq", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "1", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-bad"
+args = ["--verbosity", "x", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "threads-bad"
+args = ["-@", "x", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "input-fmt"
+args = ["--input-fmt", "bam", "{in:consensus/edge.bam}"]
+stdout = "text"
+
+[[case]]
+id = "input-fmt-option"
+args = ["--input-fmt-option", "decode_md=0", "-f", "fastq", "{in:consensus/edge.cram}", "--input-fmt-option", "reference={in:consensus/edge.fa}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "o-bad-dir"
+args = ["-o", "/nonexistent/dir/x", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["-o"]
+
+[[case]]
+id = "het-only"
+args = ["--het-only", "-A", "-f", "pileup", "{in:consensus/edge.bam}"]
+stdout = "text"
+flags = ["--het-only"]

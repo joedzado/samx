@@ -5,7 +5,7 @@ pub mod expr;
 mod filter;
 mod getopt;
 mod opts;
-mod util;
+pub(crate) mod util;
 
 use std::io::Write;
 use std::path::PathBuf;

@@ -1,5 +1,7 @@
 pub mod bedcov;
+pub mod consensus;
 pub mod coverage;
+pub mod depad;
 pub mod depth;
 pub mod faidx;
 pub mod fixmate;
@@ -11,5 +13,6 @@ pub mod markdup;
 pub mod merge;
 pub mod mpileup;
 pub mod rawbam;
+pub mod reference;
 pub mod sort;
 pub mod view;

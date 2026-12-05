@@ -1,0 +1,7 @@
+@SQ	SN:refA	LN:20
+@SQ	SN:refB	LN:12
+x1	65	refA	9	60	4M	refB	10	0	GTAC	*
+x2	129	refB	10	60	3M	refA	16	0	CAG	*
+x3	65	refA	16	60	4M	refB	2	0	ACGT	*
+x4	69	refA	16	0	*	refB	9	0	*	*
+x5	137	refB	9	60	2M	refA	16	0	CC	*

@@ -102,11 +102,13 @@ impl RecordWriter {
         };
         let n_refs = header.parsed().reference_sequences().len();
         let (fmt, min_shift, n_lvls) = if min_shift > 0 {
+            // htslib reads `h->target_len`, which holds at most UINT32_MAX (longer `LN`s live
+            // only in the header text), so an `LN` near 2^63 cannot overflow the level search.
             let max_len = header
                 .parsed()
                 .reference_sequences()
                 .values()
-                .map(|r| usize::from(r.length()) as i64)
+                .map(|r| (usize::from(r.length()) as i64).min(i64::from(u32::MAX)))
                 .max()
                 .unwrap_or(0);
             let mut ms = min_shift;

@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:unsorted
+@SQ	SN:refA	LN:20	M5:00000000000000000000000000000000	UR:padded.fa
+@SQ	SN:refB	LN:9
+@SQ	SN:refC	LN:8
+@RG	ID:g1	SM:s1
+@PG	ID:pp	PN:pp	VN:1
+@PG	ID:samtools	PN:samtools	PP:pp	VN:1.25	CL:samtools depad -s -T /data/small/depad/e_short.fa /data/small/depad/m.sam
+@CO	refA ACGTAC**GTACGT*ACGTA  refB *TTGCA**CCAG  refC has no FASTA entry and no reads

@@ -69,6 +69,16 @@ fn find_long(table: &[(&str, bool, u32)], name: &str) -> Long {
 /// GNU `getopt_long(argc, argv, short, long)` with argument permutation. `short` uses getopt's
 /// syntax (`x:` takes a value). Stops at the first error.
 pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Parsed {
+    getopt_impl(args, short, table, true)
+}
+
+/// [`getopt`] for callers that, like GNU getopt's own loop, carry on after an error (`?`):
+/// every bad option is an [`Ev::Bad`] and parsing goes on.
+pub fn getopt_all(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Parsed {
+    getopt_impl(args, short, table, false)
+}
+
+fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: bool) -> Parsed {
     let sb = short.as_bytes();
     let short_kind = |ch: char| -> Option<bool> {
         if ch == ':' || !ch.is_ascii() {
@@ -96,11 +106,17 @@ pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Pars
                 Long::Found(t, c) => (t, c),
                 Long::Ambiguous => {
                     events.push(Ev::Bad(format!("option '{a}' is ambiguous")));
-                    break;
+                    if stop {
+                        break;
+                    }
+                    continue;
                 }
                 Long::Unknown => {
                     events.push(Ev::Bad(format!("unrecognized option '{a}'")));
-                    break;
+                    if stop {
+                        break;
+                    }
+                    continue;
                 }
             };
             if takes_arg {
@@ -112,7 +128,10 @@ pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Pars
                     }
                     None => {
                         events.push(Ev::Bad(format!("option '--{name}' requires an argument")));
-                        break;
+                        if stop {
+                            break;
+                        }
+                        continue;
                     }
                 };
                 events.push(Ev::Opt(c, Some(v)));
@@ -120,7 +139,9 @@ pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Pars
                 events.push(Ev::Bad(format!(
                     "option '--{name}' doesn't allow an argument"
                 )));
-                break;
+                if stop {
+                    break;
+                }
             } else {
                 events.push(Ev::Opt(c, None));
             }
@@ -148,14 +169,20 @@ pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Pars
                     }
                     Some(false) => events.push(Ev::Opt(ch as u32, None)),
                     None => {
-                        bad = Some(format!("invalid option -- '{ch}'"));
-                        break;
+                        let m = format!("invalid option -- '{ch}'");
+                        if stop {
+                            bad = Some(m);
+                            break;
+                        }
+                        events.push(Ev::Bad(m));
                     }
                 }
             }
             if let Some(m) = bad {
                 events.push(Ev::Bad(m));
-                break;
+                if stop {
+                    break;
+                }
             }
         } else {
             positional.push(a.clone());

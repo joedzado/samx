@@ -166,6 +166,14 @@ impl Bed {
         beg < 0 || iv.max_end[n - 1] > beg as u64
     }
 
+    /// Each reference name (in order of first appearance) with its intervals, sorted and not
+    /// merged (the input of `bed_reglist`).
+    pub fn regions(&self) -> impl Iterator<Item = (&[u8], &[(u64, u64)])> {
+        self.order
+            .iter()
+            .map(|n| (n.as_slice(), self.refs[n].a.as_slice()))
+    }
+
     /// All intervals as `(name, beg, end)` merged per reference (`bed_unify`), in the order
     /// references first appeared.
     pub fn merged(&self) -> Vec<(Vec<u8>, u64, u64)> {

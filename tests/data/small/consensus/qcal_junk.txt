@@ -1,0 +1,2 @@
+QUAL 10 12 9 8
+not a qual line
