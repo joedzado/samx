@@ -1,10 +1,12 @@
 //! `samx view`: a port of samtools 1.25 `main_samview` (see docs/spec/view.md).
 
 pub(crate) mod bed;
+mod edits;
 pub mod expr;
 mod filter;
 mod getopt;
 mod opts;
+mod pairs;
 mod util;
 
 use std::io::Write;
@@ -122,6 +124,10 @@ struct Ctx<'a> {
     processed: u64,
     sam_input: bool,
     unmap: bool,
+    /// Reference lengths by id (`-z`).
+    ref_lens: Vec<i64>,
+    /// Scratch record for `-B` / `-z` edits.
+    buf: Vec<u8>,
 }
 
 impl Ctx<'_> {
@@ -140,10 +146,37 @@ impl Ctx<'_> {
             rec
         };
         self.processed += 1;
-        let rejected = match self.filters.rejects(self.header, rec) {
+        let sanitized;
+        let rec = if self.s.sanitize != 0 {
+            let mut raw = std::mem::take(&mut self.buf);
+            edits::to_raw(self.header, rec, &mut raw)?;
+            if crate::cmd::fixmate::sanitize::sanitize(&self.ref_lens, &mut raw, self.s.sanitize)
+                .is_err()
+            {
+                return Err(std::io::Error::other("corrupted aux data"));
+            }
+            sanitized = edits::from_raw(&raw)?;
+            self.buf = raw;
+            &sanitized
+        } else {
+            rec
+        };
+        let mut rejected = match self.filters.rejects_expr(self.header, rec) {
             Ok(r) => r,
             Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
         };
+        let unb;
+        let rec = if !rejected && self.s.remove_b {
+            let mut raw = std::mem::take(&mut self.buf);
+            edits::to_raw(self.header, rec, &mut raw)?;
+            edits::remove_b(&mut raw);
+            unb = edits::from_raw(&raw)?;
+            self.buf = raw;
+            &unb
+        } else {
+            rec
+        };
+        rejected = rejected || self.filters.rejects_fields(self.header, rec);
         if !rejected {
             if !self.s.is_count {
                 let edited = filter::edit_selected(self.s, rec);
@@ -172,8 +205,56 @@ impl Ctx<'_> {
 }
 
 impl Ctx<'_> {
+    /// `process_aln` on a raw record, with `-B` applied to `rec` after the expression;
+    /// `Ok(true)` rejects it.
+    fn rejects_raw_mut(&self, rec: &mut Vec<u8>) -> std::io::Result<bool> {
+        match self.filters.rejects_raw_expr(self.header, rec) {
+            Ok(true) => return Ok(true),
+            Ok(false) => {}
+            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+        }
+        if self.s.remove_b {
+            edits::remove_b(rec);
+        }
+        Ok(self.filters.rejects_raw_fields(&self.names, rec))
+    }
+
+    /// [`Self::process_raw`] with `-z` / `-B`, which edit the record.
+    fn process_raw_edit(&mut self, rec: &[u8]) -> std::io::Result<()> {
+        self.processed += 1;
+        let mut b = std::mem::take(&mut self.buf);
+        b.clear();
+        b.extend_from_slice(rec);
+        let r = self.process_raw_edit_inner(&mut b);
+        self.buf = b;
+        r
+    }
+
+    fn process_raw_edit_inner(&mut self, b: &mut Vec<u8>) -> std::io::Result<()> {
+        if self.s.sanitize != 0
+            && crate::cmd::fixmate::sanitize::sanitize(&self.ref_lens, b, self.s.sanitize).is_err()
+        {
+            return Err(std::io::Error::other("corrupted aux data"));
+        }
+        if !self.rejects_raw_mut(b)? {
+            if !self.s.is_count {
+                self.out
+                    .as_mut()
+                    .expect("output open when not counting")
+                    .write_raw(&self.names, b)?;
+            }
+            self.count += 1;
+        } else if let Some(w) = self.un_out.as_mut() {
+            w.write_raw(&self.names, b)?;
+        }
+        Ok(())
+    }
+
     /// [`Self::process`] for a raw BAM record (see [`raw_path`]).
     fn process_raw(&mut self, rec: &[u8]) -> std::io::Result<()> {
+        if self.s.remove_b || self.s.sanitize != 0 {
+            return self.process_raw_edit(rec);
+        }
         self.processed += 1;
         let rejected = match self.filters.rejects_raw(self.header, &self.names, rec) {
             Ok(r) => r,
@@ -204,9 +285,6 @@ fn raw_path(s: &Settings, format: Format, unmap: bool) -> bool {
         && s.remove_flag == 0
         && s.keep_tag.is_none()
         && s.remove_tag.is_none()
-        && !s.remove_b
-        && !s.sanitize
-        && !s.fetch_pairs
 }
 
 /// Strip `\r` from header line ends (htslib reads header lines with CRLF terminators).
@@ -226,11 +304,6 @@ pub fn run(argv: &[String]) -> Result<u8> {
 
 fn run_inner(argv: &[String]) -> Result<u8, Exit> {
     let mut s = opts::parse(argv)?;
-
-    if s.remove_b || s.sanitize || s.fetch_pairs {
-        error("-B, -z and -P are not implemented yet");
-        return Err(Exit(1));
-    }
 
     // Positional arguments: input, [index (-X)], regions...
     let pos = std::mem::take(&mut s.positional);
@@ -471,7 +544,10 @@ fn run_records(
     let filters = Filters {
         s,
         libraries: filter::read_group_libraries(header),
-        bed_post_filter: s.multi_region && s.bed.is_some() && !regions.is_empty(),
+        bed_post_filter: s.multi_region
+            && !s.fetch_pairs
+            && s.bed.is_some()
+            && !regions.is_empty(),
     };
     let raw = raw_path(s, reader.format(), unmap);
     let n_targets = header.parsed().reference_sequences().len() as i32;
@@ -486,6 +562,13 @@ fn run_records(
         processed: 0,
         sam_input,
         unmap,
+        ref_lens: header
+            .parsed()
+            .reference_sequences()
+            .values()
+            .map(|r| usize::from(r.length()) as i64)
+            .collect(),
+        buf: Vec::new(),
     };
 
     let fail = |e: std::io::Error| -> Exit {
@@ -498,7 +581,10 @@ fn run_records(
     };
 
     let sequential = indexed.is_none() || regions.is_empty();
-    if s.multi_region {
+    if s.fetch_pairs {
+        let ir = indexed.as_mut().expect("index opened for -P");
+        pairs::run(&mut ctx, ir, reader.format(), regions)?;
+    } else if s.multi_region {
         let mut list: Vec<Region> = Vec::new();
         for r in regions {
             match region::parse(r, header) {
@@ -615,6 +701,6 @@ fn count_needs_core_fields_only(s: &Settings) -> bool {
         && s.filter.is_none()
         && s.min_qlen <= 0
         && s.subsam_frac <= 0.0
-        && !s.sanitize
+        && s.sanitize == 0
         && !s.fetch_pairs
 }

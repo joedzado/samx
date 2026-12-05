@@ -1,0 +1,533 @@
+//! `samx addreplacerg`: a port of samtools 1.25 `main_addreplacerg` (`bam_addrprg.c`).
+//!
+//! Records are read and written raw (the reader and writer of `samx sort`); only their `RG` tag
+//! changes. Header edits follow htslib's header-record functions (`sam_hdr_add_lines`,
+//! `sam_hdr_remove_line_id`, `sam_hdr_remove_except`), which rebuild the text with `@HD` first.
+
+use std::fs::File;
+use std::io::{BufWriter, Write};
+
+use anyhow::Result;
+use samx_core::header::{Header, line_tag};
+use samx_core::index::IdxFormat;
+use samx_core::sort::record::ReadError;
+use samx_core::sort::{Input, OpenError, errno_text};
+
+use super::calmd::out::RecOut;
+use super::htsopts::{self, Ev, Global};
+use super::rawbam as rb;
+
+const USAGE: &str = "\
+Usage: samx addreplacerg [options] [-r <@RG line> | -R <existing id>] [-m orphan_only|overwrite_all] [-o <output.bam>] <input.bam>
+
+Options:
+  -m MODE   Set the mode of operation from one of overwrite_all, orphan_only [overwrite_all]
+  -o FILE   Where to write output to [stdout]
+  -r STRING @RG line text
+  -R STRING ID of @RG line in existing header to use
+  -u        Output uncompressed data
+  -w        Overwrite an existing @RG line
+  --no-PG   Do not add a PG line
+      --input-fmt FORMAT[,OPT[=VAL]]...
+               Specify input format (SAM, BAM, CRAM)
+      --input-fmt-option OPT[=VAL]
+               Specify a single input file format option in the form
+               of OPTION or OPTION=VALUE
+  -O, --output-fmt FORMAT[,OPT[=VAL]]...
+               Specify output format (SAM, BAM, CRAM)
+      --output-fmt-option OPT[=VAL]
+               Specify a single output file format option in the form
+               of OPTION or OPTION=VALUE
+      --reference FILE
+               Reference sequence FASTA FILE [null]
+  -@, --threads INT
+               Number of additional threads to use [0]
+      --write-index
+               Automatically index the output files [off]
+      --verbosity INT
+               Set level of verbosity
+
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS
+for more details.
+";
+
+const NO_PG: u32 = 1;
+const INPUT_FMT: u32 = 128;
+
+fn print_error(msg: &str) {
+    let _ = std::io::stdout().flush();
+    eprintln!("samx addreplacerg: {msg}");
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    OverwriteAll,
+    OrphanOnly,
+}
+
+/// `basic_unescape`: `\\` and `\t`; anything else after a backslash is an error.
+fn basic_unescape(s: &str) -> Option<Vec<u8>> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'\\' {
+            i += 1;
+            match b.get(i) {
+                None => {
+                    eprintln!("[basic_unescape] Unterminated escape sequence.");
+                    return None;
+                }
+                Some(b'\\') => out.push(b'\\'),
+                Some(b't') => out.push(b'\t'),
+                Some(b'n') => {
+                    eprintln!("[basic_unescape] \\n in escape sequence is not supported.");
+                    return None;
+                }
+                Some(_) => {
+                    eprintln!("[basic_unescape] Unsupported escape sequence.");
+                    return None;
+                }
+            }
+        } else {
+            out.push(b[i]);
+        }
+        i += 1;
+    }
+    Some(out)
+}
+
+/// `get_rg_id`: the text after the first `\tID:` up to the next tab. The line ends at a NUL, as
+/// a C string.
+fn get_rg_id(line: &[u8]) -> Option<Vec<u8>> {
+    let line = line
+        .iter()
+        .position(|&b| b == 0)
+        .map_or(line, |p| &line[..p]);
+    let at = line.windows(4).position(|w| w == b"\tID:")? + 4;
+    let rest = &line[at..];
+    Some(
+        rest.iter()
+            .position(|&b| b == b'\t')
+            .map_or(rest, |p| &rest[..p])
+            .to_vec(),
+    )
+}
+
+/// Lines of the header text (without `\n`).
+fn lines(text: &[u8]) -> Vec<&[u8]> {
+    text.split_inclusive(|&b| b == b'\n')
+        .map(|l| l.strip_suffix(b"\n").unwrap_or(l))
+        .collect()
+}
+
+fn is_rg(l: &[u8]) -> bool {
+    l.starts_with(b"@RG\t") || l == b"@RG"
+}
+
+/// The index (among all lines) of the `@RG` line htslib's ID hash holds for `id` (the first).
+fn find_rg(text: &[u8], id: &[u8]) -> Option<usize> {
+    lines(text)
+        .iter()
+        .position(|l| is_rg(l) && line_tag(l, b"ID") == Some(id))
+}
+
+/// The header-line checks of `sam_hrecs_parse_lines` for one added line.
+fn valid_line(l: &[u8]) -> bool {
+    if l.len() < 3 || l[0] != b'@' {
+        return false;
+    }
+    let ty = &l[1..3];
+    if !(ty[0].is_ascii_alphabetic() && ty[1].is_ascii_alphabetic()) {
+        return false;
+    }
+    if l.len() > 3 && l[3] != b'\t' {
+        return false;
+    }
+    if ty == b"CO" {
+        return true;
+    }
+    let fields = l[3..].split(|&b| b == b'\t').skip(1);
+    for f in fields {
+        if f.len() < 3 || !f[0].is_ascii_alphabetic() || !f[1].is_ascii_alphanumeric() || f[2] != b':'
+        {
+            return false;
+        }
+    }
+    if ty == b"RG" && line_tag(l, b"ID").is_none() {
+        return false;
+    }
+    true
+}
+
+fn set_lines(h: &mut Header, ls: &[&[u8]]) -> std::io::Result<()> {
+    let mut text = Vec::new();
+    for l in ls {
+        text.extend_from_slice(l);
+        text.push(b'\n');
+    }
+    h.set_text(text)
+}
+
+pub fn run(args: &[String]) -> Result<u8> {
+    if args.is_empty() {
+        print!("{USAGE}");
+        return Ok(0);
+    }
+    let long: Vec<(&str, bool, u32)> = htsopts::GLOBAL_LONG
+        .iter()
+        .map(|&(n, a, c)| if n == "input-fmt" { (n, a, INPUT_FMT) } else { (n, a, c) })
+        .chain([("no-PG", false, NO_PG)])
+        .collect();
+    let parsed = htsopts::getopt(args, "r:R:m:o:O:h@:uw", &long);
+    let mut rg_line: Option<Vec<u8>> = None;
+    let mut rg_id: Option<Vec<u8>> = None;
+    let mut mode = Mode::OverwriteAll;
+    let mut out_name: Option<String> = None;
+    let (mut no_pg, mut uncompressed, mut overwrite_hdr_rg) = (false, false, false);
+    let mut ga = Global::default();
+    for ev in parsed.events {
+        let (c, optarg) = match ev {
+            Ev::Opt(c, a) => (c, a.unwrap_or_default()),
+            Ev::Bad(m) => {
+                let _ = std::io::stdout().flush();
+                eprintln!("addreplacerg: {m}");
+                eprint!("{USAGE}");
+                return Ok(1);
+            }
+        };
+        match c {
+            NO_PG => no_pg = true,
+            INPUT_FMT => {
+                let (mut f, mut o) = (None, Vec::new());
+                if !htsopts::parse_out_format(&mut f, &mut o, &optarg) {
+                    eprint!("{USAGE}");
+                    return Ok(1);
+                }
+            }
+            _ => match char::from_u32(c).unwrap_or('\0') {
+                'r' => {
+                    let line = rg_line.get_or_insert_with(Vec::new);
+                    let b = optarg.as_bytes();
+                    if line.is_empty() {
+                        // samtools' test: `strlen < 3 || (o[0] != '@' && o[1] != 'R' && o[2] != 'G')`.
+                        if b.len() < 3 || (b[0] != b'@' && b[1] != b'R' && b[2] != b'G') {
+                            line.extend_from_slice(b"@RG\t");
+                        }
+                    } else {
+                        line.push(b'\t');
+                    }
+                    line.extend_from_slice(b);
+                }
+                'R' => rg_id = Some(optarg.into_bytes()),
+                'm' => match optarg.as_str() {
+                    "overwrite_all" => mode = Mode::OverwriteAll,
+                    "orphan_only" => mode = Mode::OrphanOnly,
+                    _ => {
+                        eprint!("{USAGE}");
+                        return Ok(1);
+                    }
+                },
+                'o' => out_name = Some(optarg),
+                'h' => {
+                    print!("{USAGE}");
+                    return Ok(0);
+                }
+                'u' => uncompressed = true,
+                'w' => overwrite_hdr_rg = true,
+                _ => {
+                    if !ga.apply(c, &optarg) {
+                        eprint!("{USAGE}");
+                        return Ok(1);
+                    }
+                }
+            },
+        }
+    }
+    // An empty `-r ""` leaves an empty line, which is "no line" (ks_release of an empty string
+    // is a NULL-free empty string in samtools, but strlen 0 lines have no ID either way).
+    let Some(in_name) = parsed.positional.first().cloned() else {
+        eprintln!("You must specify an input file.");
+        eprint!("{USAGE}");
+        return Ok(1);
+    };
+    if rg_id.is_some() && rg_line.is_some() {
+        eprintln!("The options -r and -R are mutually exclusive.");
+        return Ok(1);
+    }
+    if let Some(line) = rg_line.take() {
+        let Some(un) = basic_unescape(&String::from_utf8_lossy(&line)) else {
+            eprintln!("[parse_args] The supplied RG line lacks an ID tag.");
+            return Ok(1);
+        };
+        match get_rg_id(&un) {
+            Some(id) => rg_id = Some(id),
+            None => {
+                eprintln!("[parse_args] The supplied RG line lacks an ID tag.");
+                return Ok(1);
+            }
+        }
+        // The line is a C string from here on.
+        let end = un.iter().position(|&b| b == 0).unwrap_or(un.len());
+        rg_line = Some(un[..end].to_vec());
+    }
+
+    // init(): open input, read header, open output.
+    let (read_threads, write_threads_hint) = {
+        // The output kind is only known after the mode; threads only change speed.
+        ga.io_threads(samx_core::sort::OutKind::Bam)
+    };
+    let (mut input, header) = match Input::open(&in_name, ga.input_reference(), read_threads) {
+        Ok((i, h)) => (i, Some(h)),
+        Err(OpenError::Open(e)) => {
+            print_error(&format!("could not open \"{in_name}\": {}", errno_text(&e)));
+            return Ok(1);
+        }
+        Err(OpenError::Header) => {
+            // samtools carries on with a NULL header, which fails at the first header lookup.
+            return Ok(1);
+        }
+    };
+    let mut header = header.expect("header read");
+
+    // Mode letters: "w", "0" for -u, then the output name's extension letters.
+    let (letters, digit): (&str, Option<i32>) = {
+        let ext = out_name
+            .as_deref()
+            .and_then(htsopts::mode_from_extension)
+            .unwrap_or("");
+        (ext, uncompressed.then_some(0))
+    };
+    let (kind, level) = match ga.out_kind(letters, digit) {
+        Ok(k) => k,
+        Err(m) => {
+            print_error(m);
+            return Ok(1);
+        }
+    };
+    let write_threads = if kind == samx_core::sort::OutKind::Bam {
+        write_threads_hint
+    } else {
+        ga.io_threads(kind).1
+    };
+    let shown = out_name.clone().unwrap_or_else(|| "-".into());
+    let path = shown.split_once("##idx##").map_or(shown.as_str(), |(f, _)| f);
+    let out: samx_core::io::Output = if path == "-" {
+        Box::new(BufWriter::with_capacity(1 << 16, std::io::stdout()))
+    } else {
+        match File::create(path) {
+            Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
+            Err(e) => {
+                print_error(&format!(
+                    "could not create \"{}\": {}",
+                    out_name.as_deref().unwrap_or("(null)"),
+                    errno_text(&e)
+                ));
+                return Ok(1);
+            }
+        }
+    };
+    let mut w = RecOut::new(out, kind, level, write_threads);
+    if !ga.threads_given && kind == samx_core::sort::OutKind::Bam {
+        w.set_pool(false);
+    }
+
+    // Header edits.
+    let id: Vec<u8>;
+    if let Some(line) = &rg_line {
+        let rid = rg_id.clone().expect("set with the line");
+        let text = header.text().to_vec();
+        let mut ls = lines(&text);
+        if let Some(i) = find_rg(&text, &rid) {
+            if overwrite_hdr_rg {
+                ls.remove(i);
+            } else {
+                eprintln!(
+                    "[init] RG line with ID:{} already present in the header. Use -w to overwrite.",
+                    String::from_utf8_lossy(&rid)
+                );
+                let _ = w.finish();
+                return Ok(1);
+            }
+        }
+        if !valid_line(line) {
+            eprintln!(
+                "[init] Error adding RG line with ID:{} to the output header.",
+                String::from_utf8_lossy(&rid)
+            );
+            let _ = w.finish();
+            return Ok(1);
+        }
+        let _ = set_lines(&mut header, &ls);
+        if header.add_line(line).is_err() {
+            let _ = w.finish();
+            return Ok(1);
+        }
+        if mode == Mode::OverwriteAll {
+            let text = header.text().to_vec();
+            let keep = find_rg(&text, &rid);
+            let ls: Vec<&[u8]> = lines(&text)
+                .into_iter()
+                .enumerate()
+                .filter(|(i, l)| !is_rg(l) || Some(*i) == keep)
+                .map(|(_, l)| l)
+                .collect();
+            let _ = set_lines(&mut header, &ls);
+        }
+        id = rid;
+    } else if let Some(rid) = &rg_id {
+        if find_rg(header.text(), rid).is_none() {
+            eprintln!(
+                "RG ID supplied does not exist in header. Supply full @RG line with -r instead?"
+            );
+            let _ = w.finish();
+            return Ok(1);
+        }
+        id = rid.clone();
+    } else {
+        let first = lines(header.text())
+            .into_iter()
+            .find(|l| is_rg(l))
+            .and_then(|l| line_tag(l, b"ID").map(<[u8]>::to_vec));
+        match first {
+            Some(x) => id = x,
+            None => {
+                eprintln!("No RG specified on command line or in existing header.");
+                let _ = w.finish();
+                return Ok(1);
+            }
+        }
+    }
+    // Every path above looked the header up by record, so htslib rebuilds its text.
+    if !no_pg {
+        if header.add_pg(&samx_core::pg::command_line()).is_err() {
+            let _ = w.finish();
+            return Ok(1);
+        }
+    }
+    if htsopts::hd_to_top(&mut header).is_err() {
+        let _ = w.finish();
+        return Ok(1);
+    }
+
+    let code = readgroupise(
+        &mut input,
+        &header,
+        &mut w,
+        &id,
+        mode,
+        ga.write_index,
+        out_name.as_deref(),
+    );
+    let (code, index) = match code {
+        Ok(ix) => (0u8, ix),
+        Err(()) => (1u8, None),
+    };
+    let closed = w.finish();
+    let mut code = code;
+    match closed {
+        Err(e) => {
+            print_error(&format!(
+                "[cleanup_state] Error closing SAM output file: {}",
+                errno_text(&e)
+            ));
+            code = 1;
+        }
+        Ok(idx) => {
+            if code == 0
+                && let (Some(name), Some(idx)) = (index, idx)
+            {
+                let saved = idx.and_then(|idx| {
+                    let raw = idx.serialize();
+                    let bytes = match idx.format() {
+                        IdxFormat::Bai => raw,
+                        IdxFormat::Csi => {
+                            samx_core::index::bgzf_compress(&raw).map_err(|e| e.to_string())?
+                        }
+                    };
+                    File::create(&name)
+                        .and_then(|mut f| f.write_all(&bytes))
+                        .map_err(|e| errno_text(&e))
+                });
+                if let Err(m) = saved {
+                    print_error(&format!("[readgroupise] Writing index failed: {m}"));
+                    code = 1;
+                }
+            }
+        }
+    }
+    Ok(code)
+}
+
+/// `readgroupise`: header, optional index, then every record with its RG tag set. Returns the
+/// index file name when one is being built.
+fn readgroupise(
+    input: &mut Input,
+    header: &Header,
+    w: &mut RecOut,
+    id: &[u8],
+    mode: Mode,
+    write_index: bool,
+    out_name: Option<&str>,
+) -> Result<Option<String>, ()> {
+    if let Err(e) = w.write_header(header) {
+        print_error(&format!(
+            "[readgroupise] Could not write header to output file: {}",
+            errno_text(&e)
+        ));
+        return Err(());
+    }
+    let mut index_name = None;
+    if write_index {
+        // auto_index: no index for stdout; `##idx##` names it (.bai → BAI), else `<out>.csi`.
+        let fname = out_name.unwrap_or("");
+        if fname.is_empty() || fname == "-" {
+            return Err(());
+        }
+        let (name, min_shift) = match fname.split_once("##idx##") {
+            Some((_, i)) => (i.to_string(), if i.len() >= 4 && i.ends_with(".bai") { 0 } else { 14 }),
+            None => (format!("{fname}.csi"), 14),
+        };
+        if w.start_index(header, min_shift).is_err() {
+            print_error(&format!("auto_index: failed to open index \"{name}\" for writing"));
+            return Err(());
+        }
+        index_name = Some(name);
+    }
+    let mut val = id.to_vec();
+    val.push(0);
+    let names = samx_core::raw::ref_names(header);
+    let res = input.for_each(header, |rec| -> Result<(), std::io::Error> {
+        match mode {
+            Mode::OverwriteAll => {
+                if let Some(s) = rb::find(rec, b"RG") {
+                    let _ = rb::del(rec, s);
+                }
+                rb::append(rec, b"RG", b'Z', &val);
+            }
+            Mode::OrphanOnly => {
+                if rb::find(rec, b"RG").is_none() {
+                    rb::append(rec, b"RG", b'Z', &val);
+                }
+            }
+        }
+        rb::cg_last(rec);
+        w.write_record(header, &names, rec)
+    });
+    match res {
+        Ok(()) => Ok(index_name),
+        Err(Ok(e)) => {
+            print_error(&format!(
+                "[readgroupise] Could not write read to output file: {}",
+                errno_text(&e)
+            ));
+            Err(())
+        }
+        Err(Err(ReadError(m))) => {
+            let _ = std::io::stdout().flush();
+            eprintln!("{m}");
+            print_error("[readgroupise] Error reading from input file");
+            Err(())
+        }
+    }
+}

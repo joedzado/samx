@@ -1,3 +1,5 @@
+pub mod addreplacerg;
+pub mod calmd;
 pub mod coverage;
 pub mod depth;
 pub mod faidx;
@@ -9,5 +11,6 @@ pub mod index;
 pub mod markdup;
 pub mod merge;
 pub mod rawbam;
+pub mod reheader;
 pub mod sort;
 pub mod view;

@@ -84,14 +84,24 @@ pub struct Filters<'a> {
 impl Filters<'_> {
     /// `process_aln`: `Ok(true)` rejects the record.
     pub fn rejects(&self, header: &Header, b: &RecordBuf) -> Result<bool, FilterError> {
-        let s = self.s;
-        if let Some(f) = &s.filter {
+        Ok(self.rejects_expr(header, b)? || self.rejects_fields(header, b))
+    }
+
+    /// The `-e` expression part of [`Self::rejects`] (samtools runs `-B` after it).
+    pub fn rejects_expr(&self, header: &Header, b: &RecordBuf) -> Result<bool, FilterError> {
+        if let Some(f) = &self.s.filter {
             match f.passes(header, b) {
                 Ok(true) => {}
                 Ok(false) => return Ok(true),
                 Err(e) => return Err(FilterError::Expr(e.to_string())),
             }
         }
+        Ok(false)
+    }
+
+    /// [`Self::rejects`] after the expression.
+    pub fn rejects_fields(&self, header: &Header, b: &RecordBuf) -> bool {
+        let s = self.s;
         let flag = i32::from(b.flags().bits());
         if s.min_qlen > 0 {
             let mut qlen: i64 = 0;
@@ -109,29 +119,29 @@ impl Filters<'_> {
                 }
             }
             if qlen < i64::from(s.min_qlen) {
-                return Ok(true);
+                return true;
             }
         }
         let mapq = b.mapping_quality().map_or(255, |q| i32::from(u8::from(q)));
         if mapq < s.min_mapq || (flag & s.flag_on) != s.flag_on || (flag & s.flag_off) != 0 {
-            return Ok(true);
+            return true;
         }
         if s.flag_alloff != 0 && (flag & s.flag_alloff) == s.flag_alloff {
-            return Ok(true);
+            return true;
         }
         if s.flag_anyon != 0 && (flag & s.flag_anyon) == 0 {
-            return Ok(true);
+            return true;
         }
         if let Some(bed) = &s.bed
             && (!s.multi_region || self.bed_post_filter)
         {
             let Some(tid) = b.reference_sequence_id() else {
-                return Ok(true);
+                return true;
             };
             let name = ref_name(header, tid).unwrap_or(b"");
             let pos = b.alignment_start().map_or(-1, |p| p.get() as i64 - 1);
             if !bed.overlaps(name, pos, end_pos(b)) {
-                return Ok(true);
+                return true;
             }
         }
         if s.subsam_frac > 0.0 {
@@ -139,7 +149,7 @@ impl Filters<'_> {
             // C string semantics: the name ends at the first NUL (none expected).
             let k = util::wang_hash(util::x31_hash(qname) ^ s.subsam_seed);
             if f64::from(k & 0xff_ffff) / f64::from(0x100_0000u32) >= s.subsam_frac {
-                return Ok(true);
+                return true;
             }
         }
         if s.rghash.is_some() || s.exclude_no_rg {
@@ -148,17 +158,17 @@ impl Filters<'_> {
                     if let Some(h) = &s.rghash {
                         let found = h.contains::<[u8]>(rg.as_ref());
                         if (!found) != s.rghash_discard {
-                            return Ok(true);
+                            return true;
                         }
                     }
                 }
-                _ if s.exclude_no_rg => return Ok(true),
+                _ if s.exclude_no_rg => return true,
                 _ => {}
             }
         }
         if let Some(tag) = s.tag {
             match b.data().get(&Tag::from(tag)) {
-                None => return Ok(true),
+                None => return true,
                 Some(v) => {
                     if let Some(tv) = &s.tvhash {
                         let val: Vec<u8> = match v {
@@ -172,10 +182,10 @@ impl Filters<'_> {
                             Value::String(x) | Value::Hex(x) => x.to_vec(),
                             // Other types are compared as raw bytes by samtools; they can
                             // never equal a listed text value in practice.
-                            _ => return Ok(true),
+                            _ => return true,
                         };
                         if !tv.contains::<[u8]>(val.as_slice()) {
-                            return Ok(true);
+                            return true;
                         }
                     }
                 }
@@ -184,7 +194,7 @@ impl Filters<'_> {
         if let Some(rn) = &s.rnhash {
             let name: &[u8] = b.name().map_or(&b"*"[..], |n| n.as_ref());
             if rn.contains::<[u8]>(name) == s.rnhash_discard {
-                return Ok(true);
+                return true;
             }
         }
         if let Some(lib) = &s.library {
@@ -194,10 +204,10 @@ impl Filters<'_> {
             };
             match found {
                 Some(l) if l == lib => {}
-                _ => return Ok(true),
+                _ => return true,
             }
         }
-        Ok(false)
+        false
     }
 }
 
@@ -261,19 +271,23 @@ impl Filters<'_> {
         names: &[&[u8]],
         b: &[u8],
     ) -> Result<bool, FilterError> {
-        let s = self.s;
-        if let Some(f) = &s.filter {
+        Ok(self.rejects_raw_expr(header, b)? || self.rejects_raw_fields(names, b))
+    }
+
+    /// The `-e` expression part of [`Self::rejects_raw`].
+    pub fn rejects_raw_expr(&self, header: &Header, b: &[u8]) -> Result<bool, FilterError> {
+        if let Some(f) = &self.s.filter {
             match f.passes_raw(header, b) {
                 Ok(true) => {}
                 Ok(false) => return Ok(true),
                 Err(e) => return Err(FilterError::Expr(e.to_string())),
             }
         }
-        Ok(self.rejects_raw_fields(names, b))
+        Ok(false)
     }
 
     /// [`Self::rejects_raw`] after the expression.
-    fn rejects_raw_fields(&self, names: &[&[u8]], b: &[u8]) -> bool {
+    pub fn rejects_raw_fields(&self, names: &[&[u8]], b: &[u8]) -> bool {
         let s = self.s;
         if s.min_qlen > 0 {
             let mut qlen: i64 = 0;

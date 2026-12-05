@@ -20,6 +20,9 @@ Commands:
   merge          merge sorted alignment files
   fixmate        fix mate information
   markdup        mark duplicates
+  calmd          recalculate MD/NM tags and '=' bases
+  reheader       replace BAM header
+  addreplacerg   adds or replaces RG tags
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -70,6 +73,9 @@ fn main() -> ExitCode {
         "merge" => cmd::merge::run(rest),
         "fixmate" => cmd::fixmate::run(rest),
         "markdup" => cmd::markdup::run(rest),
+        "calmd" | "fillmd" => cmd::calmd::run(rest),
+        "reheader" => cmd::reheader::run(rest),
+        "addreplacerg" => cmd::addreplacerg::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)
