@@ -1,0 +1,9 @@
+@HD	VN:1.4	SO:unsorted
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:4000
+@SQ	SN:chr3	LN:3000
+@SQ	SN:chr4	LN:500
+@RG	ID:H1	SM:h1
+@RG	ID:L2	SM:fromhdr
+@PG	ID:hp	PN:hp
+@CO	comment from the header file

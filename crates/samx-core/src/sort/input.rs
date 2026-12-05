@@ -284,7 +284,7 @@ fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> io::Result<Header> {
 /// htslib's SAM parser repairs a few inconsistencies on input (same as `samx view`): unknown or
 /// zero positions make the read unmapped, a mapped read without CIGAR is unmapped, and a mate
 /// without position has no reference.
-pub(super) fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
+pub fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
     let mut changed = false;
     let mut out = rec.clone();
     if out.reference_sequence_id().is_some() && out.alignment_start().is_none() {

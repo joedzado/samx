@@ -26,6 +26,11 @@ Commands:
   flags          explain BAM flags
   head           header viewer
   quickcheck     quickly check if SAM/BAM/CRAM file appears intact
+  fastq          converts a BAM to a FASTQ
+  fasta          converts a BAM to a FASTA
+  collate        shuffle and group alignments by name
+  cat            concatenate BAMs
+  split          splits a file by read group
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -82,6 +87,12 @@ fn main() -> ExitCode {
         "flags" | "flag" => cmd::flags::run(rest),
         "head" => cmd::head::run(rest),
         "quickcheck" => cmd::quickcheck::run(rest),
+        "fastq" => cmd::fastq::run(rest),
+        "fasta" => cmd::fastq::run_fasta(rest),
+        "bam2fq" => cmd::fastq::run_bam2fq(rest),
+        "collate" => cmd::collate::run(rest),
+        "cat" => cmd::cat::run(rest),
+        "split" => cmd::split::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

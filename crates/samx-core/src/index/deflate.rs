@@ -90,6 +90,10 @@ impl Drop for Decompressor {
 
 pub struct Compressor(*mut sys::libdeflate_compressor);
 
+// SAFETY: a libdeflate compressor has no thread affinity; it is owned exclusively and only used
+// through `&mut self`, so moving it to another thread is sound.
+unsafe impl Send for Compressor {}
+
 impl Compressor {
     pub fn new(level: i32) -> Self {
         // SAFETY: plain allocation; null is checked.

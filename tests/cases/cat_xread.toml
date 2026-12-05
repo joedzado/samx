@@ -1,0 +1,124 @@
+subcommand = "view"
+# Cross-read of `samx cat` output. samtools (expected) and samx read the files samx cat wrote
+# (tests/data/small/cat/*.samx.bam, made by make_samx.sh) and the same files written by samtools
+# cat (*.samtools.bam, made by make.sh): header, record count, and whole files where small.
+in_scope_flags = []
+
+[[case]]
+id = "xread-samx-cat2-header"
+args = ["-H", "{in:cat/cat2.samx.bam}"]
+
+[[case]]
+id = "xread-samx-cat2-count"
+args = ["-c", "{in:cat/cat2.samx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-cat_h-header"
+args = ["-H", "{in:cat/cat_h.samx.bam}"]
+
+[[case]]
+id = "xread-samx-cat_h-count"
+args = ["-c", "{in:cat/cat_h.samx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-cat_h-sam"
+args = ["-h", "{in:cat/cat_h.samx.bam}"]
+
+[[case]]
+id = "xread-samx-cat_tiny-header"
+args = ["-H", "{in:cat/cat_tiny.samx.bam}"]
+
+[[case]]
+id = "xread-samx-cat_tiny-count"
+args = ["-c", "{in:cat/cat_tiny.samx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-cat_tiny-sam"
+args = ["-h", "{in:cat/cat_tiny.samx.bam}"]
+
+[[case]]
+id = "xread-samx-cat_bighdr-header"
+args = ["-H", "{in:cat/cat_bighdr.samx.bam}"]
+
+[[case]]
+id = "xread-samx-cat_bighdr-count"
+args = ["-c", "{in:cat/cat_bighdr.samx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-cat_rg-header"
+args = ["-H", "{in:cat/cat_rg.samx.bam}"]
+
+[[case]]
+id = "xread-samx-cat_rg-count"
+args = ["-c", "{in:cat/cat_rg.samx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-cat_rg-sam"
+args = ["-h", "{in:cat/cat_rg.samx.bam}"]
+
+[[case]]
+id = "xread-samtools-cat2-header"
+args = ["-H", "{in:cat/cat2.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-cat2-count"
+args = ["-c", "{in:cat/cat2.samtools.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samtools-cat_h-header"
+args = ["-H", "{in:cat/cat_h.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-cat_h-count"
+args = ["-c", "{in:cat/cat_h.samtools.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samtools-cat_h-sam"
+args = ["-h", "{in:cat/cat_h.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-cat_tiny-header"
+args = ["-H", "{in:cat/cat_tiny.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-cat_tiny-count"
+args = ["-c", "{in:cat/cat_tiny.samtools.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samtools-cat_tiny-sam"
+args = ["-h", "{in:cat/cat_tiny.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-cat_bighdr-header"
+args = ["-H", "{in:cat/cat_bighdr.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-cat_bighdr-count"
+args = ["-c", "{in:cat/cat_bighdr.samtools.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samtools-cat_rg-header"
+args = ["-H", "{in:cat/cat_rg.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-cat_rg-count"
+args = ["-c", "{in:cat/cat_rg.samtools.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samtools-cat_rg-sam"
+args = ["-h", "{in:cat/cat_rg.samtools.bam}"]
+
+[[case]]
+id = "xread-samx-cat2-threads"
+args = ["-@", "3", "-c", "{in:cat/cat2.samx.bam}"]
+stdout = "text"

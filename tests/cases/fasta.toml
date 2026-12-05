@@ -1,0 +1,216 @@
+subcommand = "fasta"
+# samtools fasta: the same code as samtools fastq (bam_fastq.c) writing FASTA records (index
+# reads too). Fixtures: tests/data/small/fastq and samtools' test/dat/bam2fq.* (see fastq.toml).
+# Stderr is not compared; error cases compare exit codes.
+in_scope_flags = ["-0", "-1", "-2", "-o", "-s", "-n", "-N", "-O", "-v", "-t", "-T", "-i", "-c", "-f", "-F", "--excl-flags", "--exclude-flags", "--require-flags", "--rf", "--incl-flags", "--include-flags", "-G", "-d", "--tag", "-D", "--tag-file", "-U", "--UMI", "--UMI-tag", "--i1", "--i2", "--barcode-tag", "--quality-tag", "--index-format", "--no-sc", "--sc-aux", "--no-sc-bkp", "--input-fmt-option", "--reference", "-@", "--threads", "--verbosity", "--write-index"]
+
+# samtools test.pl
+[[case]]
+id = "st-same-file"
+args = ["-N", "-1", "{out:o.fa}", "-2", "{out:o.fa}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+files = [{ name = "o.fa", compare = "text" }]
+flags = ["-N", "-1", "-2"]
+
+[[case]]
+id = "sam"
+args = ["{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+
+[[case]]
+id = "bam-n"
+args = ["-n", "{in:fastq/bam2fq.001.bam}"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "cram"
+args = ["--reference", "{in:fastq/bam2fq_ref.fa}", "{in:fastq/bam2fq.001.cram}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "cram-input-fmt-option"
+args = ["-T", "*", "--input-fmt-option", "reference={in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-T"]
+
+[[case]]
+id = "stdin"
+args = []
+stdout = "text"
+stdin = "fastq/pairs.sam"
+
+[[case]]
+id = "all-files"
+args = ["-0", "{out:0.fa}", "-1", "{out:1.fa}", "-2", "{out:2.fa}", "-s", "{out:s.fa}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "0.fa", compare = "text" }, { name = "1.fa", compare = "text" }, { name = "2.fa", compare = "text" }, { name = "s.fa", compare = "text" }]
+flags = ["-0", "-s"]
+
+[[case]]
+id = "o"
+args = ["-o", "{out:o.fa}", "{in:fastq/dupq.sam}"]
+stdout = "text"
+files = [{ name = "o.fa", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "O-oq"
+args = ["-O", "-t", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["-O", "-t"]
+
+[[case]]
+id = "index-v"
+args = ["-v", "30", "-i", "--barcode-tag", "BC", "--quality-tag", "QT", "--index-format", "i*i*", "--i1", "{out:i1.fa}", "--i2", "{out:i2.fa}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fa", compare = "text" }, { name = "i2.fa", compare = "text" }]
+flags = ["-v", "-i", "--barcode-tag", "--quality-tag", "--index-format", "--i1", "--i2"]
+
+[[case]]
+id = "st-se-dual-index"
+args = ["--index-format", "i8n1i8", "--i1", "{out:i1.fa}", "--i2", "{out:i2.fa}", "-0", "{out:0.fa}", "{in:samtools/bam2fq.014.sam}"]
+stdout = "text"
+files = [{ name = "0.fa", compare = "text" }, { name = "i1.fa", compare = "text" }, { name = "i2.fa", compare = "text" }]
+
+[[case]]
+id = "gz"
+args = ["-c", "7", "-@", "2", "-o", "{out:o.fa.gz}", "-0", "{out:0.fa.bgz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.fa.gz", compare = "gz" }, { name = "0.fa.bgz", compare = "gz" }]
+flags = ["-c", "-@"]
+
+[[case]]
+id = "threads"
+args = ["--threads", "3", "{in:fastq/long.bam}"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "f-F"
+args = ["-f", "0x1", "-F", "0x400", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["-f", "-F"]
+
+[[case]]
+id = "excl-require"
+args = ["--excl-flags", "0x10", "--require-flags", "0x1", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--excl-flags", "--require-flags"]
+
+[[case]]
+id = "exclude-flags"
+args = ["--exclude-flags", "0", "{in:fastq/pairs.sam}"]
+stdout = "text"
+flags = ["--exclude-flags"]
+
+[[case]]
+id = "rf"
+args = ["--rf", "0x80", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "incl-flags"
+args = ["--incl-flags", "0x10", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--incl-flags"]
+
+[[case]]
+id = "include-flags"
+args = ["--include-flags", "0x40", "-F", "0", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--include-flags"]
+
+[[case]]
+id = "G"
+args = ["-G", "0x81", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["-G"]
+
+[[case]]
+id = "d"
+args = ["-d", "RG:grp1", "--tag", "RG:grp2", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["-d", "--tag"]
+
+[[case]]
+id = "D-list"
+args = ["-D", "MD:{in:samtools/bam2fq.MD-D}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+flags = ["-D"]
+
+[[case]]
+id = "tag-file"
+args = ["--tag-file", "RG:{in:fastq/rg_list.txt}", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+flags = ["--tag-file"]
+
+[[case]]
+id = "umi"
+args = ["-U", "{in:fastq/umi.sam}"]
+stdout = "text"
+flags = ["-U"]
+
+[[case]]
+id = "umi-long"
+args = ["--UMI", "--UMI-tag", "RX,OX", "{in:fastq/umi_ox.sam}"]
+stdout = "text"
+flags = ["--UMI", "--UMI-tag"]
+
+[[case]]
+id = "sc"
+args = ["--no-sc", "-T", "s0", "{in:fastq/softclip.bam}"]
+stdout = "text"
+flags = ["--no-sc"]
+
+[[case]]
+id = "sc-aux"
+args = ["--no-sc", "--sc-aux", "s1", "-T", "s0,s1", "{in:samtools/bam2fq.sc.sam}"]
+stdout = "text"
+flags = ["--sc-aux"]
+
+[[case]]
+id = "sc-no-bkp"
+args = ["-O", "--no-sc", "--no-sc-bkp", "-T", "s0", "{in:samtools/bam2fq.sc.sam}"]
+stdout = "text"
+flags = ["--no-sc-bkp"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "1", "{in:fastq/coord.sam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "dupq-files"
+args = ["-1", "{out:1.fa}", "-2", "{out:2.fa}", "-s", "{out:s.fa}", "{in:fastq/dupq.bam}"]
+stdout = "text"
+files = [{ name = "1.fa", compare = "text" }, { name = "2.fa", compare = "text" }, { name = "s.fa", compare = "text" }]
+
+[[case]]
+id = "err-no-input"
+args = []
+stdout = "text"
+
+[[case]]
+id = "err-option"
+args = ["-Q", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-truncated"
+args = ["{in:fastq/pairs_trunc.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-v-range"
+args = ["-v", "100", "{in:fastq/pairs.bam}"]
+stdout = "text"

@@ -7,6 +7,22 @@
    "bedcov_records": 30.0
   }
  },
+ "cat": {
+  "crashes": 0,
+  "last": "2026-12-05T23:13+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "cat_records": 30.0
+  }
+ },
+ "collate": {
+  "crashes": 0,
+  "last": "2026-12-06T00:08+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "collate_records": 30.0
+  }
+ },
  "coverage": {
   "crashes": 0,
   "last": "2026-12-05T16:35+05:30",
@@ -30,6 +46,14 @@
   "minutes": 30.0,
   "targets": {
    "faidx": 30.0
+  }
+ },
+ "fastq": {
+  "crashes": 0,
+  "last": "2026-12-05T23:27+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "fastq_records": 30.0
   }
  },
  "fixmate": {
@@ -110,6 +134,14 @@
   "minutes": 30.0,
   "targets": {
    "sort_records": 30.0
+  }
+ },
+ "split": {
+  "crashes": 1,
+  "last": "2026-12-06T01:41+05:30",
+  "minutes": 31.4,
+  "targets": {
+   "split_records": 31.4
   }
  },
  "stats": {

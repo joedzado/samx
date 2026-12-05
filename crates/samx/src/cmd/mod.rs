@@ -1,7 +1,10 @@
 pub mod bedcov;
+pub mod cat;
+pub mod collate;
 pub mod coverage;
 pub mod depth;
 pub mod faidx;
+pub mod fastq;
 pub mod fixmate;
 pub mod flags;
 pub mod flagstat;
@@ -16,4 +19,5 @@ pub mod quickcheck;
 pub mod rawbam;
 pub mod sort;
 pub mod stats;
+pub mod split;
 pub mod view;
