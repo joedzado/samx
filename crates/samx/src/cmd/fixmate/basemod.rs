@@ -247,17 +247,25 @@ fn trim_mm(pre: &[u8], cur: &mut Vec<u8>, end5: i64, end3: i64, mm: usize, ml: O
         i += 1;
     }
 
-    /// `s[q] = v`, growing the copy when htslib would write past the tag.
-    fn put(s: &mut Vec<u8>, q: usize, v: u8) {
+    /// `s[q] = v`, growing the copy when htslib would write past the tag. `false` once the
+    /// copy would pass `cap`: the writer has overtaken the reader (negative deltas grow the
+    /// numbers), where htslib keeps re-reading its own output until it crashes.
+    fn put(s: &mut Vec<u8>, q: usize, v: u8, cap: usize) -> bool {
+        if q >= cap {
+            return false;
+        }
         if q >= s.len() {
             s.resize(q + 1, 0);
         }
         s[q] = v;
+        true
     }
 
     // The tag string (with its NUL) is edited in a copy and written back below.
     let mm_end = rb::skip_aux(cur, mm).unwrap_or(cur.len());
     let mut s: Vec<u8> = cur[mm + 1..mm_end].to_vec();
+    // Past this the edit is runaway undefined behaviour in htslib: leave the record unchanged.
+    let cap = 2 * s.len() + 64;
     let ml = ml.filter(|&m| {
         cur.get(m) == Some(&b'B') && cur.get(m + 1) == Some(&b'C') && m + 6 <= cur.len()
     });
@@ -291,32 +299,43 @@ fn trim_mm(pre: &[u8], cur: &mut Vec<u8>, end5: i64, end3: i64, mm: usize, ml: O
         let f = NT16[at(&s, p) as usize] as usize;
         while at(&s, p) != 0 && at(&s, p) != b',' {
             let v = at(&s, p);
-            put(&mut s, q, v);
+            if !put(&mut s, q, v, cap) {
+                return;
+            }
             q += 1;
             p += 1;
         }
         if at(&s, p) != 0 {
             let v = at(&s, p);
-            put(&mut s, q, v);
+            if !put(&mut s, q, v, cap) {
+                return;
+            }
             q += 1;
             p += 1;
         }
         let mut n = 0i64;
         while at(&s, p) != b';' && n < counts5[f] {
             let (delta, endp) = strtol(&s, p);
-            if counts5[f] - n > delta {
+            if counts5[f].wrapping_sub(n) > delta {
                 n = n.wrapping_add(delta).wrapping_add(1);
                 if ml.is_some() {
                     mlp += 1;
                 }
             } else if counts3[f] > counts5[f] {
-                let num = (delta - (counts5[f] - n)).to_string().into_bytes();
+                let num = delta
+                    .wrapping_sub(counts5[f].wrapping_sub(n))
+                    .to_string()
+                    .into_bytes();
                 let sep = at(&s, endp);
                 for &c in &num {
-                    put(&mut s, q, c);
+                    if !put(&mut s, q, c, cap) {
+                        return;
+                    }
                     q += 1;
                 }
-                put(&mut s, q, sep);
+                if !put(&mut s, q, sep, cap) {
+                    return;
+                }
                 q += 1;
                 n = n.wrapping_add(delta).wrapping_add(1);
                 if ml.is_some() {
@@ -333,8 +352,11 @@ fn trim_mm(pre: &[u8], cur: &mut Vec<u8>, end5: i64, end3: i64, mm: usize, ml: O
         }
         while at(&s, p) != b';' && n < counts3[f] {
             let (delta, endp) = strtol(&s, p);
-            if counts3[f] - n > delta {
+            if counts3[f].wrapping_sub(n) > delta {
                 let len = endp - p + 1;
+                if q.max(p) + len > cap {
+                    return;
+                }
                 if s.len() < q.max(p) + len {
                     // An entry with no deltas at the end of the string: htslib's memmove copies
                     // the NUL and writes on past the tag (undefined); samx stays in the copy.
@@ -377,7 +399,9 @@ fn trim_mm(pre: &[u8], cur: &mut Vec<u8>, end5: i64, end3: i64, mm: usize, ml: O
         }
     }
     let mmp_end = mm + 1 + p + 1; // just past the original NUL
-    put(&mut s, q, 0);
+    if !put(&mut s, q, 0, cap) {
+        return;
+    }
     q += 1;
     let new_mm: Vec<u8> = s[..q].to_vec();
 
@@ -398,12 +422,21 @@ fn trim_mm(pre: &[u8], cur: &mut Vec<u8>, end5: i64, end3: i64, mm: usize, ml: O
         let k0 = cur[tag];
         let k1 = at(cur, tag + 1);
         if k0 == b'M' && (k1 == b'M' || k1 == b'm') {
+            if mmp_end <= tag {
+                // A second MM/Mm tag: htslib jumps back to the first one's end and copies the
+                // same tags forever. Leave the record unchanged.
+                return;
+            }
             out.extend_from_slice(&cur[mm_tag..mm_tag + 3]);
             out.extend_from_slice(&new_mm);
             tag = mmp_end;
         } else if k0 == b'M' && (k1 == b'L' || k1 == b'l') {
             match &new_ml_tag {
                 Some((_, t, mlp_end)) => {
+                    if *mlp_end <= tag {
+                        // As for a second MM tag above: htslib never leaves the loop.
+                        return;
+                    }
                     out.extend_from_slice(t);
                     tag = *mlp_end;
                 }
@@ -587,7 +620,7 @@ fn parse_basemod(rec: &[u8], st: &mut ModState) -> Result<(), ()> {
             } else if at(&s, cp) != b',' && at(&s, cp) != b';' {
                 return Err(());
             }
-            let stride = (me - ms) as i64;
+            let stride = me as i64 - ms as i64;
             let mut ndelta: i64 = 0;
             let delta: i64;
             if rev {
@@ -620,7 +653,7 @@ fn parse_basemod(rec: &[u8], st: &mut ModState) -> Result<(), ()> {
                 delta = i32::MAX as i64;
                 cp_end = cp;
             }
-            for n in 0..(me - ms) as i64 {
+            for n in 0..me.saturating_sub(ms) as i64 {
                 if delta < 0 {
                     return Err(());
                 }
