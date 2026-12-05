@@ -641,6 +641,13 @@ impl IndexedReader {
         })
     }
 
+    /// htslib `CRAM_OPT_DECODE_MD` off: CRAM records come without generated `MD`/`NM` tags.
+    pub fn set_decode_md(&mut self, on: bool) {
+        if let (false, Kind::Cram { reference, .. }) = (on, &mut self.kind) {
+            *reference = None;
+        }
+    }
+
     pub fn read_header(&mut self) -> io::Result<Header> {
         match self.header.take() {
             Some(h) => Ok(h),

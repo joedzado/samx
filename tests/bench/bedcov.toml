@@ -1,0 +1,47 @@
+# Benchmarks for `verify perf bedcov` (gate: samx <= 1x samtools wall time on every entry).
+# bedcov has no -@: samx's single-thread run is pinned to one CPU (perf.py NO_THREAD_OPTION).
+# chr20_2M.bam (scripts/fetch-large.sh) has no index in the large tier: tests/data/small/bedcov/
+# chr20_2M.bam.bai is its index (made by tests/data/small/bedcov/make.sh), passed with -X.
+# HG002.GRCh38.300x_chr20.bam: 11.3 GB indexed BAM; NA12878.final.cram: 14.7 GB indexed CRAM.
+# Regions: chr20_win1k.bed (1 kb windows over chr20:30-31 Mb), chr20_win100.bed (100 bp windows
+# over 30-30.2 Mb), chr20_big.bed (five 200 kb regions over 30-31 Mb).
+
+[[bench]]
+id = "small"
+args = ["-c", "-d", "1", "{in:bedcov/many.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-win1k"
+args = ["-X", "{in:bedcov/chr20_win1k.bed}", "{large:chr20_2M.bam}", "{in:bedcov/chr20_2M.bam.bai}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-big-c-d-j"
+args = ["-c", "-j", "-d", "10", "-X", "{in:bedcov/chr20_big.bed}", "{large:chr20_2M.bam}", "{in:bedcov/chr20_2M.bam.bai}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-win100-two-files"
+args = ["-X", "{in:bedcov/chr20_win100.bed}", "{large:chr20_2M.bam}", "{large:chr20_2M.bam}", "{in:bedcov/chr20_2M.bam.bai}", "{in:bedcov/chr20_2M.bam.bai}"]
+check = "stdout"
+
+[[bench]]
+id = "hg002-win1k"
+args = ["{in:bedcov/chr20_win1k.bed}", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "hg002-win100-Q20"
+args = ["-Q", "20", "{in:bedcov/chr20_win100.bed}", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "na12878-cram-big"
+args = ["--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{in:bedcov/chr20_big.bed}", "{large:NA12878.final.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "na12878-cram-win1k-c"
+args = ["-c", "--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{in:bedcov/chr20_win1k.bed}", "{large:NA12878.final.cram}"]
+check = "stdout"
