@@ -1,0 +1,2 @@
+@CO	bare
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools cat -o /out/bare-header-alone-pg/files/o.bam /data/small/merge/bare.bam
