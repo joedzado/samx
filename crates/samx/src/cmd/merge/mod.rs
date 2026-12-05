@@ -138,7 +138,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut out_opts: Vec<(String, String)> = Vec::new();
     let mut in_opts: Vec<(String, String)> = Vec::new();
     let mut reference: Option<String> = None;
-    let mut nthreads: i32 = 0;
+    let mut nthreads: i32 = samx_core::threads::default_extra() as i32; // `-@` overrides
     let mut write_index = false;
 
     for ev in parsed.events {
