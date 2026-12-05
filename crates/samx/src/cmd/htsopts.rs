@@ -463,7 +463,11 @@ impl Global {
         if self.threads_given {
             return (1, 1);
         }
-        let n = 1 + samx_core::threads::default_extra();
+        // As `-@ default_extra()`, so the total stays at min(4, cores) busy threads.
+        let n = match samx_core::threads::default_extra() {
+            0 => 1,
+            e => e.max(2),
+        };
         (n, if kind == OutKind::Bam { n } else { 1 })
     }
 }
