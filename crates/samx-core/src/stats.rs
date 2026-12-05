@@ -14,7 +14,11 @@ use crate::index::bgzf::{
 };
 use crate::index::deflate::Decompressor;
 use crate::index::records::{BamRecords, Rec, read_bam_header};
+use noodles::sam::alignment::RecordBuf;
+
 use crate::io::{AlignmentReader, Format, ReaderOptions, open_input_send};
+use crate::rawbam::RefSeq;
+use crate::samline::{Need, Rec as SamRec, SamParser, text_flag};
 
 /// The fields of one record that the statistics commands use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -180,34 +184,148 @@ impl StatReader {
                 })
             }),
             Kind::Other { reader, header } => {
-                let sam_text = matches!(self.format, Format::Sam | Format::SamGz);
+                if let Some(body) = reader.sam_body() {
+                    return sam_lines(body, header, &self.targets, f);
+                }
+                let core = |tid, mtid, flag, mapq| Core {
+                    tid,
+                    mtid,
+                    flag,
+                    mapq,
+                };
+                if reader
+                    .for_each_cram_core(header, |tid, mtid, flag, mapq| {
+                        Ok(f(&core(tid, mtid, flag, mapq)))
+                    })
+                    .map_err(|e| e.to_string())?
+                    .is_some()
+                {
+                    return Ok(());
+                }
                 reader
                     .for_each_record(header, |r| {
                         let id = |v: Option<usize>| v.map_or(-1, |i| i as i32);
-                        let mut c = Core {
+                        Ok(f(&Core {
                             tid: id(r.reference_sequence_id()),
                             mtid: id(r.mate_reference_sequence_id()),
                             flag: u16::from(r.flags()),
                             mapq: r.mapping_quality().map_or(255, u8::from),
-                        };
-                        if sam_text {
-                            // htslib's SAM parser repairs inconsistencies (`sam_parse1`): a
-                            // reference without a position, or none at all, makes the read
-                            // unmapped; so does a missing CIGAR; a mate without a position has
-                            // no reference.
-                            if c.tid >= 0 && r.alignment_start().is_none() {
-                                c.tid = -1;
-                            }
-                            if c.tid < 0 || r.cigar().as_ref().is_empty() {
-                                c.flag |= 4;
-                            }
-                            if c.mtid >= 0 && r.mate_alignment_start().is_none() {
-                                c.mtid = -1;
-                            }
-                        }
-                        Ok(f(&c))
+                        }))
                     })
                     .map_err(|e| e.to_string())
+            }
+        }
+    }
+}
+
+/// SAM / SAM.gz record lines: [`SamParser`] where it can prove noodles would read the line to the
+/// same values, noodles (exactly as `AlignmentReader::for_each_record` reads a line) where it
+/// can't. Then htslib's `sam_parse1` repairs: a reference without a position, or none at all,
+/// makes the read unmapped; so does a missing CIGAR; a mate without a position has no reference;
+/// and a CIGAR must agree with a non-empty SEQ (whatever the flag says).
+fn sam_lines<F: FnMut(&Core) -> bool>(
+    body: &mut dyn BufRead,
+    header: &noodles::sam::Header,
+    targets: &[(Vec<u8>, i64)],
+    mut f: F,
+) -> Result<(), String> {
+    let refs: Vec<RefSeq> = targets
+        .iter()
+        .map(|(name, len)| RefSeq {
+            name: name.clone(),
+            len: *len,
+        })
+        .collect();
+    let mut parser = SamParser::new(&refs);
+    let mut rec = SamRec::default();
+    let mut rb = RecordBuf::default();
+    let need = Need::default();
+    // One line (with its newline, if any); `Ok(false)` stops the scan.
+    let mut one = |line: &[u8]| -> Result<bool, String> {
+        let text = line.strip_suffix(b"\n").unwrap_or(line);
+        if parser.parse(text, need, &mut rec).is_none() {
+            let mut r = noodles::sam::io::Reader::new(line);
+            let n = r
+                .read_record_buf(header, &mut rb)
+                .map_err(|e| e.to_string())?;
+            if n == 0 {
+                return Ok(false);
+            }
+            let id = |v: Option<usize>| v.map_or(-1, |i| i as i32);
+            rec.tid = id(rb.reference_sequence_id());
+            rec.mtid = id(rb.mate_reference_sequence_id());
+            rec.pos = rb
+                .alignment_start()
+                .map_or(-1, |p| usize::from(p) as i64 - 1);
+            rec.mpos = rb
+                .mate_alignment_start()
+                .map_or(-1, |p| usize::from(p) as i64 - 1);
+            // noodles keeps the 12 defined flag bits, htslib all 16.
+            rec.flag = text_flag(text).unwrap_or_else(|| u16::from(rb.flags()));
+            rec.mapq = rb.mapping_quality().map_or(255, u8::from);
+            rec.l_qseq = rb.sequence().len();
+            rec.cigar.clear();
+            let mut qlen = 0usize;
+            for op in rb.cigar().as_ref() {
+                rec.cigar.push(0);
+                if op.kind().consumes_read() {
+                    qlen += op.len();
+                }
+            }
+            if rec.l_qseq > 0 && !rec.cigar.is_empty() && qlen != rec.l_qseq {
+                return Err("CIGAR and query sequence are of different length".into());
+            }
+        } else if rec.l_qseq > 0 && !rec.cigar.is_empty() && rec.qlen() != rec.l_qseq as i64 {
+            return Err("CIGAR and query sequence are of different length".into());
+        }
+        let mut c = Core {
+            tid: rec.tid,
+            mtid: rec.mtid,
+            flag: rec.flag,
+            mapq: rec.mapq,
+        };
+        if c.tid >= 0 && rec.pos < 0 {
+            c.tid = -1;
+        }
+        if c.tid < 0 || rec.cigar.is_empty() {
+            c.flag |= 4;
+        }
+        if c.mtid >= 0 && rec.mpos < 0 {
+            c.mtid = -1;
+        }
+        Ok(f(&c))
+    };
+    let mut carry: Vec<u8> = Vec::new();
+    loop {
+        let buf = body.fill_buf().map_err(|e| e.to_string())?;
+        if buf.is_empty() {
+            // A last line without a newline.
+            if !carry.is_empty() {
+                one(&carry)?;
+            }
+            return Ok(());
+        }
+        match memchr::memchr(b'\n', buf) {
+            Some(i) if carry.is_empty() => {
+                let more = one(&buf[..=i])?;
+                body.consume(i + 1);
+                if !more {
+                    return Ok(());
+                }
+            }
+            Some(i) => {
+                carry.extend_from_slice(&buf[..=i]);
+                body.consume(i + 1);
+                let more = one(&carry)?;
+                carry.clear();
+                if !more {
+                    return Ok(());
+                }
+            }
+            None => {
+                carry.extend_from_slice(buf);
+                let n = buf.len();
+                body.consume(n);
             }
         }
     }

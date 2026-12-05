@@ -13,6 +13,7 @@ pub mod pg;
 pub mod raw;
 pub mod rawbam;
 pub mod region;
+pub mod samline;
 pub mod sort;
 pub mod stats;
 pub mod threads;

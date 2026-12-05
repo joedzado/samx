@@ -402,6 +402,66 @@ args = ["{in:sort/mixed.samx.sam.gz}"]
 stdout = "text"
 
 [[case]]
+id = "slow-flagstat-cigarlen_bad.sam"
+args = ["{in:flagstat/cigarlen_bad.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-cigarlen_bad_unmapped.sam"
+args = ["{in:flagstat/cigarlen_bad_unmapped.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-cigarlen_ok.sam"
+args = ["{in:flagstat/cigarlen_ok.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-qual_bad.sam"
+args = ["{in:flagstat/qual_bad.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-nonl.sam"
+args = ["{in:flagstat/nonl.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-blankline.sam"
+args = ["{in:flagstat/blankline.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-auxtags.sam"
+args = ["{in:flagstat/auxtags.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-bad_flag.sam"
+args = ["{in:flagstat/bad_flag.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-bad_pos.sam"
+args = ["{in:flagstat/bad_pos.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-bad_mapq.sam"
+args = ["{in:flagstat/bad_mapq.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-bad_cigar.sam"
+args = ["{in:flagstat/bad_cigar.sam}"]
+stdout = "text"
+
+[[case]]
+id = "slow-flagstat-bad_fields.sam"
+args = ["{in:flagstat/bad_fields.sam}"]
+stdout = "text"
+
+[[case]]
 id = "x-bai"
 args = ["-X", "{in:flagstat/mix.bam}", "{in:flagstat/mix.bam.bai}"]
 stdout = "text"

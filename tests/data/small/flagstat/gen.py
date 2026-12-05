@@ -173,3 +173,43 @@ mk("unplaced_revisit", [-1, 0, -1])
 write("norefs.sam", ["@HD\tVN:1.6"], [
     f"z{j}\t{f}\t*\t0\t0\t*\t*\t0\t0\t{seq(30)}\t*" for j, f in enumerate([4, 4, 77, 141, 4 | 0x200])
 ])
+
+# SAM line edge cases for the text fast path (strict parser, noodles fallback, htslib repairs).
+def lines(name, header, raw_lines, tail="\n"):
+    (out / name).write_text("".join(h + "\n" for h in header) + "\n".join(raw_lines) + tail)
+
+
+S = seq(50)
+# mapped read whose CIGAR disagrees with SEQ: htslib fails the whole file
+lines("cigarlen_bad.sam", HDR, [f"c1\t0\tchr1\t10\t30\t50M\t*\t0\t0\t{S}\t*", f"c2\t0\tchr1\t20\t30\t30M\t*\t0\t0\t{S}\t*"])
+# SEQ or QUAL '*' (also with a CIGAR) and a consistent CIGAR: accepted
+# the disagreement is an error whatever the flag says
+lines("cigarlen_bad_unmapped.sam", HDR, [f"c1\t4\tchr1\t10\t0\t30M\t*\t0\t0\t{S}\t*"])
+lines("cigarlen_ok.sam", HDR, [
+    "c2\t0\tchr1\t20\t30\t30M\t*\t0\t0\t*\t*",
+    f"c3\t0\tchr1\t30\t30\t10M5S35H\t*\t0\t0\t{S[:15]}\t*",
+])
+# QUAL length differs from SEQ
+lines("qual_bad.sam", HDR, [f"q1\t0\tchr1\t10\t30\t50M\t*\t0\t0\t{S}\tIII"])
+# last line without a newline; blank line in the body
+lines("nonl.sam", HDR, [f"n1\t0\tchr1\t10\t30\t50M\t*\t0\t0\t{S}\t*", f"n2\t16\tchr2\t10\t7\t50M\t*\t0\t0\t{S}\t*"], tail="")
+lines("blankline.sam", HDR, [f"b1\t0\tchr1\t10\t30\t50M\t*\t0\t0\t{S}\t*", "", f"b2\t0\tchr1\t11\t30\t50M\t*\t0\t0\t{S}\t*"])
+# optional fields of every kind (fast path types and fallback types), flag with high bits, lower-case bases
+lines("auxtags.sam", HDR, [
+    f"a1\t0\tchr1\t10\t30\t50M\t*\t0\t0\t{S}\t*\tNM:i:3\tXA:A:x\tXF:f:1.5e3\tXZ:Z:hello world\tXH:H:1AE301",
+    f"a2\t0\tchr1\t11\t30\t50M\t*\t0\t0\t{S.lower()}\t*\tXB:B:c,1,2,3\tXS:B:S,1,2",
+    f"a3\t4\t*\t0\t0\t*\t*\t0\t0\t{S}\t*\tNM:i:-5",
+    f"a4\t0\tchr1\t12\t30\t50M\t*\t0\t0\t{S}\t*\tNM:i:1\tNM:i:2",
+    f"a5\t65535\tchr1\t13\t30\t50M\t*\t0\t0\t{S}\t*",
+    f"a6\t0\tchr1\t14\t30\t50M\t=\t0\t0\t{S}\t*",
+    f"a7\t0\tchr1\t15\t255\t50M\tchr2\t100\t-77\t{S}\t{'I' * 50}",
+])
+# bad field values: each makes htslib fail the file
+for tag, line in {
+    "flag": f"x\tabc\tchr1\t10\t30\t50M\t*\t0\t0\t{S}\t*",
+    "pos": f"x\t0\tchr1\t-5\t30\t50M\t*\t0\t0\t{S}\t*",
+    "mapq": f"x\t0\tchr1\t10\t300\t50M\t*\t0\t0\t{S}\t*",
+    "cigar": f"x\t0\tchr1\t10\t30\t5Q\t*\t0\t0\t{S}\t*",
+    "fields": "x\t0\tchr1\t10\t30\t50M\t*\t0",
+}.items():
+    lines(f"bad_{tag}.sam", HDR, [f"ok\t0\tchr1\t9\t30\t50M\t*\t0\t0\t{S}\t*", line])

@@ -17,61 +17,9 @@ use samx_core::rawbam::{self, RawBamQuery, RawBamReader, RawRecord, RefSeq};
 use samx_core::region::{self, IndexedReader, Region};
 
 use super::cramp;
-use super::samline::{SamParser, text_flag};
+use samx_core::samline::{SamParser, text_flag};
 
-/// The record fields `depth` and `coverage` use, in htslib's `bam1_core_t` terms.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Rec {
-    pub tid: i32,
-    /// 0-based; -1 when unset.
-    pub pos: i64,
-    pub flag: u16,
-    /// 255 when unavailable, as BAM stores it.
-    pub mapq: u8,
-    pub mtid: i32,
-    pub mpos: i64,
-    pub l_qseq: usize,
-    /// BAM-encoded operations (`len << 4 | op`).
-    pub cigar: Vec<u32>,
-    /// Base qualities (only filled when asked for); 0xFF for each base when the record has
-    /// none, as htslib stores a `*` QUAL.
-    pub qual: Vec<u8>,
-    /// Read name (only filled when asked for).
-    pub qname: Vec<u8>,
-}
-
-impl Rec {
-    /// `bam_endpos`: 0-based exclusive end; unmapped or zero-length alignments span one base.
-    pub fn endpos(&self) -> i64 {
-        let rlen = if self.flag & 4 != 0 { 0 } else { self.rlen() };
-        self.pos + if rlen == 0 { 1 } else { rlen }
-    }
-
-    /// `bam_cigar2rlen`.
-    pub fn rlen(&self) -> i64 {
-        self.cigar
-            .iter()
-            .filter(|&&c| rawbam::cigar_type(c & 0xf) & 2 != 0)
-            .map(|&c| i64::from(c >> 4))
-            .sum()
-    }
-
-    /// `bam_cigar2qlen`.
-    pub fn qlen(&self) -> i64 {
-        self.cigar
-            .iter()
-            .filter(|&&c| rawbam::cigar_type(c & 0xf) & 1 != 0)
-            .map(|&c| i64::from(c >> 4))
-            .sum()
-    }
-}
-
-/// Which optional fields to fill.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Need {
-    pub qual: bool,
-    pub qname: bool,
-}
+pub use samx_core::samline::{Need, Rec};
 
 /// Why an input could not be set up (each tool prints its own message, then exits 1).
 #[derive(Debug)]
