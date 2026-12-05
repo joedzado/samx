@@ -417,7 +417,7 @@
     "missing": [],
     "total": 18
    },
-   "fuzz_minutes": 1.4,
+   "fuzz_minutes": 31.4,
    "perf_ratio": 0.976,
    "platforms": {
     "linux": "green",

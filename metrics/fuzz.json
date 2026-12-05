@@ -106,10 +106,10 @@
  },
  "split": {
   "crashes": 1,
-  "last": "2026-12-06T00:20+05:30",
-  "minutes": 1.4,
+  "last": "2026-12-06T01:41+05:30",
+  "minutes": 31.4,
   "targets": {
-   "split_records": 1.4
+   "split_records": 31.4
   }
  },
  "view": {
