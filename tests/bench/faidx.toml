@@ -1,4 +1,5 @@
-# Benchmarks for `verify perf faidx` (gate: samx <= 2x samtools wall time on every entry).
+# Benchmarks for `verify perf faidx` (gate: samx <= 1x samtools wall time on every entry,
+# at the same thread count).
 # GRCh38 analysis set (3.2 GB FASTA, .fai alongside). /large is read-only: new indexes go to /out.
 
 [[bench]]

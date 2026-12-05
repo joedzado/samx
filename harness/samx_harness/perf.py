@@ -35,7 +35,7 @@ LARGE = Path("/data/shared/samx-data/large")
 GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # Subcommands where samx runs extra threads without `-@` (samx_core::threads). Single-thread benches
 # give samx `-@ 0` there, so the gate compares equal thread counts; samx's default is timed too.
-DEFAULT_THREADED = {"view"}
+DEFAULT_THREADED = {"view", "index", "sort"}
 
 
 def _render(a: str) -> str:

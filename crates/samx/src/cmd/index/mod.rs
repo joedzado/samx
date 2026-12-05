@@ -78,7 +78,9 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut csi = false;
     let mut min_shift = BAM_LIDX_SHIFT;
     let mut multiple = false;
-    let mut n_threads = 0;
+    // Without `-@`, a few threads (samx_core::threads): inflating only, the index is the same.
+    let mut n_threads = samx_core::threads::default_extra() as i32;
+    let mut threads_given = false;
     let mut fn_idx: Option<String> = None;
     for ev in parsed.events {
         match ev {
@@ -98,7 +100,10 @@ pub fn run(args: &[String]) -> Result<u8> {
             Ev::Opt('M', _) => multiple = true,
             Ev::Opt('o', v) => fn_idx = v,
             Ev::Opt('@', v) => match v.as_deref().and_then(parse_int_value) {
-                Some(n) => n_threads = n,
+                Some(n) => {
+                    n_threads = n;
+                    threads_given = true;
+                }
                 None => {
                     error("invalid thread count");
                     eprint!("{}", usage());
@@ -136,6 +141,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let opts = BuildOptions {
         min_shift: shift,
         threads: n_threads,
+        threads_given,
     };
     for input in &files[..n_files] {
         match index::build_from_path(input, opts) {

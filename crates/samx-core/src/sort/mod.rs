@@ -59,8 +59,13 @@ pub struct SortConfig {
     pub order: SortOrder,
     /// `-m` per thread.
     pub max_mem: usize,
-    /// `n_threads` (at least 1).
+    /// `n_threads` (at least 1): samtools' `-@`, which also scales `-m`, splits the in-memory
+    /// sort into blocks and makes the output writer threaded (index offsets for SAM.gz).
     pub threads: usize,
+    /// Worker threads for inflating the input and temporary files and compressing output and
+    /// temporary files (speed only; at least 1, `> 1` uses workers). Equal to `threads` with
+    /// `-@`; samx's default thread count without it.
+    pub io_threads: usize,
     pub tmp_prefix: String,
     /// Output name as given (`-` is stdout; may carry `##idx##<index>`).
     pub output: String,
@@ -158,12 +163,14 @@ struct Ctx<'a> {
     cfg: &'a SortConfig,
     header: Header,
     n_threads: usize,
+    io_threads: usize,
 }
 
 /// Run `samtools sort` with `cfg`.
 pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
     let n_threads = cfg.threads.max(1);
-    let (mut input, header) = match Input::open(&cfg.input, cfg.reference.clone(), n_threads) {
+    let io_threads = cfg.io_threads.max(1);
+    let (mut input, header) = match Input::open(&cfg.input, cfg.reference.clone(), io_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             return Err(SortError::sort(format!(
@@ -194,6 +201,7 @@ pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
         cfg,
         header,
         n_threads,
+        io_threads,
     };
     match cfg.order {
         SortOrder::Coordinate => run(&Coordinate, ctx, &mut input),
@@ -318,13 +326,13 @@ fn spill<O: Order>(
         Box::new(BufWriter::with_capacity(1 << 16, file)),
         OutKind::Bam,
         1,
-        n_threads,
+        ctx.io_threads,
     );
     w.write_header(&ctx.header).map_err(fail_create)?;
     let n_targets = ctx.header.parsed().reference_sequences().len() as i32;
     let mut srcs = Vec::new();
     for f in &temps.files[consolidate_from..n_files] {
-        srcs.push(open_temp(f, n_targets, n_threads)?);
+        srcs.push(open_temp(f, n_targets, ctx.io_threads)?);
     }
     for &(a, b) in &bounds {
         srcs.push(Source::Mem {
@@ -479,7 +487,8 @@ fn write_output<O: Order>(
         })?;
     }
     let header = &ctx.header;
-    let mut w = RecordWriter::new(out, cfg.out_kind, cfg.level, n_threads);
+    let mut w = RecordWriter::new(out, cfg.out_kind, cfg.level, ctx.io_threads);
+    w.set_pool(n_threads > 1);
     w.write_header(header)
         .map_err(|e| failed_create(Some(&e)))?;
 
@@ -530,7 +539,7 @@ fn write_output<O: Order>(
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let mut srcs = Vec::new();
         for f in &temps.files {
-            srcs.push(open_temp(f, n_targets, n_threads)?);
+            srcs.push(open_temp(f, n_targets, ctx.io_threads)?);
         }
         for &(a, b) in bounds {
             srcs.push(Source::Mem {

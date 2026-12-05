@@ -1,4 +1,5 @@
-# Benchmarks for `verify perf index` (gate: samx <= 2x samtools wall time on every entry).
+# Benchmarks for `verify perf index` (gate: samx <= 1x samtools wall time on every entry,
+# at the same thread count).
 # /large is mounted read-only, so the index goes to the container's /out scratch directory.
 
 [[bench]]

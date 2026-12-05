@@ -1,4 +1,5 @@
-# Benchmarks for `verify perf sort` (gate: samx <= 2x samtools wall time on every entry).
+# Benchmarks for `verify perf sort` (gate: samx <= 1x samtools wall time on every entry,
+# at the same thread count).
 # Output goes to stdout (discarded by hyperfine); temporary files go to the container's /tmp.
 # chr20_2M.* (scripts/fetch-large.sh): ~2.3M reads of HG002 chr20:30-31 Mb, by name and by
 # coordinate.

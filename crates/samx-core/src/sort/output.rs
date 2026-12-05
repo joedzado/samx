@@ -39,7 +39,8 @@ enum Sink {
 pub struct RecordWriter {
     kind: OutKind,
     sink: Sink,
-    threads: usize,
+    /// samtools' thread pool is on (`-@` > 1): changes the index offsets of SAM.gz output.
+    pool: bool,
     indexing: bool,
     /// `hts_idx_push` run as each record is written, so an index error stops the output at that
     /// record as in `sam_write1` (the real index gets the entries once their block is placed).
@@ -62,13 +63,19 @@ impl RecordWriter {
         Self {
             kind,
             sink,
-            threads,
+            pool: threads > 1,
             indexing: false,
             check: None,
             line: Vec::new(),
             framed: Vec::new(),
             rb: RecordBuf::default(),
         }
+    }
+
+    /// Whether samtools' thread pool is on (default: `threads > 1`). With samx's default
+    /// threads the writer compresses on workers but behaves like samtools without `-@`.
+    pub fn set_pool(&mut self, pool: bool) {
+        self.pool = pool;
     }
 
     /// `sam_hdr_write`.
@@ -117,7 +124,7 @@ impl RecordWriter {
             min_shift,
             n_lvls,
             // htslib's threaded BGZF writer amends for any format (`bgzf_idx_flush`).
-            amend: self.kind == OutKind::Bam || self.threads > 1,
+            amend: self.kind == OutKind::Bam || self.pool,
         });
         self.indexing = true;
         Ok(())

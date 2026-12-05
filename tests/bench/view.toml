@@ -1,4 +1,5 @@
-# Benchmarks for `verify perf view` (gate: samx <= 1x samtools wall time on every entry).
+# Benchmarks for `verify perf view` (gate: samx <= 1x samtools wall time on every entry,
+# at the same thread count).
 # Large-tier entries ({large:...}) are added once scripts/fetch-large.sh has run on helium.
 
 [[bench]]

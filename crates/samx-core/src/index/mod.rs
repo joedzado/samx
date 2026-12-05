@@ -33,8 +33,11 @@ const SAM_NBYTES: u64 = 240_000;
 pub struct BuildOptions {
     /// `> 0` builds a CSI index with this minimum shift; otherwise BAI (samtools passes 0).
     pub min_shift: i32,
-    /// samtools' `-@`; only changes the output for BGZF SAM (see the module docs).
+    /// Inflate worker threads (samtools' `-@`, or samx's default when it was not given).
     pub threads: i32,
+    /// `-@` was given: BGZF SAM then gets the offsets of htslib's threaded SAM reader (see the
+    /// module docs). Default threads keep single-threaded samtools' index.
+    pub threads_given: bool,
 }
 
 /// Why an index could not be built, mapped to `sam_index_build3`'s return codes.
@@ -271,7 +274,8 @@ fn build_sam<R: Read>(mut r: bgzf::Reader<R>, opts: BuildOptions) -> Result<Vec<
     // With threads, htslib's SAM reader thread reads up to SAM_NBYTES ahead before the first
     // record comes back. If that reaches EOF, every record's offset is the end-of-data offset;
     // otherwise the offsets depend on thread timing and samx uses the true ones.
-    let mut delayed: Option<Vec<(Rec, u64)>> = (opts.threads > 0).then(Vec::new);
+    let mut delayed: Option<Vec<(Rec, u64)>> =
+        (opts.threads_given && opts.threads > 0).then(Vec::new);
     let start = r.upos();
     loop {
         if !r.getline(&mut line).map_err(fail)? {
@@ -400,7 +404,11 @@ mod tests {
     }
 
     fn opts(min_shift: i32, threads: i32) -> BuildOptions {
-        BuildOptions { min_shift, threads }
+        BuildOptions {
+            min_shift,
+            threads,
+            threads_given: true,
+        }
     }
 
     /// Deterministic mini-fuzz: corrupt or truncate the decompressed stream of small BAM and

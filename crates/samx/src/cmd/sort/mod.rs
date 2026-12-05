@@ -222,6 +222,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut in_opts: Vec<(String, String)> = Vec::new();
     let mut reference: Option<String> = None;
     let mut nthreads: i32 = 0;
+    let mut threads_given = false;
     let mut write_index = false;
     let mut verbosity: i32 = 3;
 
@@ -297,7 +298,10 @@ pub fn run(args: &[String]) -> Result<u8> {
                 reference = Some(optarg);
             }
             _ if ch == '@' => match parse_int_value(&optarg) {
-                Some(n) => nthreads = n,
+                Some(n) => {
+                    nthreads = n;
+                    threads_given = true;
+                }
                 None => {
                     eprintln!("Invalid threads value.");
                     return usage_err();
@@ -453,6 +457,12 @@ pub fn run(args: &[String]) -> Result<u8> {
         order,
         max_mem,
         threads: nthreads.max(1) as usize,
+        // Without `-@`, a few threads for (de)compression only (samx_core::threads).
+        io_threads: if threads_given {
+            nthreads.max(1) as usize
+        } else {
+            samx_core::threads::default_extra().max(1)
+        },
         tmp_prefix: tmpprefix,
         output: fnout,
         out_kind,
