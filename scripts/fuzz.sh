@@ -8,7 +8,7 @@
 set -euo pipefail
 SUB=${1:?subcommand}
 MIN=${2:?minutes}
-JOBS=${JOBS:-8}
+JOBS=${JOBS:-4}  # helium: at most 4 fuzz cores per session (Ravi, 2026-12-05)
 cd "$(dirname "$0")/../fuzz"
 TARGETS=("${@:3}")
 [ ${#TARGETS[@]} -gt 0 ] || mapfile -t TARGETS < <(cargo +nightly fuzz list)

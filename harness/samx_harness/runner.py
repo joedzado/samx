@@ -6,12 +6,16 @@ import json
 import os
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import cases as casemod
 from . import normalize
 from .paths import DATA, EXPECTED, scratch
+
+# Parallel cases per suite (SAMX_JOBS overrides).
+JOBS = int(os.environ.get("SAMX_JOBS", "0")) or min(16, os.cpu_count() or 1)
 
 
 @dataclass
@@ -73,14 +77,12 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
     res = SuiteResult(name, flags_total=list(suite.in_scope_flags))
     covered: set[str] = set()
     exp_root = EXPECTED / name
+    selected = [c for c in suite.cases if not only or c.id in only]
     with tempfile.TemporaryDirectory(prefix="run-", dir=scratch()) as tmp:
-        for c in suite.cases:
-            if only and c.id not in only:
-                continue
+        def one(c: casemod.Case) -> CaseResult:
             exp = exp_root / c.id
             if not (exp / "exit").exists():
-                res.results.append(CaseResult(c.id, False, "no expected output (run `verify gen`)"))
-                continue
+                return CaseResult(c.id, False, "no expected output (run `verify gen`)")
             out_dir = Path(tmp) / c.id / "files"
             out_dir.mkdir(parents=True)
             argv = [str(bin_), subcommand, *c.render(str(DATA / "small"), str(out_dir), sep=os.sep)]
@@ -148,8 +150,13 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                 # Cross-read suites (samtools reads samx output and vice versa inside the case
                 # itself): the case result is the cross-read result.
                 cross = "pass" if ok else "fail"
-            if ok:
-                covered.update(c.flags)
-            res.results.append(CaseResult(c.id, ok, "\n  ".join(problems), cross))
+            return CaseResult(c.id, ok, "\n  ".join(problems), cross)
+
+        # Cases are independent (own output dir), so they run in parallel; results keep case order.
+        with ThreadPoolExecutor(max_workers=JOBS) as pool:
+            for c, r in zip(selected, pool.map(one, selected)):
+                if r.ok:
+                    covered.update(c.flags)
+                res.results.append(r)
     res.flags_covered = sorted(f for f in covered if f in set(suite.in_scope_flags))
     return res

@@ -129,6 +129,20 @@ Parallelism: once the core is stable, independent subcommands (e.g. `index` + `f
 in parallel workers with distinct file ownership. Opus only for architecture and hard bugs; sonnet/haiku for
 mechanical work. No idle polling.
 
+Keep checks fast (Ravi, 2026-12-05: "stop going around in useless loops of testing tests"):
+- `scripts/affected.sh [BASE]` (Mac, git only) prints the suites and benches a diff can affect. While
+  iterating, run only those; the full set runs once, at merge into `view` and before a PR to main.
+- `verify run` runs a suite's cases 16 at a time (`SAMX_JOBS`); a whole suite takes seconds.
+- `verify perf` times only samx: samtools' time and stdout md5 per bench are cached in
+  `metrics/perf-baseline.json` (samtools is pinned). `--refresh-baseline` only when a bench's input or
+  the machine changes, and once before a PR to main.
+- helium CPUs 40-47 are for benches only (`SAMX_PERF_CPUS`); `env.sh` keeps every shell, build, test
+  and fuzz run on 0-39. Fuzz uses at most 4 cores per session (`scripts/fuzz.sh`, `JOBS`). Builds share
+  one sccache (`RUSTC_WRAPPER` in `env.sh`).
+- Fuzz runs alongside other work, not after it. One clean 30-minute run per new parser is the gate;
+  don't repeat it unless that parser's code changed. Don't re-run a green suite or bench on unchanged
+  code, and don't give subagents their own fuzz or bench runs.
+
 Stop and ask Ravi when: a subcommand plateaus (no scoreboard gain over ~3 iterations), the core design must
 change, anything needs publishing or an external message, or the scope would change.
 
