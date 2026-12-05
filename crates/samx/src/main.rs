@@ -17,6 +17,7 @@ Commands:
   idxstats       BAM index stats
   depth          compute the depth
   coverage       alignment depth and percent coverage
+  merge          merge sorted alignment files
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -64,6 +65,7 @@ fn main() -> ExitCode {
         "idxstats" => cmd::idxstats::run(rest),
         "depth" => cmd::depth::run(rest),
         "coverage" => cmd::coverage::run(rest),
+        "merge" => cmd::merge::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

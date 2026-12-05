@@ -1,0 +1,10 @@
+@HD	VN:1.5	SO:unsorted	GO:query
+@SQ	SN:chr3	LN:3000
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:4000
+@SQ	SN:chr4	LN:500
+@SQ	SN:chr5	LN:700
+@RG	ID:shared	SM:fromhdr
+@RG	ID:H1	SM:h1
+@PG	ID:hp	PN:hp	VN:9
+@CO	header file comment

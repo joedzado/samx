@@ -18,6 +18,7 @@ for t in "${TARGETS[@]}"; do
   cp -n "regressions/$t/"* "corpus/$t/" 2>/dev/null || true
   cp -n "seeds/$t/"* "corpus/$t/" 2>/dev/null || true
 done
+mkdir -p corpus/read_alignment corpus/parse_region  # also for a run of one other target
 find ../tests/data/small -type f \( -name '*.sam' -o -name '*.bam' -o -name '*.cram' \) -size -200k \
   -exec cp -n {} corpus/read_alignment/ \; 2>/dev/null || true
 mkdir -p corpus/cram_raw

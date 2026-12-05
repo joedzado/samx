@@ -69,4 +69,12 @@ derive chr20_2M.sam "samtools view -h --no-PG -o /large/chr20_2M.sam /large/chr2
 derive chr20_2M.cram "samtools view -C --no-PG -T /large/GRCh38_full_analysis_set_plus_decoy_hla.fa -o /large/chr20_2M.cram /large/chr20_2M.bam"
 # Name-collated copy for sort/fixmate benches.
 derive chr20_2M.byname.bam "samtools sort -n -l 1 -@ 8 --no-PG -o /large/chr20_2M.byname.bam /large/chr20_2M.bam"
+# Merge bench inputs: four coordinate-sorted BAMs sharing chr20_2M.bam's header. partN takes
+# every 4th read (all four overlap everywhere: a real heap merge); chunkN takes the Nth quarter
+# of the file (disjoint ranges: the common "merge per-region shards" case).
+N_READS=$(docker run --rm -v "$LARGE:/large" "$IMAGE" sh -c 'samtools view -c /large/chr20_2M.bam')
+for k in 0 1 2 3; do
+  derive "chr20_2M.part$k.bam" "samtools view -h /large/chr20_2M.bam | awk -v k=$k '/^@/ {print; next} {n++; if (n % 4 == k) print}' | samtools view -b -1 --no-PG -o /large/chr20_2M.part$k.bam -"
+  derive "chr20_2M.chunk$k.bam" "samtools view -h /large/chr20_2M.bam | awk -v k=$k -v t=$N_READS '/^@/ {print; next} {n++; if (int((n - 1) * 4 / t) == k) print}' | samtools view -b -1 --no-PG -o /large/chr20_2M.chunk$k.bam -"
+done
 ls -la "$LARGE"

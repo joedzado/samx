@@ -1,7 +1,7 @@
 //! `samx sort`: a port of samtools 1.25 `bam_sort` (`bam_sort.c`). The sort itself is
 //! `samx_core::sort`.
 
-mod getopt;
+pub(crate) mod getopt;
 
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
@@ -71,7 +71,7 @@ fn error(msg: impl std::fmt::Display) {
 
 /// samtools' `parse_int_value`: `strtol(…, 10)` that must consume the whole string and fit an
 /// `int`.
-fn parse_int_value(s: &str) -> Option<i32> {
+pub(crate) fn parse_int_value(s: &str) -> Option<i32> {
     let t = s.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
     let (neg, digits) = match t.as_bytes().first() {
         Some(b'-') => (true, &t[1..]),
@@ -90,7 +90,7 @@ fn parse_int_value(s: &str) -> Option<i32> {
 
 /// htslib `hts_opt_add` validation (values are checked, then only `level` and `reference` are
 /// used).
-fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
+pub(crate) fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
     let (name, val) = match arg.split_once('=') {
         Some((n, v)) => (n, v.to_string()),
         None => (arg, "1".to_string()),
@@ -138,14 +138,18 @@ fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
 /// `-O` format: `None` is SAM (with whether BGZF was asked for), `Some('b')` BAM, `Some('c')`
 /// CRAM.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum OutFmt {
+pub(crate) enum OutFmt {
     Sam { bgzf: bool },
     Bam,
     Cram,
 }
 
 /// htslib `hts_parse_format`: `fmt[,opt[=val]]...`.
-fn parse_out_format(fmt: &mut Option<OutFmt>, opts: &mut Vec<(String, String)>, s: &str) -> bool {
+pub(crate) fn parse_out_format(
+    fmt: &mut Option<OutFmt>,
+    opts: &mut Vec<(String, String)>,
+    s: &str,
+) -> bool {
     let (kw, rest) = match s.find(',') {
         Some(p) => (&s[..p], &s[p..]),
         None => (s, ""),
@@ -168,7 +172,7 @@ fn parse_out_format(fmt: &mut Option<OutFmt>, opts: &mut Vec<(String, String)>, 
 
 /// htslib `find_file_extension` + `sam_open_mode`: the mode letters for `name`'s extension
 /// (`None` when the extension is not an alignment format, leaving samtools' "wb").
-fn mode_from_extension(name: &str) -> Option<&'static str> {
+pub(crate) fn mode_from_extension(name: &str) -> Option<&'static str> {
     let name = name.split_once("##idx##").map_or(name, |(f, _)| f);
     let b = name.as_bytes();
     let delim = b.len();

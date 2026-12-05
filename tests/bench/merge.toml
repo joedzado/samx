@@ -1,0 +1,42 @@
+# Benchmarks for `verify perf merge` (gate: samx <= 2x samtools wall time on every entry).
+# Output goes to stdout (`-o -`, discarded by hyperfine). chr20_2M.partN.bam / chunkN.bam come from
+# scripts/fetch-large.sh: four BAMs of every 4th read (overlapping) or of consecutive quarters
+# (disjoint) of chr20_2M.bam (~2.3M reads of HG002 chr20:30-31 Mb). `-s 1` pins the RG/PG rename
+# seed (there are no collisions here, but it keeps the runs identical).
+
+[[bench]]
+id = "small-two-way"
+args = ["-s", "1", "-o", "-", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+
+[[bench]]
+id = "large-overlap-4way"
+args = ["-s", "1", "-o", "-", "{large:chr20_2M.part0.bam}", "{large:chr20_2M.part1.bam}", "{large:chr20_2M.part2.bam}", "{large:chr20_2M.part3.bam}"]
+
+[[bench]]
+id = "large-overlap-4way-4t"
+args = ["-s", "1", "-o", "-", "{large:chr20_2M.part0.bam}", "{large:chr20_2M.part1.bam}", "{large:chr20_2M.part2.bam}", "{large:chr20_2M.part3.bam}"]
+threads = 4
+
+[[bench]]
+id = "large-disjoint-4way"
+args = ["-s", "1", "-o", "-", "{large:chr20_2M.chunk0.bam}", "{large:chr20_2M.chunk1.bam}", "{large:chr20_2M.chunk2.bam}", "{large:chr20_2M.chunk3.bam}"]
+
+[[bench]]
+id = "large-disjoint-4way-4t"
+args = ["-s", "1", "-o", "-", "{large:chr20_2M.chunk0.bam}", "{large:chr20_2M.chunk1.bam}", "{large:chr20_2M.chunk2.bam}", "{large:chr20_2M.chunk3.bam}"]
+threads = 4
+
+# -l 1: less of the output side's compression cost in the timing.
+[[bench]]
+id = "large-overlap-4way-l1"
+args = ["-s", "1", "-l", "1", "-o", "-", "{large:chr20_2M.part0.bam}", "{large:chr20_2M.part1.bam}", "{large:chr20_2M.part2.bam}", "{large:chr20_2M.part3.bam}"]
+
+# Name order (-n) over the coordinate-sorted parts is a mixed-order merge: samtools only compares
+# names, so it does as much work as the coordinate merge.
+[[bench]]
+id = "large-byname-4way"
+args = ["-n", "-s", "1", "-o", "-", "{large:chr20_2M.part0.bam}", "{large:chr20_2M.part1.bam}", "{large:chr20_2M.part2.bam}", "{large:chr20_2M.part3.bam}"]
+
+[[bench]]
+id = "large-rg-4way"
+args = ["-r", "-s", "1", "-o", "-", "{large:chr20_2M.part0.bam}", "{large:chr20_2M.part1.bam}", "{large:chr20_2M.part2.bam}", "{large:chr20_2M.part3.bam}"]
