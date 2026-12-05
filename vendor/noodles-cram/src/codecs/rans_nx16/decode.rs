@@ -39,10 +39,19 @@ pub fn decode(mut src: &[u8], mut uncompressed_size: usize) -> io::Result<Vec<u8
         None
     };
 
+    // samx patch: a CAT (uncompressed) block shorter than its stored size is an error, as in
+    // htslib (checked before allocating); a longer one is cut to the stored size.
+    if flags.is_uncompressed() && src.len() < uncompressed_size {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "uncompressed block shorter than its stored size",
+        ));
+    }
+
     let mut dst = vec![0; uncompressed_size];
 
     if flags.is_uncompressed() {
-        dst.copy_from_slice(src);
+        dst.copy_from_slice(&src[..uncompressed_size]);
     } else if flags.order() == 0 {
         order_0::decode(&mut src, &mut dst, state_count)?;
     } else {

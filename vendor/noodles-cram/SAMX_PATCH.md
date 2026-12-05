@@ -190,3 +190,12 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     `B`/`Q` features) as htslib's `cram_decode_seq` makes them: missing (0xFF), but each quality
     feature first fills the read with 30 (`?`) when its first score is still missing. One
     function (`quality_scores::from_features`) serves both the `Record` API and `encode_bam`.
+44. Codec length checks (htslib's, instead of panics on crafted blocks):
+    `src/codecs/rans_nx16/decode.rs`, `src/codecs/aac/decode.rs`: a CAT (uncompressed) block
+    shorter than its stored size is `InvalidData` (checked before allocating the output); a
+    longer one is cut to that size. `src/codecs/fqzcomp/decode.rs`: a record length of 0 or
+    past the remaining output, a duplicate record longer than the output so far, and a
+    selector past the parameter blocks are `InvalidData`; a quality symbol past the stored
+    quality map decodes as 255 (htslib's `INT_MAX` entries). `src/codecs/fqzcomp/parameters.rs`:
+    `read_array` is htslib's (the first run reads no copy count, as both encoders write it; the
+    run table is bounded; malformed tables are errors).
