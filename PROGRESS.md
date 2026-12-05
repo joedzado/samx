@@ -82,6 +82,8 @@ view -B/-z/-P, then waves B and C. Windows stays deferred.
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions
+- 2026-12-06 (Ravi): where samtools crashes or hangs, samx exits with a clean error
+  (KNOWN_DIFFERENCES #2).
 - 2026-12-05 (Ravi): checks must be fast: run only affected suites/benches while iterating, the
   full set once per merge; samtools bench times cached; bench CPUs reserved; fuzz 4 cores/session.
 - 2026-12-05 (Ravi): full samtools 1.25 parity, tview included (SCOPE.md item 7, waves A-C).
