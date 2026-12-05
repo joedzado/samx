@@ -400,9 +400,10 @@ fn output_names(name: &[u8]) -> (&[u8], Option<&[u8]>) {
     }
 }
 
-/// Writers beyond this many get no compression worker threads of their own (a split into
-/// hundreds of files would otherwise start hundreds of threads).
-const THREADED_WRITERS: usize = 8;
+/// The first writers get the full compression thread count, later ones compress on the calling
+/// thread (a split into thousands of files would otherwise start thousands of threads). Idle
+/// workers cost nothing; which file is busy is not known in advance.
+const MAX_THREADED_WRITERS: usize = 64;
 
 struct Split<'a> {
     o: &'a Opts,
@@ -451,10 +452,7 @@ pub(crate) fn split_core<R: Records>(
         Some(htsopts::OutFmt::Cram) => Ext::Cram,
     };
     let sorted = {
-        let want = format!(
-            "unsorted:{}:",
-            o.tag.as_deref().map_or("RG".into(), lossy)
-        );
+        let want = format!("unsorted:{}:", o.tag.as_deref().map_or("RG".into(), lossy));
         hd_ss(&merged).is_some_and(|ss| ss.starts_with(want.as_bytes()))
     };
     let mut st = Split {
@@ -511,7 +509,7 @@ impl Split<'_> {
             .out_kind(letters, None)
             .map_err(OpenErr::Unsupported)?;
         let (_, wthreads) = self.o.ga.io_threads(kind);
-        let threads = if self.threaded < THREADED_WRITERS {
+        let threads = if self.threaded < MAX_THREADED_WRITERS {
             wthreads
         } else {
             1
@@ -531,9 +529,7 @@ impl Split<'_> {
     /// `sam_hdr_write` and, with `--write-index`, `auto_index`. `Err(true)` is the header
     /// failing, `Err(false)` the index.
     fn begin_out(&mut self, out: &mut Out) -> Result<(), (bool, Option<io::Error>)> {
-        out.w
-            .write_header(&out.hdr)
-            .map_err(|e| (true, Some(e)))?;
+        out.w.write_header(&out.hdr).map_err(|e| (true, Some(e)))?;
         if self.o.ga.write_index {
             let (path, idx) = output_names(&out.name);
             if path == b"-" || path.is_empty() {
@@ -561,7 +557,9 @@ impl Split<'_> {
 
     /// Close one output, saving its index when it has one (`sam_idx_save` + `sam_close`).
     fn close_out(&mut self, out: Out, save_index: bool) -> bool {
-        let Out { name, w, idx_name, .. } = out;
+        let Out {
+            name, w, idx_name, ..
+        } = out;
         let res = w.finish();
         let mut ok = true;
         match res {
@@ -669,12 +667,7 @@ impl Split<'_> {
         }
         for (i, id) in ids.iter().enumerate() {
             let fname = match expand_format_string(
-                &o.format,
-                &self.base,
-                id,
-                i as i32,
-                o.zero_pad,
-                self.ext,
+                &o.format, &self.base, id, i as i32, o.zero_pad, self.ext,
             ) {
                 Ok(n) => n,
                 Err(e) => {
@@ -875,10 +868,10 @@ impl Split<'_> {
                 }
             }
         }
-        if let (Some(v), Some(s)) = (val, slot) {
-            if self.last.as_ref().is_none_or(|(k, _)| k.as_slice() != v) {
-                self.last = Some((v.to_vec(), s));
-            }
+        if let (Some(v), Some(s)) = (val, slot)
+            && self.last.as_ref().is_none_or(|(k, _)| k.as_slice() != v)
+        {
+            self.last = Some((v.to_vec(), s));
         }
         match slot {
             Some(s) => {
@@ -962,7 +955,10 @@ impl Split<'_> {
         let mut f = match self.open_out(fname, hdr) {
             Ok(f) => f,
             Err(OpenErr::Io(e)) => {
-                print_error_errno(format!("Opening filename for writing \"{shown}\" failed"), &e);
+                print_error_errno(
+                    format!("Opening filename for writing \"{shown}\" failed"),
+                    &e,
+                );
                 return None;
             }
             Err(OpenErr::Unsupported(m)) => {
@@ -994,10 +990,10 @@ impl Split<'_> {
         let slot;
         if self.sorted {
             // Sequential processing: close the previous output (saving its index) first.
-            if let Some(prev) = self.files[0].take() {
-                if !self.close_out(prev, true) {
-                    return None;
-                }
+            if let Some(prev) = self.files[0].take()
+                && !self.close_out(prev, true)
+            {
+                return None;
             }
             self.hash.clear();
             slot = 0;

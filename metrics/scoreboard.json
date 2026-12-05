@@ -69,7 +69,7 @@
     "total": 77
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 17,
     "missing": [],
@@ -183,7 +183,7 @@
     "total": 94
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 34,
     "missing": [],
@@ -221,7 +221,7 @@
     "total": 212
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 28,
     "missing": [],
@@ -259,7 +259,7 @@
     "total": 158
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 19,
     "missing": [],
@@ -297,11 +297,30 @@
     "total": 270
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 18,
     "missing": [],
     "total": 18
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": 1.996,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
+  "split_xread": {
+   "cases": {
+    "pass": 178,
+    "total": 178
+   },
+   "ci": {},
+   "cross_read": "pass",
+   "flags": {
+    "covered": 0,
+    "missing": [],
+    "total": 0
    },
    "fuzz_minutes": 0,
    "perf_ratio": null,
@@ -316,7 +335,7 @@
     "total": 207
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 43,
     "missing": [],

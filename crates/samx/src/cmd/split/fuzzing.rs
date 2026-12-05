@@ -17,10 +17,10 @@ pub(super) fn quiet() -> bool {
     QUIET.load(Ordering::Relaxed)
 }
 
-const HEADER: &str = "@HD\tVN:1.6\tSO:unsorted\n@SQ\tSN:a\tLN:1000\n@SQ\tSN:b\tLN:100000\n\
+const HEADER: &str = "@HD\tVN:1.6\tSO:unsorted\n@SQ\tSN:a\tLN:1000\n@SQ\tSN:b\tLN:100000\n@SQ\tSN:c\tLN:500\n\
 @RG\tID:rg1\tSM:x\n@RG\tID:rg2\n@RG\tID:3\n";
 const HEADER_SS: &str = "@HD\tVN:1.6\tSS:unsorted:RG:query\n@SQ\tSN:a\tLN:1000\n\
-@SQ\tSN:b\tLN:100000\n@RG\tID:rg1\tSM:x\n@RG\tID:rg2\n@RG\tID:3\n";
+@SQ\tSN:b\tLN:100000\n@SQ\tSN:c\tLN:500\n@RG\tID:rg1\tSM:x\n@RG\tID:rg2\n@RG\tID:3\n";
 
 /// Input layout: `<option bits><-f format>\n<-d tag>\n<-M value>\n<-p value>\n<records>`, each
 /// record a little-endian `u32` length and that many bytes of BAM record body. The option bits
@@ -61,7 +61,7 @@ pub(super) fn fuzz_records(data: &[u8]) {
         let n = n.min(body.len() - 4);
         let mut rec = body[4..4 + n].to_vec();
         body = &body[4 + n..];
-        if from_bam_block(&mut rec, 2).is_ok() {
+        if from_bam_block(&mut rec, 3).is_ok() {
             recs.push(rec);
         }
     }
@@ -79,6 +79,11 @@ pub(super) fn fuzz_records(data: &[u8]) {
     }
     if bits & 1 != 0 {
         o.unaccounted_name = Some("un.bam".into());
+    }
+    o.ga.write_index = bits & 64 != 0;
+    if bits & 128 != 0 {
+        o.ga.nthreads = 2;
+        o.ga.threads_given = true;
     }
     if bits & 16 != 0 {
         o.ga.out_fmt = Some(crate::cmd::htsopts::OutFmt::Sam {

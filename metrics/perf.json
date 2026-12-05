@@ -531,6 +531,102 @@
   },
   "ratio": 0.957
  },
+ "split": {
+  "at": "2026-12-05T23:33",
+  "benches": {
+   "large-tag-nh": {
+    "default_threads_ratio": 0.305,
+    "ratio": 0.782,
+    "samtools_s": 20.7917,
+    "samx_default_threads_s": 6.3506,
+    "samx_s": 16.2559
+   },
+   "large-tag-nh-4t": {
+    "ratio": 0.585,
+    "samtools_s": 7.4609,
+    "samx_s": 4.3615
+   },
+   "large-tag-nh-sam": {
+    "default_threads_ratio": 0.626,
+    "ratio": 0.841,
+    "samtools_s": 4.4631,
+    "samx_default_threads_s": 2.7923,
+    "samx_s": 3.7538
+   },
+   "large-tag-nm": {
+    "default_threads_ratio": 0.152,
+    "ratio": 0.806,
+    "samtools_s": 19.9507,
+    "samx_default_threads_s": 3.026,
+    "samx_s": 16.0797
+   },
+   "large-tag-nm-4t": {
+    "ratio": 0.389,
+    "samtools_s": 6.2598,
+    "samx_s": 2.4327
+   },
+   "large-tag-nm-l1": {
+    "default_threads_ratio": 0.288,
+    "ratio": 0.998,
+    "samtools_s": 6.3454,
+    "samx_default_threads_s": 1.8247,
+    "samx_s": 6.3333
+   },
+   "large-tag-nm-samin": {
+    "default_threads_ratio": 0.228,
+    "ratio": 0.989,
+    "samtools_s": 21.6071,
+    "samx_default_threads_s": 4.9226,
+    "samx_s": 21.3736
+   },
+   "large-tag-pg": {
+    "default_threads_ratio": 0.274,
+    "ratio": 0.847,
+    "samtools_s": 20.3536,
+    "samx_default_threads_s": 5.5719,
+    "samx_s": 17.2466
+   },
+   "large-tag-pg-4t": {
+    "ratio": 0.763,
+    "samtools_s": 5.6338,
+    "samx_s": 4.2989
+   },
+   "large-tag-sm": {
+    "default_threads_ratio": 0.188,
+    "ratio": 0.906,
+    "samtools_s": 21.0749,
+    "samx_default_threads_s": 3.9559,
+    "samx_s": 19.0893
+   },
+   "large-tag-sm-4t": {
+    "ratio": 0.449,
+    "samtools_s": 7.4661,
+    "samx_s": 3.3488
+   },
+   "small-rg": {
+    "default_threads_ratio": 0.41,
+    "ratio": 0.255,
+    "samtools_s": 0.0098,
+    "samx_default_threads_s": 0.004,
+    "samx_s": 0.0025
+   },
+   "small-tag-int-sam": {
+    "default_threads_ratio": 0.146,
+    "ratio": 0.103,
+    "samtools_s": 0.023,
+    "samx_default_threads_s": 0.0034,
+    "samx_s": 0.0024
+   },
+   "small-tag-str": {
+    "default_threads_ratio": 0.626,
+    "ratio": 0.267,
+    "samtools_s": 0.0136,
+    "samx_default_threads_s": 0.0085,
+    "samx_s": 0.0036
+   }
+  },
+  "ratio": 0.998
+ },
  "view": {
   "at": "2026-12-05T14:27",
   "benches": {
