@@ -24,6 +24,14 @@
    "faidx": 30.0
   }
  },
+ "fastq": {
+  "crashes": 0,
+  "last": "2026-12-05T23:27+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "fastq_records": 30.0
+  }
+ },
  "fixmate": {
   "crashes": 7,
   "last": "2026-12-05T07:15+05:30",
