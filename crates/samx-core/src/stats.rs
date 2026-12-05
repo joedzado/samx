@@ -1,0 +1,726 @@
+//! What `flagstat` and `idxstats` need: the few core fields of each record (reference, mate
+//! reference, flag, MAPQ) from SAM / BGZF-SAM / BAM / CRAM, and the per-reference counts stored in
+//! a BAI/CSI index (htslib `hts_idx_get_stat`, `hts_idx_get_n_no_coor`).
+//!
+//! BAM goes through the htslib-exact record reader of the indexer (`bam_read1` checks, mate and
+//! reference id range), every other format through [`AlignmentReader`] (CRAM decoding only the
+//! fields counting needs, like `CRAM_OPT_REQUIRED_FIELDS`).
+
+use std::io::{self, BufRead, Read};
+
+use crate::bamscan::BamScanner;
+use crate::index::bgzf::{
+    self, MAX_BLOCK_SIZE, Reader as BgzfReader, inflate_block, read_raw_block,
+};
+use crate::index::deflate::Decompressor;
+use crate::index::records::{BamRecords, Rec, read_bam_header};
+use noodles::sam::alignment::RecordBuf;
+
+use crate::io::{AlignmentReader, Format, ReaderOptions, open_input_send};
+use crate::rawbam::RefSeq;
+use crate::samline::{Need, Rec as SamRec, SamParser, text_flag};
+
+/// The fields of one record that the statistics commands use.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Core {
+    pub tid: i32,
+    pub mtid: i32,
+    pub flag: u16,
+    pub mapq: u8,
+}
+
+/// Why an input could not be opened for statistics.
+#[derive(Debug)]
+pub enum OpenError {
+    /// The file could not be opened (or detected as an alignment format).
+    Open(io::Error),
+    /// The header could not be read (`sam_hdr_read` returned NULL).
+    Header,
+}
+
+/// A record source with its reference dictionary.
+pub struct StatReader {
+    kind: Kind,
+    format: Format,
+    targets: Vec<(Vec<u8>, i64)>,
+}
+
+enum Kind {
+    Bam {
+        scanner: Box<BamScanner>,
+        records: BamRecords,
+    },
+    Other {
+        reader: Box<AlignmentReader>,
+        header: Box<noodles::sam::Header>,
+    },
+}
+
+/// Read the first non-empty block of a BGZF stream. `Ok(None)` when the stream does not start
+/// with a BGZF block that holds `BAM\x01`; then `raw` holds the bytes consumed so far (to be
+/// chained in front of the rest).
+fn sniff_bam(
+    input: &mut Box<dyn BufRead + Send>,
+    raw: &mut Vec<u8>,
+) -> io::Result<Option<(u64, Vec<u8>)>> {
+    let mut decomp = Decompressor::new();
+    let mut block = vec![0u8; MAX_BLOCK_SIZE];
+    let mut pos = 0u64;
+    loop {
+        let n = read_raw_block(input, pos, &mut block)?;
+        if n == 0 {
+            return Ok(None);
+        }
+        raw.extend_from_slice(&block[..n]);
+        let mut out = vec![0u8; MAX_BLOCK_SIZE];
+        let len = inflate_block(&mut decomp, &block[..n], &mut out, pos)?;
+        pos += n as u64;
+        if len == 0 {
+            continue;
+        }
+        out.truncate(len);
+        if out.starts_with(b"BAM\x01") {
+            return Ok(Some((pos, out)));
+        }
+        return Ok(None);
+    }
+}
+
+impl StatReader {
+    /// Open `path` (`-` is stdin), detect its format and read the header. `threads` is `-@`;
+    /// `minimal` decodes only the fields counting needs from CRAM.
+    pub fn open(path: &str, threads: usize, minimal: bool) -> Result<Self, OpenError> {
+        let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
+        Self::from_input(
+            open_input_send(path).map_err(OpenError::Open)?,
+            threads,
+            minimal,
+        )
+    }
+
+    /// Like [`StatReader::open`] on an already-open input (also used by fuzzing).
+    pub fn from_input(
+        mut input: Box<dyn BufRead + Send>,
+        threads: usize,
+        minimal: bool,
+    ) -> Result<Self, OpenError> {
+        let head = input.fill_buf().map_err(OpenError::Open)?;
+        if head.is_empty() {
+            // htslib: `sam_hdr_read` fails on an empty file or stream.
+            return Err(OpenError::Header);
+        }
+        if head.starts_with(&[0x1f, 0x8b]) {
+            let mut raw = Vec::new();
+            match sniff_bam(&mut input, &mut raw) {
+                Ok(Some((pos, first))) => {
+                    let mut scanner = Box::new(BamScanner::new(input, pos, first, threads));
+                    let targets = read_bam_header(&mut *scanner).map_err(|_| OpenError::Header)?;
+                    let mut records = BamRecords::new(targets.len());
+                    records.skip_qname();
+                    return Ok(Self {
+                        kind: Kind::Bam { scanner, records },
+                        format: Format::Bam,
+                        targets: targets.into_iter().map(|t| (t.name, t.len)).collect(),
+                    });
+                }
+                // BGZF SAM (or a stream that fails on its first block, which the generic
+                // reader reports): hand it the stream from the start.
+                Ok(None) | Err(_) => {
+                    let chained: Box<dyn BufRead> = Box::new(io::Cursor::new(raw).chain(input));
+                    return Self::other(chained, threads, minimal);
+                }
+            }
+        }
+        Self::other(input, threads, minimal)
+    }
+
+    fn other(input: Box<dyn BufRead>, threads: usize, minimal: bool) -> Result<Self, OpenError> {
+        let opts = ReaderOptions {
+            threads,
+            minimal,
+            ..Default::default()
+        };
+        let reader = AlignmentReader::from_reader(input, &opts).map_err(OpenError::Open)?;
+        Self::finish_other(reader)
+    }
+
+    fn finish_other(mut reader: AlignmentReader) -> Result<Self, OpenError> {
+        let header = reader.read_header().map_err(|_| OpenError::Header)?;
+        let parsed = header.parsed().clone();
+        let targets = parsed
+            .reference_sequences()
+            .iter()
+            .map(|(n, m)| (n.to_vec(), usize::from(m.length()) as i64))
+            .collect();
+        Ok(Self {
+            format: reader.format(),
+            kind: Kind::Other {
+                reader: Box::new(reader),
+                header: Box::new(parsed),
+            },
+            targets,
+        })
+    }
+
+    pub fn format(&self) -> Format {
+        self.format
+    }
+
+    /// `(name, length)` of every reference, in header order.
+    pub fn targets(&self) -> &[(Vec<u8>, i64)] {
+        &self.targets
+    }
+
+    /// Visit every record; `f` returns `false` to stop early. `Err` is a read failure (htslib's
+    /// `sam_read1` returning < -1); nothing about the cause is kept beyond a message.
+    pub fn for_each<F: FnMut(&Core) -> bool>(&mut self, mut f: F) -> Result<(), String> {
+        match &mut self.kind {
+            Kind::Bam { scanner, records } => scanner.scan(records, |rec: &Rec| {
+                f(&Core {
+                    tid: rec.tid,
+                    mtid: rec.mtid,
+                    flag: rec.flag,
+                    mapq: rec.mapq,
+                })
+            }),
+            Kind::Other { reader, header } => {
+                if let Some(body) = reader.sam_body() {
+                    return sam_lines(body, header, &self.targets, f);
+                }
+                let core = |tid, mtid, flag, mapq| Core {
+                    tid,
+                    mtid,
+                    flag,
+                    mapq,
+                };
+                if reader
+                    .for_each_cram_core(header, |tid, mtid, flag, mapq| {
+                        Ok(f(&core(tid, mtid, flag, mapq)))
+                    })
+                    .map_err(|e| e.to_string())?
+                    .is_some()
+                {
+                    return Ok(());
+                }
+                reader
+                    .for_each_record(header, |r| {
+                        let id = |v: Option<usize>| v.map_or(-1, |i| i as i32);
+                        Ok(f(&Core {
+                            tid: id(r.reference_sequence_id()),
+                            mtid: id(r.mate_reference_sequence_id()),
+                            flag: u16::from(r.flags()),
+                            mapq: r.mapping_quality().map_or(255, u8::from),
+                        }))
+                    })
+                    .map_err(|e| e.to_string())
+            }
+        }
+    }
+}
+
+/// SAM / SAM.gz record lines: [`SamParser`] where it can prove noodles would read the line to the
+/// same values, noodles (exactly as `AlignmentReader::for_each_record` reads a line) where it
+/// can't. Then htslib's `sam_parse1` repairs: a reference without a position, or none at all,
+/// makes the read unmapped; so does a missing CIGAR; a mate without a position has no reference;
+/// and a CIGAR must agree with a non-empty SEQ (whatever the flag says).
+fn sam_lines<F: FnMut(&Core) -> bool>(
+    body: &mut dyn BufRead,
+    header: &noodles::sam::Header,
+    targets: &[(Vec<u8>, i64)],
+    mut f: F,
+) -> Result<(), String> {
+    let refs: Vec<RefSeq> = targets
+        .iter()
+        .map(|(name, len)| RefSeq {
+            name: name.clone(),
+            len: *len,
+        })
+        .collect();
+    let mut parser = SamParser::new(&refs);
+    let mut rec = SamRec::default();
+    let mut rb = RecordBuf::default();
+    let need = Need::default();
+    // One line (with its newline, if any); `Ok(false)` stops the scan.
+    let mut one = |line: &[u8]| -> Result<bool, String> {
+        let text = line.strip_suffix(b"\n").unwrap_or(line);
+        if parser.parse(text, need, &mut rec).is_none() {
+            let mut r = noodles::sam::io::Reader::new(line);
+            let n = r
+                .read_record_buf(header, &mut rb)
+                .map_err(|e| e.to_string())?;
+            if n == 0 {
+                return Ok(false);
+            }
+            let id = |v: Option<usize>| v.map_or(-1, |i| i as i32);
+            rec.tid = id(rb.reference_sequence_id());
+            rec.mtid = id(rb.mate_reference_sequence_id());
+            rec.pos = rb
+                .alignment_start()
+                .map_or(-1, |p| usize::from(p) as i64 - 1);
+            rec.mpos = rb
+                .mate_alignment_start()
+                .map_or(-1, |p| usize::from(p) as i64 - 1);
+            // noodles keeps the 12 defined flag bits, htslib all 16.
+            rec.flag = text_flag(text).unwrap_or_else(|| u16::from(rb.flags()));
+            rec.mapq = rb.mapping_quality().map_or(255, u8::from);
+            rec.l_qseq = rb.sequence().len();
+            rec.cigar.clear();
+            let mut qlen = 0usize;
+            for op in rb.cigar().as_ref() {
+                // htslib `parse_cigar`: an operation length must fit 28 bits.
+                if op.len() >= 1 << 28 {
+                    return Err("CIGAR length too long".into());
+                }
+                rec.cigar.push(0);
+                if op.kind().consumes_read() {
+                    qlen += op.len();
+                }
+            }
+            if rec.l_qseq > 0 && !rec.cigar.is_empty() && qlen != rec.l_qseq {
+                return Err("CIGAR and query sequence are of different length".into());
+            }
+        } else if rec.l_qseq > 0 && !rec.cigar.is_empty() && rec.qlen() != rec.l_qseq as i64 {
+            return Err("CIGAR and query sequence are of different length".into());
+        }
+        let mut c = Core {
+            tid: rec.tid,
+            mtid: rec.mtid,
+            flag: rec.flag,
+            mapq: rec.mapq,
+        };
+        if c.tid >= 0 && rec.pos < 0 {
+            c.tid = -1;
+        }
+        if c.tid < 0 || rec.cigar.is_empty() {
+            c.flag |= 4;
+        }
+        if c.mtid >= 0 && rec.mpos < 0 {
+            c.mtid = -1;
+        }
+        Ok(f(&c))
+    };
+    let mut carry: Vec<u8> = Vec::new();
+    loop {
+        let buf = body.fill_buf().map_err(|e| e.to_string())?;
+        if buf.is_empty() {
+            // A last line without a newline.
+            if !carry.is_empty() {
+                one(&carry)?;
+            }
+            return Ok(());
+        }
+        match memchr::memchr(b'\n', buf) {
+            Some(i) if carry.is_empty() => {
+                let more = one(&buf[..=i])?;
+                body.consume(i + 1);
+                if !more {
+                    return Ok(());
+                }
+            }
+            Some(i) => {
+                carry.extend_from_slice(&buf[..=i]);
+                body.consume(i + 1);
+                let more = one(&carry)?;
+                carry.clear();
+                if !more {
+                    return Ok(());
+                }
+            }
+            None => {
+                carry.extend_from_slice(buf);
+                let n = buf.len();
+                body.consume(n);
+            }
+        }
+    }
+}
+
+/// Per-reference `(mapped, unmapped)` counts and the unplaced-read count from a BAI/CSI/TBI file.
+#[derive(Debug, Default)]
+pub struct IndexStats {
+    per_ref: Vec<Option<(u64, u64)>>,
+    n_no_coor: u64,
+}
+
+impl IndexStats {
+    /// `hts_idx_get_stat`: `(mapped, unmapped)` of reference `tid`; `(0, 0)` when the index has
+    /// no counts for it (htslib returns -1 and `idxstats` prints whatever its variables held; here
+    /// zeros).
+    pub fn get(&self, tid: usize) -> (u64, u64) {
+        self.per_ref.get(tid).copied().flatten().unwrap_or((0, 0))
+    }
+
+    /// `hts_idx_get_n_no_coor`
+    pub fn n_no_coor(&self) -> u64 {
+        self.n_no_coor
+    }
+}
+
+/// The index file's decompressed bytes like `bgzf_open(fn, "r")` reads them: plain, BGZF or gzip.
+/// Bytes up to a decompression error are kept (htslib only fails if it needs more).
+fn decode_index_bytes(data: &[u8]) -> Vec<u8> {
+    if !data.starts_with(&[0x1f, 0x8b]) {
+        return data.to_vec();
+    }
+    let mut out = Vec::new();
+    let mut buf = vec![0u8; 1 << 16];
+    if bgzf::check_header(data) == Some(true) {
+        let mut r = BgzfReader::new(io::Cursor::new(data));
+        while let Ok(n) = r.read(&mut buf) {
+            out.extend_from_slice(&buf[..n]);
+            if n < buf.len() {
+                break;
+            }
+        }
+    } else {
+        let mut r = flate2::read::MultiGzDecoder::new(data);
+        while let Ok(n) = r.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            out.extend_from_slice(&buf[..n]);
+        }
+    }
+    out
+}
+
+struct Cursor<'a> {
+    b: &'a [u8],
+    p: usize,
+}
+
+impl<'a> Cursor<'a> {
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+        let end = self.p.checked_add(n)?;
+        let s = self.b.get(self.p..end)?;
+        self.p = end;
+        Some(s)
+    }
+    fn u32(&mut self) -> Option<u32> {
+        self.take(4)
+            .map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    }
+    fn u64(&mut self) -> Option<u64> {
+        self.take(8)
+            .map(|s| u64::from_le_bytes(s.try_into().expect("8 bytes")))
+    }
+}
+
+/// htslib `idx_read` + `idx_read_core`, keeping only what `idxstats` prints. `None` when htslib
+/// would fail to load the file.
+pub fn parse_index(data: &[u8]) -> Option<IndexStats> {
+    let mut c = Cursor { b: data, p: 0 };
+    let magic = c.take(4)?;
+    let (n_ref, n_lvls, csi) = match magic {
+        b"CSI\x01" => {
+            let _min_shift = c.u32()?;
+            let n_lvls = c.u32()?;
+            let l_meta = c.u32()? as usize;
+            c.take(l_meta)?;
+            let n = c.u32()?;
+            (n, n_lvls as i32, true)
+        }
+        b"TBI\x01" => {
+            let head = c.take(32)?;
+            let n = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
+            let l_nm = u32::from_le_bytes([head[28], head[29], head[30], head[31]]);
+            if l_nm > u32::MAX - 29 {
+                return None;
+            }
+            c.take(l_nm as usize)?;
+            (n, 5, false)
+        }
+        b"BAI\x01" => (c.u32()?, 5, false),
+        _ => return None,
+    };
+    if n_ref > i32::MAX as u32 {
+        return None;
+    }
+    // META_BIN(idx) = n_bins + 1, with n_bins = ((1 << (3 * n_lvls + 3)) - 1) / 7 (int arithmetic).
+    let n_bins = 1i32
+        .wrapping_shl((3i32.wrapping_mul(n_lvls).wrapping_add(3)) as u32)
+        .wrapping_sub(1)
+        / 7;
+    let meta_bin = n_bins.wrapping_add(1) as u32;
+    // Every reference needs at least 4 bytes: don't allocate for an absurd count.
+    let mut per_ref = Vec::with_capacity((n_ref as usize).min(data.len() / 4 + 1));
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..n_ref {
+        let n = c.u32()? as i32;
+        if n < 0 {
+            return None;
+        }
+        seen.clear();
+        let mut stat = None;
+        for _ in 0..n {
+            let key = c.u32()?;
+            if !seen.insert(key) {
+                return None; // duplicate bin number
+            }
+            if csi {
+                c.u64()?;
+            }
+            let n_chunk = c.u32()? as i32;
+            if n_chunk < 0 {
+                return None;
+            }
+            let chunks = c.take((n_chunk as usize).checked_mul(16)?)?;
+            if key == meta_bin && n_chunk > 1 {
+                let u = u64::from_le_bytes(chunks[16..24].try_into().expect("8 bytes"));
+                let v = u64::from_le_bytes(chunks[24..32].try_into().expect("8 bytes"));
+                stat = Some((u, v));
+            }
+        }
+        if !csi {
+            let l_n = c.u32()? as i32;
+            if l_n < 0 {
+                return None;
+            }
+            c.take((l_n as usize).checked_mul(8)?)?;
+        }
+        per_ref.push(stat);
+    }
+    // A missing or short trailing count is read as 0.
+    let n_no_coor = c.u64().unwrap_or(0);
+    Some(IndexStats { per_ref, n_no_coor })
+}
+
+/// Load the index at `path` (see [`parse_index`]); `None` when it can't be read or parsed.
+pub fn load_index(path: &str) -> Option<IndexStats> {
+    load_index_bytes(&std::fs::read(path).ok()?)
+}
+
+/// Like [`load_index`] on the file's bytes (also used by fuzzing).
+pub fn load_index_bytes(data: &[u8]) -> Option<IndexStats> {
+    parse_index(&decode_index_bytes(data))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A one-reference BAI: a data bin and the stats bin (37450) with `(mapped, unmapped)`.
+    fn bai(stat: Option<(u64, u64)>, n_no_coor: Option<u64>) -> Vec<u8> {
+        let mut b = b"BAI\x01".to_vec();
+        b.extend_from_slice(&1u32.to_le_bytes());
+        let bins: u32 = if stat.is_some() { 2 } else { 1 };
+        b.extend_from_slice(&bins.to_le_bytes());
+        // bin 4681, one chunk
+        b.extend_from_slice(&4681u32.to_le_bytes());
+        b.extend_from_slice(&1u32.to_le_bytes());
+        b.extend_from_slice(&[0u8; 16]);
+        if let Some((m, u)) = stat {
+            b.extend_from_slice(&37450u32.to_le_bytes());
+            b.extend_from_slice(&2u32.to_le_bytes());
+            b.extend_from_slice(&[0u8; 16]); // chunk 0: offsets
+            b.extend_from_slice(&m.to_le_bytes());
+            b.extend_from_slice(&u.to_le_bytes());
+        }
+        b.extend_from_slice(&0u32.to_le_bytes()); // no linear index
+        if let Some(n) = n_no_coor {
+            b.extend_from_slice(&n.to_le_bytes());
+        }
+        b
+    }
+
+    #[test]
+    fn bai_stats() {
+        let s = parse_index(&bai(Some((7, 3)), Some(11))).unwrap();
+        assert_eq!((s.get(0), s.n_no_coor()), ((7, 3), 11));
+        // a reference past the end, or without the stats bin, counts as zero
+        assert_eq!(s.get(1), (0, 0));
+        let s = parse_index(&bai(None, Some(5))).unwrap();
+        assert_eq!((s.get(0), s.n_no_coor()), ((0, 0), 5));
+        // the trailing count may be missing (read as 0) or short
+        assert_eq!(
+            parse_index(&bai(Some((1, 2)), None)).unwrap().n_no_coor(),
+            0
+        );
+        let mut short = bai(Some((1, 2)), Some(9));
+        short.truncate(short.len() - 3);
+        assert_eq!(parse_index(&short).unwrap().n_no_coor(), 0);
+    }
+
+    #[test]
+    fn bad_indexes() {
+        let good = bai(Some((7, 3)), Some(11));
+        assert!(parse_index(b"").is_none());
+        assert!(parse_index(b"BAM\x01").is_none());
+        // anything cut inside the reference data fails to load
+        for cut in 4..good.len() - 8 {
+            assert!(parse_index(&good[..cut]).is_none(), "cut at {cut}");
+        }
+        // a duplicated bin number
+        let mut dup = good.clone();
+        dup[8..12].copy_from_slice(&2u32.to_le_bytes());
+        let first = good[12..12 + 8 + 16].to_vec();
+        let mut v = dup[..12].to_vec();
+        v.extend_from_slice(&first);
+        v.extend_from_slice(&first);
+        v.extend_from_slice(&0u32.to_le_bytes());
+        assert!(parse_index(&v).is_none());
+        // negative counts
+        let mut neg = good.clone();
+        neg[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(parse_index(&neg).is_none());
+    }
+
+    #[test]
+    fn compressed_index_bytes() {
+        let raw = bai(Some((4, 5)), Some(6));
+        let z = crate::index::bgzf_compress(&raw).unwrap();
+        let s = load_index_bytes(&z).unwrap();
+        assert_eq!((s.get(0), s.n_no_coor()), ((4, 5), 6));
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        std::io::Write::write_all(&mut gz, &raw).unwrap();
+        let s = load_index_bytes(&gz.finish().unwrap()).unwrap();
+        assert_eq!(s.n_no_coor(), 6);
+        // damaged compressed data fails to load
+        let mut bad = z.clone();
+        let mid = bad.len() / 2;
+        bad[mid] ^= 0xff;
+        assert!(load_index_bytes(&bad).is_none());
+    }
+
+    /// A BAM with `n` records of varying length (names and sequences), over one reference.
+    fn bam(n: usize) -> Vec<u8> {
+        let mut b = b"BAM\x01".to_vec();
+        b.extend_from_slice(&0i32.to_le_bytes()); // l_text
+        b.extend_from_slice(&1i32.to_le_bytes()); // n_ref
+        b.extend_from_slice(&3i32.to_le_bytes());
+        b.extend_from_slice(b"r1\0");
+        b.extend_from_slice(&1_000_000i32.to_le_bytes());
+        for i in 0..n {
+            let name = format!("read{i}");
+            let l_seq = 1 + (i * 7) % 300;
+            let l_name = name.len() + 1;
+            let block = 32 + l_name + l_seq.div_ceil(2) + l_seq;
+            b.extend_from_slice(&(block as i32).to_le_bytes());
+            b.extend_from_slice(&0i32.to_le_bytes()); // tid
+            b.extend_from_slice(&(i as i32).to_le_bytes()); // pos
+            b.push(l_name as u8);
+            b.push((i % 61) as u8); // mapq
+            b.extend_from_slice(&0u16.to_le_bytes()); // bin
+            b.extend_from_slice(&0u16.to_le_bytes()); // n_cigar
+            b.extend_from_slice(&((i % 4096) as u16).to_le_bytes()); // flag
+            b.extend_from_slice(&(l_seq as i32).to_le_bytes());
+            b.extend_from_slice(&(-1i32).to_le_bytes()); // mtid
+            b.extend_from_slice(&(-1i32).to_le_bytes()); // mpos
+            b.extend_from_slice(&0i32.to_le_bytes()); // tlen
+            b.extend_from_slice(name.as_bytes());
+            b.push(0);
+            b.extend(std::iter::repeat_n(0x11u8, l_seq.div_ceil(2)));
+            b.extend(std::iter::repeat_n(30u8, l_seq));
+        }
+        b
+    }
+
+    fn collect(z: &[u8], threads: usize) -> Result<Vec<(i32, u16, u8)>, String> {
+        let input: Box<dyn BufRead + Send> = Box::new(io::Cursor::new(z.to_vec()));
+        let mut r = StatReader::from_input(input, threads, true).map_err(|_| "open".to_string())?;
+        let mut out = Vec::new();
+        r.for_each(|c| {
+            out.push((c.mtid, c.flag, c.mapq));
+            true
+        })?;
+        Ok(out)
+    }
+
+    #[test]
+    fn bam_records_across_blocks_and_batches() {
+        // ~1.2 MB inflated: many 64 KiB blocks, so several batches, records straddling both.
+        let raw = bam(5000);
+        let z = bgzf::compress(&raw).unwrap();
+        let want: Vec<_> = (0..5000usize)
+            .map(|i| (-1, (i % 4096) as u16, (i % 61) as u8))
+            .collect();
+        for threads in [0, 1, 3, 8] {
+            assert_eq!(collect(&z, threads).unwrap(), want, "threads={threads}");
+        }
+        // Stopping early works in every mode.
+        for threads in [0, 4] {
+            let input: Box<dyn BufRead + Send> = Box::new(io::Cursor::new(z.clone()));
+            let mut r = StatReader::from_input(input, threads, true).unwrap();
+            let mut n = 0;
+            r.for_each(|_| {
+                n += 1;
+                n < 10
+            })
+            .unwrap();
+            assert_eq!(n, 10);
+        }
+    }
+
+    #[test]
+    fn bam_truncated_record_is_an_error() {
+        let raw = bam(5000);
+        for cut in [1, 5, 31, 100, 70_000] {
+            let z = bgzf::compress(&raw[..raw.len() - cut]).unwrap();
+            for threads in [0, 4] {
+                // The stream is intact BGZF but ends inside a record.
+                assert!(collect(&z, threads).is_err(), "cut={cut} threads={threads}");
+            }
+        }
+    }
+
+    /// Core-only CRAM decoding (features, tag sets and everything else not needed left unread)
+    /// gives the core fields of the `RecordBuf` path, on CRAMs with features (substitutions,
+    /// insertions, soft clips, deletions), tags, mates, multiple slices and unmapped reads.
+    #[test]
+    fn cram_core_only_matches_record_decoding() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/small");
+        let files = [
+            "flagstat/mix.cram",
+            "flagstat/mix_v30.cram",
+            "flagstat/mix_multi.cram",
+            "flagstat/mix_embed.cram",
+            "flagstat/mix_noref.cram",
+            "flagstat/hdronly.cram",
+            "htslib/range.cram",
+            "htslib/auxf#values_java.cram",
+            "samtools/test_input_1_a.cram",
+            "sort/mixed.cram",
+            "view_review/cram_quirks.cram",
+            "view_review/count_pair.cram",
+        ];
+        let mut checked = 0;
+        for f in files {
+            let path = root.join(f);
+            if !path.exists() {
+                continue;
+            }
+            let opts = ReaderOptions {
+                minimal: true,
+                ..Default::default()
+            };
+            let open = || AlignmentReader::open(path.to_str().unwrap(), &opts).unwrap();
+            let mut a = open();
+            let header = a.read_header().unwrap();
+            let mut want = Vec::new();
+            a.for_each_record(header.parsed(), |r| {
+                let id = |v: Option<usize>| v.map_or(-1, |i| i as i32);
+                want.push((
+                    id(r.reference_sequence_id()),
+                    id(r.mate_reference_sequence_id()),
+                    u16::from(r.flags()),
+                    r.mapping_quality().map_or(255, u8::from),
+                ));
+                Ok(true)
+            })
+            .unwrap();
+            let mut b = open();
+            let header = b.read_header().unwrap();
+            let mut got = Vec::new();
+            let all = b
+                .for_each_cram_core(header.parsed(), |t, m, fl, q| {
+                    got.push((t, m, fl, q));
+                    Ok(true)
+                })
+                .unwrap();
+            assert_eq!(all, Some(true), "{f}");
+            assert_eq!(got, want, "{f}");
+            checked += want.len();
+        }
+        assert!(checked > 500, "only {checked} records compared");
+    }
+}

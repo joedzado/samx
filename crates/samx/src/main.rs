@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-mod cmd;
+use samx::cmd;
 
 const USAGE: &str = "\
 Program: samx (samtools-compatible tools for SAM/BAM/CRAM)
@@ -10,10 +10,49 @@ Usage:   samx <command> [options]
 
 Commands:
   view           SAM<->BAM<->CRAM conversion
+  faidx          index/extract FASTA
+  index          index alignment
+  sort           sort alignment file
+  flagstat       simple stats
+  idxstats       BAM index stats
+  depth          compute the depth
+  coverage       alignment depth and percent coverage
+  merge          merge sorted alignment files
+  fixmate        fix mate information
+  markdup        mark duplicates
 ";
 
+/// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
+/// 32 MiB from the heap. With its defaults the multi-megabyte buffers CRAM decoding allocates
+/// per block were unmapped and faulted back in each time (a third of the time of `view` on a
+/// CRAM with `-@3` was spent in the kernel). Speed only; no output depends on it.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn tune_malloc() {
+    const M_TRIM_THRESHOLD: i32 = -1;
+    const M_MMAP_THRESHOLD: i32 = -3;
+    unsafe extern "C" {
+        fn mallopt(param: i32, value: i32) -> i32;
+    }
+    // SAFETY: `mallopt` only changes allocator parameters; called before any thread starts.
+    unsafe {
+        mallopt(M_MMAP_THRESHOLD, 32 << 20);
+        mallopt(M_TRIM_THRESHOLD, 256 << 20);
+    }
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn tune_malloc() {}
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
+    tune_malloc();
+    // std::env::args() panics on arguments that are not valid Unicode; report them instead.
+    let Some(args) = std::env::args_os()
+        .map(|a| a.into_string().ok())
+        .collect::<Option<Vec<String>>>()
+    else {
+        eprintln!("[main] arguments that are not valid UTF-8 are not supported yet");
+        return ExitCode::from(1);
+    };
     let Some(sub) = args.get(1) else {
         eprint!("{}", USAGE.replace("{VERSION}", samx_core::VERSION));
         return ExitCode::from(1);
@@ -21,6 +60,16 @@ fn main() -> ExitCode {
     let rest = &args[2..];
     let result = match sub.as_str() {
         "view" => cmd::view::run(rest),
+        "faidx" => cmd::faidx::run(rest),
+        "index" => cmd::index::run(rest),
+        "sort" => cmd::sort::run(rest),
+        "flagstat" => cmd::flagstat::run(rest),
+        "idxstats" => cmd::idxstats::run(rest),
+        "depth" => cmd::depth::run(rest),
+        "coverage" => cmd::coverage::run(rest),
+        "merge" => cmd::merge::run(rest),
+        "fixmate" => cmd::fixmate::run(rest),
+        "markdup" => cmd::markdup::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

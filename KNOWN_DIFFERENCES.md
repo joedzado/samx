@@ -3,6 +3,16 @@
 Only entries Ravi approved count toward the gates. Each entry: what differs, why, how the harness
 handles it, approval status.
 
+## Approved
+
+### 2. Where samtools crashes or hangs, samx exits with a clean error (Ravi, 2026-12-06)
+For inputs on which samtools 1.25 segfaults, aborts or never terminates, samx prints an error message
+and exits 1, the code samtools uses for similar bad input it does handle. Such inputs are left out of
+the case suites; each is listed here with samtools' behaviour:
+- `collate -o x.bam##idx##y`: samtools loops forever.
+- `dict -o missing_dir/x.dict`: samtools segfaults (exit 139).
+- `import` of a SAM file without a header: samtools segfaults.
+
 ## Proposed (awaiting Ravi)
 
 ### 1. `@PG` line identity

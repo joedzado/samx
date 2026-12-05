@@ -7,3 +7,6 @@ __pycache__/
 /fuzz/corpus
 /fuzz/artifacts
 /tests/data/large
+/.claude
+/fuzz/runs
+/fuzz/*.log

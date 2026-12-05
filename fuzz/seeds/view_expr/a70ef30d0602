@@ -1,0 +1,1 @@
+mapq >= 40 && mapq < 255 && mapq <= 60 && mapq > 0

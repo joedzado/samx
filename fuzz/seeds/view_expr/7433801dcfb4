@@ -1,0 +1,1 @@
+sqrt(pow(mapq, 2)) == mapq && log(exp(2)) > 1.99

@@ -1,0 +1,787 @@
+subcommand = "view"
+# Filter expressions (`-e`): htslib hts_expr.c + the SAM symbol table in sam.c. Fixture
+# view_expr/tags.sam has nine reads (r1..r9) with every aux type, clips, a missing qual, an unmapped read.
+in_scope_flags = ["-e"]
+
+# ---- constants, truthiness, arithmetic ----------------------------------------------------------
+[[case]]
+id = "const-true"
+args = ["-e", '1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "const-false"
+args = ["-e", '0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "const-float-nonzero"
+args = ["-e", '0.001', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "const-hex-exp"
+args = ["-e", '0x10 == 16 && 1e2 == 100 && .5 + .5 == 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "arith-precedence"
+args = ["-e", '1+2*3 == 7 && (1+2)*3 == 9 && 10-4-3 == 3', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "arith-float-div"
+args = ["-e", '7/2 == 3.5 && 1/4 == 0.25 && mapq/8 == 7.5', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "arith-mod"
+args = ["-e", '10 % 3 == 1 && -7 % 3 == -1 && 5.9 % 2 == 1 && pos % 100 == 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "arith-mod-zero"
+args = ["-e", 'pos % 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "arith-div-zero-inf"
+args = ["-e", '1/0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "arith-zero-div-zero-nan"
+args = ["-e", '!(0/0)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "arith-nan-inf-literals"
+args = ["-e", 'nan || inf > 1e300 && -inf < 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "unary-not"
+args = ["-e", '!flag.paired', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "unary-not-value"
+args = ["-e", '!!mapq && !0 && !(mapq - 60)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "unary-minus-plus"
+args = ["-e", '-mapq < -30 && +mapq > 30 && 3 - -2 == 5 && - 3 == -3', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "unary-bitnot"
+args = ["-e", '~0 == -1 && (~flag & 1) == 0 && ~~5 == 5', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "unary-not-string"
+args = ["-e", '!qname', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "unary-minus-string-error"
+args = ["-e", '-qname', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+# ---- bitwise ------------------------------------------------------------------------------------
+[[case]]
+id = "bit-and-hex"
+args = ["-e", 'flag & 0x40', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "bit-and-eq-prec"
+args = ["-e", 'flag & 1 == 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "bit-or-xor-and-order"
+args = ["-e", '(1 | 2 ^ 3 & 1) == 3 && (6 ^ 3) == 5 && (flag | 4) == flag', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "bit-float-truncates"
+args = ["-e", '(mapq + 0.9) & 255 == 60', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "bit-too-large-error"
+args = ["-e", '9007199254740992 & 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "bit-string-error"
+args = ["-e", 'qname & 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+# ---- comparison, equality, logic ---------------------------------------------------------------
+[[case]]
+id = "cmp-numeric"
+args = ["-e", 'mapq >= 40 && mapq < 255 && mapq <= 60 && mapq > 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "cmp-chain-right-assoc"
+args = ["-e", '1 < 2 < 3', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "cmp-chain-right-assoc-2"
+args = ["-e", '5 > 3 > 0 || 1 > 0 > 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "eq-chain-right-assoc"
+args = ["-e", '2 == 2 == 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "eq-neq"
+args = ["-e", 'mapq != 60 && flag.paired != 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "logic-and-or"
+args = ["-e", 'flag.paired && mapq > 30 || pos == 700', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "logic-same-precedence"
+args = ["-e", '1 || 0 && 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "logic-no-short-circuit-error"
+args = ["-e", '0 && (1 +)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-eq"
+args = ["-e", 'rname == "chr1" && qname != "r1"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-cmp"
+args = ["-e", 'qname < "r3" || qname >= "r8"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-vs-num"
+args = ["-e", 'qname == 1 || [XZ] == 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-vs-num-neq"
+args = ["-e", 'qname != 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-vs-num-lt"
+args = ["-e", 'qname < 1 || qname > 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-truth"
+args = ["-e", '"" && "x"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-arith-error"
+args = ["-e", '1 + "a"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-escapes"
+args = ["-e", 'length("a\tb") == 3 && length("\q") == 2 && "a\"b" != "a" && length("\\") == 1 && length("\n\r") == 2', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "str-unterminated-error"
+args = ["-e", 'qname == "r1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "ws-tabs-spaces"
+args = ["-e", "  mapq\t>\t  30 \t&&   (  flag.paired  ) ", "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+# ---- regex --------------------------------------------------------------------------------------
+[[case]]
+id = "regex-match"
+args = ["-e", 'qname =~ "^r[1-3]$"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-nomatch"
+args = ["-e", 'qname !~ "^r[1-3]$"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-unanchored-ere"
+args = ["-e", '[XZ] =~ "a(l|m)+p?h|^g"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-escaped-dot"
+args = ["-e", '[XZ] =~ "a\\.b" || [XZ] =~ "^a.b\\+c$"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-class-interval"
+args = ["-e", '[XZ] =~ "^[[:alpha:]]{4,5}$"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-cigar"
+args = ["-e", 'cigar =~ "S" && cigar !~ "H$"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-null-is-false"
+args = ["-e", '[ZZ] =~ "a" || [ZZ] !~ "a"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-not-null-neg"
+args = ["-e", '!([ZZ] =~ "a")', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-dynamic-pattern-cached"
+args = ["-e", '[XZ] =~ [XZ]', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-bad-pattern-error"
+args = ["-e", 'qname =~ "("', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-nonstring-error"
+args = ["-e", 'mapq =~ "6"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "regex-many-quantifiers-error"
+args = ["-e", 'qname =~ "a+*?+*"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+# ---- symbols ------------------------------------------------------------------------------------
+[[case]]
+id = "sym-flag-bits"
+args = ["-e", 'flag.reverse == 16 && flag.reverse != 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-flag-names-a"
+args = ["-e", 'flag.paired && flag.proper_pair && flag.mreverse', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-flag-names-b"
+args = ["-e", 'flag.read1 || flag.read2 && flag.reverse', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-flag-names-c"
+args = ["-e", 'flag.unmap || flag.munmap || flag.secondary || flag.qcfail || flag.dup || flag.supplementary', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-flag-dup"
+args = ["-e", 'flag.dup', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-flag-bad-name-error"
+args = ["-e", 'flag.bogus', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-flag-number"
+args = ["-e", 'flag == 99 || flag == 4', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-mapq-pos"
+args = ["-e", 'mapq == 255 || pos == 100', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-pos-unmapped-zero"
+args = ["-e", 'pos == 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-endpos"
+args = ["-e", 'endpos > 1000', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-endpos-fieldarith"
+args = ["-e", 'endpos == 57 || endpos == 200 || endpos == 301', "{in:htslib/fieldarith.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-qlen-rlen-fieldarith"
+args = ["-e", 'qlen == 8 && rlen == 6 || qlen == 0 && rlen == 0', "{in:htslib/fieldarith.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-lengths"
+args = ["-e", 'qlen == 21 && rlen == 17 || ncigar == 3', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-clips"
+args = ["-e", 'sclen == 6 || hclen == 9 || sclen == 5', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-hclen"
+args = ["-e", 'hclen > 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-cigar-string"
+args = ["-e", 'cigar == "15M" || cigar == "*"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-refs"
+args = ["-e", 'rname == "chr2" || rname == "*"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-refid"
+args = ["-e", 'refid == 1 || refid == -1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-mate"
+args = ["-e", 'rnext == "chr2" || pnext == 100 || mpos == 900', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-mate-names"
+args = ["-e", 'mrname == "chr1" && mrefid == 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-tlen"
+args = ["-e", 'tlen < 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-qname"
+args = ["-e", 'qname == "r5"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-seq"
+args = ["-e", 'seq == "ACGTRYKM" || seq =~ "^GG"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-seq-length"
+args = ["-e", 'length(seq) > 10', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-qual-min-max-avg"
+args = ["-e", 'min(qual) < 10 || max(qual) == 2 || avg(qual) == 255', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-qual-nul-bytes-empty-string"
+args = ["-e", 'qual == ""', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-qual-missing"
+args = ["-e", 'min(qual) == 255 && length(qual) == 4', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-library"
+args = ["-e", 'library == "libA" || library == "libB"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-library-empty"
+args = ["-e", 'library == ""', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-unknown-error"
+args = ["-e", 'foo > 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "sym-prefix-garbage-error"
+args = ["-e", 'mapqx > 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+# ---- aux tags, undefined values -----------------------------------------------------------------
+[[case]]
+id = "aux-int"
+args = ["-e", '[NM] > 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-present-zero-is-true"
+args = ["-e", '[NM]', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-int-widths"
+args = ["-e", '[c1] == -128 && [c2] == 127 && [C1] == 255 && [s1] == -32768 && [S1] == 65535 && [i1] == -2147483648 && [I1] == 4294967295 && [f1] == -0.125', "{in:view_expr/ints.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-unsigned-32"
+args = ["-e", '[Xu] > 3000000000 && [Xs] == -300', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-float"
+args = ["-e", '[XF] < 1 && [XF] != 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-float-arith"
+args = ["-e", '[XF] * 2 == 1 || [XF] + 1 == 4', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-string"
+args = ["-e", '[XZ] == "beta" || [XZ] == "alpha"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-empty-string-is-true"
+args = ["-e", '[XZ] == ""', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-string-truth"
+args = ["-e", '[XZ]', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-char"
+args = ["-e", '[XA] == "x"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-hex"
+args = ["-e", '[XH] == "1AE3"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-eq"
+args = ["-e", '[ZZ] == 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-neq"
+args = ["-e", '[ZZ] != 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-not"
+args = ["-e", '![ZZ]', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-not-eq"
+args = ["-e", '!([NM] == 1)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-and-or"
+args = ["-e", '[NM] == 1 || [XF] > 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-or-true"
+args = ["-e", '[NM] > 5 || 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-and-true"
+args = ["-e", '[NM] > 5 && 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-arith"
+args = ["-e", '[NM] + 1 > 0 || [NM] * 2 == 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-arith-neg"
+args = ["-e", '!([NM] - 1 > 0)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-string-arith-error"
+args = ["-e", '[XZ] * 2 == 0 || 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-absent-unary-minus"
+args = ["-e", '-[NM] < 0 || ~[NM]', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "unary-double-minus-symbol-error"
+args = ["-e", '--mapq', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-b-array-late-error"
+args = ["-e", '[XB] || 1', "{in:view_expr/barray.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-b-array-unreferenced-ok"
+args = ["-e", '[NM] > 0', "{in:view_expr/barray.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-bad-name-error"
+args = ["-e", '[NM', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "aux-long-name-error"
+args = ["-e", '[NMX] == 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+# ---- functions ----------------------------------------------------------------------------------
+[[case]]
+id = "func-exists"
+args = ["-e", 'exists([NM]) && !exists([XZ])', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-exists-undef-expr"
+args = ["-e", '!exists([NM] > 0)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-default"
+args = ["-e", 'default([NM], -1) < 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-default-string"
+args = ["-e", 'default([XZ], "none") == "none"', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-default-space-before-comma-error"
+args = ["-e", 'default([NM] , 1)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-length"
+args = ["-e", 'length("abc") == 3 && length([XZ]) > 4', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-length-number-error"
+args = ["-e", 'length(mapq)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-length-absent"
+args = ["-e", 'length([ZZ]) == 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-min-max-avg"
+args = ["-e", 'min("abc") == 97 && max("abc") == 99 && avg("ab") == 97.5', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-min-empty-undef"
+args = ["-e", '!(min("") > 0) && !max("")', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-math"
+args = ["-e", 'sqrt(16) == 4 && pow(2,10) == 1024 && exp(0) == 1 && log(1) == 0 && pow(2, 0.5) > 1.41', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-math-nan-undef"
+args = ["-e", 'sqrt(-1) || log(-1) || pow(-8, 1/3) || exp(1) < 3', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-nested-symbols"
+args = ["-e", 'sqrt(pow(mapq, 2)) == mapq && log(exp(2)) > 1.99', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-pow-undef-arg"
+args = ["-e", 'pow([NM], 2) > 0 || pow(2, [NM]) > 0 || 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-space-before-paren-error"
+args = ["-e", 'length ("a")', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-unknown-error"
+args = ["-e", 'abs(-1) > 0', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "func-missing-close-error"
+args = ["-e", 'sqrt(4', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+# ---- syntax errors and the evaluation-time error model -----------------------------------------
+[[case]]
+id = "err-empty-expression"
+args = ["-e", '', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "err-unbalanced-paren"
+args = ["-e", '(mapq > 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "err-extra-close-paren"
+args = ["-e", 'mapq > 1)', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "err-trailing-operator"
+args = ["-e", 'mapq >', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "err-two-terms"
+args = ["-e", 'mapq pos', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "err-unsupported-shift"
+args = ["-e", 'flag << 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "err-single-ampersand-pair"
+args = ["-e", 'flag & & 1', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "err-header-only-input-no-error"
+args = ["-e", 'this is not valid', "{in:view_expr/empty.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "err-header-only-input-with-header"
+args = ["-h", "-e", 'mapq >', "{in:view_expr/empty.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "opt-long-expr"
+args = ["--expr", 'mapq == 60', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "opt-long-expression-eq"
+args = ["--expression=mapq == 60", "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "opt-attached-short"
+args = ["-emapq==60", "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "opt-with-header"
+args = ["-h", "--no-PG", "-e", 'mapq == 60', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "opt-count"
+args = ["-c", "-e", 'flag.paired', "{in:view_expr/tags.sam}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "opt-repeated-expr"
+args = ["-e", 'mapq > 100', "-e", 'mapq == 60', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "opt-with-qual-filter"
+args = ["-q", "30", "-e", 'flag.paired', "{in:view_expr/tags.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "opt-to-file"
+args = ["-h", "--no-PG", "-e", 'flag.reverse', "-o", "{out:o.sam}", "{in:view_expr/tags.sam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "sam" }]
+flags = ["-e"]
+
+[[case]]
+id = "opt-stdin"
+args = ["-e", 'mapq == 60', "-"]
+stdin = "view_expr/tags.sam"
+flags = ["-e"]
+
+# ---- real files ---------------------------------------------------------------------------------
+[[case]]
+id = "ce1000-region-and-mapq"
+args = ["-e", 'rname == "CHROMOSOME_I" && pos > 100 && mapq >= 10', "{in:htslib/ce#1000.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "ce1000-flags-and-lengths"
+args = ["-e", 'flag.reverse && qlen > 30 && endpos - pos > 30', "{in:htslib/ce#1000.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "ce1000-seq-regex"
+args = ["-e", 'seq =~ "^ACG" || seq =~ "TTTTT"', "{in:htslib/ce#1000.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "ce1000-qual-average"
+args = ["-e", 'avg(qual) > 30', "{in:htslib/ce#1000.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "ce1000-aux-nm"
+args = ["-e", '[NM] > 0 && [MD] =~ "^[0-9]+[A-Z]"', "{in:htslib/ce#1000.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "ce1000-aux-compare"
+args = ["-e", '[XO] > 0 || [XN] > 0 || [NM] != [XM] + [XG]', "{in:htslib/ce#1000.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "mpileup1-mixed"
+args = ["-e", 'mapq > 20 && cigar =~ "[ID]"', "{in:samtools/mpileup.1.sam}"]
+flags = ["-e"]
+
+[[case]]
+id = "mpileup1-clips"
+args = ["-e", 'sclen > 0 || hclen > 0', "{in:samtools/mpileup.1.sam}"]
+flags = ["-e"]

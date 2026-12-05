@@ -1,0 +1,119 @@
+[package]
+name = "samx-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+samx-core = { path = "../crates/samx-core" }
+samx = { path = "../crates/samx" }
+
+# Keep the fuzz crate out of the main workspace (it needs nightly).
+[workspace]
+
+[patch.crates-io]
+noodles-bam = { path = "../vendor/noodles-bam" }
+noodles-cram = { path = "../vendor/noodles-cram" }
+noodles-sam = { path = "../vendor/noodles-sam" }
+
+[[bin]]
+name = "read_alignment"
+path = "fuzz_targets/read_alignment.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_region"
+path = "fuzz_targets/parse_region.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "faidx"
+path = "fuzz_targets/faidx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "view_expr"
+path = "fuzz_targets/view_expr.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "index_build"
+path = "fuzz_targets/index_build.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sort_records"
+path = "fuzz_targets/sort_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cram_raw"
+path = "fuzz_targets/cram_raw.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fixmate_records"
+path = "fuzz_targets/fixmate_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "depth_records"
+path = "fuzz_targets/depth_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stats"
+path = "fuzz_targets/stats.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "coverage_records"
+path = "fuzz_targets/coverage_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sam_records"
+path = "fuzz_targets/sam_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "merge_records"
+path = "fuzz_targets/merge_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "markdup_records"
+path = "fuzz_targets/markdup_records.rs"
+test = false
+doc = false
+bench = false

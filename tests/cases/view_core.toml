@@ -1,0 +1,1044 @@
+subcommand = "view"
+# Lead-owned conformance suite: every small-tier alignment file decodes exactly like samtools.
+# (-h --no-PG, SAM out; BAM out for the same files is checked by the round-trip cases.)
+in_scope_flags = []
+
+[[case]]
+id = "htslib-auxf_values.sam"
+args = ["-h", "--no-PG", "{in:htslib/auxf#values.sam}"]
+
+[[case]]
+id = "htslib-auxf_values.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/auxf#values.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-auxf_values_java.cram"
+args = ["-h", "--no-PG", "-T", "{in:htslib/auxf.fa}", "{in:htslib/auxf#values_java.cram}"]
+
+[[case]]
+id = "htslib-c1_bounds.sam"
+args = ["-h", "--no-PG", "{in:htslib/c1#bounds.sam}"]
+
+[[case]]
+id = "htslib-c1_bounds.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/c1#bounds.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-c1_clip.sam"
+args = ["-h", "--no-PG", "{in:htslib/c1#clip.sam}"]
+
+[[case]]
+id = "htslib-c1_clip.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/c1#clip.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-c1_noseq.sam"
+args = ["-h", "--no-PG", "{in:htslib/c1#noseq.sam}"]
+
+[[case]]
+id = "htslib-c1_noseq.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/c1#noseq.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-c1_pad1.sam"
+args = ["-h", "--no-PG", "{in:htslib/c1#pad1.sam}"]
+
+[[case]]
+id = "htslib-c1_pad1.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/c1#pad1.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-c1_pad2.sam"
+args = ["-h", "--no-PG", "{in:htslib/c1#pad2.sam}"]
+
+[[case]]
+id = "htslib-c1_pad2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/c1#pad2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-c1_pad3.sam"
+args = ["-h", "--no-PG", "{in:htslib/c1#pad3.sam}"]
+
+[[case]]
+id = "htslib-c1_pad3.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/c1#pad3.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-c1_unknown.sam"
+args = ["-h", "--no-PG", "{in:htslib/c1#unknown.sam}"]
+
+[[case]]
+id = "htslib-c1_unknown.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/c1#unknown.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-c2_pad.sam"
+args = ["-h", "--no-PG", "{in:htslib/c2#pad.sam}"]
+
+[[case]]
+id = "htslib-c2_pad.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/c2#pad.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_1.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#1.sam}"]
+
+[[case]]
+id = "htslib-ce_1.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#1.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_1000.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#1000.sam}"]
+
+[[case]]
+id = "htslib-ce_1000.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#1000.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_2.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#2.sam}"]
+
+[[case]]
+id = "htslib-ce_2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_5.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#5.sam}"]
+
+[[case]]
+id = "htslib-ce_5.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#5.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_5b.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#5b.sam}"]
+
+[[case]]
+id = "htslib-ce_5b.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#5b.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_5b_java.cram"
+args = ["-h", "--no-PG", "-T", "{in:htslib/ce.fa}", "{in:htslib/ce#5b_java.cram}"]
+
+[[case]]
+id = "htslib-ce_large_seq.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#large_seq.sam}"]
+
+[[case]]
+id = "htslib-ce_large_seq.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#large_seq.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_supp.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#supp.sam}"]
+
+[[case]]
+id = "htslib-ce_supp.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#supp.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_tag_depadded.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#tag_depadded.sam}"]
+
+[[case]]
+id = "htslib-ce_tag_depadded.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#tag_depadded.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_tag_padded.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#tag_padded.sam}"]
+
+[[case]]
+id = "htslib-ce_tag_padded.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#tag_padded.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_unmap.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#unmap.sam}"]
+
+[[case]]
+id = "htslib-ce_unmap.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#unmap.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_unmap1.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#unmap1.sam}"]
+
+[[case]]
+id = "htslib-ce_unmap1.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#unmap1.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-ce_unmap2.sam"
+args = ["-h", "--no-PG", "{in:htslib/ce#unmap2.sam}"]
+
+[[case]]
+id = "htslib-ce_unmap2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#unmap2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-colons.bam"
+args = ["-h", "--no-PG", "{in:htslib/colons.bam}"]
+
+[[case]]
+id = "htslib-colons.bam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/colons.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-embed_MD.sam"
+args = ["-h", "--no-PG", "{in:htslib/embed_MD.sam}"]
+
+[[case]]
+id = "htslib-embed_MD.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/embed_MD.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-embed_del.sam"
+args = ["-h", "--no-PG", "{in:htslib/embed_del.sam}"]
+
+[[case]]
+id = "htslib-embed_del.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/embed_del.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-fieldarith.sam"
+args = ["-h", "--no-PG", "{in:htslib/fieldarith.sam}"]
+
+[[case]]
+id = "htslib-fieldarith.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/fieldarith.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-index.sam"
+args = ["-h", "--no-PG", "{in:htslib/index.sam}"]
+
+[[case]]
+id = "htslib-index.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/index.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-index.unmapped.sam"
+args = ["-h", "--no-PG", "{in:htslib/index.unmapped.sam}"]
+
+[[case]]
+id = "htslib-index.unmapped.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/index.unmapped.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-index2.sam"
+args = ["-h", "--no-PG", "{in:htslib/index2.sam}"]
+
+[[case]]
+id = "htslib-index2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/index2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-index3.sam"
+args = ["-h", "--no-PG", "{in:htslib/index3.sam}"]
+
+[[case]]
+id = "htslib-index3.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/index3.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-index3_exp.sam"
+args = ["-h", "--no-PG", "{in:htslib/index3_exp.sam}"]
+
+[[case]]
+id = "htslib-index3_exp.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/index3_exp.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-index_dos.sam"
+args = ["-h", "--no-PG", "{in:htslib/index_dos.sam}"]
+
+[[case]]
+id = "htslib-index_dos.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/index_dos.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-md_1.sam"
+args = ["-h", "--no-PG", "{in:htslib/md#1.sam}"]
+
+[[case]]
+id = "htslib-md_1.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/md#1.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-no_hdr_sq_1.bam"
+args = ["-h", "--no-PG", "{in:htslib/no_hdr_sq_1.bam}"]
+
+[[case]]
+id = "htslib-no_hdr_sq_1.bam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/no_hdr_sq_1.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-no_hdr_sq_1.expected.sam"
+args = ["-h", "--no-PG", "{in:htslib/no_hdr_sq_1.expected.sam}"]
+
+[[case]]
+id = "htslib-no_hdr_sq_1.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/no_hdr_sq_1.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-range.bam"
+args = ["-h", "--no-PG", "{in:htslib/range.bam}"]
+
+[[case]]
+id = "htslib-range.bam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/range.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-range.cram"
+args = ["-h", "--no-PG", "{in:htslib/range.cram}"]
+
+[[case]]
+id = "htslib-realn01.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn01.sam}"]
+
+[[case]]
+id = "htslib-realn01.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn01.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn01_exp-a.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn01_exp-a.sam}"]
+
+[[case]]
+id = "htslib-realn01_exp-a.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn01_exp-a.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn01_exp-e.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn01_exp-e.sam}"]
+
+[[case]]
+id = "htslib-realn01_exp-e.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn01_exp-e.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn01_exp.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn01_exp.sam}"]
+
+[[case]]
+id = "htslib-realn01_exp.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn01_exp.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn02-r.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn02-r.sam}"]
+
+[[case]]
+id = "htslib-realn02-r.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn02-r.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn02.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn02.sam}"]
+
+[[case]]
+id = "htslib-realn02.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn02.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn02_exp-a.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn02_exp-a.sam}"]
+
+[[case]]
+id = "htslib-realn02_exp-a.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn02_exp-a.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn02_exp-e.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn02_exp-e.sam}"]
+
+[[case]]
+id = "htslib-realn02_exp-e.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn02_exp-e.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn02_exp.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn02_exp.sam}"]
+
+[[case]]
+id = "htslib-realn02_exp.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn02_exp.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn03.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn03.sam}"]
+
+[[case]]
+id = "htslib-realn03.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn03.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-realn03_exp.sam"
+args = ["-h", "--no-PG", "{in:htslib/realn03_exp.sam}"]
+
+[[case]]
+id = "htslib-realn03_exp.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/realn03_exp.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_MD.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#MD.sam}"]
+
+[[case]]
+id = "htslib-xx_MD.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#MD.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_MD2.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#MD2.sam}"]
+
+[[case]]
+id = "htslib-xx_MD2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#MD2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_blank.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#blank.sam}"]
+
+[[case]]
+id = "htslib-xx_blank.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#blank.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_large_aux.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#large_aux.sam}"]
+
+[[case]]
+id = "htslib-xx_large_aux.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#large_aux.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_large_aux2.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#large_aux2.sam}"]
+
+[[case]]
+id = "htslib-xx_large_aux2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#large_aux2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_large_aux_java.cram"
+args = ["-h", "--no-PG", "-T", "{in:htslib/xx.fa}", "{in:htslib/xx#large_aux_java.cram}"]
+
+[[case]]
+id = "htslib-xx_minimal.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#minimal.sam}"]
+
+[[case]]
+id = "htslib-xx_minimal.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#minimal.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_pair.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#pair.sam}"]
+
+[[case]]
+id = "htslib-xx_pair.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#pair.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_repeated.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#repeated.sam}"]
+
+[[case]]
+id = "htslib-xx_repeated.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#repeated.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_repeated2.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#repeated2.sam}"]
+
+[[case]]
+id = "htslib-xx_repeated2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#repeated2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_rg.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#rg.sam}"]
+
+[[case]]
+id = "htslib-xx_rg.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#rg.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_tlen.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#tlen.sam}"]
+
+[[case]]
+id = "htslib-xx_tlen.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#tlen.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_tlen2.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#tlen2.sam}"]
+
+[[case]]
+id = "htslib-xx_tlen2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#tlen2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_triplet.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#triplet.sam}"]
+
+[[case]]
+id = "htslib-xx_triplet.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#triplet.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_u.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#u.sam}"]
+
+[[case]]
+id = "htslib-xx_u.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#u.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "htslib-xx_unsorted.sam"
+args = ["-h", "--no-PG", "{in:htslib/xx#unsorted.sam}"]
+
+[[case]]
+id = "htslib-xx_unsorted.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/xx#unsorted.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.001.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.001.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.001.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.002.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.002.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.002.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.002.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.003.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.003.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.003.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.003.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.004.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.004.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.004.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.004.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.005.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.005.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.005.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.005.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.010.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.010.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.010.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.010.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.013.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.013.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.013.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.013.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.014.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.014.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.014.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.014.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.703.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.703.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.703.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.703.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-bam2fq.sc.sam"
+args = ["-h", "--no-PG", "{in:samtools/bam2fq.sc.sam}"]
+
+[[case]]
+id = "samtools-bam2fq.sc.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/bam2fq.sc.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-depad.001p.sam"
+args = ["-h", "--no-PG", "{in:samtools/depad.001p.sam}"]
+
+[[case]]
+id = "samtools-depad.001p.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/depad.001p.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-depad.001u.sam"
+args = ["-h", "--no-PG", "{in:samtools/depad.001u.sam}"]
+
+[[case]]
+id = "samtools-depad.001u.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/depad.001u.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-large_chrom.sam"
+args = ["-h", "--no-PG", "{in:samtools/large_chrom.sam}"]
+
+[[case]]
+id = "samtools-large_chrom.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/large_chrom.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-mpileup.1.sam"
+args = ["-h", "--no-PG", "{in:samtools/mpileup.1.sam}"]
+
+[[case]]
+id = "samtools-mpileup.1.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/mpileup.1.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-mpileup.2.sam"
+args = ["-h", "--no-PG", "{in:samtools/mpileup.2.sam}"]
+
+[[case]]
+id = "samtools-mpileup.2.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/mpileup.2.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-mpileup.3.sam"
+args = ["-h", "--no-PG", "{in:samtools/mpileup.3.sam}"]
+
+[[case]]
+id = "samtools-mpileup.3.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/mpileup.3.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-nested.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/nested.expected.sam}"]
+
+[[case]]
+id = "samtools-nested.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/nested.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-sample.sam"
+args = ["-h", "--no-PG", "{in:samtools/sample.sam}"]
+
+[[case]]
+id = "samtools-sample.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/sample.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-sort_name_input_1.sam"
+args = ["-h", "--no-PG", "{in:samtools/sort_name_input_1.sam}"]
+
+[[case]]
+id = "samtools-sort_name_input_1.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/sort_name_input_1.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_a.bam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_a.bam}"]
+
+[[case]]
+id = "samtools-test_input_1_a.bam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_a.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_a.cram"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_a.cram}"]
+
+[[case]]
+id = "samtools-test_input_1_a.sam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_a.sam}"]
+
+[[case]]
+id = "samtools-test_input_1_a.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_a.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_a_regex.sam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_a_regex.sam}"]
+
+[[case]]
+id = "samtools-test_input_1_a_regex.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_a_regex.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_b.bam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_b.bam}"]
+
+[[case]]
+id = "samtools-test_input_1_b.bam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_b.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_b.sam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_b.sam}"]
+
+[[case]]
+id = "samtools-test_input_1_b.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_b.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_b_regex.sam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_b_regex.sam}"]
+
+[[case]]
+id = "samtools-test_input_1_b_regex.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_b_regex.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_c.bam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_c.bam}"]
+
+[[case]]
+id = "samtools-test_input_1_c.bam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_c.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_c.sam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_c.sam}"]
+
+[[case]]
+id = "samtools-test_input_1_c.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_c.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-test_input_1_d.sam"
+args = ["-h", "--no-PG", "{in:samtools/test_input_1_d.sam}"]
+
+[[case]]
+id = "samtools-test_input_1_d.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/test_input_1_d.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.001.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.001.sam}"]
+
+[[case]]
+id = "samtools-view.001.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.001.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.002.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.002.sam}"]
+
+[[case]]
+id = "samtools-view.002.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.002.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.003.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.003.expected.sam}"]
+
+[[case]]
+id = "samtools-view.003.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.003.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.003.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.003.sam}"]
+
+[[case]]
+id = "samtools-view.003.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.003.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.004.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.004.expected.sam}"]
+
+[[case]]
+id = "samtools-view.004.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.004.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.005.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.005.expected.sam}"]
+
+[[case]]
+id = "samtools-view.005.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.005.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.005.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.005.sam}"]
+
+[[case]]
+id = "samtools-view.005.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.005.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.005.unmap.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.005.unmap.expected.sam}"]
+
+[[case]]
+id = "samtools-view.005.unmap.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.005.unmap.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.005.unoutput.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.005.unoutput.expected.sam}"]
+
+[[case]]
+id = "samtools-view.005.unoutput.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.005.unoutput.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.fetch-pairs.bam"
+args = ["-h", "--no-PG", "{in:samtools/view.fetch-pairs.bam}"]
+
+[[case]]
+id = "samtools-view.fetch-pairs.bam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.fetch-pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.fetch-pairs.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.fetch-pairs.expected.sam}"]
+
+[[case]]
+id = "samtools-view.fetch-pairs.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.fetch-pairs.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.fetch-pairs.filter0.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.fetch-pairs.filter0.expected.sam}"]
+
+[[case]]
+id = "samtools-view.fetch-pairs.filter0.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.fetch-pairs.filter0.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samtools-view.fetch-pairs.filter1.expected.sam"
+args = ["-h", "--no-PG", "{in:samtools/view.fetch-pairs.filter1.expected.sam}"]
+
+[[case]]
+id = "samtools-view.fetch-pairs.filter1.expected.sam-bam"
+args = ["-b", "--no-PG", "-o", "{out:o.bam}", "{in:samtools/view.fetch-pairs.filter1.expected.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]

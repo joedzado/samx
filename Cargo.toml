@@ -15,3 +15,9 @@ codegen-units = 1
 
 [workspace.dependencies]
 noodles = { version = "0.121.0", features = ["sam", "bam", "cram", "bgzf", "core", "csi", "fasta"] }
+
+# Local fixes to noodles pending upstream; see vendor/*/SAMX_PATCH.md.
+[patch.crates-io]
+noodles-bam = { path = "vendor/noodles-bam" }
+noodles-cram = { path = "vendor/noodles-cram" }
+noodles-sam = { path = "vendor/noodles-sam" }

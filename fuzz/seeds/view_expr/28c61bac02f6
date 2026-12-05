@@ -1,0 +1,1 @@
+min(qual) == 255 && length(qual) == 4

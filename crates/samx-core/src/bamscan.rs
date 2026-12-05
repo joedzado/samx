@@ -1,0 +1,413 @@
+//! Raw BAM scanning for the statistics commands: BGZF blocks are read by one thread, inflated by
+//! `-@` worker threads in whole batches, and the records are parsed in place from the inflated
+//! bytes (no per-record copy, no `RecordBuf`). Batches are consumed strictly in file order.
+//!
+//! Errors are all-or-nothing for these commands (samtools prints nothing when reading fails), so
+//! the scanner only reports that the stream failed, with htslib-style text for the first error.
+
+use std::io::{self, Read};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+
+use crate::index::bgzf::{MAX_BLOCK_SIZE, inflate_block, read_raw_block};
+use crate::index::deflate::Decompressor;
+use crate::index::records::{BamRecords, ByteSource, Rec};
+
+/// Blocks per batch (about 1 MB inflated).
+const BATCH_BLOCKS: usize = 16;
+const BATCH_BYTES: usize = BATCH_BLOCKS * MAX_BLOCK_SIZE;
+
+/// Recycled buffers, so batches don't allocate and zero a megabyte each.
+#[derive(Default)]
+struct Pool(Mutex<Vec<Vec<u8>>>);
+
+impl Pool {
+    fn get(&self) -> Vec<u8> {
+        self.0
+            .lock()
+            .ok()
+            .and_then(|mut v| v.pop())
+            .unwrap_or_else(|| vec![0u8; BATCH_BYTES])
+    }
+
+    fn put(&self, v: Vec<u8>) {
+        if let Ok(mut p) = self.0.lock()
+            && p.len() < 256
+        {
+            p.push(v);
+        }
+    }
+}
+
+/// Inflated bytes `buf[..len]` of up to [`BATCH_BLOCKS`] consecutive blocks.
+struct Batch {
+    buf: Vec<u8>,
+    len: usize,
+}
+
+type Done = io::Result<Batch>;
+
+struct Job {
+    raw: Vec<u8>,
+    lens: Vec<usize>,
+    start: u64,
+    reply: mpsc::SyncSender<Done>,
+}
+
+enum Msg {
+    Batch(mpsc::Receiver<Done>),
+    Err(io::Error),
+}
+
+/// Inflate the blocks of `raw` (lengths `lens`, the first at compressed offset `start`) into one
+/// batch.
+fn inflate_batch(
+    decomp: &mut Decompressor,
+    raw: &[u8],
+    lens: &[usize],
+    start: u64,
+    mut out: Vec<u8>,
+) -> Done {
+    let (mut off, mut total) = (0usize, 0usize);
+    let mut address = start;
+    for &l in lens {
+        let n = inflate_block(
+            decomp,
+            &raw[off..off + l],
+            &mut out[total..total + MAX_BLOCK_SIZE],
+            address,
+        )?;
+        total += n;
+        off += l;
+        address += l as u64;
+    }
+    Ok(Batch {
+        buf: out,
+        len: total,
+    })
+}
+
+type JobQueue = Arc<Mutex<mpsc::Receiver<Job>>>;
+
+fn worker(jobs: &JobQueue, raw_pool: &Pool, out_pool: &Pool) {
+    let mut decomp = Decompressor::new();
+    loop {
+        let job = match jobs.lock() {
+            Ok(g) => g.recv(),
+            Err(_) => return,
+        };
+        let Ok(job) = job else { return };
+        let res = inflate_batch(&mut decomp, &job.raw, &job.lens, job.start, out_pool.get());
+        raw_pool.put(job.raw);
+        let _ = job.reply.send(res);
+    }
+}
+
+/// Reads raw blocks in order and queues them; the receiver of every batch's result goes to the
+/// consumer in the same order.
+fn reader(
+    mut inner: Box<dyn Read + Send>,
+    mut pos: u64,
+    jobs: &mpsc::Sender<Job>,
+    ordered: &mpsc::SyncSender<Msg>,
+    raw_pool: &Pool,
+) {
+    loop {
+        let mut raw = raw_pool.get();
+        let mut lens = Vec::with_capacity(BATCH_BLOCKS);
+        let start = pos;
+        let mut off = 0;
+        let mut ended = false;
+        let mut error = None;
+        while lens.len() < BATCH_BLOCKS {
+            match read_raw_block(&mut inner, pos, &mut raw[off..off + MAX_BLOCK_SIZE]) {
+                Ok(0) => {
+                    ended = true;
+                    break;
+                }
+                Ok(n) => {
+                    lens.push(n);
+                    off += n;
+                    pos += n as u64;
+                }
+                Err(e) => {
+                    error = Some(e);
+                    break;
+                }
+            }
+        }
+        if !lens.is_empty() {
+            let (tx, rx) = mpsc::sync_channel(1);
+            if jobs
+                .send(Job {
+                    raw,
+                    lens,
+                    start,
+                    reply: tx,
+                })
+                .is_err()
+                || ordered.send(Msg::Batch(rx)).is_err()
+            {
+                return;
+            }
+        }
+        if let Some(e) = error {
+            let _ = ordered.send(Msg::Err(e));
+            return;
+        }
+        if ended {
+            return;
+        }
+    }
+}
+
+enum Source {
+    /// Not started: nothing is read or spawned until the first batch beyond the first block is
+    /// needed (so a command that stops after the header costs nothing).
+    Pending {
+        inner: Box<dyn Read + Send>,
+        pos: u64,
+        threads: usize,
+    },
+    Done,
+    Inline {
+        inner: Box<dyn Read + Send>,
+        pos: u64,
+        decomp: Box<Decompressor>,
+        raw: Vec<u8>,
+    },
+    Threaded(mpsc::Receiver<Msg>),
+}
+
+/// A BAM stream after its first block: header and record access over inflated batches.
+pub struct BamScanner {
+    src: Source,
+    /// Batch being consumed and the read offset in it.
+    cur: Option<Batch>,
+    off: usize,
+    out_pool: Arc<Pool>,
+}
+
+impl BamScanner {
+    /// `inner` is positioned after the first block, `pos` compressed bytes into the file, and
+    /// `first` is that block inflated. `threads` is `-@` (0 inflates on the calling thread).
+    pub fn new(inner: Box<dyn Read + Send>, pos: u64, mut first: Vec<u8>, threads: usize) -> Self {
+        let len = first.len();
+        // Buffers recycle into the pool, which hands them out at full batch size.
+        first.resize(BATCH_BYTES, 0);
+        Self {
+            src: Source::Pending {
+                inner,
+                pos,
+                threads,
+            },
+            cur: Some(Batch { buf: first, len }),
+            off: 0,
+            out_pool: Arc::new(Pool::default()),
+        }
+    }
+
+    /// Spawn the reader and workers (or set up inline inflation).
+    fn start(&mut self) {
+        if !matches!(self.src, Source::Pending { .. }) {
+            return;
+        }
+        let Source::Pending {
+            inner,
+            pos,
+            threads,
+        } = std::mem::replace(&mut self.src, Source::Done)
+        else {
+            return;
+        };
+        self.src = if threads == 0 {
+            Source::Inline {
+                inner,
+                pos,
+                decomp: Box::new(Decompressor::new()),
+                raw: vec![0u8; MAX_BLOCK_SIZE],
+            }
+        } else {
+            let threads = threads.min(64);
+            let raw_pool = Arc::new(Pool::default());
+            let (jtx, jrx) = mpsc::channel::<Job>();
+            let jobs: JobQueue = Arc::new(Mutex::new(jrx));
+            for i in 0..threads {
+                let jobs = Arc::clone(&jobs);
+                let (rp, op) = (Arc::clone(&raw_pool), Arc::clone(&self.out_pool));
+                let _ = thread::Builder::new()
+                    .name(format!("bam-inflate-{i}"))
+                    .spawn(move || worker(&jobs, &rp, &op));
+            }
+            let (otx, orx) = mpsc::sync_channel::<Msg>(threads * 2);
+            let _ = thread::Builder::new()
+                .name("bam-read".into())
+                .spawn(move || reader(inner, pos, &jtx, &otx, &raw_pool));
+            Source::Threaded(orx)
+        };
+    }
+
+    /// The next inflated batch, `None` at EOF.
+    fn next_batch(&mut self) -> io::Result<Option<Batch>> {
+        self.start();
+        match &mut self.src {
+            Source::Pending { .. } | Source::Done => Ok(None),
+            Source::Threaded(rx) => match rx.recv() {
+                Ok(Msg::Batch(r)) => match r.recv() {
+                    Ok(done) => done.map(Some),
+                    Err(_) => Err(io::Error::other("BGZF worker thread failed")),
+                },
+                Ok(Msg::Err(e)) => Err(e),
+                Err(_) => Ok(None),
+            },
+            Source::Inline {
+                inner,
+                pos,
+                decomp,
+                raw,
+            } => {
+                let mut out = self.out_pool.get();
+                let mut total = 0;
+                let mut blocks = 0;
+                while blocks < BATCH_BLOCKS {
+                    let n = read_raw_block(inner, *pos, &mut raw[..])?;
+                    if n == 0 {
+                        break;
+                    }
+                    let c = inflate_block(
+                        decomp,
+                        &raw[..n],
+                        &mut out[total..total + MAX_BLOCK_SIZE],
+                        *pos,
+                    )?;
+                    *pos += n as u64;
+                    total += c;
+                    blocks += 1;
+                }
+                if blocks == 0 {
+                    self.out_pool.put(out);
+                    return Ok(None);
+                }
+                Ok(Some(Batch {
+                    buf: out,
+                    len: total,
+                }))
+            }
+        }
+    }
+
+    /// Make sure unread bytes are available in `cur`; `false` at EOF.
+    fn fill(&mut self) -> io::Result<bool> {
+        loop {
+            if let Some(b) = &self.cur {
+                if self.off < b.len {
+                    return Ok(true);
+                }
+                if let Some(b) = self.cur.take() {
+                    self.out_pool.put(b.buf);
+                }
+                self.off = 0;
+            }
+            match self.next_batch()? {
+                Some(b) => self.cur = Some(b),
+                None => return Ok(false),
+            }
+        }
+    }
+
+    /// Visit every record in file order; `f` returns `false` to stop. `Err` is a read or format
+    /// failure (some record before it may already have been visited).
+    pub fn scan<F: FnMut(&Rec) -> bool>(
+        &mut self,
+        records: &BamRecords,
+        mut f: F,
+    ) -> Result<(), String> {
+        let mut rec = Rec::default();
+        let mut carry: Vec<u8> = Vec::new();
+        loop {
+            if !self.fill().map_err(|e| e.to_string())? {
+                return if carry.is_empty() {
+                    Ok(())
+                } else {
+                    Err("[E::bam_read1] Truncated BAM record".into())
+                };
+            }
+            let Some(batch) = self.cur.take() else {
+                continue;
+            };
+            let data = &batch.buf[self.off..batch.len];
+            let mut at = 0;
+            // Finish a record that started in an earlier batch.
+            while !carry.is_empty() && at < data.len() {
+                let total = if carry.len() < 4 {
+                    4
+                } else {
+                    let block_len = i32::from_le_bytes([carry[0], carry[1], carry[2], carry[3]]);
+                    if block_len < 32 {
+                        return Err("[E::bam_read1] Corrupted BAM record".into());
+                    }
+                    4 + block_len as usize
+                };
+                let take = (total - carry.len()).min(data.len() - at);
+                carry.extend_from_slice(&data[at..at + take]);
+                at += take;
+                if carry.len() >= 4 && records.parse_slice(&carry, &mut rec)?.is_some() {
+                    carry.clear();
+                    if !f(&rec) {
+                        return Ok(());
+                    }
+                }
+            }
+            if carry.is_empty() {
+                loop {
+                    match records.parse_slice(&data[at..], &mut rec)? {
+                        Some(n) => {
+                            at += n;
+                            if !f(&rec) {
+                                return Ok(());
+                            }
+                        }
+                        None => {
+                            carry.extend_from_slice(&data[at..]);
+                            break;
+                        }
+                    }
+                }
+            }
+            self.off = batch.len;
+            self.cur = Some(batch);
+        }
+    }
+}
+
+impl ByteSource for BamScanner {
+    fn read_bytes(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let mut done = 0;
+        while done < buf.len() {
+            if !self.fill()? {
+                break;
+            }
+            let Some(b) = &self.cur else { break };
+            let n = (buf.len() - done).min(b.len - self.off);
+            buf[done..done + n].copy_from_slice(&b.buf[self.off..self.off + n]);
+            self.off += n;
+            done += n;
+        }
+        Ok(done)
+    }
+
+    fn skip_bytes(&mut self, mut n: u64) -> io::Result<u64> {
+        let mut done = 0;
+        while n > 0 {
+            if !self.fill()? {
+                break;
+            }
+            let Some(b) = &self.cur else { break };
+            let k = n.min((b.len - self.off) as u64) as usize;
+            self.off += k;
+            n -= k as u64;
+            done += k as u64;
+        }
+        Ok(done)
+    }
+}

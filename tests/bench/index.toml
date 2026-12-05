@@ -1,0 +1,27 @@
+# Benchmarks for `verify perf index` (gate: samx <= 1x samtools wall time on every entry,
+# at the same thread count).
+# /large is mounted read-only, so the index goes to the container's /out scratch directory.
+
+[[bench]]
+id = "2m-bai"
+args = ["-o", "/out/2m.bai", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "2m-csi"
+args = ["-c", "-o", "/out/2m.csi", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "2m-bai-4t"
+args = ["-o", "/out/2m4.bai", "{large:chr20_2M.bam}"]
+threads = 4
+
+# HG002 GRCh38 300x chr20, 11.3 GB BAM.
+[[bench]]
+id = "large-bai-8t"
+args = ["-o", "/out/hg002.bai", "{large:HG002.GRCh38.300x_chr20.bam}"]
+threads = 8
+
+[[bench]]
+id = "large-csi-8t"
+args = ["-c", "-o", "/out/hg002.csi", "{large:HG002.GRCh38.300x_chr20.bam}"]
+threads = 8

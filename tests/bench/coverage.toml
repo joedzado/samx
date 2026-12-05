@@ -1,0 +1,45 @@
+# Benchmarks for `verify perf coverage` (gate: samx <= 2x samtools wall time on every entry).
+# coverage has no -@ (samtools rejects it), so every entry is single-threaded.
+# chr20_2M.* (scripts/fetch-large.sh): ~2.3M reads of HG002 chr20:30-31 Mb (no index).
+# HG002.GRCh38.300x_chr20.bam: 11.3 GB indexed BAM; NA12878.final.cram: 14.7 GB indexed CRAM.
+
+[[bench]]
+id = "small-bam"
+args = ["{in:depth/a.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-whole"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-q-Q"
+args = ["-q", "20", "-Q", "20", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+# Histogram; -w fixes the width so the terminal does not matter.
+[[bench]]
+id = "2m-bam-histogram"
+args = ["-m", "-w", "80", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam-whole"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram-whole"
+args = ["--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "hg002-region"
+args = ["-r", "chr20:30000000-31000000", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "na12878-cram-region"
+args = ["--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-r", "chr20:30000000-31000000", "{large:NA12878.final.cram}"]
+check = "stdout"

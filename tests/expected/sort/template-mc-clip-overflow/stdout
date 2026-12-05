@@ -1,0 +1,9 @@
+@HD	VN:1.6	SO:unsorted	GO:query	SS:unsorted:template-coordinate
+@SQ	SN:chrA	LN:20000
+@SQ	SN:chrB	LN:15000
+@SQ	SN:chrC	LN:10000
+@SQ	SN:chrD	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools sort --template-coordinate -O sam /data/small/sort/tpl_mc_huge.bam
+p1	65	chrA	11	30	4M	=	-1	0	ACAC	*	MC:Z:99999999999999999999S
+p2	65	chrA	6	30	4M	=	51	0	ACAC	*	MC:Z:4M
+p3	0	chrA	-1	30	4M	*	0	0	ACAC	*

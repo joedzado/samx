@@ -1,0 +1,992 @@
+subcommand = "sort"
+# samtools sort. Fixtures: tests/data/small/sort (gen.py + make.sh). Outputs written with --no-PG
+# and compare = "text" are byte-for-byte (BGZF blocks, compression and index offsets included),
+# which also keeps the expected files small.
+# spill.bam / long.bam hold ~3.5 MB / ~37 MB of records as samtools counts memory: at -m 1M they
+# spill to a few / more than 32 temporary files (the latter triggers run consolidation).
+# Not covered: -M/-I minimiser sorting and CRAM output (not implemented).
+in_scope_flags = [
+    "-l", "-u", "-m", "-n", "-N", "-t", "-o", "-O", "-T", "-@", "--no-PG", "--template-coordinate",
+    "--write-index", "--output-fmt", "--output-fmt-option", "--input-fmt-option", "--reference",
+    "--threads", "--verbosity",
+]
+
+# ---- coordinate order, inputs and outputs ---------------------------------------------------
+
+[[case]]
+id = "coord-bam-stdout"
+args = ["{in:sort/mixed.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "coord-sam-stdout"
+args = ["-O", "sam", "{in:sort/mixed.sam}"]
+flags = ["-O"]
+
+[[case]]
+id = "coord-sam-in"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "coord-cram-in"
+args = ["--reference", "{in:sort/ref.fa}", "-O", "sam", "{in:sort/mixed.cram}"]
+flags = ["--reference", "-O"]
+
+[[case]]
+id = "coord-cram-in-fmt-option"
+args = ["--input-fmt-option", "reference={in:sort/ref.fa}", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.cram}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "coord-samgz-in"
+args = ["-O", "sam", "{in:index/reads.sam.gz}"]
+
+[[case]]
+id = "coord-stdin"
+args = ["--no-PG", "-o", "{out:o.bam}"]
+stdin = "sort/mixed.bam"
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "coord-stdin-dash"
+args = ["--no-PG", "-o", "{out:o.bam}", "-"]
+stdin = "sort/mixed.sam"
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "coord-bytes"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--no-PG", "-o"]
+
+[[case]]
+id = "coord-bytes-stdout"
+args = ["--no-PG", "{in:sort/mixed.bam}"]
+stdout = "text"
+flags = ["--no-PG"]
+
+[[case]]
+id = "coord-bytes-threads"
+args = ["--no-PG", "-@", "3", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-@"]
+
+[[case]]
+id = "coord-bytes-threads-long"
+args = ["--no-PG", "--threads", "4", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--threads"]
+
+[[case]]
+id = "coord-pg"
+args = ["-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "coord-l1"
+args = ["-l", "1", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-l"]
+
+[[case]]
+id = "coord-l9"
+args = ["-l9", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-l"]
+
+[[case]]
+id = "coord-l12-clamped"
+args = ["-l", "12", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-l"]
+
+[[case]]
+id = "coord-u"
+args = ["-u", "--no-PG", "-o", "{out:o.bam}", "{in:sort/template.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-u"]
+
+[[case]]
+id = "coord-u-threads"
+args = ["-u", "-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/template.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-u", "-@"]
+
+[[case]]
+id = "coord-level-option"
+args = ["--output-fmt-option", "level=2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "coord-level-option-over-l"
+args = ["-l", "8", "--output-fmt-option", "level=3", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-l", "--output-fmt-option"]
+
+[[case]]
+id = "coord-O-bam-level0"
+args = ["-O", "bam,level=0", "--no-PG", "-o", "{out:o.sam}", "{in:sort/template.sam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "text" }]
+flags = ["-O"]
+
+[[case]]
+id = "coord-output-fmt-samgz"
+args = ["--output-fmt", "sam.gz", "--no-PG", "-o", "{out:o.txt}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.txt", compare = "text" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "coord-O-sam-level-is-samgz"
+args = ["-O", "sam", "--output-fmt-option", "level=4", "--no-PG", "{in:sort/mixed.bam}"]
+stdout = "text"
+flags = ["-O", "--output-fmt-option"]
+
+[[case]]
+id = "coord-O-sam-on-samgz-name"
+args = ["-O", "sam", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }]
+flags = ["-O"]
+
+[[case]]
+id = "coord-ext-sam"
+args = ["-o", "{out:o.sam}", "{in:sort/names.sam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "sam" }]
+flags = ["-o"]
+
+[[case]]
+id = "coord-ext-samgz"
+args = ["--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }]
+
+[[case]]
+id = "coord-ext-uppercase-gz"
+args = ["-l", "1", "--no-PG", "-o", "{out:o.SAM.GZ}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.SAM.GZ", compare = "text" }]
+flags = ["-l"]
+
+[[case]]
+id = "coord-ext-sam-level-ignored"
+args = ["-l", "1", "-o", "{out:o.sam}", "{in:sort/names.sam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "coord-ext-unknown-is-bam"
+args = ["--no-PG", "-o", "{out:o.out}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.out", compare = "text" }]
+
+[[case]]
+id = "coord-O-sam-over-bam-name"
+args = ["-O", "sam", "-o", "{out:o.bam}", "{in:sort/names.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "sam" }]
+flags = ["-O"]
+
+[[case]]
+id = "coord-O-uppercase"
+args = ["-O", "SAM", "{in:sort/names.sam}"]
+flags = ["-O"]
+
+[[case]]
+id = "coord-hdr-only"
+args = ["-O", "sam", "{in:sort/hdr_only.sam}"]
+
+[[case]]
+id = "coord-hdr-only-bytes"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/hdr_only.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "coord-minimiser-opts-inert"
+args = ["-R", "-H", "-K", "15", "-w", "50", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "coord-htslib-ce1000"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#1000.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "coord-htslib-unmap"
+args = ["-O", "sam", "{in:htslib/ce#unmap.sam}"]
+
+[[case]]
+id = "coord-htslib-range"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "resort-samtools-output-by-name"
+args = ["-n", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.samtools.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-n"]
+
+[[case]]
+id = "resort-samx-output-bytes"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.samx.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "coord-samtools-cram"
+args = ["-O", "sam", "{in:samtools/test_input_1_a.cram}"]
+
+# ---- memory limit, spilling, temporary files ------------------------------------------------
+
+[[case]]
+id = "spill-coord"
+args = ["-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "spill-coord-consolidate"
+args = ["-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/long.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "spill-coord-threads"
+args = ["-m", "1M", "-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-m", "-@"]
+
+[[case]]
+id = "spill-coord-stdout"
+args = ["-m", "1M", "--no-PG", "{in:sort/spill.bam}"]
+stdout = "text"
+flags = ["-m"]
+
+[[case]]
+id = "spill-m-kilobytes"
+args = ["-m", "1100k", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "spill-m-hex"
+args = ["-m", "0x180000", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "spill-m-gigabytes"
+args = ["-m1G", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "spill-T-prefix"
+args = ["-m", "1M", "-T", "{out:pre}", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "pre.0000.bam", compare = "none" }]
+flags = ["-T"]
+
+[[case]]
+id = "spill-T-directory"
+args = ["-m", "1M", "-T", "{out:.}", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-T"]
+
+[[case]]
+id = "spill-T-concatenated"
+args = ["-m", "1M", "-T", "{out:p}", "-T", "q", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "pq.0000.bam", compare = "none" }]
+flags = ["-T"]
+
+[[case]]
+id = "spill-default-prefix"
+args = ["-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.tmp.0000.bam", compare = "none" }]
+flags = ["-m"]
+
+[[case]]
+id = "spill-name"
+args = ["-n", "-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-n", "-m"]
+
+[[case]]
+id = "spill-name-ascii-threads"
+args = ["-N", "-m", "1M", "-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-N", "-m", "-@"]
+
+[[case]]
+id = "spill-name-consolidate"
+args = ["-n", "-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/long.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-n", "-m"]
+
+[[case]]
+id = "spill-tag"
+args = ["-t", "XI", "-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t", "-m"]
+
+[[case]]
+id = "spill-tag-name-threads"
+args = ["-t", "XI", "-n", "-m", "1M", "-@", "3", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t", "-n", "-m", "-@"]
+
+[[case]]
+id = "spill-template"
+args = ["--template-coordinate", "-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--template-coordinate", "-m"]
+
+[[case]]
+id = "spill-samgz-out"
+args = ["-m", "1M", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }]
+flags = ["-m", "-O"]
+
+[[case]]
+id = "spill-verbosity"
+args = ["--verbosity", "1", "-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--verbosity", "-m"]
+
+# ---- read-name order ------------------------------------------------------------------------
+
+[[case]]
+id = "name-natural"
+args = ["-n", "-O", "sam", "{in:sort/names.sam}"]
+flags = ["-n"]
+
+[[case]]
+id = "name-ascii"
+args = ["-N", "-O", "sam", "{in:sort/names.sam}"]
+flags = ["-N"]
+
+[[case]]
+id = "name-natural-mixed"
+args = ["-n", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-n"]
+
+[[case]]
+id = "name-ascii-mixed"
+args = ["-N", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-N"]
+
+[[case]]
+id = "name-N-then-n-stays-ascii"
+args = ["-N", "-n", "-O", "sam", "{in:sort/names.sam}"]
+flags = ["-N", "-n"]
+
+[[case]]
+id = "name-threads"
+args = ["-n", "-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-n", "-@"]
+
+[[case]]
+id = "name-samtools-input"
+args = ["-n", "-O", "sam", "{in:samtools/sort_name_input_1.sam}"]
+flags = ["-n"]
+
+[[case]]
+id = "name-write-index-ignored"
+args = ["-n", "--write-index", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+flags = ["-n", "--write-index"]
+
+# ---- tag order ------------------------------------------------------------------------------
+
+[[case]]
+id = "tag-mixed-types"
+args = ["-t", "XM", "-O", "sam", "{in:sort/mixed.bam}"]
+flags = ["-t"]
+
+[[case]]
+id = "tag-mixed-types-natural"
+args = ["-t", "XM", "-n", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t", "-n"]
+
+[[case]]
+id = "tag-mixed-types-ascii"
+args = ["-N", "-t", "XM", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t", "-N"]
+
+[[case]]
+id = "tag-int"
+args = ["-t", "XI", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t"]
+
+[[case]]
+id = "tag-string-sparse"
+args = ["-t", "XS", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t"]
+
+[[case]]
+id = "tag-absent"
+args = ["-t", "ZZ", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t"]
+
+[[case]]
+id = "tag-one-char"
+args = ["-t", "X", "-O", "sam", "{in:sort/names.sam}"]
+flags = ["-t"]
+
+[[case]]
+id = "tag-three-chars"
+args = ["-tXSZ", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t"]
+
+[[case]]
+id = "tag-rg-natural"
+args = ["-t", "RG", "-n", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t", "-n"]
+
+[[case]]
+id = "tag-threads"
+args = ["-t", "XM", "-@", "4", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t", "-@"]
+
+[[case]]
+id = "tag-with-template-is-tag"
+args = ["--template-coordinate", "-t", "XI", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t", "--template-coordinate"]
+
+[[case]]
+id = "tag-write-index-ignored"
+args = ["-t", "XI", "--write-index", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+flags = ["-t", "--write-index"]
+
+# ---- template-coordinate order --------------------------------------------------------------
+
+[[case]]
+id = "template"
+args = ["--template-coordinate", "-O", "sam", "{in:sort/template.sam}"]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-threads"
+args = ["--template-coordinate", "-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/template.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--template-coordinate", "-@"]
+
+[[case]]
+id = "template-then-n-is-name"
+args = ["--template-coordinate", "-n", "-O", "sam", "{in:sort/template.sam}"]
+flags = ["--template-coordinate", "-n"]
+
+[[case]]
+id = "template-n-then-template"
+args = ["-n", "--template-coordinate", "--no-PG", "-o", "{out:o.bam}", "{in:sort/template.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--template-coordinate", "-n"]
+
+[[case]]
+id = "template-htslib-ce1000"
+args = ["--template-coordinate", "--no-PG", "-o", "{out:o.bam}", "{in:htslib/ce#1000.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-err-no-mc"
+args = ["--template-coordinate", "{in:sort/tpl_no_mc.sam}"]
+stdout = "none"
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-err-mc-int"
+args = ["--template-coordinate", "{in:sort/tpl_mc_int.sam}"]
+stdout = "none"
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-err-cb-int"
+args = ["--template-coordinate", "{in:sort/tpl_cb_int.sam}"]
+stdout = "none"
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-err-mi-int"
+args = ["--template-coordinate", "{in:sort/tpl_mi_int.sam}"]
+stdout = "none"
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-err-mixed"
+args = ["--template-coordinate", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["--template-coordinate"]
+
+# ---- @HD updates ----------------------------------------------------------------------------
+
+[[case]]
+id = "hd-none-coord"
+args = ["-O", "sam", "{in:sort/hd_none.sam}"]
+
+[[case]]
+id = "hd-none-name"
+args = ["-n", "-O", "sam", "{in:sort/hd_none.sam}"]
+flags = ["-n"]
+
+[[case]]
+id = "hd-none-tag"
+args = ["-t", "NM", "-O", "sam", "{in:sort/hd_none.sam}"]
+flags = ["-t"]
+
+[[case]]
+id = "hd-none-template"
+args = ["--template-coordinate", "-O", "sam", "{in:sort/hd_none.sam}"]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "hd-late-coord"
+args = ["-O", "sam", "{in:sort/hd_late.sam}"]
+
+[[case]]
+id = "hd-late-ascii"
+args = ["-N", "-O", "sam", "{in:sort/hd_late.sam}"]
+flags = ["-N"]
+
+[[case]]
+id = "hd-tags-coord"
+args = ["-O", "sam", "{in:sort/hd_tags.sam}"]
+
+[[case]]
+id = "hd-tags-name"
+args = ["-n", "-O", "sam", "{in:sort/hd_tags.sam}"]
+flags = ["-n"]
+
+[[case]]
+id = "hd-tags-tag-ascii"
+args = ["-t", "AB", "-N", "-O", "sam", "{in:sort/hd_tags.sam}"]
+flags = ["-t", "-N"]
+
+[[case]]
+id = "hd-tags-template"
+args = ["--template-coordinate", "-O", "sam", "{in:sort/hd_tags.sam}"]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "hd-vn-pg-chain"
+args = ["-O", "sam", "{in:sort/hd_vn.sam}"]
+
+[[case]]
+id = "hd-vn-tag-one-char"
+args = ["-t", "Q", "-n", "-O", "sam", "{in:sort/hd_vn.sam}"]
+flags = ["-t", "-n"]
+
+# ---- on-the-fly index -----------------------------------------------------------------------
+
+[[case]]
+id = "index-csi"
+args = ["--write-index", "--no-PG", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "index-bai-named"
+args = ["--write-index", "--no-PG", "-o", "{out:o.bam}##idx##{out:o.bam.bai}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.bai", compare = "text" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "index-csi-named"
+args = ["--write-index", "--no-PG", "-o", "{out:o.bam}##idx##{out:x.csi}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "x.csi", compare = "text" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "index-bai-threads"
+args = ["--write-index", "-@", "4", "--no-PG", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bai", compare = "text" }]
+flags = ["--write-index", "-@"]
+
+[[case]]
+id = "index-csi-spill"
+args = ["--write-index", "-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+flags = ["--write-index", "-m"]
+
+[[case]]
+id = "index-uncompressed"
+args = ["-u", "--write-index", "--no-PG", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:sort/template.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bai", compare = "text" }]
+flags = ["--write-index", "-u"]
+
+[[case]]
+id = "index-samgz"
+args = ["--write-index", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-O"]
+
+[[case]]
+id = "index-samgz-threads"
+args = ["--write-index", "-@", "3", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-@"]
+
+[[case]]
+id = "index-sam-fails"
+args = ["--write-index", "-o", "{out:o.sam}", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["--write-index"]
+
+[[case]]
+id = "index-stdout-fails"
+args = ["--write-index", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["--write-index"]
+
+# ---- errors and odd arguments ---------------------------------------------------------------
+
+[[case]]
+id = "m-negative-fails-to-allocate"
+args = ["-m", "-1", "-O", "sam", "{in:sort/names.sam}"]
+stdout = "none"
+flags = ["-m"]
+
+[[case]]
+id = "threads-negative-is-one"
+args = ["-@", "-3", "-O", "sam", "{in:sort/names.sam}"]
+flags = ["-@"]
+
+[[case]]
+id = "err-missing-input"
+args = ["{in:sort/missing.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-input-with-o"
+args = ["-o", "{out:o.bam}", "{in:sort/missing}"]
+stdout = "none"
+flags = ["-o"]
+
+[[case]]
+id = "err-two-inputs"
+args = ["{in:sort/mixed.bam}", "{in:sort/spill.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-three-inputs"
+args = ["{in:sort/mixed.bam}", "{in:sort/spill.bam}", "{in:sort/long.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-m-too-small"
+args = ["-m", "100K", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["-m"]
+
+[[case]]
+id = "err-m-not-a-number"
+args = ["-m", "lots", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["-m"]
+
+[[case]]
+id = "err-l-invalid"
+args = ["-l", "x", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["-l"]
+
+[[case]]
+id = "err-threads-invalid"
+args = ["-@", "two", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["-@"]
+
+[[case]]
+id = "err-kmer-invalid"
+args = ["-K", "k", "{in:sort/mixed.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-window-invalid"
+args = ["-w", "", "{in:sort/mixed.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-verbosity-invalid"
+args = ["--verbosity", "loud", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["--verbosity"]
+
+[[case]]
+id = "err-input-fmt-disabled"
+args = ["--input-fmt", "sam", "{in:sort/mixed.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-unknown-option"
+args = ["-Z", "{in:sort/mixed.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-unknown-long-option"
+args = ["--no-such-option", "{in:sort/mixed.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-argument"
+args = ["{in:sort/mixed.bam}", "-o"]
+stdout = "none"
+flags = ["-o"]
+
+[[case]]
+id = "err-output-fmt-unknown"
+args = ["-O", "vcf", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["-O"]
+
+[[case]]
+id = "err-output-fmt-option-unknown"
+args = ["--output-fmt-option", "bogus=1", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "err-input-fmt-option-bad-value"
+args = ["--input-fmt-option", "decode_md=7", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "err-truncated-bam"
+args = ["{in:sort/trunc.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-not-alignments"
+args = ["{in:sort/garbage.txt}"]
+stdout = "none"
+
+[[case]]
+id = "err-empty-input"
+args = ["{in:sort/empty.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-empty-stdin"
+args = []
+stdin = "sort/empty.sam"
+stdout = "none"
+
+[[case]]
+id = "err-output-dir-missing"
+args = ["-o", "{out:nodir/o.bam}", "{in:sort/mixed.bam}"]
+stdout = "none"
+flags = ["-o"]
+
+[[case]]
+id = "err-temp-dir-missing"
+args = ["-m", "1M", "-T", "{out:nodir/x}", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "none"
+flags = ["-T", "-m"]
+
+[[case]]
+id = "err-cram-input-without-reference"
+args = ["-O", "sam", "{in:sort/mixed.cram}"]
+stdout = "none"
+
+# ---- samtools quirks (crafted inputs, see the "probes" in sort/gen.py) ----------------------
+
+[[case]]
+id = "template-tid-int-overflow"
+args = ["--template-coordinate", "-O", "sam", "{in:sort/tpl_tid_wrap.sam}"]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-mc-clip-overflow"
+args = ["--template-coordinate", "-O", "sam", "{in:sort/tpl_mc_huge.bam}"]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "pos-minus2-no-merge"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "pos-minus2-thread-merge"
+args = ["-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-@"]
+
+[[case]]
+id = "pos-minus2-name-thread-merge"
+args = ["-n", "-@", "2", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-n", "-@"]
+
+[[case]]
+id = "pos-minus2-spill-merge"
+args = ["-m", "1M", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "index-samgz-block-end"
+args = ["--write-index", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/samgz_block_end.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-O"]
+
+[[case]]
+id = "index-samgz-block-end-threads"
+args = ["--write-index", "-@", "2", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/samgz_block_end.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-@"]
+
+[[case]]
+id = "index-samgz-dense-bins"
+args = ["--write-index", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/samgz_bins.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-O"]
+
+[[case]]
+id = "index-samgz-dense-bins-threads"
+args = ["--write-index", "-@", "2", "-O", "sam.gz", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/samgz_bins.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-@"]
+
+[[case]]
+id = "index-samgz-threads-mixed"
+args = ["--write-index", "-@", "2", "--no-PG", "-o", "{out:o.sam.gz}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "-@"]
+
+[[case]]
+id = "index-stdout-named"
+args = ["--write-index", "--no-PG", "-o", "-##idx##{out:x.csi}", "{in:sort/mixed.bam}"]
+stdout = "text"
+files = [{ name = "x.csi", compare = "text" }]
+flags = ["--write-index", "-o"]
+
+[[case]]
+id = "aux-b-array-size-wraps"
+args = ["-t", "XI", "--no-PG", "-o", "{out:o.bam}", "{in:sort/baux_wrap.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t"]
+
+[[case]]
+id = "err-cg-cigar-corrupt-aux"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/cg_corrupt.bam}"]
+stdout = "none"
+
+[[case]]
+id = "name-255-unterminated-sam"
+args = ["-O", "sam", "{in:sort/longname.bam}"]
+
+[[case]]
+id = "name-255-unterminated-name-order-sam"
+args = ["-n", "-O", "sam", "{in:sort/longname.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "err-name-255-unterminated-bam"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:sort/longname.bam}"]
+stdout = "none"
+
+[[case]]
+id = "pos-and-mate-pos-minus2-sam"
+args = ["-O", "sam", "{in:sort/tpl_mc_huge.bam}"]
+
+[[case]]
+id = "err-index-bai-range"
+args = ["--write-index", "--no-PG", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:sort/bai_far.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-index-unsorted-pos-minus2"
+args = ["--write-index", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
+stdout = "none"

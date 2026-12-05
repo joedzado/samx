@@ -6,7 +6,7 @@ File format:
     in_scope_flags = ["-h", "-H", ...]     # flags that must each be covered by >=1 case
 
     [[case]]
-    id = "sam-header"                      # unique, [A-Za-z0-9._-]
+    id = "sam-header"                      # unique ignoring case, [A-Za-z0-9._-]
     args = ["-h", "{in:htslib/ce#1.sam}"]  # arguments after the subcommand
     stdout = "sam"                         # sam | text | bam | none   (default "sam")
     files = [{ name = "o.bam", compare = "bam" }]   # extra output files, referenced as {out:o.bam}
@@ -27,7 +27,8 @@ from pathlib import Path
 from .paths import CASES
 
 PLACEHOLDER = re.compile(r"\{(in|out):([^}]+)\}")
-COMPARE_KINDS = {"sam", "text", "bam", "none"}
+COMPARE_KINDS = {"sam", "text", "bam", "gz", "stats", "none"}  # gz: compare the decompressed bytes
+# stats: markdup statistics, byte-identical except the COMMAND line (the command line itself).
 
 
 @dataclass
@@ -59,10 +60,12 @@ class Suite:
     subcommand: str
     in_scope_flags: list[str]
     cases: list[Case]
+    name: str = ""  # file stem; expected outputs live in tests/expected/<name>/
 
 
-def load(subcommand: str) -> Suite:
-    path = CASES / f"{subcommand}.toml"
+def load(name: str) -> Suite:
+    """Load tests/cases/<name>.toml. Several files may share one subcommand (e.g. view, view_expr)."""
+    path = CASES / f"{name}.toml"
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     cases: list[Case] = []
     seen: set[str] = set()
@@ -70,9 +73,11 @@ def load(subcommand: str) -> Suite:
         cid = c["id"]
         if not re.fullmatch(r"[A-Za-z0-9._-]+", cid):
             raise ValueError(f"{path.name}: bad case id {cid!r}")
-        if cid in seen:
-            raise ValueError(f"{path.name}: duplicate case id {cid!r}")
-        seen.add(cid)
+        # Ids name directories under tests/expected/: they must differ by more than letter case,
+        # or they collide on case-insensitive filesystems (macOS, Windows).
+        if cid.lower() in seen:
+            raise ValueError(f"{path.name}: duplicate case id {cid!r} (ids are case-insensitive)")
+        seen.add(cid.lower())
         case = Case(
             id=cid,
             args=list(c["args"]),
@@ -85,7 +90,7 @@ def load(subcommand: str) -> Suite:
             if kind not in COMPARE_KINDS:
                 raise ValueError(f"{path.name}:{cid}: unknown compare kind {kind!r}")
         cases.append(case)
-    return Suite(raw["subcommand"], list(raw.get("in_scope_flags", [])), cases)
+    return Suite(raw["subcommand"], list(raw.get("in_scope_flags", [])), cases, name)
 
 
 def all_subcommands() -> list[str]:

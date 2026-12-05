@@ -1,0 +1,1307 @@
+subcommand = "merge"
+# samtools merge. Fixtures: tests/data/small/merge (gen.py + make.sh). Outputs written with --no-PG
+# and compare = "text" are byte-for-byte (BGZF blocks, compression and index offsets included),
+# which also keeps the expected files small; cases without --no-PG compare decoded records with
+# the tool-added @PG masked (and are the cross-read cases: samtools decodes samx's output).
+# -s makes the random suffix of colliding @RG/@PG IDs reproducible. File lists (-b FILE) can only
+# be exercised with lists that hold no paths (blank, gzip) or the ":a,b" form: the data directory
+# differs between the reference container and a local run.
+# Not covered: CRAM output (not implemented), --input-fmt (disabled in samtools merge).
+in_scope_flags = ["-n", "-N", "-t", "-r", "-u", "-f", "-o", "-1", "-l", "-R", "-h", "-c", "-p", "-s", "-b", "-X", "-L", "--no-PG", "--template-coordinate", "-O", "--output-fmt", "--output-fmt-option", "--input-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
+
+[[case]]
+id = "basic-2"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--no-PG", "-o"]
+
+[[case]]
+id = "basic-2-pg"
+args = ["-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-o"]
+
+[[case]]
+id = "basic-positional-out"
+args = ["-s", "1", "--no-PG", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "basic-stdout"
+args = ["-s", "1", "--no-PG", "-o", "-", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+flags = ["-o"]
+
+[[case]]
+id = "basic-3-lost-order"
+args = ["--no-PG", "-s", "5", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "basic-3-lost-order-pg"
+args = ["-s", "5", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-s"]
+
+[[case]]
+id = "single-input"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "single-input-pg"
+args = ["-s", "1", "-o", "{out:o.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "same-file-twice"
+args = ["--no-PG", "-s", "3", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "same-file-twice-c"
+args = ["-s", "1", "--no-PG", "-c", "-p", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-c", "-p"]
+
+[[case]]
+id = "many-inputs-70"
+args = ["--no-PG", "-s", "9", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "many-inputs-list"
+args = ["--no-PG", "-s", "9", "-b", ":{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-b", "-s"]
+
+[[case]]
+id = "many-inputs-list-pg"
+args = ["-s", "9", "-b", ":{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam},{in:merge/a.bam},{in:merge/b.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "five-inputs"
+args = ["--no-PG", "-s", "11", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}", "{in:merge/d.bam}", "{in:merge/e.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "five-inputs-pg"
+args = ["-s", "11", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}", "{in:merge/d.bam}", "{in:merge/e.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "five-inputs-reordered"
+args = ["--no-PG", "-s", "11", "-o", "{out:o.bam}", "{in:merge/e.bam}", "{in:merge/d.bam}", "{in:merge/c.bam}", "{in:merge/b.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "three-with-d"
+args = ["--no-PG", "-s", "2", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/d.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "d-alone-no-hd"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/d.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "d-first-no-hd"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/d.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "d-e"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/d.bam}", "{in:merge/e.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "e-alone-ghost-tags"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/e.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "e-with-a-ghost-tags"
+args = ["--no-PG", "-s", "4", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/e.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "empty-alone"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/empty.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "empty-first"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/empty.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "empty-last"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/empty.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "empty-two"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/empty.bam}", "{in:merge/empty.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "empty-two-pg"
+args = ["-s", "1", "-o", "{out:o.bam}", "{in:merge/empty.bam}", "{in:merge/empty.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bare-alone"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/bare.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bare-with-a"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/bare.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "a-with-bare"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/bare.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "empty-sam"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/empty.sam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "unsorted-input"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/u.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "unsorted-input-only"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/u.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "unsorted-two"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/u.bam}", "{in:merge/u.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "name-nat"
+args = ["-s", "1", "--no-PG", "-n", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/n2.nat.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-n"]
+
+[[case]]
+id = "name-nat-pg"
+args = ["-s", "1", "-n", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/n2.nat.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-n"]
+
+[[case]]
+id = "name-ascii"
+args = ["-s", "1", "--no-PG", "-N", "-o", "{out:o.bam}", "{in:merge/n1.asc.bam}", "{in:merge/n2.asc.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-N"]
+
+[[case]]
+id = "name-ascii-pg"
+args = ["-s", "1", "-N", "-o", "{out:o.bam}", "{in:merge/n1.asc.bam}", "{in:merge/n2.asc.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-N"]
+
+[[case]]
+id = "name-nat-on-ascii-files"
+args = ["-s", "1", "--no-PG", "-n", "-o", "{out:o.bam}", "{in:merge/n1.asc.bam}", "{in:merge/n2.asc.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "name-ascii-on-nat-files"
+args = ["-s", "1", "--no-PG", "-N", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/n2.nat.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "name-mixed-files"
+args = ["-s", "1", "--no-PG", "-n", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/n2.asc.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "name-order-on-coord-files"
+args = ["-s", "1", "--no-PG", "-n", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "coord-order-on-name-files"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/n2.nat.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "name-nN-last-ascii"
+args = ["-s", "1", "--no-PG", "-n", "-N", "-o", "{out:o.bam}", "{in:merge/n1.asc.bam}", "{in:merge/n2.asc.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "name-Nn-last-natural"
+args = ["-s", "1", "--no-PG", "-N", "-n", "-o", "{out:o.bam}", "{in:merge/n1.asc.bam}", "{in:merge/n2.asc.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "name-three"
+args = ["-s", "1", "--no-PG", "-n", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/n2.nat.bam}", "{in:merge/n1.nat.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-BC"
+args = ["-s", "1", "--no-PG", "-t", "BC", "-o", "{out:o.bam}", "{in:merge/t1.bam}", "{in:merge/t2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-t"]
+
+[[case]]
+id = "tag-BC-pg"
+args = ["-s", "1", "-t", "BC", "-o", "{out:o.bam}", "{in:merge/t1.bam}", "{in:merge/t2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-t"]
+
+[[case]]
+id = "tag-BC-name"
+args = ["-s", "1", "--no-PG", "-t", "BC", "-n", "-o", "{out:o.bam}", "{in:merge/t1.n.bam}", "{in:merge/t2.n.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-BC-ascii-name"
+args = ["-s", "1", "--no-PG", "-t", "BC", "-N", "-o", "{out:o.bam}", "{in:merge/t1.n.bam}", "{in:merge/t2.n.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-BC-name-after"
+args = ["-s", "1", "--no-PG", "-n", "-t", "BC", "-o", "{out:o.bam}", "{in:merge/t1.n.bam}", "{in:merge/t2.n.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-BC-on-coord-files"
+args = ["-s", "1", "--no-PG", "-t", "BC", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-missing"
+args = ["-s", "1", "--no-PG", "-t", "XX", "-o", "{out:o.bam}", "{in:merge/t1.bam}", "{in:merge/t2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-one-char"
+args = ["-s", "1", "--no-PG", "-t", "B", "-o", "{out:o.bam}", "{in:merge/t1.bam}", "{in:merge/t2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-long-arg"
+args = ["-s", "1", "--no-PG", "-t", "BCD", "-o", "{out:o.bam}", "{in:merge/t1.bam}", "{in:merge/t2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-NM"
+args = ["-s", "1", "--no-PG", "-t", "NM", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "tag-then-template"
+args = ["-s", "1", "--no-PG", "-t", "BC", "--template-coordinate", "-o", "{out:o.bam}", "{in:merge/t1.bam}", "{in:merge/t2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "template-coord"
+args = ["-s", "1", "--no-PG", "--template-coordinate", "-o", "{out:o.bam}", "{in:merge/tc1.bam}", "{in:merge/tc2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-coord-pg"
+args = ["-s", "1", "--template-coordinate", "-o", "{out:o.bam}", "{in:merge/tc1.bam}", "{in:merge/tc2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["--template-coordinate"]
+
+[[case]]
+id = "template-then-name"
+args = ["-s", "1", "--no-PG", "--template-coordinate", "-n", "-o", "{out:o.bam}", "{in:merge/tc1.bam}", "{in:merge/tc2.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "template-on-coord-files"
+args = ["-s", "1", "--no-PG", "--template-coordinate", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "template-three"
+args = ["-s", "1", "--no-PG", "--template-coordinate", "-o", "{out:o.bam}", "{in:merge/tc1.bam}", "{in:merge/tc2.bam}", "{in:merge/tc1.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "collide-seed-0"
+args = ["--no-PG", "-s", "0", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "collide-seed-1"
+args = ["--no-PG", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "collide-seed-2"
+args = ["--no-PG", "-s", "2", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "collide-seed-42"
+args = ["--no-PG", "-s", "42", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "collide-seed-123456789012"
+args = ["--no-PG", "-s", "123456789012", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "collide-seed--7"
+args = ["--no-PG", "-s", "-7", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "collide-seed-4294967296"
+args = ["--no-PG", "-s", "4294967296", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "collide-seed-65536"
+args = ["--no-PG", "-s", "65536", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "collide-seed-hex-invalid"
+args = ["-s", "0x10", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "collide-seed-text-invalid"
+args = ["-s", "12x", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "collide-seed-empty-invalid"
+args = ["-s", "", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "collide-three-a-b-b"
+args = ["--no-PG", "-s", "6", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "combine-rg"
+args = ["--no-PG", "-c", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-c"]
+
+[[case]]
+id = "combine-pg"
+args = ["--no-PG", "-p", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-p"]
+
+[[case]]
+id = "combine-both"
+args = ["--no-PG", "-c", "-p", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "combine-both-pg"
+args = ["-c", "-p", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "combine-rg-three"
+args = ["--no-PG", "-c", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/b.bam}", "{in:merge/e.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "header-file-sam"
+args = ["--no-PG", "-h", "{in:merge/hdr.sam}", "-s", "3", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-h"]
+
+[[case]]
+id = "header-file-sam-pg"
+args = ["-h", "{in:merge/hdr.sam}", "-s", "3", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "header-file-bam"
+args = ["--no-PG", "-h", "{in:merge/a.bam}", "-s", "3", "-o", "{out:o.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "header-file-combine"
+args = ["-s", "1", "--no-PG", "-h", "{in:merge/hdr.sam}", "-c", "-p", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "header-file-single"
+args = ["-s", "1", "--no-PG", "-h", "{in:merge/hdr.sam}", "-o", "{out:o.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "header-file-missing"
+args = ["-s", "1", "-h", "{in:merge/nope.sam}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "header-file-garbage"
+args = ["-s", "1", "-h", "{in:merge/garbage.txt}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "header-file-empty-bare"
+args = ["-s", "1", "--no-PG", "-h", "{in:merge/bare.sam}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "hd-from-first"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "hd-lost-order-reset"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/c.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "hd-lost-order-reset-name"
+args = ["-s", "1", "--no-PG", "-n", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "attach-rg"
+args = ["--no-PG", "-r", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-r"]
+
+[[case]]
+id = "attach-rg-pg"
+args = ["-r", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-r"]
+
+[[case]]
+id = "attach-rg-sam-input"
+args = ["-s", "1", "--no-PG", "-r", "-o", "{out:o.bam}", "{in:merge/a.sam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "attach-rg-samgz-input"
+args = ["-s", "1", "--no-PG", "-r", "-o", "{out:o.bam}", "{in:merge/a.sam.gz}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "attach-rg-same-name"
+args = ["--no-PG", "-r", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "attach-rg-no-rg-files"
+args = ["-s", "1", "--no-PG", "-r", "-o", "{out:o.bam}", "{in:merge/d.bam}", "{in:merge/d.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "attach-rg-empty-and-a"
+args = ["-s", "1", "--no-PG", "-r", "-o", "{out:o.bam}", "{in:merge/empty.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "attach-rg-cram"
+args = ["-s", "1", "--no-PG", "-r", "--reference", "{in:merge/ref.fa}", "-o", "{out:o.bam}", "{in:merge/a.cram}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--reference"]
+
+[[case]]
+id = "attach-rg-combine"
+args = ["--no-PG", "-r", "-c", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "input-sam"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/a.sam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "input-sam-both"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/a.sam}", "{in:merge/b.sam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "input-samgz"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/a.sam.gz}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "input-cram"
+args = ["-s", "1", "--no-PG", "--reference", "{in:merge/ref.fa}", "-o", "{out:o.bam}", "{in:merge/a.cram}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--reference"]
+
+[[case]]
+id = "input-cram-pg"
+args = ["-s", "1", "--reference", "{in:merge/ref.fa}", "-o", "{out:o.bam}", "{in:merge/a.cram}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "input-cram-alone"
+args = ["-s", "1", "--no-PG", "--reference", "{in:merge/ref.fa}", "-o", "{out:o.bam}", "{in:merge/a.cram}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "input-cram-fmt-option"
+args = ["-s", "1", "--no-PG", "--input-fmt-option", "reference={in:merge/ref.fa}", "-o", "{out:o.bam}", "{in:merge/a.cram}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "input-cram-no-reference"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/a.cram}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "input-fmt-option-misc"
+args = ["-s", "1", "--no-PG", "--input-fmt-option", "decode_md=0", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "input-fmt-option-bad"
+args = ["-s", "1", "--input-fmt-option", "bogus=1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "input-stdin"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "-", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+stdin = "merge/a.bam"
+
+[[case]]
+id = "input-stdin-sam"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "-", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+stdin = "merge/a.sam"
+
+[[case]]
+id = "out-u"
+args = ["-s", "1", "--no-PG", "-u", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-u"]
+
+[[case]]
+id = "out-u-threads"
+args = ["-s", "1", "--no-PG", "-u", "-@", "2", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-1"
+args = ["-s", "1", "--no-PG", "-1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-1"]
+
+[[case]]
+id = "out-l0"
+args = ["-s", "1", "--no-PG", "-l", "0", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-l"]
+
+[[case]]
+id = "out-l5"
+args = ["-s", "1", "--no-PG", "-l", "5", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-l9"
+args = ["-s", "1", "--no-PG", "-l9", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-l12-clamped"
+args = ["-s", "1", "--no-PG", "-l", "12", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-l-neg1"
+args = ["-s", "1", "--no-PG", "-l", "-1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-l-last-wins"
+args = ["-s", "1", "--no-PG", "-u", "-l", "4", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-1-then-u"
+args = ["-s", "1", "--no-PG", "-1", "-u", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-l-bad"
+args = ["-s", "1", "-l", "x", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-level-option"
+args = ["-s", "1", "--no-PG", "--output-fmt-option", "level=2", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "out-O-sam"
+args = ["-s", "1", "-O", "sam", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "sam" }]
+flags = ["-O"]
+
+[[case]]
+id = "out-O-sam-stdout"
+args = ["-s", "1", "-O", "sam", "-o", "-", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "sam"
+flags = ["-O"]
+
+[[case]]
+id = "out-O-SAM-upper"
+args = ["-s", "1", "-O", "SAM", "-o", "-", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "sam"
+
+[[case]]
+id = "out-O-bam-level0"
+args = ["-s", "1", "--no-PG", "-O", "bam,level=0", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-O-samgz"
+args = ["-s", "1", "--no-PG", "-O", "sam.gz", "-o", "{out:o.txt}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "out-output-fmt-long"
+args = ["-s", "1", "--no-PG", "--output-fmt", "sam", "-o", "{out:o.txt}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.txt", compare = "text" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "out-ext-sam"
+args = ["-s", "1", "-o", "{out:o.sam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "out-ext-samgz"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.sam.gz}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }]
+
+[[case]]
+id = "out-ext-unknown-is-bam"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.out}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.out", compare = "text" }]
+
+[[case]]
+id = "out-ext-sam-level-ignored"
+args = ["-s", "1", "-l", "1", "-o", "{out:o.sam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "out-O-sam-level-option-is-samgz"
+args = ["-s", "1", "--no-PG", "-O", "sam", "--output-fmt-option", "level=4", "-o", "-", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "out-O-bad-format"
+args = ["-s", "1", "-O", "xyz", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-threads-short"
+args = ["-s", "1", "--no-PG", "-@", "3", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-@"]
+
+[[case]]
+id = "out-threads-long"
+args = ["-s", "1", "--no-PG", "--threads", "2", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--threads"]
+
+[[case]]
+id = "out-threads-bad"
+args = ["-s", "1", "--no-PG", "-@", "x", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-verbosity"
+args = ["-s", "1", "--no-PG", "--verbosity", "0", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--verbosity"]
+
+[[case]]
+id = "out-verbosity-bad"
+args = ["-s", "1", "--no-PG", "--verbosity", "x", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-force"
+args = ["-s", "1", "--no-PG", "-f", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-f"]
+
+[[case]]
+id = "out-exists-no-force"
+args = ["-s", "1", "--no-PG", "-o", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "out-exists-with-stdout-dash"
+args = ["-s", "1", "--no-PG", "-o", "-", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "index-csi"
+args = ["-s", "1", "--no-PG", "--write-index", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "index-bai"
+args = ["-s", "1", "--no-PG", "--write-index", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "index-named-csi"
+args = ["-s", "1", "--no-PG", "--write-index", "-o", "{out:o.bam}##idx##{out:x.csi}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "x.csi", compare = "text" }]
+
+[[case]]
+id = "index-threads"
+args = ["-s", "1", "--no-PG", "--write-index", "-@", "3", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "index-unsorted-order"
+args = ["-s", "1", "--no-PG", "--write-index", "-o", "{out:o.bam}", "{in:merge/c.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "index-samgz"
+args = ["-s", "1", "--no-PG", "--write-index", "-o", "{out:o.sam.gz}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+
+[[case]]
+id = "index-sam-fails"
+args = ["-s", "1", "--write-index", "-o", "{out:o.sam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "index-stdout-fails"
+args = ["-s", "1", "--no-PG", "--write-index", "-o", "-", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "index-name-order"
+args = ["-s", "1", "--no-PG", "--write-index", "-n", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/n2.nat.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-0"
+args = ["-s", "1", "--no-PG", "-R", "chr1:100-600", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-R"]
+
+[[case]]
+id = "region-1"
+args = ["-s", "1", "--no-PG", "-R", "chr2", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-2"
+args = ["-s", "1", "--no-PG", "-R", "chr3:1-", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-3"
+args = ["-s", "1", "--no-PG", "-R", "chr1:1-5000", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-4"
+args = ["-s", "1", "--no-PG", "-R", "chr4", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-5"
+args = ["-s", "1", "--no-PG", "-R", "chr2:2000-2100", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-6"
+args = ["-s", "1", "--no-PG", "-R", "chr1:4900-4950", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-7"
+args = ["-s", "1", "--no-PG", "-R", "chr3:2000-1500", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-8"
+args = ["-s", "1", "--no-PG", "-R", "chr1:300", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-with-lost-order"
+args = ["-s", "1", "--no-PG", "-R", "chr1:100-1200", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-c-first"
+args = ["-s", "1", "--no-PG", "-R", "chr3:1-900", "-o", "{out:o.bam}", "{in:merge/c.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-three-pg"
+args = ["-R", "chr2:1-1500", "-s", "1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "region-missing-in-one"
+args = ["-s", "1", "--no-PG", "-R", "chr3:1-900", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/d.bam}"]
+stdout = "text"
+
+[[case]]
+id = "region-ref-absent-in-one"
+args = ["-s", "1", "--no-PG", "-R", "chr5", "-o", "{out:o.bam}", "{in:merge/e.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-unknown-ref"
+args = ["-s", "1", "-R", "chrZ", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-bad-syntax"
+args = ["-s", "1", "-R", "chr1:x-y", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-commas"
+args = ["-s", "1", "--no-PG", "-R", "chr1:1,000-2,000", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-no-index-sam"
+args = ["-s", "1", "-R", "chr1", "-o", "{out:o.bam}", "{in:merge/a.sam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-cram"
+args = ["-s", "1", "--no-PG", "-R", "chr2:100-900", "--reference", "{in:merge/ref.fa}", "-o", "{out:o.bam}", "{in:merge/a.cram}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-empty-result"
+args = ["-s", "1", "--no-PG", "-R", "chr4:400-500", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-with-n"
+args = ["-s", "1", "--no-PG", "-n", "-R", "chr1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-index-custom"
+args = ["-s", "1", "--no-PG", "-X", "-R", "chr1:1-900", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/a.custom.idx}", "{in:merge/b.bam.csi}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-X"]
+
+[[case]]
+id = "index-files-no-region"
+args = ["-s", "1", "--no-PG", "-X", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/a.custom.idx}", "{in:merge/b.bam.csi}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "index-files-odd"
+args = ["-s", "1", "--no-PG", "-X", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/a.custom.idx}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "index-files-wrong-index"
+args = ["-s", "1", "--no-PG", "-X", "-R", "chr1:1-900", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/b.bam.csi}", "{in:merge/a.custom.idx}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bed-r1"
+args = ["-s", "1", "--no-PG", "-L", "{in:merge/r1.bed}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-L"]
+
+[[case]]
+id = "bed-r1-pg"
+args = ["-s", "1", "-L", "{in:merge/r1.bed}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bed-r2-lost-order"
+args = ["-s", "1", "--no-PG", "-L", "{in:merge/r2.bed}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bed-r3-d-no-index"
+args = ["-s", "1", "--no-PG", "-L", "{in:merge/r3.bed}", "-o", "{out:o.bam}", "{in:merge/d.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-r3-e"
+args = ["-s", "1", "--no-PG", "-L", "{in:merge/r3.bed}", "-o", "{out:o.bam}", "{in:merge/e.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bed-missing-file"
+args = ["-s", "1", "-L", "{in:merge/nope.bed}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bed-and-region"
+args = ["-s", "1", "-L", "{in:merge/r1.bed}", "-R", "chr1", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bed-no-index"
+args = ["-s", "1", "--no-PG", "-L", "{in:merge/r1.bed}", "-o", "{out:o.bam}", "{in:merge/a.sam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bed-cram"
+args = ["-s", "1", "--no-PG", "-L", "{in:merge/r1.bed}", "--reference", "{in:merge/ref.fa}", "-o", "{out:o.bam}", "{in:merge/a.cram}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bed-with-index-files"
+args = ["-s", "1", "--no-PG", "-X", "-L", "{in:merge/r1.bed}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}", "{in:merge/a.custom.idx}", "{in:merge/b.bam.csi}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "list-colon"
+args = ["-s", "1", "--no-PG", "-b", ":{in:merge/a.bam},{in:merge/b.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-b"]
+
+[[case]]
+id = "list-colon-plus-positional"
+args = ["-s", "1", "--no-PG", "-b", ":{in:merge/a.bam}", "-o", "{out:o.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "list-blank-file-plus-positional"
+args = ["-s", "1", "--no-PG", "-b", "{in:merge/list_blank.txt}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "list-blank-gz-plus-positional"
+args = ["-s", "1", "--no-PG", "-b", "{in:merge/list_blank.txt.gz}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "list-missing-file"
+args = ["-s", "1", "--no-PG", "-b", "{in:merge/nope.txt}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "list-missing-only"
+args = ["-s", "1", "--no-PG", "-b", "{in:merge/nope.txt}", "-o", "{out:o.bam}"]
+stdout = "text"
+
+[[case]]
+id = "list-twice"
+args = ["-s", "1", "--no-PG", "-b", ":{in:merge/a.bam}", "-b", ":{in:merge/b.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "list-after-X"
+args = ["-s", "1", "--no-PG", "-X", "-b", ":{in:merge/a.bam}", "-o", "{out:o.bam}", "{in:merge/b.bam}", "{in:merge/b.bam.csi}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "remerge-samtools-output"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/merge.samtools.bam}", "{in:merge/c.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "remerge-samtools-output-twice"
+args = ["-s", "1", "--no-PG", "-o", "{out:o.bam}", "{in:merge/merge.samtools.bam}", "{in:merge/merge.samtools.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "remerge-samtools-name-output"
+args = ["-s", "1", "--no-PG", "-n", "-o", "{out:o.bam}", "{in:merge/merge_n.samtools.bam}", "{in:merge/n1.nat.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "region-on-samtools-output"
+args = ["-s", "1", "--no-PG", "-R", "chr2:100-1500", "-o", "{out:o.bam}", "{in:merge/merge.samtools.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "err-no-args"
+args = []
+stdout = "none"
+
+[[case]]
+id = "err-only-output"
+args = ["{out:o.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-o-only"
+args = ["-o", "{out:o.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-unknown-option"
+args = ["-Z", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-missing-arg"
+args = ["-o"]
+stdout = "text"
+
+[[case]]
+id = "err-missing-input"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/nope.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-missing-input-first"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:merge/nope.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-garbage-input"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/garbage.txt}"]
+stdout = "text"
+
+[[case]]
+id = "err-truncated-input"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/trunc.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-truncated-input-first"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:merge/trunc.bam}", "{in:merge/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-directory-input"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge}"]
+stdout = "text"
+
+[[case]]
+id = "err-template-no-mc"
+args = ["--template-coordinate", "-o", "{out:o.bam}", "{in:merge/n1.nat.bam}", "{in:merge/n2.nat.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-two-regions"
+args = ["--no-PG", "-R", "chr1", "-L", "{in:merge/r1.bed}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+stdout = "text"

@@ -1,0 +1,413 @@
+//! Reference sequences for CRAM decoding, found the way htslib does (`cram/cram_io.c`).
+//!
+//! A sequence comes from `-T/--reference` when that FASTA has it. Otherwise
+//! (`cram_populate_ref`) the `@SQ` line's `M5` checksum is looked up in `REF_CACHE` and then in
+//! the local entries of `REF_PATH` (or `RAWDATA`, then `./`), and failing that its `UR` field is
+//! opened as a local FASTA. samx never downloads: remote `REF_PATH` entries and remote `UR`s are
+//! skipped (htslib 1.25 has no default remote `REF_PATH` either). Where htslib writes a missing
+//! `.fai` next to a `UR` FASTA, samx indexes it in memory.
+
+use std::collections::HashMap;
+use std::ffi::OsString;
+use std::fs::File;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
+
+use noodles::fasta;
+use noodles::sam;
+
+type Fasta = fasta::io::IndexedReader<fasta::io::BufReader<File>>;
+
+#[derive(Clone, Debug, Default)]
+struct Sq {
+    m5: Option<String>,
+    ur: Option<String>,
+}
+
+/// The `@SQ` `M5`/`UR` fields of a CRAM file's header, filled in once the header has been read
+/// (the repository is created before that).
+#[derive(Clone, Default)]
+pub(crate) struct HeaderRefs(Arc<OnceLock<HashMap<Vec<u8>, Sq>>>);
+
+impl HeaderRefs {
+    pub(crate) fn set(&self, header: &sam::Header) {
+        use sam::header::record::value::map::reference_sequence::tag;
+        let map = header
+            .reference_sequences()
+            .iter()
+            .map(|(name, rs)| {
+                let fields = rs.other_fields();
+                let get = |t| {
+                    fields
+                        .get(&t)
+                        .map(|v| String::from_utf8_lossy(v.as_ref()).into_owned())
+                };
+                let sq = Sq {
+                    m5: get(tag::MD5_CHECKSUM),
+                    ur: get(tag::URI),
+                };
+                (name.to_vec(), sq)
+            })
+            .collect();
+        let _ = self.0.set(map);
+    }
+}
+
+/// Open `path` as an indexed FASTA (`path.fai`, or an in-memory index when there is none).
+/// htslib's `ref##idx##fai` and `ref.fai` spellings work too.
+pub(crate) fn open_fasta(path: &Path) -> io::Result<Fasta> {
+    let s = path.to_string_lossy();
+    let (fasta, fai): (PathBuf, PathBuf) = if let Some((f, i)) = s.split_once("##idx##") {
+        (f.into(), i.into())
+    } else if let Some(f) = s.strip_suffix(".fai") {
+        (f.into(), path.into())
+    } else {
+        let mut fai = path.as_os_str().to_owned();
+        fai.push(".fai");
+        (path.into(), fai.into())
+    };
+    let index = if fai.is_file() {
+        fasta::fai::fs::read(&fai)?
+    } else {
+        fasta::fs::index(&fasta)?
+    };
+    fasta::io::indexed_reader::Builder::default()
+        .set_index(index)
+        .build_from_path(&fasta)
+}
+
+/// The repository adapter: `-T` first, then the header-driven lookups.
+struct Adapter {
+    primary: Option<Fasta>,
+    refs: HeaderRefs,
+    ref_path: Option<OsString>,
+    ref_cache: Option<OsString>,
+    /// FASTAs opened from `UR` fields (`None`: could not be opened).
+    ur_files: HashMap<String, Option<Fasta>>,
+}
+
+fn has_name(reader: &Fasta, name: &[u8]) -> bool {
+    reader
+        .index()
+        .as_ref()
+        .iter()
+        .any(|r| <[u8]>::eq(r.name().as_ref(), name))
+}
+
+fn query(reader: &mut Fasta, name: &[u8]) -> io::Result<fasta::Record> {
+    if let Some(seq) = fetch_plain(reader, name)? {
+        return Ok(fasta::Record::new(
+            fasta::record::Definition::new(name, None),
+            fasta::record::Sequence::from(seq),
+        ));
+    }
+    reader.query(&noodles::core::Region::new(name, ..))
+}
+
+/// `fai_fetch` of a whole sequence from an uncompressed FASTA: read the indexed byte range in one
+/// go and keep the `isgraph` characters, as htslib does (`None`: not an uncompressed FASTA, or
+/// the name is not indexed). Uniform lines are copied a line at a time.
+fn fetch_plain(reader: &mut Fasta, name: &[u8]) -> io::Result<Option<Vec<u8>>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Some(rec) = reader
+        .index()
+        .as_ref()
+        .iter()
+        .find(|r| <[u8]>::eq(r.name().as_ref(), name))
+    else {
+        return Ok(None);
+    };
+    let (len, offset, lb, lw) = (
+        rec.length(),
+        rec.position(),
+        rec.line_base_count().get(),
+        rec.line_width().get(),
+    );
+    let fasta::io::BufReader::Uncompressed(r) = reader.get_mut() else {
+        return Ok(None);
+    };
+    if lw < lb {
+        return Ok(None);
+    }
+    let len = usize::try_from(len).map_err(io::Error::other)?;
+    let (lb, lw) = (lb as usize, lw as usize);
+    let span = (len / lb) * lw + len % lb;
+    r.seek(SeekFrom::Start(offset))?;
+    let mut raw = Vec::with_capacity(span);
+    r.by_ref().take(span as u64).read_to_end(&mut raw)?;
+    // The copied bases are the FASTA's isgraph bytes, in order, exactly when every one of them
+    // is isgraph and every line terminator is not. (An OR-reduction over the bases vectorises.)
+    let not_graphic = |c: u8| c.wrapping_sub(b'!') >= 94;
+    let mut seq = Vec::with_capacity(len);
+    let mut regular = raw.len() == span;
+    if regular {
+        for line in raw.chunks(lw) {
+            let (bases, end) = line.split_at(lb.min(line.len()));
+            seq.extend_from_slice(bases);
+            regular &= end.iter().all(|&c| not_graphic(c));
+        }
+        regular &= seq.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
+    }
+    if !regular {
+        seq.clear();
+        // Irregular lines: keep every isgraph byte, reading on until `len` of them or EOF.
+        seq.extend(raw.iter().copied().filter(u8::is_ascii_graphic));
+        let mut buf = [0u8; 1 << 16];
+        while seq.len() < len {
+            let n = r.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            seq.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
+        }
+    }
+    seq.truncate(len);
+    Ok(Some(seq))
+}
+
+impl fasta::repository::Adapter for Adapter {
+    fn get(&mut self, name: &[u8]) -> Option<io::Result<fasta::Record>> {
+        if let Some(r) = &mut self.primary
+            && has_name(r, name)
+        {
+            return Some(query(r, name));
+        }
+        let sq = self.refs.0.get()?.get(name)?.clone();
+        if let Some(m5) = &sq.m5
+            && let Some(seq) = self.by_md5(m5)
+        {
+            return Some(Ok(fasta::Record::new(
+                fasta::record::Definition::new(name, None),
+                fasta::record::Sequence::from(seq),
+            )));
+        }
+        let ur = sq.ur?;
+        // `file:` is stripped; any other URL is remote, which htslib refuses too.
+        let path = match ur.strip_prefix("file:") {
+            Some(p) => p.to_string(),
+            None if ur.contains("://") => return None,
+            None => ur,
+        };
+        let reader = self
+            .ur_files
+            .entry(path.clone())
+            .or_insert_with(|| open_fasta(Path::new(&path)).ok())
+            .as_mut()?;
+        if !has_name(reader, name) {
+            return None;
+        }
+        Some(query(reader, name))
+    }
+}
+
+impl Adapter {
+    /// `REF_CACHE`, then the local entries of `REF_PATH`: a file holding the bare sequence.
+    fn by_md5(&self, m5: &str) -> Option<Vec<u8>> {
+        if let Some(cache) = self.ref_cache.as_ref().and_then(|c| c.to_str())
+            && !cache.is_empty()
+        {
+            let p = expand_path(m5, cache, usize::MAX);
+            if let Some(seq) = read_seq(Path::new(&p)) {
+                return Some(seq);
+            }
+        }
+        let path = match &self.ref_path {
+            Some(p) => p.to_string_lossy().into_owned(),
+            None => std::env::var("RAWDATA").unwrap_or_default(),
+        };
+        for dir in search_path(&path) {
+            if dir.starts_with("URL=") || dir.contains("://") {
+                continue;
+            }
+            let p = expand_path(m5, &dir, usize::MAX);
+            if let Some(seq) = read_seq(Path::new(&p)) {
+                return Some(seq);
+            }
+        }
+        None
+    }
+}
+
+/// A reference file found by checksum holds the bases alone; htslib upper-cases them.
+fn read_seq(path: &Path) -> Option<Vec<u8>> {
+    if !path.is_file() {
+        return None;
+    }
+    let mut seq = std::fs::read(path).ok()?;
+    seq.retain(|b| !b.is_ascii_whitespace());
+    seq.make_ascii_uppercase();
+    Some(seq)
+}
+
+const PATH_SEP: char = if cfg!(windows) { ';' } else { ':' };
+
+/// `tokenise_search_path`: split on `:` (`;` on Windows) with `::` as an escaped colon, keep
+/// `http:`/`https:`/`ftp:` URLs whole, skip blank entries, and end with `./`.
+fn search_path(s: &str) -> Vec<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut i = 0;
+    while i < b.len() {
+        if PATH_SEP == ':' && b[i] == b':' && b.get(i + 1) == Some(&b':') {
+            cur.push(':');
+            i += 2;
+            continue;
+        }
+        if PATH_SEP == ':' && (i == 0 || b[i - 1] == b':') {
+            let rest = &s[i..];
+            let url = ["http:", "https:", "ftp:", "|http:", "|https:", "|ftp:"]
+                .iter()
+                .chain(["URL=http:", "URL=https:", "URL=ftp:"].iter())
+                .any(|p| rest.starts_with(p));
+            if url {
+                // The scheme, `//`, then host[:port] up to the path.
+                let end = rest.find("://").map_or(rest.len(), |k| k + 3);
+                let host_end = rest[end..].find('/').map_or(rest.len(), |k| end + k);
+                cur.push_str(&rest[..host_end]);
+                i += host_end;
+                continue;
+            }
+        }
+        let c = s[i..].chars().next().unwrap_or_default();
+        if c == PATH_SEP {
+            if !cur.is_empty() {
+                out.push(std::mem::take(&mut cur));
+            }
+        } else {
+            cur.push(c);
+        }
+        i += c.len_utf8();
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out.push("./".into());
+    out
+}
+
+/// `expand_path`: `%s` / `%<n>s` in `dir` take the whole / the next `n` characters of `file`,
+/// and what is left of `file` is appended as `/rest`. `./` and absolute `file`s stand alone.
+fn expand_path(file: &str, dir: &str, max_digits: usize) -> String {
+    let mut dir = dir;
+    while dir.len() > 1 && dir.ends_with('/') {
+        dir = &dir[..dir.len() - 1];
+    }
+    if file.starts_with('/') || dir == "." {
+        return file.to_string();
+    }
+    let mut out = String::new();
+    let mut file = file;
+    let mut rest = dir;
+    while let Some(k) = rest.find('%') {
+        let after = &rest[k + 1..];
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        if after.as_bytes().get(digits) != Some(&b's') || digits > max_digits {
+            // Not `%<n>s`: copied as is (up to and including the next character).
+            let e = (k + 1 + digits + 1).min(rest.len());
+            out.push_str(&rest[..e]);
+            rest = &rest[e..];
+            continue;
+        }
+        out.push_str(&rest[..k]);
+        let n: usize = after[..digits].parse().unwrap_or(0);
+        let take = if n > 0 { n.min(file.len()) } else { file.len() };
+        out.push_str(&file[..take]);
+        file = &file[take..];
+        rest = &after[digits + 1..];
+    }
+    out.push_str(rest);
+    if !file.is_empty() {
+        if !out.is_empty() && !out.ends_with('/') {
+            out.push('/');
+        }
+        out.push_str(file);
+    }
+    out
+}
+
+/// [`repository`] for a file whose header has been read already.
+pub fn repository_for(
+    reference: Option<&Path>,
+    header: &sam::Header,
+) -> io::Result<fasta::Repository> {
+    let (repo, refs) = repository(reference)?;
+    refs.set(header);
+    Ok(repo)
+}
+
+/// The repository for a CRAM reader: `-T` (if given) with htslib's fallbacks. The returned
+/// [`HeaderRefs`] must be [set](HeaderRefs::set) from the file's header before records are read.
+pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Repository, HeaderRefs)> {
+    let primary = reference.map(open_fasta).transpose()?;
+    let refs = HeaderRefs::default();
+    let adapter = Adapter {
+        primary,
+        refs: refs.clone(),
+        ref_path: std::env::var_os("REF_PATH"),
+        ref_cache: std::env::var_os("REF_CACHE"),
+        ur_files: HashMap::new(),
+    };
+    Ok((fasta::Repository::new(adapter), refs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fetch_matches_noodles() {
+        let dir = std::env::temp_dir().join(format!("samx-cram-ref-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, text) in [
+            (
+                "lf.fa",
+                &b">a desc\nACGTacgtNN\nACGTacgtNN\nACG\n>b\nTTTT\nTT\n"[..],
+            ),
+            ("crlf.fa", b">a\r\nACGTA\r\nCGTAC\r\nG\r\n>b\r\nNNNN\r\n"),
+        ] {
+            let path = dir.join(name);
+            std::fs::write(&path, text).unwrap();
+            for seq in [&b"a"[..], b"b"] {
+                let mut r = open_fasta(&path).unwrap();
+                let fast = fetch_plain(&mut r, seq).unwrap().expect("plain FASTA");
+                let mut r = open_fasta(&path).unwrap();
+                let slow = r.query(&noodles::core::Region::new(seq, ..)).unwrap();
+                assert_eq!(fast, slow.sequence().as_ref(), "{name} {seq:?}");
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn expands_like_htslib() {
+        let m5 = "6aef897c3d6ff0c78aff06ac189178dd";
+        assert_eq!(
+            expand_path(m5, "/c/%2s/%2s/%s", usize::MAX),
+            "/c/6a/ef/897c3d6ff0c78aff06ac189178dd"
+        );
+        assert_eq!(expand_path(m5, "/refs/", usize::MAX), format!("/refs/{m5}"));
+        assert_eq!(expand_path(m5, ".", usize::MAX), m5);
+        assert_eq!(
+            expand_path(m5, "/a%x/b", usize::MAX),
+            format!("/a%x/b/{m5}")
+        );
+        assert_eq!(
+            expand_path(m5, "/a/%s.fa", usize::MAX),
+            format!("/a/{m5}.fa")
+        );
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn tokenises_like_htslib() {
+        assert_eq!(search_path(""), vec!["./"]);
+        assert_eq!(search_path(":"), vec!["./"]);
+        assert_eq!(search_path("/a::b:/c"), vec!["/a:b", "/c", "./"]);
+        assert_eq!(
+            search_path("https://h:8/x/%s:/d"),
+            vec!["https://h:8/x/%s", "/d", "./"]
+        );
+    }
+}

@@ -1,0 +1,22 @@
+# Benchmarks for `verify perf faidx` (gate: samx <= 1x samtools wall time on every entry,
+# at the same thread count).
+# GRCh38 analysis set (3.2 GB FASTA, .fai alongside). /large is read-only: new indexes go to /out.
+
+[[bench]]
+id = "grch38-fetch-1mb"
+args = ["{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "chr20:30000000-31000000"]
+check = "stdout"
+
+[[bench]]
+id = "grch38-fetch-many"
+args = ["{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "chr1:1000000-1001000", "chr2:5-500000", "chrX:150000000-150100000", "chrM", "HLA-A*01:01:01:01", "chr20:1-60000", "chr22_KI270731v1_random"]
+check = "stdout"
+
+[[bench]]
+id = "grch38-fetch-revcomp"
+args = ["-i", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "chr20:30000000-31000000"]
+check = "stdout"
+
+[[bench]]
+id = "grch38-build-fai"
+args = ["--fai-idx", "/out/g.fai", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}"]

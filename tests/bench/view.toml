@@ -1,0 +1,78 @@
+# Benchmarks for `verify perf view` (gate: samx <= 1x samtools wall time on every entry,
+# at the same thread count).
+# Large-tier entries ({large:...}) are added once scripts/fetch-large.sh has run on helium.
+
+[[bench]]
+id = "small-sam-to-sam"
+args = ["{in:samtools/mpileup.1.sam}"]
+
+# Large tier (scripts/fetch-large.sh on helium). HG002 GRCh38 300x chr20: 11.3 GB BAM (>4 GB).
+check = "stdout"
+
+[[bench]]
+id = "large-bam-region-count"
+args = ["-c", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-31000000"]
+check = "stdout"
+
+[[bench]]
+id = "large-bam-region-to-sam"
+args = ["{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30300000"]
+check = "stdout"
+
+[[bench]]
+id = "large-bam-region-to-bam"
+args = ["-b", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30300000"]
+
+[[bench]]
+id = "large-bam-region-to-bam-4t"
+args = ["-b", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30300000"]
+threads = 4
+
+[[bench]]
+id = "large-bam-whole-count"
+args = ["-c", "{large:HG002.GRCh38.300x_chr20.bam}"]
+
+# ~2.3M reads of HG002 chr20:30-31 Mb (derived by scripts/fetch-large.sh).
+check = "stdout"
+
+[[bench]]
+id = "2m-sam-to-bam"
+args = ["-b", "{large:chr20_2M.sam}"]
+
+[[bench]]
+id = "2m-bam-to-sam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-to-bam"
+args = ["-b", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "2m-bam-to-bam-4t"
+args = ["-b", "{large:chr20_2M.bam}"]
+threads = 4
+
+[[bench]]
+id = "2m-bam-filter-count"
+args = ["-c", "-q", "30", "-F", "0x904", "-e", "length(seq) > 100 && [NM] < 3", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram-to-sam"
+args = ["-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+
+# 1000G NA12878 high-coverage CRAM (14.7 GB), indexed region query.
+check = "stdout"
+
+[[bench]]
+id = "na12878-cram-region-to-sam"
+args = ["-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:NA12878.final.cram}", "chr20:30000000-31000000"]
+check = "stdout"
+
+# Counting skips most of the decode in htslib (CRAM_OPT_REQUIRED_FIELDS); noodles decodes every
+# field, so this is the hardest CRAM case for samx.
+[[bench]]
+id = "na12878-cram-region-count"
+args = ["-c", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:NA12878.final.cram}", "chr20:30000000-31000000"]
+check = "stdout"

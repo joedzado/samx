@@ -1,0 +1,684 @@
+subcommand = "index"
+# samtools index: index files compared byte-for-byte (compare = "text" is exact bytes).
+# Default `<in>.bai` names and `-M` with several inputs write next to the inputs, so they are
+# unit-tested in crates/samx/src/cmd/index/mod.rs instead. CRAM (.crai) is not implemented.
+in_scope_flags = ["-b", "-c", "-m", "-M", "-o", "-@", "--bai", "--csi", "--min-shift", "--output", "--threads"]
+
+[[case]]
+id = "bai-htslib-colons.bam"
+args = ["-o", "{out:o.bai}", "{in:htslib/colons.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-htslib-colons.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:htslib/colons.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-htslib-no_hdr_sq_1.bam"
+args = ["-o", "{out:o.bai}", "{in:htslib/no_hdr_sq_1.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-htslib-no_hdr_sq_1.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:htslib/no_hdr_sq_1.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-htslib-range.bam"
+args = ["-o", "{out:o.bai}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-htslib-range.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-samtools-test_input_1_a.bam"
+args = ["-o", "{out:o.bai}", "{in:samtools/test_input_1_a.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-samtools-test_input_1_a.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:samtools/test_input_1_a.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-samtools-test_input_1_b.bam"
+args = ["-o", "{out:o.bai}", "{in:samtools/test_input_1_b.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-samtools-test_input_1_b.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:samtools/test_input_1_b.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-samtools-test_input_1_c.bam"
+args = ["-o", "{out:o.bai}", "{in:samtools/test_input_1_c.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-samtools-test_input_1_c.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:samtools/test_input_1_c.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-samtools-view.fetch-pairs.bam"
+args = ["-o", "{out:o.bai}", "{in:samtools/view.fetch-pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-samtools-view.fetch-pairs.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:samtools/view.fetch-pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-view-big_cigar.bam"
+args = ["-o", "{out:o.bai}", "{in:view/big_cigar.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-view-big_cigar.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:view/big_cigar.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-view-sorted.bam"
+args = ["-o", "{out:o.bai}", "{in:view/sorted.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-view-sorted.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:view/sorted.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-refs.bam"
+args = ["-o", "{out:o.bai}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-refs.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-placed_unmapped.bam"
+args = ["-o", "{out:o.bai}", "{in:index/placed_unmapped.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-placed_unmapped.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/placed_unmapped.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-unmapped_only.bam"
+args = ["-o", "{out:o.bai}", "{in:index/unmapped_only.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-unmapped_only.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/unmapped_only.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-empty.bam"
+args = ["-o", "{out:o.bai}", "{in:index/empty.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-empty.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/empty.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-large_ok.bam"
+args = ["-o", "{out:o.bai}", "{in:index/large_ok.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-large_ok.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/large_ok.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-cg.bam"
+args = ["-o", "{out:o.bai}", "{in:index/cg.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-cg.bam"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/cg.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-view-sorted.sam.gz"
+args = ["-o", "{out:o.bai}", "{in:view/sorted.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-view-sorted.sam.gz"
+args = ["-c", "-o", "{out:o.csi}", "{in:view/sorted.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-refs.sam.gz"
+args = ["-o", "{out:o.bai}", "{in:index/refs.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-refs.sam.gz"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/refs.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-reads.sam.gz"
+args = ["-o", "{out:o.bai}", "{in:index/reads.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-reads.sam.gz"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/reads.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-noheader.sam.gz"
+args = ["-o", "{out:o.bai}", "{in:index/noheader.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-noheader.sam.gz"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/noheader.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "bai-index-unknown_ref.sam.gz"
+args = ["-o", "{out:o.bai}", "{in:index/unknown_ref.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "csi-index-unknown_ref.sam.gz"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/unknown_ref.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c", "-o"]
+
+[[case]]
+id = "threads-bai-index-refs.bam"
+args = ["-@", "4", "-o", "{out:o.bai}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-@", "-o"]
+
+[[case]]
+id = "threads-csi-index-refs.bam"
+args = ["-c", "-@4", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-@", "-c", "-o"]
+
+[[case]]
+id = "threads-bai-htslib-range.bam"
+args = ["-@", "4", "-o", "{out:o.bai}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-@", "-o"]
+
+[[case]]
+id = "threads-csi-htslib-range.bam"
+args = ["-c", "-@4", "-o", "{out:o.csi}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-@", "-c", "-o"]
+
+[[case]]
+id = "threads-bai-view-sorted.sam.gz"
+args = ["-@", "4", "-o", "{out:o.bai}", "{in:view/sorted.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-@", "-o"]
+
+[[case]]
+id = "threads-csi-view-sorted.sam.gz"
+args = ["-c", "-@4", "-o", "{out:o.csi}", "{in:view/sorted.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-@", "-c", "-o"]
+
+[[case]]
+id = "threads-bai-index-reads.sam.gz"
+args = ["-@", "4", "-o", "{out:o.bai}", "{in:index/reads.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-@", "-o"]
+
+[[case]]
+id = "threads-csi-index-reads.sam.gz"
+args = ["-c", "-@4", "-o", "{out:o.csi}", "{in:index/reads.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-@", "-c", "-o"]
+
+[[case]]
+id = "threads-bai-index-noheader.sam.gz"
+args = ["-@", "4", "-o", "{out:o.bai}", "{in:index/noheader.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-@", "-o"]
+
+[[case]]
+id = "threads-csi-index-noheader.sam.gz"
+args = ["-c", "-@4", "-o", "{out:o.csi}", "{in:index/noheader.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-@", "-c", "-o"]
+
+[[case]]
+id = "threads-long"
+args = ["--threads=2", "--output", "{out:o.bai}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["--threads", "--output"]
+
+[[case]]
+id = "threads-negative"
+args = ["-@", "-1", "-o", "{out:o.bai}", "{in:view/sorted.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-@"]
+
+[[case]]
+id = "min-shift-1-refs"
+args = ["-m", "1", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-5-refs"
+args = ["-m", "5", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-10-refs"
+args = ["-m", "10", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-20-refs"
+args = ["-m", "20", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-30-refs"
+args = ["-m", "30", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-35-refs"
+args = ["-m", "35", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-12-refs.sam.gz"
+args = ["-m12", "-o", "{out:o.csi}", "{in:index/refs.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-1-large_ok"
+args = ["-m", "1", "-o", "{out:o.csi}", "{in:index/large_ok.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-0-is-bai"
+args = ["-m", "0", "-o", "{out:o.bai}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-negative-is-bai"
+args = ["-m", "-3", "-o", "{out:o.bai}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "min-shift-long"
+args = ["--min-shift=16", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["--min-shift"]
+
+[[case]]
+id = "min-shift-invalid"
+args = ["-m", "x", "-o", "{out:o.csi}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+
+[[case]]
+id = "min-shift-missing-arg"
+args = ["{in:index/refs.bam}", "-m"]
+stdout = "text"
+
+[[case]]
+id = "csi-then-bai"
+args = ["-c", "-b", "-o", "{out:o.bai}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-b", "-c"]
+
+[[case]]
+id = "bai-flag"
+args = ["-b", "-o", "{out:o.bai}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-b"]
+
+[[case]]
+id = "csi-long-bai-long"
+args = ["--csi", "--bai", "-o", "{out:o.bai}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["--bai", "--csi"]
+
+[[case]]
+id = "csi-long"
+args = ["--csi", "-o", "{out:o.csi}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["--csi"]
+
+[[case]]
+id = "min-shift-then-bai"
+args = ["-m", "20", "-b", "-o", "{out:o.bai}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-m", "-b"]
+
+[[case]]
+id = "large-bai-fails"
+args = ["-o", "{out:o.bai}", "{in:index/large.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "large-csi"
+args = ["-c", "-o", "{out:o.csi}", "{in:index/large.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c"]
+
+[[case]]
+id = "large-csi-m20"
+args = ["-m", "20", "-o", "{out:o.csi}", "{in:index/large.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "large-csi-m5"
+args = ["-m", "5", "-o", "{out:o.csi}", "{in:index/large.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-m"]
+
+[[case]]
+id = "legacy-out-arg"
+args = ["{in:index/refs.bam}", "{out:o.bai}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "legacy-out-arg-csi"
+args = ["-c", "{in:htslib/range.bam}", "{out:o.csi}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]
+flags = ["-c"]
+
+[[case]]
+id = "legacy-out-arg-with-M"
+args = ["-M", "{in:htslib/range.bam}", "{out:o.bai}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-M"]
+
+[[case]]
+id = "multi-M-single-o"
+args = ["-M", "-o", "{out:o.bai}", "{in:index/refs.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-M", "-o"]
+
+[[case]]
+id = "multi-M-with-o-fails"
+args = ["-M", "-o", "{out:o.bai}", "{in:index/refs.bam}", "{in:htslib/range.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "multi-without-M-fails"
+args = ["{in:index/refs.bam}", "{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "multi-M-missing-first"
+args = ["-M", "{in:index/missing.bam}", "{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "stdout-bai"
+args = ["-o", "-", "{in:htslib/range.bam}"]
+stdout = "text"
+flags = ["-o"]
+
+[[case]]
+id = "stdout-csi"
+args = ["-c", "-o", "-", "{in:index/refs.bam}"]
+stdout = "text"
+flags = ["-c", "-o"]
+
+[[case]]
+id = "stdin-bam"
+args = ["-o", "{out:o.bai}", "-"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+flags = ["-o"]
+stdin = "index/refs.bam"
+
+[[case]]
+id = "out-dir-missing"
+args = ["-o", "{out:nodir/o.bai}", "{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "no-args-usage"
+args = []
+stdout = "none"
+
+[[case]]
+id = "unknown-option"
+args = ["-x", "{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "threads-invalid"
+args = ["-@", "two", "{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "long-ambiguous"
+args = ["--out", "{out:o.bai}", "{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "long-write-index"
+args = ["--write-index", "{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "error-unsorted"
+args = ["-o", "{out:o.bai}", "{in:view/mix.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-noncontig"
+args = ["-o", "{out:o.bai}", "{in:index/noncontig.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-nocoor-mid"
+args = ["-o", "{out:o.bai}", "{in:index/nocoor_mid.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-truncated"
+args = ["-o", "{out:o.bai}", "{in:index/trunc.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-missing"
+args = ["-o", "{out:o.bai}", "{in:index/missing.bam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-directory"
+args = ["-o", "{out:o.bai}", "{in:index}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-plain-sam"
+args = ["-o", "{out:o.bai}", "{in:htslib/ce#1.sam}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-not-sam"
+args = ["-o", "{out:o.bai}", "{in:index/not_sam.txt.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-no-sq"
+args = ["-o", "{out:o.bai}", "{in:index/nosq_mapped.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-index-as-input"
+args = ["-o", "{out:o.bai}", "{in:htslib/index.bam.bai}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-text-file"
+args = ["-o", "{out:o.bai}", "{in:index/gen.py}"]
+stdout = "text"
+files = [{ name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "error-unsorted-csi"
+args = ["-c", "-o", "{out:o.csi}", "{in:view/mix.bam}"]
+stdout = "text"
+files = [{ name = "o.csi", compare = "text" }]

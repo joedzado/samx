@@ -1,0 +1,1 @@
+length("abc") == 3 && length([XZ]) > 4

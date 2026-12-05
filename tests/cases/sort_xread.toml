@@ -1,0 +1,44 @@
+subcommand = "view"
+# Cross-read of `samx sort` output. samtools (expected) and samx read sorted files and indexes
+# that samx sort wrote (tests/data/small/sort/*.samx.*, made by make_samx.sh: BAI via ##idx##,
+# CSI after spilling with 4 threads, BGZF SAM with CSI), and both read samtools sort's own
+# output (mixed.samtools.bam + .csi, made by make.sh). Region queries go through the indexes.
+in_scope_flags = []
+
+[[case]]
+id = "xread-samx-bam-header"
+args = ["-h", "{in:sort/mixed.samx.bam}"]
+
+[[case]]
+id = "xread-samx-bai-regions"
+args = ["-X", "{in:sort/mixed.samx.bam}", "{in:sort/mixed.samx.bam.bai}", "chrA:100-600", "chrB", "chrC:1-50"]
+
+[[case]]
+id = "xread-samx-bai-default-name"
+args = ["{in:sort/mixed.samx.bam}", "chrA:500-1000", "chrC"]
+
+[[case]]
+id = "xread-samx-bai-count"
+args = ["-c", "{in:sort/mixed.samx.bam}", "chrA", "chrB", "chrC", "chrD", "*"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-csi-spill-threads"
+args = ["-X", "{in:sort/spill.samx.bam}", "{in:sort/spill.samx.bam.csi}", "c1:1000-5000", "c2:30000-31000"]
+
+[[case]]
+id = "xread-samx-csi-unmapped"
+args = ["-c", "{in:sort/spill.samx.bam}##idx##{in:sort/spill.samx.bam.csi}", "*", "c2"]
+stdout = "text"
+
+[[case]]
+id = "xread-samx-samgz-csi"
+args = ["-X", "{in:sort/mixed.samx.sam.gz}", "{in:sort/mixed.samx.sam.gz.csi}", "chrB:100-900", "chrA:1400-1500"]
+
+[[case]]
+id = "xread-samtools-bam-header"
+args = ["-h", "{in:sort/mixed.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-csi-regions"
+args = ["-X", "{in:sort/mixed.samtools.bam}", "{in:sort/mixed.samtools.bam.csi}", "chrA:100-600", "chrC"]

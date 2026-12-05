@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@SQ	SN:chr1	LN:6000
+@SQ	SN:chr2	LN:5000
+@SQ	SN:chr3	LN:400
+@PG	ID:bwa	PN:bwa	VN:0.7
+@CO	fixmate fixture

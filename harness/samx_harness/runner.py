@@ -6,12 +6,16 @@ import json
 import os
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import cases as casemod
 from . import normalize
 from .paths import DATA, EXPECTED, scratch
+
+# Parallel cases per suite (SAMX_JOBS overrides).
+JOBS = int(os.environ.get("SAMX_JOBS", "0")) or min(16, os.cpu_count() or 1)
 
 
 @dataclass
@@ -39,30 +43,45 @@ def _decode_with_samx(bin_: Path, path: Path) -> bytes | None:
     return r.stdout if r.returncode == 0 else None
 
 
+def _gunzip(data: bytes) -> bytes | None:
+    import gzip
+
+    try:
+        return gzip.decompress(data)
+    except (OSError, EOFError):
+        return None
+
+
 def _compare(kind: str, expected: bytes, actual: bytes) -> str | None:
-    norm = normalize.sam if kind in ("sam", "bam") else normalize.text
+    if kind == "gz":
+        # Deflate streams legitimately differ between compressors: compare what they decode to.
+        e, a = _gunzip(expected), _gunzip(actual)
+        if e is None or a is None:
+            return "not decodable as gzip" + (" (expected)" if e is None else " (actual)")
+        expected, actual, kind = e, a, "text"
+    norm = {"sam": normalize.sam, "bam": normalize.sam, "stats": normalize.stats}.get(kind, normalize.text)
     e, a = norm(expected), norm(actual)
     if e == a:
         return None
     return normalize.first_diff(e, a)
 
 
-def run_suite(subcommand: str, bin_: Path, only: set[str] | None = None,
+def run_suite(name: str, bin_: Path, only: set[str] | None = None,
               cross_read: bool = False) -> SuiteResult:
     from . import reference
 
-    suite = casemod.load(subcommand)
-    res = SuiteResult(subcommand, flags_total=list(suite.in_scope_flags))
+    suite = casemod.load(name)
+    xread_suite = name.endswith("_xread")
+    subcommand = suite.subcommand
+    res = SuiteResult(name, flags_total=list(suite.in_scope_flags))
     covered: set[str] = set()
-    exp_root = EXPECTED / subcommand
+    exp_root = EXPECTED / name
+    selected = [c for c in suite.cases if not only or c.id in only]
     with tempfile.TemporaryDirectory(prefix="run-", dir=scratch()) as tmp:
-        for c in suite.cases:
-            if only and c.id not in only:
-                continue
+        def one(c: casemod.Case) -> CaseResult:
             exp = exp_root / c.id
             if not (exp / "exit").exists():
-                res.results.append(CaseResult(c.id, False, "no expected output (run `verify gen`)"))
-                continue
+                return CaseResult(c.id, False, "no expected output (run `verify gen`)")
             out_dir = Path(tmp) / c.id / "files"
             out_dir.mkdir(parents=True)
             argv = [str(bin_), subcommand, *c.render(str(DATA / "small"), str(out_dir), sep=os.sep)]
@@ -114,8 +133,17 @@ def run_suite(subcommand: str, bin_: Path, only: set[str] | None = None,
                     if diff:
                         problems.append(f"{name}: {diff}")
             ok = not problems
-            if ok:
-                covered.update(c.flags)
-            res.results.append(CaseResult(c.id, ok, "\n  ".join(problems), cross))
+            if xread_suite:
+                # Cross-read suites (samtools reads samx output and vice versa inside the case
+                # itself): the case result is the cross-read result.
+                cross = "pass" if ok else "fail"
+            return CaseResult(c.id, ok, "\n  ".join(problems), cross)
+
+        # Cases are independent (own output dir), so they run in parallel; results keep case order.
+        with ThreadPoolExecutor(max_workers=JOBS) as pool:
+            for c, r in zip(selected, pool.map(one, selected)):
+                if r.ok:
+                    covered.update(c.flags)
+                res.results.append(r)
     res.flags_covered = sorted(f for f in covered if f in set(suite.in_scope_flags))
     return res

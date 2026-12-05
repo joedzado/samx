@@ -1,0 +1,1 @@
+rname == "CHROMOSOME_I" && pos > 100 && mapq >= 10

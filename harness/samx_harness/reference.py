@@ -61,9 +61,9 @@ def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def generate(subcommand: str, only: set[str] | None = None, check: bool = False) -> int:
+def generate(name: str, only: set[str] | None = None, check: bool = False) -> int:
     """Run samtools for every case and store outputs. With check=True, compare instead of writing."""
-    suite = casemod.load(subcommand)
+    suite = casemod.load(name)
     with tempfile.TemporaryDirectory(prefix="ref-", dir=scratch()) as tmp:
         tmp_p = Path(tmp)
         (tmp_p / "run.sh").write_text(_script(suite, only), newline="\n")
@@ -75,7 +75,7 @@ def generate(subcommand: str, only: set[str] | None = None, check: bool = False)
             ],
             check=True,
         )
-        dest_root = EXPECTED / subcommand
+        dest_root = EXPECTED / name
         manifest_path = dest_root / "MANIFEST.json"
         manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {"files": {}}
         mismatches: list[str] = []
@@ -89,11 +89,11 @@ def generate(subcommand: str, only: set[str] | None = None, check: bool = False)
             for f in c.files:
                 produced[f.name] = src / "files" / f.name
             dest = dest_root / c.id
-            for name, p in produced.items():
-                key = f"{c.id}/{name}"
+            for fname, p in produced.items():
+                key = f"{c.id}/{fname}"
                 data = p.read_bytes() if p.exists() else None
                 if check:
-                    target = dest / name
+                    target = dest / fname
                     have = target.read_bytes() if target.exists() else None
                     if have != data:
                         mismatches.append(key)
@@ -102,14 +102,14 @@ def generate(subcommand: str, only: set[str] | None = None, check: bool = False)
                     manifest["files"].pop(key, None)
                     continue
                 dest.mkdir(parents=True, exist_ok=True)
-                (dest / name).write_bytes(data)
+                (dest / fname).write_bytes(data)
                 manifest["files"][key] = hashlib.sha256(data).hexdigest()
         if check:
             if mismatches:
-                print(f"[gen --check] {subcommand}: {len(mismatches)} expected files differ from samtools: "
+                print(f"[gen --check] {name}: {len(mismatches)} expected files differ from samtools: "
                       + ", ".join(mismatches[:10]))
                 return 1
-            print(f"[gen --check] {subcommand}: expected outputs reproduce exactly")
+            print(f"[gen --check] {name}: expected outputs reproduce exactly")
             return 0
         # Drop manifest entries for cases that no longer exist.
         ids = {c.id for c in suite.cases}
@@ -119,7 +119,7 @@ def generate(subcommand: str, only: set[str] | None = None, check: bool = False)
                 shutil.rmtree(d)
         manifest["reference"] = image_identity()
         manifest_path.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
-        print(f"[gen] {subcommand}: wrote expected outputs for "
+        print(f"[gen] {name}: wrote expected outputs for "
               f"{len(only) if only else len(suite.cases)} cases")
         return 0
 

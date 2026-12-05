@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:c1	LN:100
+@SQ	SN:c2	LN:50
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools view -b -t /data/small/view_review/nosq.fai -o /out/t-nosq-bam/files/o.bam /data/small/view_review/nosq.sam
+r1	0	c1	5	30	4M	*	0	0	ACGT	IIII
+r2	0	c2	7	30	4M	=	9	6	ACGT	IIII

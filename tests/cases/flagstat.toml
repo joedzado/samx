@@ -1,0 +1,1166 @@
+subcommand = "flagstat"
+# samtools flagstat: stdout compared byte-for-byte; exit status compared on errors (stderr text is not).
+# Disabled global options (--input-fmt, --output-fmt-option, --reference) end in the usage error.
+# Expected outputs come only from the reference image (`verify gen flagstat`).
+in_scope_flags = ["-@", "-O", "--threads", "--output-fmt", "--input-fmt-option", "--verbosity", "--write-index"]
+
+[[case]]
+id = "default-flagstat-mix.bam"
+args = ["{in:flagstat/mix.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix.sam"
+args = ["{in:flagstat/mix.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix.sam.gz"
+args = ["{in:flagstat/mix.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix.cram"
+args = ["{in:flagstat/mix.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix_v30.cram"
+args = ["{in:flagstat/mix_v30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix_noref.cram"
+args = ["{in:flagstat/mix_noref.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix_embed.cram"
+args = ["{in:flagstat/mix_embed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix_multi.cram"
+args = ["{in:flagstat/mix_multi.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-other.bam"
+args = ["{in:flagstat/other.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-hdronly.bam"
+args = ["{in:flagstat/hdronly.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-hdronly.sam"
+args = ["{in:flagstat/hdronly.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-hdronly.cram"
+args = ["{in:flagstat/hdronly.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-norefs.bam"
+args = ["{in:flagstat/norefs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-norefs.sam"
+args = ["{in:flagstat/norefs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-odd.bam"
+args = ["{in:flagstat/odd.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-odd.sam"
+args = ["{in:flagstat/odd.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-unknown_ref.sam"
+args = ["{in:flagstat/unknown_ref.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-two_refs.bam"
+args = ["{in:flagstat/two_refs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-noeof.bam"
+args = ["{in:flagstat/noeof.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-revisit.bam"
+args = ["{in:flagstat/revisit.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-unplaced_first.sam"
+args = ["{in:flagstat/unplaced_first.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-placed_unmapped.bam"
+args = ["{in:index/placed_unmapped.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-unmapped_only.bam"
+args = ["{in:index/unmapped_only.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-cg.bam"
+args = ["{in:index/cg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-large.bam"
+args = ["{in:index/large.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-large_ok.bam"
+args = ["{in:index/large_ok.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-refs.bam"
+args = ["{in:index/refs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-refs.sam.gz"
+args = ["{in:index/refs.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-reads.sam.gz"
+args = ["{in:index/reads.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "default-index-noncontig.bam"
+args = ["{in:index/noncontig.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-range.bam"
+args = ["{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-range.cram"
+args = ["{in:htslib/range.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-colons.bam"
+args = ["{in:htslib/colons.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-no_hdr_sq_1.bam"
+args = ["{in:htslib/no_hdr_sq_1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-ce_1.sam"
+args = ["{in:htslib/ce#1.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-ce_supp.sam"
+args = ["{in:htslib/ce#supp.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-ce_unmap.sam"
+args = ["{in:htslib/ce#unmap.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-ce_unmap1.sam"
+args = ["{in:htslib/ce#unmap1.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-ce_unmap2.sam"
+args = ["{in:htslib/ce#unmap2.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-ce_5b_java.cram"
+args = ["{in:htslib/ce#5b_java.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-index.sam"
+args = ["{in:htslib/index.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-index2.sam"
+args = ["{in:htslib/index2.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-index3.sam"
+args = ["{in:htslib/index3.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-index.unmapped.sam"
+args = ["{in:htslib/index.unmapped.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-index_dos.sam"
+args = ["{in:htslib/index_dos.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-c1_clip.sam"
+args = ["{in:htslib/c1#clip.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-auxf_values.sam"
+args = ["{in:htslib/auxf#values.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-auxf_values_java.cram"
+args = ["{in:htslib/auxf#values_java.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-xx_large_aux.sam"
+args = ["{in:htslib/xx#large_aux.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-test_input_1_a.bam"
+args = ["{in:samtools/test_input_1_a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-test_input_1_a.cram"
+args = ["{in:samtools/test_input_1_a.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-test_input_1_a.sam"
+args = ["{in:samtools/test_input_1_a.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-test_input_1_b.bam"
+args = ["{in:samtools/test_input_1_b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-test_input_1_c.bam"
+args = ["{in:samtools/test_input_1_c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-view.fetch-pairs.bam"
+args = ["{in:samtools/view.fetch-pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-sample.sam"
+args = ["{in:samtools/sample.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-mpileup.1.sam"
+args = ["{in:samtools/mpileup.1.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-large_chrom.sam"
+args = ["{in:samtools/large_chrom.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-view-mix.bam"
+args = ["{in:view/mix.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-view-mix.sam"
+args = ["{in:view/mix.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-view-sorted.sam.gz"
+args = ["{in:view/sorted.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "default-view-sorted.bam"
+args = ["{in:view/sorted.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-view-crlf.sam"
+args = ["{in:view/crlf.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-view-hdronly.sam"
+args = ["{in:view/hdronly.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-view-big_cigar.bam"
+args = ["{in:view/big_cigar.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_pair.cram"
+args = ["{in:view_review/count_pair.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_v31.cram"
+args = ["{in:view_review/count_v31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_v30.cram"
+args = ["{in:view_review/count_v30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_fast.cram"
+args = ["{in:view_review/count_fast.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_archive.cram"
+args = ["{in:view_review/count_archive.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_embed.cram"
+args = ["{in:view_review/count_embed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_noref.cram"
+args = ["{in:view_review/count_noref.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-unmapped_placed.cram"
+args = ["{in:view_review/unmapped_placed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-cram_quirks.cram"
+args = ["{in:view_review/cram_quirks.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-unmapped_placed.sam"
+args = ["{in:view_review/unmapped_placed.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-sort-mixed.bam"
+args = ["{in:sort/mixed.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-sort-mixed.cram"
+args = ["{in:sort/mixed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-sort-spill.bam"
+args = ["{in:sort/spill.bam}"]
+stdout = "text"
+
+[[case]]
+id = "default-sort-mixed.sam"
+args = ["{in:sort/mixed.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-cigarlen_bad.sam"
+args = ["{in:flagstat/cigarlen_bad.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-cigar_max.sam"
+args = ["{in:flagstat/cigar_max.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-cigar_toolong.sam"
+args = ["{in:flagstat/cigar_toolong.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-cigar_huge.sam"
+args = ["{in:flagstat/cigar_huge.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-cigarlen_bad_unmapped.sam"
+args = ["{in:flagstat/cigarlen_bad_unmapped.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-cigarlen_ok.sam"
+args = ["{in:flagstat/cigarlen_ok.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-qual_bad.sam"
+args = ["{in:flagstat/qual_bad.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-nonl.sam"
+args = ["{in:flagstat/nonl.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-blankline.sam"
+args = ["{in:flagstat/blankline.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-auxtags.sam"
+args = ["{in:flagstat/auxtags.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-bad_flag.sam"
+args = ["{in:flagstat/bad_flag.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-bad_pos.sam"
+args = ["{in:flagstat/bad_pos.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-bad_mapq.sam"
+args = ["{in:flagstat/bad_mapq.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-bad_cigar.sam"
+args = ["{in:flagstat/bad_cigar.sam}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-bad_fields.sam"
+args = ["{in:flagstat/bad_fields.sam}"]
+stdout = "text"
+
+[[case]]
+id = "json-flagstat-mix.bam"
+args = ["-O", "json", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-flagstat-mix.bam"
+args = ["-O", "tsv", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-flagstat-mix.cram"
+args = ["-O", "json", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-flagstat-mix.cram"
+args = ["-O", "tsv", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-flagstat-mix.sam"
+args = ["-O", "json", "{in:flagstat/mix.sam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-flagstat-mix.sam"
+args = ["-O", "tsv", "{in:flagstat/mix.sam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-flagstat-hdronly.bam"
+args = ["-O", "json", "{in:flagstat/hdronly.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-flagstat-hdronly.bam"
+args = ["-O", "tsv", "{in:flagstat/hdronly.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-flagstat-norefs.bam"
+args = ["-O", "json", "{in:flagstat/norefs.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-flagstat-norefs.bam"
+args = ["-O", "tsv", "{in:flagstat/norefs.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-index-placed_unmapped.bam"
+args = ["-O", "json", "{in:index/placed_unmapped.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-index-placed_unmapped.bam"
+args = ["-O", "tsv", "{in:index/placed_unmapped.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-view_review-count_pair.cram"
+args = ["-O", "json", "{in:view_review/count_pair.cram}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-view_review-count_pair.cram"
+args = ["-O", "tsv", "{in:view_review/count_pair.cram}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-flagstat-other.bam"
+args = ["-O", "json", "{in:flagstat/other.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-flagstat-other.bam"
+args = ["-O", "tsv", "{in:flagstat/other.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-htslib-ce_supp.sam"
+args = ["-O", "json", "{in:htslib/ce#supp.sam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-htslib-ce_supp.sam"
+args = ["-O", "tsv", "{in:htslib/ce#supp.sam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "json-upper"
+args = ["-O", "JSON", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "tsv-upper"
+args = ["-O", "TSV", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-default-name"
+args = ["-O", "default", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-unknown"
+args = ["-O", "xml", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-mixed-case-is-default"
+args = ["-O", "Json", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-empty"
+args = ["-O", "", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-attached"
+args = ["-Otsv", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-last-wins"
+args = ["-O", "tsv", "-O", "json", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-long"
+args = ["--output-fmt", "json", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "fmt-long-eq"
+args = ["--output-fmt=tsv", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "fmt-long-prefix"
+args = ["--output-fmt", "tsv", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "fmt-after-file"
+args = ["{in:flagstat/mix.bam}", "-O", "tsv"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-json-empty"
+args = ["-O", "json", "{in:flagstat/hdronly.sam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-tsv-empty"
+args = ["-O", "tsv", "{in:flagstat/hdronly.sam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "fmt-json-stdin"
+args = ["-O", "json", "-"]
+stdout = "text"
+flags = ["-O"]
+stdin = "flagstat/mix.bam"
+
+[[case]]
+id = "threads-0-bam"
+args = ["-@", "0", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-1-bam"
+args = ["-@", "1", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-2-bam"
+args = ["-@", "2", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-4-bam"
+args = ["-@", "4", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-16-bam"
+args = ["-@", "16", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-4-samgz"
+args = ["-@", "4", "{in:flagstat/mix.sam.gz}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-4-sam"
+args = ["-@", "4", "{in:flagstat/mix.sam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-4-cram"
+args = ["-@", "4", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-4-large-bam"
+args = ["-@", "4", "{in:index/large.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-neg"
+args = ["-@", "-1", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-attached"
+args = ["-@3", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["--threads", "2", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "threads-long-eq"
+args = ["--threads=2", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "threads-long-prefix"
+args = ["--thr", "2", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "threads-invalid"
+args = ["-@", "x", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-trailing-junk"
+args = ["-@", "2x", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-overflow"
+args = ["-@", "99999999999", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-missing-arg"
+args = ["{in:flagstat/mix.bam}", "-@"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-trunc-bam"
+args = ["-@", "3", "{in:flagstat/trunc.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "threads-corrupt-bam"
+args = ["-@", "3", "{in:flagstat/corrupt.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "ifopt-decode_md-cram"
+args = ["--input-fmt-option", "decode_md=0", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-required_fields-cram"
+args = ["--input-fmt-option", "required_fields=0", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-nthreads-cram"
+args = ["--input-fmt-option", "nthreads=2", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-use_rans-cram"
+args = ["--input-fmt-option", "use_rans=1", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-ignore_md5-cram"
+args = ["--input-fmt-option", "ignore_md5", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-no_ref-cram"
+args = ["--input-fmt-option", "no_ref=1", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-verbosity-cram"
+args = ["--input-fmt-option", "verbosity=2", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-reference-cram"
+args = ["--input-fmt-option", "reference={in:flagstat/ref.fa}", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-cache_size-cram"
+args = ["--input-fmt-option", "cache_size=1000", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-fast-cram"
+args = ["--input-fmt-option", "fast", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-bam"
+args = ["--input-fmt-option", "nthreads=2", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-eq-form"
+args = ["--input-fmt-option=decode_md=0", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-twice"
+args = ["--input-fmt-option", "decode_md=1", "--input-fmt-option", "ignore_md5=1", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-unknown"
+args = ["--input-fmt-option", "bogus=1", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-badvalue"
+args = ["--input-fmt-option", "decode_md=7", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-badint"
+args = ["--input-fmt-option", "required_fields=abc", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-missing-arg"
+args = ["{in:flagstat/mix.bam}", "--input-fmt-option"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-prefix"
+args = ["--input-fmt-o", "decode_md=0", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifopt-ambiguous-prefix"
+args = ["--input-fmt", "bam", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "verbosity-0"
+args = ["--verbosity", "0", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-3"
+args = ["--verbosity=3", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-on-error"
+args = ["--verbosity", "0", "{in:flagstat/trunc.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-bad"
+args = ["--verbosity", "loud", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-negative"
+args = ["--verbosity", "-2", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "write-index-flag"
+args = ["--write-index", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "opt-input-fmt-disabled"
+args = ["--input-fmt", "bam", "{in:flagstat/mix.bam}"]
+stdout = "text"
+
+[[case]]
+id = "opt-output-fmt-option-disabled"
+args = ["--output-fmt-option", "level=1", "{in:flagstat/mix.bam}"]
+stdout = "text"
+
+[[case]]
+id = "opt-reference-disabled"
+args = ["--reference", "{in:flagstat/ref.fa}", "{in:flagstat/mix.cram}"]
+stdout = "text"
+
+[[case]]
+id = "opt-T-unknown"
+args = ["-T", "{in:flagstat/ref.fa}", "{in:flagstat/mix.cram}"]
+stdout = "text"
+
+[[case]]
+id = "opt-unknown-short"
+args = ["-x", "{in:flagstat/mix.bam}"]
+stdout = "text"
+
+[[case]]
+id = "opt-unknown-long"
+args = ["--bogus", "{in:flagstat/mix.bam}"]
+stdout = "text"
+
+[[case]]
+id = "opt-help"
+args = ["--help"]
+stdout = "text"
+
+[[case]]
+id = "opt-h"
+args = ["-h"]
+stdout = "text"
+
+[[case]]
+id = "opt-double-dash"
+args = ["--", "{in:flagstat/mix.bam}"]
+stdout = "text"
+
+[[case]]
+id = "opt-double-dash-dashname"
+args = ["--", "-O"]
+stdout = "text"
+
+[[case]]
+id = "usage-no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "usage-no-args-with-opt"
+args = ["-O", "json"]
+stdout = "text"
+
+[[case]]
+id = "usage-two-files"
+args = ["{in:flagstat/mix.bam}", "{in:flagstat/other.bam}"]
+stdout = "text"
+
+[[case]]
+id = "usage-two-files-json"
+args = ["-O", "json", "{in:flagstat/mix.bam}", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "err-missing-file"
+args = ["{in:flagstat/nonexistent.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-directory"
+args = ["{in:flagstat}"]
+stdout = "text"
+
+[[case]]
+id = "err-empty-sam"
+args = ["{in:flagstat/empty.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-empty-bam"
+args = ["{in:flagstat/empty.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-trunc-bam"
+args = ["{in:flagstat/trunc.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-trunc-bam-index-dir"
+args = ["{in:index/trunc.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-corrupt-bam"
+args = ["{in:flagstat/corrupt.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-trunc-cram"
+args = ["{in:flagstat/trunc.cram}"]
+stdout = "text"
+
+[[case]]
+id = "err-badtid"
+args = ["{in:flagstat/badtid.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-badmtid"
+args = ["{in:flagstat/badmtid.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-negtid"
+args = ["{in:flagstat/negtid.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-nosq-sam"
+args = ["{in:flagstat/nosq.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-garbage-text"
+args = ["{in:sort/garbage.txt}"]
+stdout = "text"
+
+[[case]]
+id = "err-not-sam-gz"
+args = ["{in:index/not_sam.txt.gz}"]
+stdout = "text"
+
+[[case]]
+id = "err-noheader-sam-gz"
+args = ["{in:index/noheader.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "err-bad-sq-bam"
+args = ["{in:view_review/bad_sq.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-bad-sq-sam"
+args = ["{in:view_review/bad_sq.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-cg-corrupt"
+args = ["{in:sort/cg_corrupt.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-json-on-error"
+args = ["-O", "json", "{in:flagstat/trunc.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "err-tsv-bad-record"
+args = ["-O", "tsv", "{in:flagstat/badtid.bam}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "stdin-bam"
+args = ["-"]
+stdout = "text"
+stdin = "flagstat/mix.bam"
+
+[[case]]
+id = "stdin-sam"
+args = ["-"]
+stdout = "text"
+stdin = "flagstat/mix.sam"
+
+[[case]]
+id = "stdin-samgz"
+args = ["-"]
+stdout = "text"
+stdin = "flagstat/mix.sam.gz"
+
+[[case]]
+id = "stdin-cram"
+args = ["-"]
+stdout = "text"
+stdin = "flagstat/mix.cram"
+
+[[case]]
+id = "stdin-empty"
+args = ["-"]
+stdout = "text"
+stdin = "flagstat/empty.sam"
+
+[[case]]
+id = "stdin-trunc-bam"
+args = ["-"]
+stdout = "text"
+stdin = "flagstat/trunc.bam"
+
+[[case]]
+id = "stdin-hdronly"
+args = ["-"]
+stdout = "text"
+stdin = "flagstat/hdronly.sam"
+
+[[case]]
+id = "stdin-threads"
+args = ["-@", "2", "-"]
+stdout = "text"
+flags = ["-@"]
+stdin = "flagstat/mix.bam"

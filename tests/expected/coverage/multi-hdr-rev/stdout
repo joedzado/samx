@@ -1,0 +1,4 @@
+#rname	startpos	endpos	numreads	covbases	coverage	meandepth	meanbaseq	meanmapq
+chr2	1	1500	388	1406	93.7333	4.76333	30.4	51.7
+chr1	1	5000	217	2630	52.6	2.4486	32.2	54.4
+chrZ	1	300	1	60	20	0.2	20.3	50

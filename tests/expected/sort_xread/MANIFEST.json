@@ -1,0 +1,33 @@
+{
+ "files": {
+  "xread-samtools-bam-header/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samtools-bam-header/stdout": "30ed08b5faef86e7b454494386f539fe1078fb71964ddfba680e3b2457e89425",
+  "xread-samtools-csi-regions/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samtools-csi-regions/stdout": "c656ea74c9bd0e3fc317627a2c36fe89ad31730e897522aa5cd0c69a3de565a3",
+  "xread-samx-bai-count/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samx-bai-count/stdout": "3c1636261e71d475f64bab6ca440abada65104a04dc48e9bd7c05740e26609fd",
+  "xread-samx-bai-default-name/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samx-bai-default-name/stdout": "533c75cc38e4e99796bc18d3c84877d8dd9aa7e25c9732fe194ccb9fcc1c26ee",
+  "xread-samx-bai-regions/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samx-bai-regions/stdout": "93aa32d400d527d8b27890307542500be9be5e3edf92bfb3cc8db65cbecf3e57",
+  "xread-samx-bam-header/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samx-bam-header/stdout": "a9d958d80da4beff09fe65638f55d5cba9516bf55131e44ae6e38715016e0948",
+  "xread-samx-csi-spill-threads/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samx-csi-spill-threads/stdout": "c0c8001b6bf1d6f73b6d9cccb54db27bd72fe1ff9f9d0727d0f9d0de046a8761",
+  "xread-samx-csi-unmapped/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samx-csi-unmapped/stdout": "f17735060c6ff5a68089414cb3e617a25677bbe8d17780ae13eea3f37b578c2b",
+  "xread-samx-samgz-csi/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-samx-samgz-csi/stdout": "8dee1f5fe73370b48b222f06df6cca06dd37469340a083ab88f00a9b3656aaa3"
+ },
+ "reference": {
+  "htslib": "Using htslib 1.25",
+  "lock": {
+   "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+   "htslib_version": "1.25 (bundled in samtools tarball)",
+   "image_tag": "samx-reference:1.25",
+   "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+   "samtools_version": "1.25"
+  },
+  "samtools": "samtools 1.25"
+ }
+}

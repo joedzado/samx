@@ -1,0 +1,385 @@
+//! SAM header kept as **raw text** plus a parsed copy.
+//!
+//! samtools (htslib) passes header text through unchanged apart from explicit edits (e.g. adding
+//! `@PG`), keeping tag order and unknown tags. noodles' `sam::Header` re-serialises in its own order
+//! (`ID` first), so samx writes `text` and uses `parsed` only for record encoding/decoding.
+
+use std::io;
+
+use noodles::sam;
+
+/// A header as raw SAM text (`@`-lines, each ending in `\n`) and its parsed form.
+#[derive(Clone, Debug)]
+pub struct Header {
+    text: Vec<u8>,
+    parsed: sam::Header,
+    /// htslib `hrecs->ID_cnt`: suffix counter for `@PG` ID collisions, starts at 1.
+    pg_id_counter: u32,
+}
+
+fn parse(text: &[u8]) -> io::Result<sam::Header> {
+    let mut parser = sam::header::Parser::default();
+    for line in text.split(|&b| b == b'\n') {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line.is_empty() {
+            continue;
+        }
+        // htslib accepts header lines noodles rejects (e.g. a bare `@CO`). The raw text is what
+        // samx writes, so a line noodles can't parse is only left out of the parsed copy.
+        let _ = parser.parse_partial(line);
+    }
+    let mut header = parser.finish();
+    // Reference ids must follow the `@SQ` lines even when noodles rejects one (e.g. an empty
+    // `DS:`), or every later id shifts. htslib only needs SN and LN, so rebuild from those.
+    let lenient = lenient_refs(text);
+    let names_match = lenient.len() == header.reference_sequences().len()
+        && lenient
+            .iter()
+            .zip(header.reference_sequences().keys())
+            .all(|((n, _), k)| n.as_slice() == k.as_slice());
+    if !names_match {
+        *header.reference_sequences_mut() = lenient
+            .into_iter()
+            .map(|(n, len)| {
+                (
+                    n.into(),
+                    sam::header::record::value::Map::<
+                        sam::header::record::value::map::ReferenceSequence,
+                    >::new(len),
+                )
+            })
+            .collect();
+    }
+    Ok(header)
+}
+
+/// `(SN, LN)` of every `@SQ` line with a name and a positive length, in order.
+fn lenient_refs(text: &[u8]) -> Vec<(Vec<u8>, std::num::NonZero<usize>)> {
+    lines(text)
+        .filter(|l| l.starts_with(b"@SQ\t"))
+        .filter_map(|l| {
+            let l = l.strip_suffix(b"\r").unwrap_or(l);
+            let name = line_tag(l, b"SN")?;
+            let len = std::str::from_utf8(line_tag(l, b"LN")?)
+                .ok()?
+                .parse::<usize>()
+                .ok()?;
+            Some((name.to_vec(), std::num::NonZero::new(len)?))
+        })
+        .collect()
+}
+
+/// Iterate `(type, line)` for each header line; `line` excludes the trailing `\n`.
+fn lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+    text.split_inclusive(|&b| b == b'\n')
+        .map(|l| l.strip_suffix(b"\n").unwrap_or(l))
+}
+
+/// Value of tag `tag` (e.g. `b"ID"`) in a tab-separated header line.
+pub fn line_tag<'a>(line: &'a [u8], tag: &[u8; 2]) -> Option<&'a [u8]> {
+    line.split(|&b| b == b'\t')
+        .skip(1)
+        .find(|f| f.len() >= 3 && &f[..2] == tag && f[2] == b':')
+        .map(|f| &f[3..])
+}
+
+impl Header {
+    /// Build from raw header text. Trailing NUL padding (allowed in BAM `l_text`) is dropped,
+    /// and CRLF line ends become LF (htslib reads SAM lines without the `\r`).
+    pub fn from_text(mut text: Vec<u8>) -> io::Result<Self> {
+        while text.last() == Some(&0) {
+            text.pop();
+        }
+        if text.contains(&b'\r') {
+            let mut out = Vec::with_capacity(text.len());
+            let mut it = text.iter().peekable();
+            while let Some(&b) = it.next() {
+                if b == b'\r' && it.peek() == Some(&&b'\n') {
+                    continue;
+                }
+                out.push(b);
+            }
+            text = out;
+        }
+        // htslib stores a bare `@CO` line as an empty comment and writes it back as `@CO\t`.
+        if text.starts_with(b"@CO\n") || text.windows(5).any(|w| w == b"\n@CO\n") {
+            let mut out = Vec::with_capacity(text.len() + 8);
+            for line in text.split_inclusive(|&b| b == b'\n') {
+                if line == b"@CO\n" || line == b"@CO" {
+                    out.extend_from_slice(b"@CO\t");
+                    out.extend_from_slice(&line[3..]);
+                } else {
+                    out.extend_from_slice(line);
+                }
+            }
+            text = out;
+        }
+        let parsed = parse(&text)?;
+        Ok(Self {
+            text,
+            parsed,
+            pg_id_counter: 1,
+        })
+    }
+
+    /// Build from raw text plus binary reference sequences (BAM). If the text has no `@SQ`
+    /// lines, the binary ones are used for `parsed`.
+    pub fn from_text_and_refs(
+        text: Vec<u8>,
+        refs: sam::header::ReferenceSequences,
+    ) -> io::Result<Self> {
+        let mut h = Self::from_text(text)?;
+        if !h.parsed.reference_sequences().is_empty() || refs.is_empty() {
+            // htslib uses the binary reference list for BAM records, whatever the text says.
+            if !refs.is_empty() {
+                *h.parsed.reference_sequences_mut() = refs;
+            }
+        } else {
+            // htslib adds @SQ lines for binary references missing from the text, at the end.
+            if !h.text.is_empty() && !h.text.ends_with(b"\n") {
+                h.text.push(b'\n');
+            }
+            for (name, map) in &refs {
+                h.text.extend_from_slice(b"@SQ\tSN:");
+                h.text.extend_from_slice(name);
+                h.text
+                    .extend_from_slice(format!("\tLN:{}\n", usize::from(map.length())).as_bytes());
+            }
+            *h.parsed.reference_sequences_mut() = refs;
+        }
+        Ok(h)
+    }
+
+    /// A header that has only a parsed form (e.g. synthesised): text is noodles' serialisation.
+    pub fn from_parsed(parsed: sam::Header) -> io::Result<Self> {
+        let mut w = sam::io::Writer::new(Vec::new());
+        w.write_header(&parsed)?;
+        Ok(Self {
+            text: w.into_inner(),
+            parsed,
+            pg_id_counter: 1,
+        })
+    }
+
+    pub fn text(&self) -> &[u8] {
+        &self.text
+    }
+
+    pub fn parsed(&self) -> &sam::Header {
+        &self.parsed
+    }
+
+    /// Replace the text (after an edit) and re-parse.
+    pub fn set_text(&mut self, text: Vec<u8>) -> io::Result<()> {
+        let refs = self.parsed.reference_sequences().clone();
+        let parsed = parse(&text)?;
+        self.text = text;
+        self.parsed = parsed;
+        // Text edits (`@PG`, `@RG`, `UR` removal) never change the reference list; keep the one
+        // established at read time (it may come from BAM binary refs or a `-t` list).
+        if !refs.is_empty() {
+            *self.parsed.reference_sequences_mut() = refs;
+        }
+        Ok(())
+    }
+
+    /// Keep only lines for which `keep(line)` is true (`line` without `\n`).
+    pub fn retain_lines<F: FnMut(&[u8]) -> bool>(&mut self, mut keep: F) -> io::Result<()> {
+        let mut out = Vec::with_capacity(self.text.len());
+        for l in lines(&self.text) {
+            if keep(l) {
+                out.extend_from_slice(l);
+                out.push(b'\n');
+            }
+        }
+        self.set_text(out)
+    }
+
+    /// Rewrite lines: `f` returns `None` to keep a line unchanged or `Some(new)` (without `\n`).
+    pub fn map_lines<F: FnMut(&[u8]) -> Option<Vec<u8>>>(&mut self, mut f: F) -> io::Result<()> {
+        let mut out = Vec::with_capacity(self.text.len());
+        for l in lines(&self.text) {
+            match f(l) {
+                Some(new) => out.extend_from_slice(&new),
+                None => out.extend_from_slice(l),
+            }
+            out.push(b'\n');
+        }
+        self.set_text(out)
+    }
+
+    /// Insert `line` (without `\n`) the way htslib adds a record of a type: directly after the
+    /// last existing line of the same type (`@XX`), or at the end if there is none.
+    pub fn add_line(&mut self, line: &[u8]) -> io::Result<()> {
+        let mut block = line.to_vec();
+        block.push(b'\n');
+        self.insert_block(&line[..3.min(line.len())], block)
+    }
+
+    /// Insert `block` (whole lines, each ending in `\n`) after the last `kind` line, or at the end.
+    fn insert_block(&mut self, kind: &[u8], block: Vec<u8>) -> io::Result<()> {
+        let mut insert_at = None;
+        let mut offset = 0;
+        for l in self.text.split_inclusive(|&b| b == b'\n') {
+            offset += l.len();
+            if l.starts_with(kind) && l.get(3) == Some(&b'\t') {
+                insert_at = Some(offset);
+            }
+        }
+        let mut text = self.text.clone();
+        if !text.is_empty() && !text.ends_with(b"\n") {
+            text.push(b'\n');
+        }
+        let at = insert_at.unwrap_or(text.len());
+        text.splice(at..at, block);
+        self.set_text(text)
+    }
+
+    /// htslib `sam_hdr_pg_id`: `name` if unused, else `name.N` with a per-header counter.
+    fn pg_id(&mut self, name: &str, ids: &[Vec<u8>]) -> String {
+        if !ids.iter().any(|i| i == name.as_bytes()) {
+            return name.to_string();
+        }
+        loop {
+            let id = format!("{name}.{}", self.pg_id_counter);
+            self.pg_id_counter += 1;
+            if !ids.iter().any(|i| i == id.as_bytes()) {
+                return id;
+            }
+        }
+    }
+
+    /// Add samx `@PG` lines like htslib `sam_hdr_add_pg` / samtools `samtools_add_pg_line`.
+    /// Chain ends follow `sam_hdr_link_pg`: an `@PG` with a valid `PP` link that no other line
+    /// points at. Lines with no (valid) `PP` are not ends, unless no line qualifies, in which case
+    /// the last unreferenced `@PG` is the only end. One new line per end, in header order, all
+    /// placed after the last `@PG` (or at the end). Tag order: ID, PN, PP, VN, CL.
+    pub fn add_pg(&mut self, command_line: &str) -> io::Result<()> {
+        let pgs: Vec<(Vec<u8>, Option<Vec<u8>>)> = lines(&self.text)
+            .filter(|l| l.starts_with(b"@PG\t"))
+            .filter_map(|l| {
+                line_tag(l, b"ID").map(|id| (id.to_vec(), line_tag(l, b"PP").map(<[u8]>::to_vec)))
+            })
+            .collect();
+        let index: std::collections::HashMap<&[u8], usize> = pgs
+            .iter()
+            .enumerate()
+            .rev() // first occurrence wins
+            .map(|(i, (id, _))| (id.as_slice(), i))
+            .collect();
+        let mut is_end = vec![true; pgs.len()];
+        let mut linked = vec![false; pgs.len()];
+        for (i, (_, pp)) in pgs.iter().enumerate() {
+            let Some(&j) = pp.as_deref().and_then(|pp| index.get(pp)) else {
+                continue;
+            };
+            if j != i {
+                is_end[j] = false;
+                linked[i] = true;
+            }
+        }
+        let mut ends: Vec<usize> = (0..pgs.len()).filter(|&i| is_end[i] && linked[i]).collect();
+        if ends.is_empty() {
+            ends.extend((0..pgs.len()).rev().find(|&i| is_end[i]));
+        }
+
+        let cl = command_line.replace('\t', " ");
+        let mut ids: Vec<Vec<u8>> = pgs.iter().map(|(id, _)| id.clone()).collect();
+        let mut block = Vec::new();
+        let mut add = |this: &mut Self, pp: Option<&[u8]>| {
+            let id = this.pg_id("samx", &ids);
+            ids.push(id.clone().into_bytes());
+            block.extend_from_slice(format!("@PG\tID:{id}\tPN:samx").as_bytes());
+            if let Some(pp) = pp {
+                block.extend_from_slice(b"\tPP:");
+                block.extend_from_slice(pp);
+            }
+            block.extend_from_slice(format!("\tVN:{}\tCL:{cl}\n", crate::VERSION).as_bytes());
+        };
+        if ends.is_empty() {
+            add(self, None);
+        } else {
+            for &e in &ends {
+                add(self, Some(&pgs[e].0));
+            }
+        }
+        self.insert_block(b"@PG", block)
+    }
+
+    /// Serialise as a BAM header block (magic, l_text, text, n_ref, refs) into `out`.
+    pub fn to_bam_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(self.text.len() + 64);
+        out.extend_from_slice(b"BAM\x01");
+        out.extend_from_slice(&(self.text.len() as u32).to_le_bytes());
+        out.extend_from_slice(&self.text);
+        let refs = self.parsed.reference_sequences();
+        out.extend_from_slice(&(refs.len() as u32).to_le_bytes());
+        for (name, map) in refs {
+            out.extend_from_slice(&((name.len() + 1) as u32).to_le_bytes());
+            out.extend_from_slice(name);
+            out.push(0);
+            out.extend_from_slice(&(usize::from(map.length()) as u32).to_le_bytes());
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn h(t: &str) -> Header {
+        Header::from_text(t.as_bytes().to_vec()).unwrap()
+    }
+
+    fn text(h: &Header) -> String {
+        String::from_utf8(h.text().to_vec())
+            .unwrap()
+            .replace(crate::VERSION, "0.0.1")
+    }
+
+    #[test]
+    fn keeps_tag_order() {
+        let x = h("@HD\tVN:1.6\n@RG\tPU:x\tID:a\n");
+        assert_eq!(text(&x), "@HD\tVN:1.6\n@RG\tPU:x\tID:a\n");
+    }
+
+    #[test]
+    fn pg_without_existing_goes_last() {
+        let mut x = h("@HD\tVN:1.6\n@CO\thi\n");
+        x.add_pg("samx view -h").unwrap();
+        assert!(text(&x).ends_with("@CO\thi\n@PG\tID:samx\tPN:samx\tVN:0.0.1\tCL:samx view -h\n"));
+    }
+
+    #[test]
+    fn pg_chains_after_last_pg_and_handles_collisions() {
+        let mut x = h("@PG\tID:samx\tPN:samx\n@PG\tID:bwa\tPN:bwa\n@CO\tc\n");
+        x.add_pg("samx view").unwrap();
+        let t = text(&x);
+        // Only unlinked lines: htslib picks the last one (bwa) as the single end. ID collides.
+        assert_eq!(
+            t,
+            "@PG\tID:samx\tPN:samx\n@PG\tID:bwa\tPN:bwa\n\
+             @PG\tID:samx.1\tPN:samx\tPP:bwa\tVN:0.0.1\tCL:samx view\n@CO\tc\n"
+        );
+    }
+
+    #[test]
+    fn pg_two_linked_chains_get_one_line_each() {
+        let mut x = h("@PG\tID:a\tPN:a\n@PG\tID:b\tPN:b\tPP:a\n@PG\tID:c\tPN:c\n\
+                       @PG\tID:d\tPN:d\tPP:c\n@PG\tID:e\tPN:e\n");
+        x.add_pg("samx").unwrap();
+        // b and d are linked ends; e is unlinked and ignored.
+        assert!(text(&x).ends_with(
+            "@PG\tID:e\tPN:e\n@PG\tID:samx\tPN:samx\tPP:b\tVN:0.0.1\tCL:samx\n\
+             @PG\tID:samx.1\tPN:samx\tPP:d\tVN:0.0.1\tCL:samx\n"
+        ));
+    }
+
+    #[test]
+    fn pg_follows_chain_end_only() {
+        let mut x = h("@PG\tID:a\tPN:a\n@PG\tID:b\tPN:b\tPP:a\n");
+        x.add_pg("samx").unwrap();
+        assert!(text(&x).ends_with("@PG\tID:samx\tPN:samx\tPP:b\tVN:0.0.1\tCL:samx\n"));
+    }
+}

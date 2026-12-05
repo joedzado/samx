@@ -1,0 +1,301 @@
+# Probes for the independent review of view (2026-12-05): behaviours the main suites miss.
+subcommand = "view"
+in_scope_flags = []
+
+[[case]]
+id = "big-end"
+args = ['{in:view/sorted.bam}', 'ref1:1-1000000000']
+stdout = "sam"
+
+[[case]]
+id = "big-start"
+args = ['{in:view/sorted.bam}', 'ref1:600000000-']
+stdout = "sam"
+
+[[case]]
+id = "big-end-multi"
+args = ['-M', '{in:view/sorted.bam}', 'ref1:1-1000000000', 'ref2']
+stdout = "sam"
+
+[[case]]
+id = "big-end-samgz"
+args = ['{in:view/sorted.sam.gz}', 'ref1:1-1000000000']
+stdout = "sam"
+
+[[case]]
+id = "t-nosq"
+args = ['-h', '-t', '{in:view_review/nosq.fai}', '{in:view_review/nosq.sam}']
+stdout = "sam"
+
+[[case]]
+id = "t-nosq-bam"
+args = ['-b', '-t', '{in:view_review/nosq.fai}', '-o', '{out:o.bam}', '{in:view_review/nosq.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "unknown-ref"
+args = ['-h', '{in:view_review/unknown_ref.sam}']
+stdout = "sam"
+
+[[case]]
+id = "unknown-ref-bam"
+args = ['-b', '-o', '{out:o.bam}', '{in:view_review/unknown_ref.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "dup-tag-sam"
+args = ['{in:view_review/dup_tag.sam}']
+stdout = "sam"
+
+[[case]]
+id = "dup-tag-bam-in"
+args = ['{in:view_review/dup_tag.bam}']
+stdout = "sam"
+
+[[case]]
+id = "dup-tag-sam-to-bam"
+args = ['-b', '-o', '{out:o.bam}', '{in:view_review/dup_tag.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bad-sq-sam"
+args = ['-h', '--no-PG', '{in:view_review/bad_sq.sam}']
+stdout = "sam"
+
+[[case]]
+id = "bad-sq-sam-pg"
+args = ['-h', '{in:view_review/bad_sq.sam}']
+stdout = "sam"
+
+[[case]]
+id = "bad-sq-bam"
+args = ['-h', '--no-PG', '{in:view_review/bad_sq.bam}']
+stdout = "sam"
+
+[[case]]
+id = "bad-sq-bam-pg"
+args = ['-h', '{in:view_review/bad_sq.bam}']
+stdout = "sam"
+
+[[case]]
+id = "u-unicode-out"
+args = ['-u', '-o', '{out:出力}', '{in:view/mix.sam}']
+stdout = "none"
+files = [{ name = "出力", compare = "bam" }]
+
+[[case]]
+id = "bed-bgzf"
+args = ['-L', '{in:view_review/t.bed.gz}', '{in:view/sorted.bam}']
+stdout = "sam"
+
+[[case]]
+id = "bed-gzip"
+args = ['-L', '{in:view_review/t.bed.plain.gz}', '{in:view/sorted.bam}']
+stdout = "sam"
+
+[[case]]
+id = "bed-stdin"
+args = ['-L', '-', '{in:view/sorted.bam}']
+stdout = "sam"
+stdin = "view_review/t.bed"
+
+[[case]]
+id = "x-csi-noext"
+args = ['-X', '{in:view/sorted.bam}', '{in:view_review/sorted.idx}', 'ref1:100-200']
+stdout = "sam"
+
+[[case]]
+id = "floats"
+args = ['{in:view_review/floats.sam}']
+stdout = "sam"
+
+[[case]]
+id = "floats-bam"
+args = ['-b', '-o', '{out:o.bam}', '{in:view_review/floats.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "subsample-nan"
+args = ['--subsample', 'nan', '{in:view/mix.sam}']
+stdout = "sam"
+
+[[case]]
+id = "expr-deep-not"
+args = ['-e', '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!1', '{in:view/mix.sam}']
+stdout = "sam"
+
+# htslib generates MD/NM on CRAM decode only for mapped reads (cram_decode_seq); an unmapped read
+# placed at its mate's position gets neither. Found on the NA12878 CRAM (large tier).
+[[case]]
+id = "cram-unmapped-placed-no-md"
+args = ['-h', '-T', '{in:htslib/ce.fa}', '{in:view_review/unmapped_placed.cram}']
+stdout = "sam"
+
+# CRAM decode details (found by the sort worker): an RG naming a read group missing from the
+# header stays a plain tag before the generated MD/NM; unpaired records decode RNEXT as `*` but
+# keep PNEXT/TLEN.
+[[case]]
+id = "cram-rg-missing-and-unpaired-mate"
+args = ['-T', '{in:htslib/ce.fa}', '{in:view_review/cram_quirks.cram}']
+stdout = "sam"
+
+# `view -c` on CRAM decodes only flags/positions/CIGAR/MAPQ/mate fields (htslib
+# CRAM_OPT_REQUIRED_FIELDS; samx: noodles-cram patch 8). Fixtures from
+# view_review/make_count_cram.sh cover CRAM 3.0/3.1/archive/fast/embedded-ref/no-ref layouts.
+# Without -T the full decode would need the reference; counting does not.
+
+[[case]]
+id = "cram-count-v30"
+args = ['-c', '{in:view_review/count_v30.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-v30-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_v30.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-v31"
+args = ['-c', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-v31-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-archive"
+args = ['-c', '{in:view_review/count_archive.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-archive-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_archive.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-fast"
+args = ['-c', '{in:view_review/count_fast.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-fast-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_fast.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-embed"
+args = ['-c', '{in:view_review/count_embed.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-embed-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_embed.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-noref"
+args = ['-c', '{in:view_review/count_noref.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-noref-filters"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-q', '1', '-F', '0x10', '{in:view_review/count_noref.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-region"
+args = ['-c', '{in:view_review/count_v31.cram}', 'CHROMOSOME_I:50-120']
+stdout = "text"
+
+[[case]]
+id = "cram-count-regions-multi"
+args = ['-c', '-M', '-f', '0x10', '{in:view_review/count_v31.cram}', 'CHROMOSOME_I:20-60', 'CHROMOSOME_I:50-100', 'CHROMOSOME_II']
+stdout = "text"
+
+[[case]]
+id = "cram-count-region-bed"
+args = ['-c', '-L', '{in:view_review/count.bed}', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-full-expr"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-e', 'mapq > 0 && pos > 60', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-full-qlen"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-m', '40', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-full-readname"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '--subsample', '0.5', '--subsample-seed', '3', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-full-tag"
+args = ['-c', '-T', '{in:htslib/ce.fa}', '-d', 'NM', '{in:view_review/count_v31.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-pair"
+args = ['-c', '-f', '0x2', '{in:view_review/count_pair.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-quirks"
+args = ['-c', '-F', '0x10', '{in:view_review/cram_quirks.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-unmapped-placed"
+args = ['-c', '-f', '0x4', '{in:view_review/unmapped_placed.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-java-ce"
+args = ['-c', '{in:htslib/ce#5b_java.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-java-auxf"
+args = ['-c', '-q', '1', '{in:htslib/auxf#values_java.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-java-large-aux"
+args = ['-c', '{in:htslib/xx#large_aux_java.cram}']
+stdout = "text"
+
+[[case]]
+id = "cram-count-range-index"
+args = ['-c', '{in:htslib/range.cram}', 'CHROMOSOME_I:900-1100']
+stdout = "text"
+
+[[case]]
+id = "cram-count-multiref"
+args = ['-c', '-F', '4', '{in:samtools/test_input_1_a.cram}']
+stdout = "text"
+
+# Fuzz input (read_alignment slow unit): a record whose CIGAR and sequence lengths differ, then a
+# corrupt block. bam_read1 rejects the record; the decoding path (-e, tag edits) must too.
+[[case]]
+id = "decode-qlen-mismatch-expr"
+args = ['-e', '1', '{in:view_review/fuzz_qlen_mismatch.bam}']
+stdout = "sam"
+
+[[case]]
+id = "decode-qlen-mismatch-strip"
+args = ['-x', 'NM', '{in:view_review/fuzz_qlen_mismatch.bam}']
+stdout = "sam"
+
+[[case]]
+id = "decode-qlen-mismatch-count-expr"
+args = ['-c', '-e', 'pos > 100', '{in:view_review/fuzz_qlen_mismatch.bam}']
+stdout = "text"
