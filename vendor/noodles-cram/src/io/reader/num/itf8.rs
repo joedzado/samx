@@ -30,6 +30,19 @@ where
     Ok(n as i32)
 }
 
+/// samx patch: [`read_itf8`] from a slice, with a fast path for one-byte values (same results
+/// and errors).
+#[inline]
+pub fn read_itf8_slice(src: &mut &[u8]) -> io::Result<i32> {
+    if let Some((&b, rest)) = src.split_first()
+        && b & 0x80 == 0
+    {
+        *src = rest;
+        return Ok(i32::from(b));
+    }
+    read_itf8(src)
+}
+
 pub fn read_itf8_as<R, N>(reader: &mut R) -> io::Result<N>
 where
     R: Read,

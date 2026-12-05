@@ -5,7 +5,7 @@ use std::io;
 pub use self::context::{Context, read_context};
 use crate::{
     codecs::rans_nx16::ALPHABET_SIZE,
-    io::reader::num::{read_u8, read_uint7_as},
+    io::reader::num::{read_u8, read_uint7_slice},
 };
 
 pub fn decode(mut src: &[u8], ctx: &Context<'_>) -> io::Result<Vec<u8>> {
@@ -32,7 +32,8 @@ pub fn decode(mut src: &[u8], ctx: &Context<'_>) -> io::Result<Vec<u8>> {
         o += 1;
 
         if rle_alphabet[usize::from(sym)] {
-            let len: usize = read_uint7_as(&mut context_src)?;
+            let len = usize::try_from(read_uint7_slice(&mut context_src)?)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
             let end = o.saturating_add(len).min(dst.len());
             if let Some(run) = dst.get_mut(o..o + 16) {
                 // Short runs (most of them) take one 16-byte store instead of a `memset` call;

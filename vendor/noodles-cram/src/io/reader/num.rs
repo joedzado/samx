@@ -5,9 +5,9 @@ mod vlq;
 use std::io::{self, Read};
 
 pub use self::{
-    itf8::{read_itf8, read_itf8_as},
+    itf8::{read_itf8, read_itf8_as, read_itf8_slice},
     ltf8::{read_ltf8, read_ltf8_as},
-    vlq::{read_uint7, read_uint7_as},
+    vlq::{read_uint7, read_uint7_as, read_uint7_slice},
 };
 
 pub(crate) fn read_u8<R>(reader: &mut R) -> io::Result<u8>

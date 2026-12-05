@@ -34,6 +34,19 @@ where
     Ok(n)
 }
 
+/// samx patch: [`read_uint7`] from a slice, with a fast path for one-byte values (same results
+/// and errors).
+#[inline]
+pub fn read_uint7_slice(src: &mut &[u8]) -> io::Result<u32> {
+    if let Some((&b, rest)) = src.split_first()
+        && b & 0x80 == 0
+    {
+        *src = rest;
+        return Ok(u32::from(b));
+    }
+    read_uint7(src)
+}
+
 pub fn read_uint7_as<R, N>(reader: &mut R) -> io::Result<N>
 where
     R: Read,

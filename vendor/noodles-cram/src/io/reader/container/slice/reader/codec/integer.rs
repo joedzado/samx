@@ -8,7 +8,7 @@ use crate::{
     },
     io::{
         BitReader,
-        reader::{container::slice::reader::ExternalDataReaders, num::read_itf8},
+        reader::{container::slice::reader::ExternalDataReaders, num::read_itf8_slice},
     },
 };
 
@@ -88,7 +88,7 @@ impl Integer {
         external_data_readers: &mut ExternalDataReaders<'de>,
     ) -> io::Result<i32> {
         match self {
-            Self::External(i) => read_itf8(external_data_readers.get_index_mut(*i)),
+            Self::External(i) => read_itf8_slice(external_data_readers.get_index_mut(*i)),
             Self::Constant(n) => Ok(*n),
             Self::Golomb { offset, m } => decode_golomb(core_data_reader, *offset, *m),
             Self::Huffman(decoder) => decoder.decode(core_data_reader),

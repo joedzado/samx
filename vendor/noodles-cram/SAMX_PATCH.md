@@ -73,3 +73,6 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     transposed without per-byte bounds checks when the chunk lengths are the expected ones
     (performance only; a unit test compares it with the original transpose). Order-1 context tables are filled
     one symbol run at a time (`push_context`, the same entries; a unit test compares the two).
+16. `src/io/reader/num/{itf8,vlq}.rs`: `read_itf8_slice` / `read_uint7_slice` return one-byte
+    values straight from the slice and fall back to `read_itf8` / `read_uint7` otherwise (same
+    results and errors); used for external integer series and RLE run lengths (performance only).
