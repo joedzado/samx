@@ -76,3 +76,23 @@ check = "stdout"
 id = "na12878-cram-region-count"
 args = ["-c", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:NA12878.final.cram}", "chr20:30000000-31000000"]
 check = "stdout"
+
+# FASTQ input and output (htslib's fastq_parse1 / fastq_format1). chr20_2M_1.fq: ~977k reads.
+[[bench]]
+id = "1m-fastq-to-sam"
+args = ["--no-PG", "{large:chr20_2M_1.fq}"]
+check = "stdout"
+
+[[bench]]
+id = "1m-bgzf-fastq-to-bam"
+args = ["--no-PG", "-b", "{large:chr20_2M_1.fq.gz}"]
+
+[[bench]]
+id = "2m-bam-to-fastq"
+args = ["-O", "fastq", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-to-fasta-tags"
+args = ["-O", "fasta", "--output-fmt-option", "fastq_aux", "{large:chr20_2M.bam}"]
+check = "stdout"

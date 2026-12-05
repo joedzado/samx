@@ -1,0 +1,8 @@
+# Checksum 2.0 for file: merge
+# Aux tags:          BC,FI,QT,RT,TC
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      combined
+all        all            73  436494f9  51583634  65074fe0  436494f9  712aad05
+ERR016352  all            13  425c725f  5708826e  0f45a8e2  425c725f  3b7ea0ec
+ERR156632  all            60  47119710  3ca24166  300d6cfc  47119710  2a8ad12e

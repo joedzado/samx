@@ -1,0 +1,8 @@
+# Checksum 2.0 for file: /data/small/checksum/badtag_star_only.bam
+# Aux tags:          *,cF,MD,NM
+# BAM flags:         PAIRED,PROPER_PAIR,UNMAP,MUNMAP,REVERSE,MREVERSE,READ1,READ2,SECONDARY,QCFAIL,DUP,SUPPLEMENTARY
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      +chr/pos  +cigar    +mate     combined
+all        all             3  56e499c9  082ce1cd  2b0545b1  619c775b  7e797a5f  60fd8158  09406972  01c653ec
+-          all             2  17d4153a  27ef3c3b  0e139a81  3e1ef6ff  2200394d  5244cac5  26835d5e  0f77d9a6
+g          all             1  5c96485f  33e7ad5b  176705ff  007ec47a  2b7f2fe6  511b1352  0429925b  46050bae

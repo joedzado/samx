@@ -1,0 +1,46 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE         1650         1650 100.00% .       AP
+BLOCK       11         7694         3186  41.41% g.      RN
+BLOCK       12        35610        14970  42.04% 0.2     QS
+BLOCK       13          429          150  34.97% 0.      IN
+BLOCK       14         2544          764  30.03% 12      SC
+BLOCK       15         1807          930  51.47% g.      BF
+BLOCK       18         4253          501  11.78% g.      RG
+BLOCK       19         1080          875  81.02% 0.      MQ
+BLOCK       20         3693          719  19.47% 0.      NS
+BLOCK       21         1197          201  16.79% 0.      MF
+BLOCK       22         2478         1421  57.34% 0.      TS
+BLOCK       23         1727          998  57.79% 0.      NP
+BLOCK       25         1195           96   8.03% 0       RL
+BLOCK       26         1079          508  47.08% 0.      FN
+BLOCK       27        23445         1103   4.70% 02      FC
+BLOCK       28        23465         3484  14.85% 02      FP
+BLOCK       30         3570          911  25.52% 2       BA
+BLOCK       31        22383         4485  20.04% 02      BS
+BLOCK       32         1362         1355  99.49% 0.      TL
+BLOCK       33         1425          346  24.28% 1.      RI
+BLOCK  5063514         2342          365  15.58% g.      MCZ
+BLOCK  5131587         1200          332  27.67% 0.      NMC
+BLOCK  5785923          213           62  29.11% 2       XIC
+BLOCK  5785929          584           51   8.73% 0.      XII
+BLOCK  5785939          300           53  17.67% 0.      XIS
+BLOCK  5785955          136           24  17.65% 2       XIc
+BLOCK  5785961          308           17   5.52% 2.      XIi
+BLOCK  5785971          164           14   8.54% 2       XIs
+BLOCK  5786945           65           25  38.46% 2       XMA
+BLOCK  5786946          892          120  13.45% g.      XMB
+BLOCK  5786947          318          157  49.37% 0.      XMC
+BLOCK  5786952          468           91  19.44% 1.      XMH
+BLOCK  5786953          252           58  23.02% g       XMI
+BLOCK  5786970          750          298  39.73% 0.      XMZ
+BLOCK  5786979           26            5  19.23% 2       XMc
+BLOCK  5786982         1008          187  18.55% 1       XMf
+BLOCK  5786995           52           13  25.00% 2       XMs
+BLOCK  5788506          983          160  16.28% 1.      XSZ
+
+Number of containers                   4
+Number of slices                       4
+Number of sequences                 1200
+Number of bases                    35610
+Total file size                    46304
+Format overhead size                5619

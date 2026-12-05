@@ -1,4 +1,51 @@
 {
+ "checksum": {
+  "at": "2026-12-06T04:18",
+  "benches": {
+   "2m-bam": {
+    "default_threads_ratio": 0.394,
+    "ratio": 0.99,
+    "samtools_s": 1.4994,
+    "samx_default_threads_s": 0.591,
+    "samx_s": 1.4837,
+    "stdout_match": true
+   },
+   "2m-bam-all": {
+    "default_threads_ratio": 0.507,
+    "ratio": 0.944,
+    "samtools_s": 1.9353,
+    "samx_default_threads_s": 0.9814,
+    "samx_s": 1.826,
+    "stdout_match": true
+   },
+   "2m-bam-in-order-tabs": {
+    "default_threads_ratio": 0.398,
+    "ratio": 0.938,
+    "samtools_s": 1.724,
+    "samx_default_threads_s": 0.6856,
+    "samx_s": 1.6178,
+    "stdout_match": true
+   },
+   "2m-cram": {
+    "default_threads_ratio": 0.312,
+    "ratio": 0.966,
+    "samtools_s": 3.7562,
+    "samx_default_threads_s": 1.1732,
+    "samx_s": 3.6271,
+    "stdout_match": true
+   },
+   "2m-sam-v1": {
+    "default_threads_ratio": 2.44,
+    "ratio": 2.411,
+    "samtools_s": 1.3651,
+    "samx_default_threads_s": 3.3305,
+    "samx_s": 3.2909,
+    "stdout_match": true
+   }
+  },
+  "note": "2m-sam-v1 2.41x: SAM input misses the gate: sort::Input parses SAM through noodles RecordBuf and re-encodes it to BAM (the shared SAM path; view -O fastq on the same file takes 3.1 s). Fix planned: a shared raw SAM line -> BAM parser in samx-core (next task). BAM 0.99x (thin margin), CRAM 0.97x.",
+  "ratio": 2.411
+ },
  "coverage": {
   "at": "2026-12-05T23:13",
   "benches": {
@@ -68,6 +115,42 @@
    }
   },
   "ratio": 0.826
+ },
+ "cram_size": {
+  "at": "2026-12-06T03:07",
+  "benches": {
+   "2m-cram": {
+    "ratio": 0.231,
+    "samtools_s": 0.0339,
+    "samx_s": 0.0078,
+    "stdout_match": true
+   },
+   "2m-cram-encodings": {
+    "ratio": 0.245,
+    "samtools_s": 0.0359,
+    "samx_s": 0.0088,
+    "stdout_match": true
+   },
+   "2m-cram-verbose": {
+    "ratio": 0.217,
+    "samtools_s": 0.0337,
+    "samx_s": 0.0073,
+    "stdout_match": true
+   },
+   "na12878-cram": {
+    "ratio": 0.438,
+    "samtools_s": 4.6615,
+    "samx_s": 2.0418,
+    "stdout_match": true
+   },
+   "small-mpileup": {
+    "ratio": 0.229,
+    "samtools_s": 0.0074,
+    "samx_s": 0.0017,
+    "stdout_match": true
+   }
+  },
+  "ratio": 0.438
  },
  "depth": {
   "at": "2026-12-05T23:07",
@@ -150,6 +233,30 @@
    }
   },
   "ratio": 0.98
+ },
+ "dict": {
+  "at": "2026-12-06T03:55",
+  "benches": {
+   "chr20-fa": {
+    "ratio": 0.83,
+    "samtools_s": 0.4184,
+    "samx_s": 0.3472,
+    "stdout_match": true
+   },
+   "chr20-fa-gz": {
+    "ratio": 0.718,
+    "samtools_s": 0.622,
+    "samx_s": 0.4467,
+    "stdout_match": true
+   },
+   "grch38-full": {
+    "ratio": 0.747,
+    "samtools_s": 17.7643,
+    "samx_s": 13.2676,
+    "stdout_match": true
+   }
+  },
+  "ratio": 0.83
  },
  "faidx": {
   "at": "2026-12-05T22:41",
@@ -282,6 +389,29 @@
   },
   "ratio": 0.904
  },
+ "fqidx": {
+  "at": "2026-12-06T03:56",
+  "benches": {
+   "1m-build-fai": {
+    "ratio": 0.605,
+    "samtools_s": 2.1957,
+    "samx_s": 1.3287
+   },
+   "1m-fetch-reads": {
+    "ratio": 0.924,
+    "samtools_s": 0.8277,
+    "samx_s": 0.7647,
+    "stdout_match": true
+   },
+   "1m-fetch-region-revcomp": {
+    "ratio": 0.893,
+    "samtools_s": 0.9033,
+    "samx_s": 0.8065,
+    "stdout_match": true
+   }
+  },
+  "ratio": 0.924
+ },
  "idxstats": {
   "at": "2026-12-05T23:04",
   "benches": {
@@ -341,6 +471,48 @@
    }
   },
   "ratio": 0.92
+ },
+ "import": {
+  "at": "2026-12-06T03:45",
+  "benches": {
+   "1m-bgzf-single-to-sam": {
+    "default_threads_ratio": 0.932,
+    "ratio": 0.921,
+    "samtools_s": 0.9215,
+    "samx_default_threads_s": 0.8593,
+    "samx_s": 0.849,
+    "stdout_match": true
+   },
+   "2m-pair-order-rg-to-sam": {
+    "default_threads_ratio": 0.767,
+    "ratio": 0.795,
+    "samtools_s": 1.168,
+    "samx_default_threads_s": 0.8954,
+    "samx_s": 0.9281,
+    "stdout_match": true
+   },
+   "2m-pair-to-bam": {
+    "default_threads_ratio": 0.257,
+    "ratio": 0.808,
+    "samtools_s": 14.9563,
+    "samx_default_threads_s": 3.8413,
+    "samx_s": 12.0844
+   },
+   "2m-pair-to-bam-4t": {
+    "ratio": 0.809,
+    "samtools_s": 3.5636,
+    "samx_s": 2.8839
+   },
+   "2m-pair-to-sam": {
+    "default_threads_ratio": 0.786,
+    "ratio": 0.763,
+    "samtools_s": 0.9931,
+    "samx_default_threads_s": 0.7808,
+    "samx_s": 0.7579,
+    "stdout_match": true
+   }
+  },
+  "ratio": 0.921
  },
  "index": {
   "at": "2026-12-05T22:40",
@@ -487,6 +659,67 @@
   },
   "ratio": 0.841
  },
+ "reset": {
+  "at": "2026-12-06T04:10",
+  "benches": {
+   "2m-bam-keep-tags-to-sam": {
+    "default_threads_ratio": 0.356,
+    "ratio": 0.773,
+    "samtools_s": 2.0134,
+    "samx_default_threads_s": 0.7159,
+    "samx_s": 1.5564,
+    "stdout_match": true
+   },
+   "2m-bam-to-bam": {
+    "default_threads_ratio": 0.293,
+    "ratio": 0.804,
+    "samtools_s": 17.0205,
+    "samx_default_threads_s": 4.9791,
+    "samx_s": 13.6893
+   },
+   "2m-bam-to-bam-4t": {
+    "ratio": 0.808,
+    "samtools_s": 4.0573,
+    "samx_s": 3.2764
+   },
+   "2m-bam-to-sam": {
+    "default_threads_ratio": 0.346,
+    "ratio": 0.782,
+    "samtools_s": 2.0918,
+    "samx_default_threads_s": 0.7244,
+    "samx_s": 1.6349,
+    "stdout_match": true
+   },
+   "2m-sam-to-fastq": {
+    "default_threads_ratio": 1.443,
+    "ratio": 1.46,
+    "samtools_s": 2.379,
+    "samx_default_threads_s": 3.4332,
+    "samx_s": 3.4742,
+    "stdout_match": true
+   }
+  },
+  "note": "2m-sam-to-fastq 1.46x (first measured 1.55x): SAM input misses the gate: sort::Input parses SAM through noodles RecordBuf and re-encodes it to BAM (the shared SAM path; view -O fastq on the same file takes 3.1 s). Fix planned: a shared raw SAM line -> BAM parser in samx-core (next task).",
+  "ratio": 1.46
+ },
+ "samples": {
+  "at": "2026-12-06T04:00",
+  "benches": {
+   "large-headers-indexed": {
+    "ratio": 0.737,
+    "samtools_s": 0.0429,
+    "samx_s": 0.0317,
+    "stdout_match": true
+   },
+   "large-headers-reference": {
+    "ratio": 0.739,
+    "samtools_s": 0.019,
+    "samx_s": 0.0141,
+    "stdout_match": true
+   }
+  },
+  "ratio": 0.739
+ },
  "sort": {
   "at": "2026-12-05T23:00",
   "benches": {
@@ -532,112 +765,143 @@
   "ratio": 0.977
  },
  "view": {
-  "at": "2026-12-05T22:35",
+  "at": "2026-12-06T03:38",
   "benches": {
+   "1m-bgzf-fastq-to-bam": {
+    "default_threads_ratio": 0.226,
+    "ratio": 0.769,
+    "samtools_s": 8.0532,
+    "samx_default_threads_s": 1.821,
+    "samx_s": 6.1961
+   },
+   "1m-fastq-to-sam": {
+    "default_threads_ratio": 0.723,
+    "ratio": 0.726,
+    "samtools_s": 0.5081,
+    "samx_default_threads_s": 0.3673,
+    "samx_s": 0.369,
+    "stdout_match": true
+   },
    "2m-bam-filter-count": {
-    "default_threads_ratio": 0.432,
-    "ratio": 0.946,
-    "samtools_s": 1.6945,
-    "samx_default_threads_s": 0.7327,
-    "samx_s": 1.6037,
+    "default_threads_ratio": 0.414,
+    "ratio": 0.927,
+    "samtools_s": 1.709,
+    "samx_default_threads_s": 0.708,
+    "samx_s": 1.5836,
     "stdout_match": true
    },
    "2m-bam-to-bam": {
-    "default_threads_ratio": 0.219,
-    "ratio": 0.698,
-    "samtools_s": 18.1672,
-    "samx_default_threads_s": 3.9768,
-    "samx_s": 12.6722
+    "default_threads_ratio": 0.215,
+    "ratio": 0.697,
+    "samtools_s": 18.1307,
+    "samx_default_threads_s": 3.8968,
+    "samx_s": 12.6326
    },
    "2m-bam-to-bam-4t": {
-    "ratio": 0.645,
-    "samtools_s": 4.6468,
-    "samx_s": 2.9968
+    "ratio": 0.659,
+    "samtools_s": 4.5431,
+    "samx_s": 2.9922
+   },
+   "2m-bam-to-fasta-tags": {
+    "default_threads_ratio": 0.433,
+    "ratio": 0.928,
+    "samtools_s": 1.7874,
+    "samx_default_threads_s": 0.7741,
+    "samx_s": 1.6583,
+    "stdout_match": true
+   },
+   "2m-bam-to-fastq": {
+    "default_threads_ratio": 0.339,
+    "ratio": 0.802,
+    "samtools_s": 1.8768,
+    "samx_default_threads_s": 0.6365,
+    "samx_s": 1.5061,
+    "stdout_match": true
    },
    "2m-bam-to-sam": {
-    "default_threads_ratio": 0.323,
-    "ratio": 0.857,
-    "samtools_s": 1.6233,
-    "samx_default_threads_s": 0.5246,
-    "samx_s": 1.3914,
+    "default_threads_ratio": 0.404,
+    "ratio": 0.916,
+    "samtools_s": 1.6022,
+    "samx_default_threads_s": 0.6474,
+    "samx_s": 1.4674,
     "stdout_match": true
    },
    "2m-cram-to-sam": {
-    "default_threads_ratio": 0.305,
-    "ratio": 0.915,
-    "samtools_s": 3.7478,
-    "samx_default_threads_s": 1.1424,
-    "samx_s": 3.4311,
+    "default_threads_ratio": 0.301,
+    "ratio": 0.93,
+    "samtools_s": 3.7081,
+    "samx_default_threads_s": 1.1153,
+    "samx_s": 3.4494,
     "stdout_match": true
    },
    "2m-sam-to-bam": {
-    "default_threads_ratio": 0.217,
-    "ratio": 0.792,
-    "samtools_s": 17.9992,
-    "samx_default_threads_s": 3.9107,
-    "samx_s": 14.2602
+    "default_threads_ratio": 0.215,
+    "ratio": 0.803,
+    "samtools_s": 17.9804,
+    "samx_default_threads_s": 3.8662,
+    "samx_s": 14.4335
    },
    "large-bam-region-count": {
-    "default_threads_ratio": 0.403,
-    "ratio": 0.961,
-    "samtools_s": 1.0711,
-    "samx_default_threads_s": 0.4312,
-    "samx_s": 1.0291,
+    "default_threads_ratio": 0.385,
+    "ratio": 0.981,
+    "samtools_s": 1.0583,
+    "samx_default_threads_s": 0.4072,
+    "samx_s": 1.0379,
     "stdout_match": true
    },
    "large-bam-region-to-bam": {
-    "default_threads_ratio": 0.234,
+    "default_threads_ratio": 0.231,
     "ratio": 0.7,
-    "samtools_s": 3.7153,
-    "samx_default_threads_s": 0.8677,
-    "samx_s": 2.6
+    "samtools_s": 3.699,
+    "samx_default_threads_s": 0.8538,
+    "samx_s": 2.591
    },
    "large-bam-region-to-bam-4t": {
-    "ratio": 0.693,
-    "samtools_s": 0.9639,
-    "samx_s": 0.6681
+    "ratio": 0.725,
+    "samtools_s": 0.958,
+    "samx_s": 0.6942
    },
    "large-bam-region-to-sam": {
-    "default_threads_ratio": 0.563,
-    "ratio": 0.917,
-    "samtools_s": 0.3415,
-    "samx_default_threads_s": 0.1922,
-    "samx_s": 0.3131,
+    "default_threads_ratio": 0.552,
+    "ratio": 0.944,
+    "samtools_s": 0.339,
+    "samx_default_threads_s": 0.1871,
+    "samx_s": 0.32,
     "stdout_match": true
    },
    "large-bam-whole-count": {
-    "default_threads_ratio": 0.333,
-    "ratio": 0.932,
-    "samtools_s": 64.2668,
-    "samx_default_threads_s": 21.3819,
-    "samx_s": 59.8738,
+    "default_threads_ratio": 0.326,
+    "ratio": 0.948,
+    "samtools_s": 63.9893,
+    "samx_default_threads_s": 20.8286,
+    "samx_s": 60.6465,
     "stdout_match": true
    },
    "na12878-cram-region-count": {
-    "default_threads_ratio": 0.569,
-    "ratio": 0.976,
-    "samtools_s": 0.1144,
-    "samx_default_threads_s": 0.0651,
-    "samx_s": 0.1116,
+    "default_threads_ratio": 0.556,
+    "ratio": 0.939,
+    "samtools_s": 0.1102,
+    "samx_default_threads_s": 0.0613,
+    "samx_s": 0.1035,
     "stdout_match": true
    },
    "na12878-cram-region-to-sam": {
-    "default_threads_ratio": 0.502,
-    "ratio": 0.961,
-    "samtools_s": 0.7008,
-    "samx_default_threads_s": 0.352,
-    "samx_s": 0.6731,
+    "default_threads_ratio": 0.486,
+    "ratio": 0.923,
+    "samtools_s": 0.6844,
+    "samx_default_threads_s": 0.3326,
+    "samx_s": 0.6317,
     "stdout_match": true
    },
    "small-sam-to-sam": {
-    "default_threads_ratio": 0.66,
-    "ratio": 0.667,
-    "samtools_s": 0.0071,
-    "samx_default_threads_s": 0.0047,
-    "samx_s": 0.0048,
+    "default_threads_ratio": 0.571,
+    "ratio": 0.568,
+    "samtools_s": 0.0074,
+    "samx_default_threads_s": 0.0042,
+    "samx_s": 0.0042,
     "stdout_match": true
    }
   },
-  "ratio": 0.976
+  "ratio": 0.981
  }
 }

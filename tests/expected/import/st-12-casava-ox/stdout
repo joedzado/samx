@@ -1,0 +1,36 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -1 R1.fastq -2 R2.fastq -i --index-format 'i*i*'
+ref1_grp1_p001	77	*	0	0	*	*	0	0	CGAGCTCGGT	!!!!!!!!!!	OX:Z:AC+GT
+ref1_grp1_p001	141	*	0	0	*	*	0	0	GTCGACTCTA	----------	OX:Z:AC+GT
+ref1_grp1_p002	77	*	0	0	*	*	0	0	CTCGGTACCC	##########	OX:Z:AATT+CCGG
+ref1_grp1_p002	141	*	0	0	*	*	0	0	GCAGGTCGAC	//////////	OX:Z:AATT+CCGG
+ref1_grp1_p003	77	*	0	0	*	*	0	0	GTACCCGGGG	%%%%%%%%%%
+ref1_grp1_p003	141	*	0	0	*	*	0	0	GCCTGCAGGT	1111111111
+ref1_grp1_p004	77	*	0	0	*	*	0	0	CCGGGGATCC	''''''''''
+ref1_grp1_p004	141	*	0	0	*	*	0	0	GCATGCCTGC	3333333333
+ref1_grp1_p005	77	*	0	0	*	*	0	0	GGATCCTCTA	))))))))))
+ref1_grp1_p005	141	*	0	0	*	*	0	0	GCTTGCATGC	5555555555
+ref1_grp1_p006	77	*	0	0	*	*	0	0	CCTCTAGAGT	++++++++++
+ref1_grp1_p006	141	*	0	0	*	*	0	0	TCAAGCTTGC	7777777777
+ref1_grp2_p001	77	*	0	0	*	*	0	0	AGCTCGGTAC	""""""""""	OX:Z:TG+CA
+ref1_grp2_p001	141	*	0	0	*	*	0	0	AGGTCGACTC	..........	OX:Z:TG+CA
+ref1_grp2_p002	77	*	0	0	*	*	0	0	CGGTACCCGG	$$$$$$$$$$
+ref1_grp2_p002	141	*	0	0	*	*	0	0	CTGCAGGTCG	0000000000
+ref1_grp2_p003	77	*	0	0	*	*	0	0	ACCCGGGGAT	&&&&&&&&&&
+ref1_grp2_p003	141	*	0	0	*	*	0	0	ATGCCTGCAG	2222222222
+ref1_grp2_p004	77	*	0	0	*	*	0	0	GGGGATCCTC	((((((((((
+ref1_grp2_p004	141	*	0	0	*	*	0	0	TTGCATGCCT	4444444444
+ref1_grp2_p005	77	*	0	0	*	*	0	0	ATCCTCTAGA	**********
+ref1_grp2_p005	141	*	0	0	*	*	0	0	AAGCTTGCAT	6666666666
+ref1_grp2_p006	77	*	0	0	*	*	0	0	TCTAGAGTCG	,,,,,,,,,,
+ref1_grp2_p006	141	*	0	0	*	*	0	0	ACTCAAGCTT	8888888888
+ref2_grp3_p001	77	*	0	0	*	*	0	0	GTGACACTATAGAAT	~~~~~~~~~~~~~~~
+ref2_grp3_p001	141	*	0	0	*	*	0	0	CTGTTTCCTGTGTGA	|||||||||||||||
+ref2_grp3_p002	77	*	0	0	*	*	0	0	CTGTTTCCTGTGTGA	{{{{{{{{{{{{{{{
+ref2_grp3_p002	141	*	0	0	*	*	0	0	CGCCAAGCTATTTAG	}}}}}}}}}}}}}}}
+ref2_grp3_p003	77	*	0	0	*	*	0	0	ACGTMRWSYKVHDBN	0123456789abcd!
+ref2_grp3_p003	141	*	0	0	*	*	0	0	ACGTMRWSYKVHDBN	0123456789abcd!
+ref12_grp1_p001	77	*	0	0	*	*	0	0	TGCAGGCATG	AAAAAAAAAA
+ref12_grp1_p001	141	*	0	0	*	*	0	0	CACTATAGAA	BBBBBBBBBB
+ref12_grp2_p001	77	*	0	0	*	*	0	0	CAAGCTTGAG	AAAAAAAAAA
+ref12_grp2_p001	141	*	0	0	*	*	0	0	ATTTAGGTGA	BBBBBBBBBB

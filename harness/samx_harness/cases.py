@@ -27,8 +27,11 @@ from pathlib import Path
 from .paths import CASES
 
 PLACEHOLDER = re.compile(r"\{(in|out):([^}]+)\}")
-COMPARE_KINDS = {"sam", "text", "bam", "gz", "stats", "none"}  # gz: compare the decompressed bytes
+COMPARE_KINDS = {"sam", "text", "bam", "gz", "stats", "paths", "none"}  # gz: compare the decompressed bytes
 # stats: markdup statistics, byte-identical except the COMMAND line (the command line itself).
+# paths: text that prints input paths (samples, checksum, dict UR:file://): byte-identical once the
+# data directory ({in:} root) is replaced by a marker, as it differs between the reference
+# container (/data/small) and a local run.
 
 
 @dataclass

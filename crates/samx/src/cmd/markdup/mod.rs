@@ -348,6 +348,12 @@ pub fn run(args: &[String]) -> Result<u8> {
     });
 
     let mut w = RecordWriter::new(out, kind, level, threads);
+    // `--output-fmt-option fastq_*` settings for FASTQ/FASTA output (hts_opt_apply).
+    if let Err(m) = w.set_fastq_options(ga.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str()))) {
+        let _ = std::io::stdout().flush();
+        eprintln!("{m}");
+        return Ok(1);
+    }
     let res = mark_duplicates(&mut p, &mut input, &mut header, &mut w, index);
     let closed = w.finish();
     let mut code = 0u8;

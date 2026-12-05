@@ -80,4 +80,14 @@ done
 
 # fixmate -m then coordinate sort: the markdup bench input.
 derive chr20_2M.markdup-in.bam "samtools fixmate -m -@ 8 --no-PG /large/chr20_2M.byname.bam - | samtools sort -@ 8 --no-PG -o /large/chr20_2M.markdup-in.bam -"
+# FASTQ/FASTA inputs for import, reset, fqidx, dict and FASTQ view: the paired reads of
+# chr20_2M.byname.bam (primary only), plain and BGZF-compressed, with an fqidx index; chr20 alone
+# (66 MB) as plain FASTA and gzip.
+derive chr20_2M_1.fq "samtools fastq -n -F 0x900 -1 /large/chr20_2M_1.fq -2 /large/chr20_2M_2.fq -0 /dev/null -s /dev/null /large/chr20_2M.byname.bam"
+derive chr20_2M_2.fq "test -s /large/chr20_2M_2.fq"
+derive chr20_2M_1.fq.gz "samtools fastq -n -F 0x900 -1 /large/chr20_2M_1.fq.gz -2 /dev/null -0 /dev/null -s /dev/null /large/chr20_2M.byname.bam"
+derive chr20_2M_1.fq.fai "samtools fqidx /large/chr20_2M_1.fq"
+derive chr20.fa "samtools faidx -o /large/chr20.fa /large/GRCh38_full_analysis_set_plus_decoy_hla.fa chr20"
+derive chr20.fa.gz "gzip -6 -n -c /large/chr20.fa > /large/chr20.fa.gz"
+
 ls -la "$LARGE"

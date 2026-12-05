@@ -1,0 +1,36 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            0            0 100.00% raw        
+BLOCK       11        16813         4964  29.52% gzip-min    RN
+BLOCK       11          931          268  28.79% gzip        RN
+BLOCK       11          931          266  28.57% tok3-rans   RN
+BLOCK       12       100000        24234  24.23% r4x16-o0R   QS
+BLOCK       13           26           26 100.00% raw         IN
+BLOCK       15         1000          260  26.00% rNx16-cat   BF
+BLOCK       17         1000          409  40.90% rNx16-cat   AP
+BLOCK       19         1000          280  28.00% rNx16-cat   MQ
+BLOCK       26          950          663  69.79% rNx16-cat   FN
+BLOCK       26           50           42  84.00% r4x16-o0    FN
+BLOCK       27         1515          207  13.66% rNx16-cat   FC
+BLOCK       28         1114         1114 100.00% raw         FP
+BLOCK       28          302          279  92.38% r4x16-o0    FP
+BLOCK       28           99           85  85.86% gzip        FP
+BLOCK       30            5            5 100.00% raw         BA
+BLOCK       31         1501          529  35.24% rNx16-cat   BS
+BLOCK       32         1000          260  26.00% rNx16-cat   TL
+BLOCK  4281155          615          100  16.26% rNx16-cat   ASC
+BLOCK  4281187          385          385 100.00% raw         ASc
+BLOCK  5785411         1000          196  19.60% rNx16-cat   XGC
+BLOCK  5786947          950          663  69.79% rNx16-cat   XMC
+BLOCK  5786947           50           42  84.00% r4x16-o0    XMC
+BLOCK  5787203         1000          100  10.00% rNx16-cat   XNC
+BLOCK  5787459         1000          196  19.60% rNx16-cat   XOC
+BLOCK  5788483          615          100  16.26% rNx16-cat   XSC
+BLOCK  5788515          385          385 100.00% raw         XSc
+BLOCK  5854298         4000          280   7.00% rNx16-cat   YTZ
+
+Number of containers                   5
+Number of slices                      20
+Number of sequences                 1000
+Number of bases                   100000
+Total file size                    44897
+Format overhead size                8559

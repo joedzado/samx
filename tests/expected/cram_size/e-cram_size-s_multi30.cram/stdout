@@ -1,0 +1,34 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=6)
+	QS	EXTERNAL(id=5)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=5)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=6)
+	QS	EXTERNAL(id=6)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=5)
+	XAi	EXTERNAL(id=41)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=6)
+	QS	EXTERNAL(id=7)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=5)
+	XAi	EXTERNAL(id=42)
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE           15           15 100.00% .       BF
+BLOCK        5           10           10 100.00% .       AP QS
+BLOCK        6           71           71 100.00% .       QS RN
+BLOCK        7           12           12 100.00% .       QS
+BLOCK       41            7            7 100.00% .       XAi
+BLOCK       42            7            7 100.00% .       XAi
+
+Number of containers                   3
+Number of slices                       3
+Number of sequences                   30
+Number of bases                     3000
+Total file size                      794
+Format overhead size                 672

@@ -1,0 +1,6 @@
+#PL	PATH	INDEX
+ILLUMINA	/data/small/samples/tags.bam	N
+PACBIO	/data/small/samples/tags.bam	N
+ILLUMINA	/data/small/samples/tags.sam	N
+PACBIO	/data/small/samples/tags.sam	N
+.	/data/small/samples/idx.bam	Y

@@ -1,0 +1,18 @@
+# Benchmarks for `verify perf dict` (gate: samx <= 1x samtools wall time on every entry).
+# chr20.fa (66 MB) and its gzip copy are derived by scripts/fetch-large.sh; the UR tag holds the
+# input's absolute path, which is the same in both tools' containers.
+
+[[bench]]
+id = "chr20-fa"
+args = ["{large:chr20.fa}"]
+check = "stdout"
+
+[[bench]]
+id = "chr20-fa-gz"
+args = ["-a", "GRCh38", "-s", "Homo sapiens", "-A", "{large:chr20.fa.gz}"]
+check = "stdout"
+
+[[bench]]
+id = "grch38-full"
+args = ["{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}"]
+check = "stdout"

@@ -1,0 +1,2 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq --i1 I1.fastq --i2 I2.fastq --index-format="i*i*"

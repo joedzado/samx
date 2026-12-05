@@ -1,0 +1,34 @@
+subcommand = "view"
+# Cross-read of `samx import` output. samtools (expected) and samx read files that samx import
+# wrote (tests/data/small/import/*.samx.*, made by make_samx.sh).
+in_scope_flags = []
+
+[[case]]
+id = "xread-pair-bam"
+args = ["-h", "{in:import/pair.samx.bam}"]
+
+[[case]]
+id = "xread-index-bam-u"
+args = ["-h", "{in:import/index.samx.bam}"]
+
+[[case]]
+id = "xread-big-bam-threads"
+args = ["-h", "{in:import/big.samx.bam}"]
+
+[[case]]
+id = "xread-big-bam-count"
+args = ["-c", "-f", "4", "{in:import/big.samx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-umi-samgz"
+args = ["-h", "{in:import/umi.samx.sam.gz}"]
+
+[[case]]
+id = "xread-fasta-bam"
+args = ["-h", "{in:import/fasta.samx.out}"]
+
+[[case]]
+id = "xread-pair-to-fastq"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_aux", "{in:import/pair.samx.bam}"]
+stdout = "text"

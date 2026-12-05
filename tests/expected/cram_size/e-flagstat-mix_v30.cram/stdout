@@ -1,0 +1,102 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	EXTERNAL(id=16)
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	NF	EXTERNAL(id=24)
+	RL	HUFFMAN(codes={50},lengths={0})
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={0},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	EXTERNAL(id=16)
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	NF	EXTERNAL(id=24)
+	RL	HUFFMAN(codes={50},lengths={0})
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={1},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	EXTERNAL(id=16)
+	AP	BETA(offset=0, nbits=10)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	NF	EXTERNAL(id=24)
+	RL	HUFFMAN(codes={50},lengths={0})
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	EXTERNAL(id=33)
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE          534          534 100.00% .       AP
+BLOCK       11         5654         2509  44.38% _       RN
+BLOCK       12        59450           87   0.15% r       QS
+BLOCK       14          420          221  52.62% rg.     SC
+BLOCK       15         2292         1957  85.38% _       BF
+BLOCK       16         1189          120  10.09% rg      CF
+BLOCK       17          762          500  65.62% g       AP
+BLOCK       19          739          360  48.71% r_g     MQ
+BLOCK       20         2589          634  24.49% g_      NS
+BLOCK       21         1165          255  21.89% r       MF
+BLOCK       22         1165           77   6.61% gr      TS
+BLOCK       23         1903         1670  87.76% _       NP
+BLOCK       24           12           12 100.00% .       NF
+BLOCK       26          604          412  68.21% g_      FN
+BLOCK       27        22303          116   0.52% r       FC
+BLOCK       28        22303         3095  13.88% r       FP
+BLOCK       30        29250         7421  25.37% r       BA
+BLOCK       31        22283         4514  20.26% r       BS
+BLOCK       33          527           33   6.26% g       RI
+
+Number of containers                   3
+Number of slices                       3
+Number of sequences                 1189
+Number of bases                    59450
+Total file size                    26271
+Format overhead size                1744

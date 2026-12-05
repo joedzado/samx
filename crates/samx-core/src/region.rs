@@ -631,7 +631,7 @@ impl IndexedReader {
                     reference,
                 }
             }
-            Format::Sam => return Err(no_random_access()),
+            Format::Sam | Format::Fastq | Format::Fasta => return Err(no_random_access()),
         };
         Ok(Self {
             path: path.to_string(),

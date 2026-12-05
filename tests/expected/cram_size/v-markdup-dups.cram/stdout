@@ -1,0 +1,52 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            0            0 100.00% raw         AP
+BLOCK       11         7160          968  13.52% gzip        RN
+BLOCK       11           10           10 100.00% raw         RN
+BLOCK       12        13250         8097  61.11% gzip        QS
+BLOCK       12           40           40 100.00% raw         QS
+BLOCK       14          428          176  41.12% r4x16-o0    SC
+BLOCK       15          268          135  50.37% gzip-min    BF
+BLOCK       15          132           77  58.33% rNx16-cat   BF
+BLOCK       15            3            3 100.00% raw         BF
+BLOCK       16          181           37  20.44% r4x16-o0    CF
+BLOCK       16           86           28  32.56% rNx16-cat   CF
+BLOCK       17          189          122  64.55% gzip        AP
+BLOCK       17          101          101 100.00% raw         AP
+BLOCK       18          249           87  34.94% r4x16-o1    RG
+BLOCK       18          150           62  41.33% r4x16-o0    RG
+BLOCK       19          264           17   6.44% rNx16-cat   MQ
+BLOCK       20          259           47  18.15% gzip-min    NS
+BLOCK       20          102           28  27.45% rNx16-cat   NS
+BLOCK       21          163           45  27.61% r4x16-o0    MF
+BLOCK       21           70           15  21.43% rNx16-cat   MF
+BLOCK       22          484          189  39.05% gzip        TS
+BLOCK       22          205          128  62.44% gzip-min    TS
+BLOCK       23          434          386  88.94% gzip        NP
+BLOCK       24           17           17 100.00% raw         NF
+BLOCK       25           86           13  15.12% rNx16-cat   RL
+BLOCK       26          178          118  66.29% r4x16-o0    FN
+BLOCK       26           86           79  91.86% gzip        FN
+BLOCK       27         9730          162   1.66% r4x16-o0    FC
+BLOCK       28         9730         1363  14.01% r4x16-o0    FP
+BLOCK       30          190           65  34.21% rNx16-cat   BA
+BLOCK       31         9613         1954  20.33% r4x16-o0    BS
+BLOCK       32          181           53  29.28% r4x16-o0    TL
+BLOCK       32           86           35  40.70% rNx16-cat   TL
+BLOCK  4342618          560           56  10.00% gzip        BCZ
+BLOCK  4342618          240           35  14.58% gzip-min    BCZ
+BLOCK  5063514         1379          176  12.76% gzip        MCZ
+BLOCK  5067113          928           26   2.80% rNx16-cat   MQi
+BLOCK  5456218          115           46  40.00% gzip        SAZ
+BLOCK  6582106           36           29  80.56% gzip        doZ
+BLOCK  6582106           12           12 100.00% raw         doZ
+BLOCK  6583386           24           14  58.33% rNx16-cat   dtZ
+BLOCK  6583386            8            8 100.00% raw         dtZ
+BLOCK  7172969          920          429  46.63% rNx16-xo0   msi
+BLOCK  7172969            8            8 100.00% raw         msi
+
+Number of containers                   3
+Number of slices                       3
+Number of sequences                  269
+Number of bases                    13290
+Total file size                    17645
+Format overhead size                2149

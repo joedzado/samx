@@ -542,6 +542,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "flate2",
+ "md-5",
  "memchr",
  "noodles",
  "regex",
@@ -556,6 +557,7 @@ dependencies = [
  "libdeflate-sys",
  "memchr",
  "noodles",
+ "regex",
 ]
 
 [[package]]

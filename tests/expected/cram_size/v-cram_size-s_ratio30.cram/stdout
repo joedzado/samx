@@ -1,0 +1,17 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            2            2 100.00% raw        
+BLOCK        5            1           40   >999% gzip        QS
+BLOCK        6            4           40   >999% gzip        RN
+BLOCK        7            5           49 979.98% gzip        AP
+BLOCK        7           20           20 100.00% raw         AP
+BLOCK        7          100           20  20.00% r4x8-o1     AP
+BLOCK        8            0            0 100.00% raw         RI
+BLOCK        9            3            3 100.00% raw        
+BLOCK  2000000            2            2 100.00% raw        
+
+Number of containers                   2
+Number of slices                       5
+Number of sequences           1073741834
+Number of bases            3000000001000
+Total file size                      797
+Format overhead size                 621

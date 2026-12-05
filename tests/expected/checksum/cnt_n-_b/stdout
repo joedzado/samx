@@ -1,0 +1,11 @@
+###	set	count		b_seq	name_b_seq	b_seq_qual	b_seq_tags(BC,FI,QT,RT,TC)
+all	all	7		3677a0d6	6dd5dcc1	4c3ac6d3	76a3a34e
+all	pass	7		3677a0d6	6dd5dcc1	4c3ac6d3	76a3a34e
+	all	1		7d50d4c2	50fbd0fa	5a50bcff	6044e52d
+	pass	1		7d50d4c2	50fbd0fa	5a50bcff	6044e52d
+rg10	all	2		7557fc5e	7ee845e0	4e266135	18699bc7
+rg10	pass	2		7557fc5e	7ee845e0	4e266135	18699bc7
+rg2	all	2		4a019698	38446b64	61ed4935	4a019698
+rg2	pass	2		4a019698	38446b64	61ed4935	4a019698
+rgB	all	2		6a762feb	3e7ee1a0	3c43d698	498594a
+rgB	pass	2		6a762feb	3e7ee1a0	3c43d698	498594a

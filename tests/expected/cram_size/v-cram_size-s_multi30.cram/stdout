@@ -1,0 +1,14 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE           15           15 100.00% raw         BF
+BLOCK        5           10           10 100.00% raw         AP QS
+BLOCK        6           71           71 100.00% raw         QS RN
+BLOCK        7           12           12 100.00% raw         QS
+BLOCK       41            7            7 100.00% raw         XAi
+BLOCK       42            7            7 100.00% raw         XAi
+
+Number of containers                   3
+Number of slices                       3
+Number of sequences                   30
+Number of bases                     3000
+Total file size                      794
+Format overhead size                 672

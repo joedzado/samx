@@ -1,0 +1,39 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            0            0 100.00% raw        
+BLOCK       11         1476          435  29.47% gzip        RN
+BLOCK       12        10962         7171  65.42% r4x16-o0R   QS
+BLOCK       12         4627         2871  62.05% gzip        QS
+BLOCK       13          114           59  51.75% r4x16-o0    IN
+BLOCK       13           60           39  65.00% rNx16-cat   IN
+BLOCK       14         1479          461  31.17% r4x16-o0    SC
+BLOCK       15          384          250  65.10% gzip        BF
+BLOCK       16          246           77  31.30% rNx16-cat   CF
+BLOCK       17          252          252 100.00% raw         AP
+BLOCK       19          265          162  61.13% rNx16-cat   MQ
+BLOCK       20           80           23  28.75% rNx16-cat   NS
+BLOCK       21           80           37  46.25% rNx16-cat   MF
+BLOCK       22          122          111  90.98% gzip        TS
+BLOCK       22           66           58  87.88% rNx16-cat   TS
+BLOCK       23          159          159 100.00% raw         NP
+BLOCK       24           63           45  71.43% rNx16-cat   NF
+BLOCK       24           20           20 100.00% raw         NF
+BLOCK       25          175          174  99.43% gzip        RL
+BLOCK       25           71           71 100.00% raw         RL
+BLOCK       26          238          238 100.00% raw         FN
+BLOCK       27         7253          295   4.07% r4x16-o1    FC
+BLOCK       27         2893          149   5.15% r4x16-o0R   FC
+BLOCK       28        10146         1675  16.51% r4x16-o0    FP
+BLOCK       29           61           42  68.85% rNx16-cat   DL
+BLOCK       29           19           19 100.00% raw         DL
+BLOCK       30          868          236  27.19% rNx16-cat   BA
+BLOCK       31         9476         1930  20.37% r4x16-o0    BS
+BLOCK       34           24           24 100.00% raw         RS
+BLOCK       36           30           27  90.00% rNx16-cat   HC
+BLOCK       36           14           14 100.00% raw         HC
+
+Number of containers                   2
+Number of slices                       2
+Number of sequences                  246
+Number of bases                    15207
+Total file size                    18541
+Format overhead size                1417

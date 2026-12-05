@@ -1,0 +1,10 @@
+sample_000	/data/small/samples/s5.bam	/data/small/samples/refA.fa
+sample_003	/data/small/samples/s5.bam	/data/small/samples/refA.fa
+sample_001	/data/small/samples/s5.bam	/data/small/samples/refA.fa
+sample_004	/data/small/samples/s5.bam	/data/small/samples/refA.fa
+sample_002	/data/small/samples/s5.bam	/data/small/samples/refA.fa
+sample_000	/data/small/samples/s5.cram	/data/small/samples/refA.fa
+sample_003	/data/small/samples/s5.cram	/data/small/samples/refA.fa
+sample_001	/data/small/samples/s5.cram	/data/small/samples/refA.fa
+sample_004	/data/small/samples/s5.cram	/data/small/samples/refA.fa
+sample_002	/data/small/samples/s5.cram	/data/small/samples/refA.fa

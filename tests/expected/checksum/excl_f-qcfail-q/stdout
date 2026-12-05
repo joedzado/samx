@@ -1,0 +1,37 @@
+# Checksum 2.0 for file: /data/small/checksum/mix.bam
+# Aux tags:          BC,FI,QT,RT,TC
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      combined
+all        all           139  0cef52bc  3e9e053d  05419420  6c0fb20d  10fbe1e4
+all        pass          132  39491e85  208b29ab  3f594030  73721c24  7cd3f0e9
+all        fail            7  29fca5db  40b0f409  47900d7d  29fca5db  33b6a48a
+-          all            12  5fc7b208  773e8f8b  3619deaf  1db16cea  4642ebf9
+-          pass           12  5fc7b208  773e8f8b  3619deaf  1db16cea  4642ebf9
+           all             1  7e54c718  56a60482  1e31e1b0  7e54c718  2d35f1c5
+           pass            1  7e54c718  56a60482  1e31e1b0  7e54c718  2d35f1c5
+10         all             1  1375a727  5332aefe  51e85989  1375a727  74472f43
+10         pass            1  1375a727  5332aefe  51e85989  1375a727  74472f43
+2          all             1  736079cd  20df84d2  1af1e123  736079cd  4e363352
+2          pass            1  736079cd  20df84d2  1af1e123  736079cd  4e363352
+RGA        all             1  19310b83  011abb9b  7b890bb9  19310b83  5489cb10
+RGA        pass            1  19310b83  011abb9b  7b890bb9  19310b83  5489cb10
+RGa        all            16  3ae60fe1  494d918c  3cc94da7  3ae60fe1  0d357d99
+RGa        pass           16  3ae60fe1  494d918c  3cc94da7  3ae60fe1  0d357d99
+a_b        all            14  0843e4d1  6d2a3374  0b50fc24  140266ee  4f2d3fa8
+a_b        pass           14  0843e4d1  6d2a3374  0b50fc24  140266ee  4f2d3fa8
+notinheader all             1  7c8e7dbb  0c1007e0  4912af1b  7c8e7dbb  3fe3756f
+notinheader pass            1  7c8e7dbb  0c1007e0  4912af1b  7c8e7dbb  3fe3756f
+rg10       all            20  71b0d8ac  60d0ad4f  31d42e50  5f0a4727  256ba436
+rg10       pass           18  179a1d87  7860f22f  0bc61071  25433d1e  5549bffd
+rg10       fail            2  084ef1d5  7592b5e1  44831b3e  084ef1d5  0a6e9443
+rg2        all            23  3a27b1e9  5597ac67  30a88d59  3a27b1e9  37574908
+rg2        pass           21  0d06f243  1f90e7d2  04deec12  0d06f243  0f2eba70
+rg2        fail            2  4cf3b050  2bdfdec2  2777c0d3  4cf3b050  4f967a3e
+rgA        all            18  5f4acfff  736b5521  2e963ccd  3b1bd023  0518ae9a
+rgA        pass           18  5f4acfff  736b5521  2e963ccd  3b1bd023  0518ae9a
+rgB        all            30  75e73854  4c5364f6  2af854c9  4b7574d3  1005e026
+rgB        pass           27  5170a722  7accea7c  7802b011  0922aaec  65c268fe
+rgB        fail            3  09e256fb  247ed84e  75768be5  09e256fb  7be4f0d1
+rgZ        all             1  50b5c865  517c1e7c  0e90cd16  50b5c865  35e901fd
+rgZ        pass            1  50b5c865  517c1e7c  0e90cd16  50b5c865  35e901fd

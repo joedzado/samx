@@ -1,0 +1,19 @@
+# Checksum 2.0 for file: /data/small/checksum/mix.bam
+# Aux tags:          BC,FI,QT,RT,TC
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      +cigar    combined
+all        all           135  65b97967  2bd1b15f  4c5f966c  00ee7cac  4b05bc36  3139bbe2
+-          all            12  5fc7b208  773e8f8b  3619deaf  1db16cea  486e5889  2fae1719
+           all             1  7e54c718  56a60482  1e31e1b0  7e54c718  55f18f65  1a25927d
+10         all             1  1375a727  5332aefe  51e85989  1375a727  2ff8e73e  265f2691
+2          all             1  736079cd  20df84d2  1af1e123  736079cd  0c3d42ea  10ca907b
+RGA        all             1  19310b83  011abb9b  7b890bb9  19310b83  5f8de789  1ae518fb
+RGa        all            16  3ae60fe1  494d918c  3cc94da7  3ae60fe1  3571d322  7aacae55
+a_b        all            14  0843e4d1  6d2a3374  0b50fc24  140266ee  33898ee8  0319fe71
+notinheader all             1  7c8e7dbb  0c1007e0  4912af1b  7c8e7dbb  3c5313cd  3ff55d4f
+rg10       all            19  0fe599a8  741d6505  5c66302a  787ba881  1f125138  7a8ed67a
+rg2        all            22  51b7a466  200f6002  1b986cf1  51b7a466  4b33cea2  408c719c
+rgA        all            18  5f4acfff  736b5521  2e963ccd  3b1bd023  32345082  5a6083a3
+rgB        all            28  1a431fb3  5ea08858  788f1fdf  04b848df  7f39fc49  16096235
+rgZ        all             1  50b5c865  517c1e7c  0e90cd16  50b5c865  06e3921d  32c54884

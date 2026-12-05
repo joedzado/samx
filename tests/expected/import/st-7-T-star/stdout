@@ -1,0 +1,36 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -1 R1.fastq -2 R2.fastq
+ref1_grp1_p001	77	*	0	0	*	*	0	0	CGAGCTCGGT	!!!!!!!!!!	MD:Z:10	RG:Z:grp1	BC:Z:AC-GT
+ref1_grp1_p001	141	*	0	0	*	*	0	0	GTCGACTCTA	----------	MD:Z:10	RG:Z:grp1
+ref1_grp1_p002	77	*	0	0	*	*	0	0	CTCGGTACCC	##########	MD:Z:10	RG:Z:grp1	BC:Z:AATT+CCGG
+ref1_grp1_p002	141	*	0	0	*	*	0	0	GCAGGTCGAC	//////////	MD:Z:10	RG:Z:grp1
+ref1_grp1_p003	77	*	0	0	*	*	0	0	GTACCCGGGG	%%%%%%%%%%	MD:Z:10	RG:Z:grp1
+ref1_grp1_p003	141	*	0	0	*	*	0	0	GCCTGCAGGT	1111111111	MD:Z:10	RG:Z:grp1
+ref1_grp1_p004	77	*	0	0	*	*	0	0	CCGGGGATCC	''''''''''	MD:Z:10	RG:Z:grp1
+ref1_grp1_p004	141	*	0	0	*	*	0	0	GCATGCCTGC	3333333333	MD:Z:10	RG:Z:grp1
+ref1_grp1_p005	77	*	0	0	*	*	0	0	GGATCCTCTA	))))))))))	MD:Z:10	RG:Z:grp1	ia:i:40000
+ref1_grp1_p005	141	*	0	0	*	*	0	0	GCTTGCATGC	5555555555	MD:Z:10	RG:Z:grp1
+ref1_grp1_p006	77	*	0	0	*	*	0	0	CCTCTAGAGT	++++++++++	MD:Z:10	RG:Z:grp1	ia:i:255
+ref1_grp1_p006	141	*	0	0	*	*	0	0	TCAAGCTTGC	7777777777	MD:Z:10	RG:Z:grp1
+ref1_grp2_p001	77	*	0	0	*	*	0	0	AGCTCGGTAC	""""""""""	MD:Z:8	RG:Z:grp2	BC:Z:TG+CA	QT:Z:ab+cd
+ref1_grp2_p001	141	*	0	0	*	*	0	0	AGGTCGACTC	..........	MD:Z:10	RG:Z:grp2
+ref1_grp2_p002	77	*	0	0	*	*	0	0	CGGTACCCGG	$$$$$$$$$$	MD:Z:10	RG:Z:grp2
+ref1_grp2_p002	141	*	0	0	*	*	0	0	CTGCAGGTCG	0000000000	MD:Z:10	RG:Z:grp2
+ref1_grp2_p003	77	*	0	0	*	*	0	0	ACCCGGGGAT	&&&&&&&&&&	MD:Z:10	RG:Z:grp2	ia:i:4294967295
+ref1_grp2_p003	141	*	0	0	*	*	0	0	ATGCCTGCAG	2222222222	MD:Z:10	RG:Z:grp2
+ref1_grp2_p004	77	*	0	0	*	*	0	0	GGGGATCCTC	((((((((((	MD:Z:10	RG:Z:grp2	ia:i:-2147483648
+ref1_grp2_p004	141	*	0	0	*	*	0	0	TTGCATGCCT	4444444444	MD:Z:10	RG:Z:grp2
+ref1_grp2_p005	77	*	0	0	*	*	0	0	ATCCTCTAGA	**********	MD:Z:10	RG:Z:grp2	ia:i:-1000
+ref1_grp2_p005	141	*	0	0	*	*	0	0	AAGCTTGCAT	6666666666	MD:Z:10	RG:Z:grp2
+ref1_grp2_p006	77	*	0	0	*	*	0	0	TCTAGAGTCG	,,,,,,,,,,	MD:Z:10	RG:Z:grp2	ia:i:-1
+ref1_grp2_p006	141	*	0	0	*	*	0	0	ACTCAAGCTT	8888888888	MD:Z:10	RG:Z:grp2
+ref2_grp3_p001	77	*	0	0	*	*	0	0	GTGACACTATAGAAT	~~~~~~~~~~~~~~~	MD:Z:15	RG:Z:grp3
+ref2_grp3_p001	141	*	0	0	*	*	0	0	CTGTTTCCTGTGTGA	|||||||||||||||	MD:Z:0T0A0A1C0A0T0G0G0T0C0A1A0G0	RG:Z:grp3
+ref2_grp3_p002	77	*	0	0	*	*	0	0	CTGTTTCCTGTGTGA	{{{{{{{{{{{{{{{	MD:Z:15	RG:Z:grp3
+ref2_grp3_p002	141	*	0	0	*	*	0	0	CGCCAAGCTATTTAG	}}}}}}}}}}}}}}}	MD:Z:15	RG:Z:grp3
+ref2_grp3_p003	77	*	0	0	*	*	0	0	ACGTMRWSYKVHDBN	0123456789abcd!	MD:Z:1T0T0C0T0A0T0A0G0T0G0T0C0A0C0	RG:Z:grp3
+ref2_grp3_p003	141	*	0	0	*	*	0	0	ACGTMRWSYKVHDBN	0123456789abcd!	MD:Z:0A0T0T0C0T0A0T0A0G0T0G0T1A0C0	RG:Z:grp3
+ref12_grp1_p001	77	*	0	0	*	*	0	0	TGCAGGCATG	AAAAAAAAAA	MD:Z:10	RG:Z:grp1
+ref12_grp1_p001	141	*	0	0	*	*	0	0	CACTATAGAA	BBBBBBBBBB	MD:Z:10	RG:Z:grp1
+ref12_grp2_p001	77	*	0	0	*	*	0	0	CAAGCTTGAG	AAAAAAAAAA	MD:Z:10	RG:Z:grp2
+ref12_grp2_p001	141	*	0	0	*	*	0	0	ATTTAGGTGA	BBBBBBBBBB	MD:Z:10	RG:Z:grp2

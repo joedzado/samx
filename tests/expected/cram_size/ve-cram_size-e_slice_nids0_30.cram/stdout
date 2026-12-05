@@ -1,0 +1,107 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=23)
+	QS	EXTERNAL(id=24)
+	IN	BYTE_ARRAY_STOP(stop=0,id=16)
+	SC	BYTE_ARRAY_STOP(stop=9,id=17)
+	BF	HUFFMAN(codes={9,3,5},lengths={1,2,2})
+	CF	HUFFMAN(codes={7},lengths={0})
+	AP	EXTERNAL(id=11)
+	RG	BETA(offset=-1, nbits=3)
+	MQ	EXTERNAL(id=22)
+	NS	EXTERNAL(id=12)
+	MF	EXTERNAL(id=12)
+	TS	SUBEXP(offset=0,k=2)
+	NP	EXTERNAL(id=12)
+	NF	GAMMA(offset=1)
+	RL	?
+	FN	EXTERNAL(id=14)
+	FC	BETA(offset=0, nbits=8)
+	FP	EXTERNAL(id=15)
+	DL	EXTERNAL(id=18)
+	BA	HUFFMAN(codes={65},lengths={0})
+	BS	HUFFMAN(codes={0,1,2,3},lengths={2,2,2,2})
+	TL	EXTERNAL(id=26)
+	RI	EXTERNAL(id=10)
+	RS	EXTERNAL(id=21)
+	PD	EXTERNAL(id=21)
+	HC	EXTERNAL(id=21)
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=19)},val_codec={EXTERNAL(id=20)}
+	QQ	BYTE_ARRAY_LEN(len_codec={BETA(offset=0, nbits=5)},val_codec={EXTERNAL(id=25)}
+	TN	EXTERNAL(id=13)
+	TC	EXTERNAL(id=13)
+	Y8c	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=31)},val_codec={EXTERNAL(id=32)}
+	ZZi	EXTERNAL(id=33)
+	XAZ	BYTE_ARRAY_STOP(stop=0,id=37)
+	Xai	EXTERNAL(id=36)
+	XAc	BYTE_ARRAY_STOP(stop=0,id=30)
+	MDZ	BYTE_ARRAY_STOP(stop=0,id=34)
+	NMC	EXTERNAL(id=33)
+	OQB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=35)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=23)
+	QS	EXTERNAL(id=24)
+	IN	BYTE_ARRAY_STOP(stop=0,id=16)
+	SC	BYTE_ARRAY_STOP(stop=9,id=17)
+	BF	HUFFMAN(codes={9,3,5},lengths={1,2,2})
+	CF	HUFFMAN(codes={7},lengths={0})
+	AP	EXTERNAL(id=11)
+	RG	BETA(offset=-1, nbits=3)
+	MQ	EXTERNAL(id=22)
+	NS	EXTERNAL(id=12)
+	MF	EXTERNAL(id=12)
+	TS	SUBEXP(offset=0,k=2)
+	NP	EXTERNAL(id=12)
+	NF	GAMMA(offset=1)
+	RL	?
+	FN	EXTERNAL(id=14)
+	FC	BETA(offset=0, nbits=8)
+	FP	EXTERNAL(id=15)
+	DL	EXTERNAL(id=18)
+	BA	HUFFMAN(codes={65},lengths={0})
+	BS	HUFFMAN(codes={0,1,2,3},lengths={2,2,2,2})
+	TL	EXTERNAL(id=26)
+	RI	EXTERNAL(id=10)
+	RS	EXTERNAL(id=21)
+	PD	EXTERNAL(id=21)
+	HC	EXTERNAL(id=21)
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=19)},val_codec={EXTERNAL(id=20)}
+	QQ	BYTE_ARRAY_LEN(len_codec={BETA(offset=0, nbits=5)},val_codec={EXTERNAL(id=25)}
+	TN	EXTERNAL(id=13)
+	TC	EXTERNAL(id=13)
+	Y8c	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=31)},val_codec={EXTERNAL(id=32)}
+	ZZi	EXTERNAL(id=33)
+	XAZ	BYTE_ARRAY_STOP(stop=0,id=37)
+	Xai	EXTERNAL(id=36)
+	XAc	BYTE_ARRAY_STOP(stop=0,id=30)
+	MDZ	BYTE_ARRAY_STOP(stop=0,id=34)
+	NMC	EXTERNAL(id=33)
+	OQB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=35)}
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE           40           40 100.00% raw         QQ BS FC RL NF TS RG BF
+BLOCK       10           40           21  52.50% r4x8-o0     RI
+BLOCK       11           41           41 100.00% raw         AP
+BLOCK       12           42           24  57.14% gzip        NP MF NS
+BLOCK       13           43           22  51.16% r4x8-o1     TC TN
+BLOCK       14           44           44 100.00% raw         FN
+BLOCK       15           45           25  55.56% gzip        FP
+BLOCK       16           46           24  52.17% r4x8-o0     IN
+BLOCK       17           47           47 100.00% raw         SC
+BLOCK       18           48           26  54.17% gzip        DL
+BLOCK       19           49           25  51.02% r4x8-o1     BB
+BLOCK       20           50           50 100.00% raw         BB
+BLOCK       21           51           27  52.94% gzip        HC PD RS
+BLOCK       22           52           27  51.92% r4x8-o0     MQ
+BLOCK       23           53           53 100.00% raw         RN
+BLOCK       24           54           28  51.85% gzip        QS
+BLOCK       25           55           28  50.91% r4x8-o1     QQ
+BLOCK       26           56           56 100.00% raw         TL
+BLOCK       30           60           30  50.00% gzip        XAc
+BLOCK       31           61           31  50.82% r4x8-o1     Y8c
+BLOCK       32           62           62 100.00% raw         Y8c
+BLOCK       33           63           31  49.21% gzip        NMC ZZi
+BLOCK       34           64           33  51.56% r4x8-o0     MDZ
+BLOCK       35           65           65 100.00% raw         OQB
+BLOCK       36           66           32  48.48% gzip        Xai
+BLOCK       37           67           34  50.75% r4x8-o1     XAZ

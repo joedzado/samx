@@ -1,0 +1,467 @@
+subcommand = "import"
+# Fixtures: import/ (samtools 1.25 test/import and test/bam2fq inputs, plus gen.py).
+# Not covered: SAM input without a header (samtools 1.25 segfaults).
+in_scope_flags = ["-s", "-0", "-1", "-2", "--i1", "--i2", "--r1", "--r2", "-i", "-U", "--umi", "--UMI-tag", "--barcode-tag", "--quality-tag", "-N", "--name2", "-r", "--rg-line", "-R", "--rg", "-T", "-o", "-u", "--order", "-E", "--allow-empty", "-b", "--no-PG", "--input-fmt-option", "-O", "--output-fmt", "--output-fmt-option", "-@", "--threads", "-h"]
+
+[[case]]
+id = "st-1-simple-rg"
+args = ["--no-PG", "{in:import/bam2fq_1.1.fq}", "{in:import/bam2fq_1.2.fq}", "-R", "rgid"]
+flags = ["-R"]
+
+[[case]]
+id = "st-1-r"
+args = ["--no-PG", "{in:import/bam2fq_1.1.fq}", "{in:import/bam2fq_1.2.fq}", "-r", "ID:rgid"]
+flags = ["-r"]
+
+[[case]]
+id = "st-1-r-at"
+args = ["--no-PG", "{in:import/bam2fq_1.1.fq}", "{in:import/bam2fq_1.2.fq}", "-r", "@RG\tID:rgid"]
+
+[[case]]
+id = "st-2"
+args = ["--no-PG", "{in:import/2.interleaved.fq}", "-T", ""]
+flags = ["-T"]
+
+[[case]]
+id = "st-3"
+args = ["--no-PG", "{in:import/3.interleaved.fq}", "-i"]
+flags = ["-i"]
+
+[[case]]
+id = "st-4-star"
+args = ["--no-PG", "{in:import/4.aux.fq}", "-T", "*"]
+
+[[case]]
+id = "st-4-list"
+args = ["--no-PG", "{in:import/4.aux.fq}", "-T", "XZ,XA,AA"]
+
+[[case]]
+id = "st-5-bc"
+args = ["--no-PG", "--i1", "{in:import/5-i1.fq}", "--i2", "{in:import/5-i2.fq}", "--r1", "{in:import/5-r1.fq}", "--r2", "{in:import/5-r2.fq}"]
+flags = ["--i1", "--i2", "--r1", "--r2"]
+
+[[case]]
+id = "st-5-ox"
+args = ["--no-PG", "--i1", "{in:import/5-i1.fq}", "--i2", "{in:import/5-i2.fq}", "--r1", "{in:import/5-r1.fq}", "--r2", "{in:import/5-r2.fq}", "--barcode-tag", "OX", "--quality-tag", "BZ"]
+flags = ["--barcode-tag", "--quality-tag"]
+
+[[case]]
+id = "st-umi"
+args = ["--no-PG", "-U", "{in:import/bam2fq_UMI.fq}"]
+flags = ["-U"]
+
+[[case]]
+id = "st-umi-ox"
+args = ["--no-PG", "-U", "--UMI-tag", "OX", "{in:import/bam2fq_UMI.fq}"]
+flags = ["--UMI-tag"]
+
+[[case]]
+id = "st-6-s-empty"
+args = ["--no-PG", "--allow-empty", "-s", "{in:import/6.empty.fq}"]
+flags = ["--allow-empty", "-s"]
+
+[[case]]
+id = "st-6-s-empty-stdin"
+args = ["--no-PG", "--allow-empty", "-s", "-"]
+stdin = "import/6.empty.fq"
+
+[[case]]
+id = "st-6-12-empty"
+args = ["--no-PG", "-E", "-1", "{in:import/6.empty.fq}", "-2", "{in:import/6.empty.fq}"]
+flags = ["-E", "-1", "-2"]
+
+[[case]]
+id = "st-6-truncated"
+args = ["--no-PG", "-s", "{in:import/6.truncated.fq.gz}"]
+
+[[case]]
+id = "st-6-empty-noflag"
+args = ["--no-PG", "-s", "{in:import/6.empty.fq}"]
+
+[[case]]
+id = "st-0"
+args = ["--no-PG", "-0", "{in:import/bam2fq_1.1.fq}"]
+flags = ["-0"]
+
+[[case]]
+id = "st-s"
+args = ["--no-PG", "-s", "{in:import/bam2fq_1.1.fq}"]
+
+[[case]]
+id = "st-5s"
+args = ["--no-PG", "-s", "{in:import/bam2fq_5.s.fq}"]
+
+[[case]]
+id = "st-12-casava"
+args = ["--no-PG", "-i", "-1", "{in:import/bam2fq_12.1.fq}", "-2", "{in:import/bam2fq_12.2.fq}"]
+
+[[case]]
+id = "st-12-casava-ox"
+args = ["--no-PG", "--barcode-tag", "OX", "-i", "-1", "{in:import/bam2fq_12.1.fq}", "-2", "{in:import/bam2fq_12.2.fq}"]
+
+[[case]]
+id = "st-6-T-empty"
+args = ["--no-PG", "-T", "", "-1", "{in:import/bam2fq_6.1.fq}", "-2", "{in:import/bam2fq_6.2.fq}"]
+
+[[case]]
+id = "st-7-T-star"
+args = ["--no-PG", "-T", "*", "-1", "{in:import/bam2fq_7.1.fq}", "-2", "{in:import/bam2fq_7.2.fq}"]
+
+[[case]]
+id = "st-14-index"
+args = ["--no-PG", "--i1", "{in:import/bam2fq_14.i1.fq}", "--i2", "{in:import/bam2fq_14.i2.fq}", "-0", "{in:import/bam2fq_14.0.fq}"]
+
+[[case]]
+id = "st-11-fasta"
+args = ["--no-PG", "{in:import/bam2fq_11.fa}"]
+
+[[case]]
+id = "pg"
+args = ["{in:import/r1.fq}"]
+
+[[case]]
+id = "pg-r"
+args = ["-r", "ID:x", "-r", "SM:y", "{in:import/r1.fq}"]
+
+[[case]]
+id = "pair-positional"
+args = ["--no-PG", "{in:import/r1.fq}", "{in:import/r2.fq}"]
+
+[[case]]
+id = "pair-r1-r2"
+args = ["--no-PG", "-1", "{in:import/r1.fq}", "-2", "{in:import/r2.fq}", "-T", "*"]
+
+[[case]]
+id = "three-positional"
+args = ["--no-PG", "{in:import/r1.fq}", "{in:import/r2.fq}", "{in:import/i1.fq}"]
+
+[[case]]
+id = "positional-overrides"
+args = ["--no-PG", "-1", "{in:import/r2.fq}", "{in:import/r1.fq}", "{in:import/r2.fq}"]
+
+[[case]]
+id = "single-overrides-s"
+args = ["--no-PG", "-s", "{in:import/r2.fq}", "{in:import/interleaved.fq}"]
+
+[[case]]
+id = "r1-only"
+args = ["--no-PG", "-1", "{in:import/r1.fq}"]
+
+[[case]]
+id = "r2-only"
+args = ["--no-PG", "-2", "{in:import/r2.fq}"]
+
+[[case]]
+id = "r0-and-s"
+args = ["--no-PG", "-0", "{in:import/r1.fq}", "-s", "{in:import/interleaved.fq}"]
+
+[[case]]
+id = "differing-short"
+args = ["--no-PG", "-1", "{in:import/r1.fq}", "-2", "{in:import/r2_short.fq}"]
+
+[[case]]
+id = "differing-long"
+args = ["--no-PG", "-1", "{in:import/r2_short.fq}", "-2", "{in:import/r1.fq}"]
+
+[[case]]
+id = "index-i1"
+args = ["--no-PG", "--i1", "{in:import/i1.fq}", "-1", "{in:import/r1.fq}", "-2", "{in:import/r2.fq}"]
+
+[[case]]
+id = "index-i1-i2-both"
+args = ["--no-PG", "-b", "--i1", "{in:import/i1.fq}", "--i2", "{in:import/i2.fa}", "-1", "{in:import/r1.fq}", "-2", "{in:import/r2.fq}"]
+flags = ["-b"]
+
+[[case]]
+id = "index-only"
+args = ["--no-PG", "--i1", "{in:import/i1.fq}", "--i2", "{in:import/i2.fa}"]
+
+[[case]]
+id = "index-s"
+args = ["--no-PG", "--i2", "{in:import/i2.fa}", "-s", "{in:import/r1.fq}", "-T", "*"]
+
+[[case]]
+id = "gz"
+args = ["--no-PG", "-s", "{in:import/r1.fq.gz}"]
+
+[[case]]
+id = "crlf"
+args = ["--no-PG", "-0", "{in:import/r1_crlf.fq}", "-T", "*"]
+
+[[case]]
+id = "fasta"
+args = ["--no-PG", "{in:import/reads.fa}"]
+
+[[case]]
+id = "casava-pair"
+args = ["--no-PG", "-i", "{in:import/casava.fq}"]
+
+[[case]]
+id = "casava-barcode-short"
+args = ["--no-PG", "-i", "--barcode-tag", "X", "{in:import/casava.fq}"]
+
+[[case]]
+id = "umi-casava"
+args = ["--no-PG", "-U", "-i", "{in:import/umi.fq}"]
+
+[[case]]
+id = "umi-long"
+args = ["--no-PG", "--umi", "--UMI-tag", "OX,MI", "{in:import/umi.fq}"]
+flags = ["--umi"]
+
+[[case]]
+id = "umi-badtag"
+args = ["--no-PG", "-U", "--UMI-tag", "1X", "{in:import/umi.fq}"]
+
+[[case]]
+id = "name2"
+args = ["--no-PG", "-N", "{in:import/name2.fq}"]
+flags = ["-N"]
+
+[[case]]
+id = "name2-long"
+args = ["--no-PG", "--name2", "{in:import/name2.fq}"]
+flags = ["--name2"]
+
+[[case]]
+id = "T-list"
+args = ["--no-PG", "-T", "XA", "-s", "{in:import/r1.fq}"]
+
+[[case]]
+id = "T-1"
+args = ["--no-PG", "-T", "1", "{in:import/tagged.fq}"]
+
+[[case]]
+id = "T-bad"
+args = ["--no-PG", "-T", "XAA", "{in:import/tagged.fq}"]
+
+[[case]]
+id = "rg-R"
+args = ["--no-PG", "-R", "grp", "{in:import/r1.fq}"]
+
+[[case]]
+id = "rg-long"
+args = ["--no-PG", "--rg", "grp", "{in:import/r1.fq}"]
+flags = ["--rg"]
+
+[[case]]
+id = "rg-line-long"
+args = ["--no-PG", "--rg-line", "ID:g1", "--rg-line", "SM:s", "{in:import/r1.fq}"]
+flags = ["--rg-line"]
+
+[[case]]
+id = "rg-both"
+args = ["--no-PG", "-R", "a", "-r", "ID:z\tLB:l", "{in:import/r1.fq}"]
+
+[[case]]
+id = "rg-noid"
+args = ["--no-PG", "-r", "SM:y", "{in:import/r1.fq}"]
+
+[[case]]
+id = "rg-malformed"
+args = ["--no-PG", "-r", "foo", "{in:import/r1.fq}"]
+
+[[case]]
+id = "rg-other-type"
+args = ["--no-PG", "-r", "@CO\tID:fromco", "{in:import/r1.fq}"]
+
+[[case]]
+id = "rg-two-lines"
+args = ["--no-PG", "-r", "@RG\tID:a", "-r", "@RG\tID:b", "{in:import/r1.fq}"]
+
+[[case]]
+id = "rg-T-existing"
+args = ["--no-PG", "-T", "*", "-R", "new", "{in:import/r1.fq}"]
+
+[[case]]
+id = "order"
+args = ["--no-PG", "--order", "XO", "{in:import/big_order.fq}"]
+flags = ["--order"]
+
+[[case]]
+id = "order-str"
+args = ["--no-PG", "--order", "XO:5", "{in:import/r1.fq}", "{in:import/r2.fq}"]
+
+[[case]]
+id = "order-str-neg"
+args = ["--no-PG", "--order", "XO:-4", "{in:import/r1.fq}"]
+
+[[case]]
+id = "order-str-wide"
+args = ["--no-PG", "--order", "XO:40", "{in:import/r1.fq}"]
+
+[[case]]
+id = "order-str-zero"
+args = ["--no-PG", "--order", "XO:0", "{in:import/r1.fq}"]
+
+[[case]]
+id = "order-short"
+args = ["--no-PG", "--order", "X", "{in:import/r1.fq}"]
+
+[[case]]
+id = "order-existing-int"
+args = ["--no-PG", "-T", "*", "--order", "XB", "{in:import/tagged.fq}"]
+
+[[case]]
+id = "order-existing-z"
+args = ["--no-PG", "-T", "*", "--order", "XA", "{in:import/tagged.fq}"]
+
+[[case]]
+id = "order-existing-str"
+args = ["--no-PG", "-T", "*", "--order", "XA:3", "{in:import/tagged.fq}"]
+
+[[case]]
+id = "order-existing-int-str"
+args = ["--no-PG", "-T", "*", "--order", "XB:3", "{in:import/tagged.fq}"]
+
+[[case]]
+id = "bad-qual"
+args = ["--no-PG", "{in:import/bad_qual.fq}"]
+
+[[case]]
+id = "sam-input"
+args = ["--no-PG", "{in:import/aln.sam}"]
+
+[[case]]
+id = "missing-input"
+args = ["--no-PG", "nosuch.fq"]
+
+[[case]]
+id = "stdin"
+args = ["--no-PG", "-"]
+stdin = "import/r1.fq"
+
+[[case]]
+id = "input-fmt-option"
+args = ["--no-PG", "--input-fmt-option", "fastq_aux", "{in:import/r1.fq}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "input-fmt-option-regex"
+args = ["--no-PG", "--input-fmt-option", "fastq_umi_regex=_([ACGT]+)$", "-U", "{in:import/r1.fq}"]
+
+[[case]]
+id = "input-fmt-option-badregex"
+args = ["--no-PG", "--input-fmt-option", "fastq_umi_regex=(", "{in:import/r1.fq}"]
+
+[[case]]
+id = "out-bam"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:import/r1.fq}", "{in:import/r2.fq}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-o"]
+
+[[case]]
+id = "out-bam-u"
+args = ["--no-PG", "-u", "-o", "{out:o.bam}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "out-O-bam"
+args = ["--no-PG", "-O", "bam", "-o", "{out:o.out}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.out", compare = "bam" }]
+flags = ["-O"]
+
+[[case]]
+id = "out-O-bam-stdout"
+args = ["--no-PG", "--output-fmt", "bam", "{in:import/r1.fq}"]
+stdout = "bam"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "out-samgz"
+args = ["--no-PG", "-o", "{out:o.sam.gz}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "out-fastq"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_rnum", "{in:import/r1.fq}", "{in:import/r2.fq}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "out-fq-ext"
+args = ["-T", "*", "--output-fmt-option", "fastq_aux", "-o", "{out:o.fq}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }]
+
+[[case]]
+id = "out-u-sam"
+args = ["--no-PG", "-u", "{in:import/r1.fq}"]
+
+[[case]]
+id = "out-bad-dir"
+args = ["--no-PG", "-o", "{out:nodir/o.sam}", "{in:import/r1.fq}"]
+stdout = "none"
+
+[[case]]
+id = "threads"
+args = ["--no-PG", "-@", "2", "-o", "{out:o.bam}", "{in:import/big_order.fq}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["--no-PG", "--threads", "3", "{in:import/r1.fq}"]
+flags = ["--threads"]
+
+[[case]]
+id = "no-pg"
+args = ["--no-PG", "{in:import/r1.fq}"]
+flags = ["--no-PG"]
+
+[[case]]
+id = "help"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "bad-option"
+args = ["-Z"]
+stdout = "text"
+
+[[case]]
+id = "reference-rejected"
+args = ["--reference", "x", "{in:import/r1.fq}"]
+stdout = "text"
+
+[[case]]
+id = "missing-arg"
+args = ["{in:import/r1.fq}", "-o"]
+stdout = "text"
+
+# blocked-on-cram-write
+# [[case]]
+# id = "out-cram"
+# args = ["--no-PG", "-O", "cram", "-o", "{out:o.cram}", "{in:import/r1.fq}"]
+# stdout = "none"
+# files = [{ name = "o.cram", compare = "bam" }]
+
+# A read-group error after the output is open: samtools closes it (a BGZF EOF block only).
+[[case]]
+id = "rg-noid-bam-out"
+args = ["--no-PG", "-r", "SM:y", "-O", "bam", "-o", "{out:o.bam}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "gz" }]
+
+[[case]]
+id = "rg-malformed-bam-out"
+args = ["--no-PG", "-r", "ID", "-o", "{out:o.bam}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "gz" }]
+
+# Digits 0-3 in SEQ are A, C, G, T to htslib.
+[[case]]
+id = "digits"
+args = ["--no-PG", "{in:view_fastq/digits.fq}"]

@@ -269,9 +269,66 @@ pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
 /// `-O` format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutFmt {
+    Sam {
+        bgzf: bool,
+    },
+    Bam,
+    Cram,
+    /// `fastq`/`fq` (or `fasta`/`fa`); a `.gz` form asks for BGZF but `hts_open_format` only
+    /// applies that to SAM, so it is the same format.
+    Fastx(samx_core::fastq::Kind),
+}
+
+/// What `hts_open_format(fn, "w" + letters, fmt)` writes: `hts_open_format` moves `b`/`c` to
+/// the end and replaces that letter by `fmt`'s, `hts_hopen` picks the format by the first of
+/// `b`, `c`, `f`, `F` in the mode and BGZF by `z`, then an explicit SAM/BAM/FASTQ/FASTA `fmt`
+/// overrides the format (compression stays).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
     Sam { bgzf: bool },
     Bam,
     Cram,
+    Fastx(samx_core::fastq::Kind, bool),
+}
+
+pub fn written_format(letters: &str, fmt: Option<OutFmt>) -> Written {
+    use samx_core::fastq::Kind;
+    let mut fmt_code = None;
+    let mut simple = String::new();
+    for c in letters.chars() {
+        match c {
+            'b' | 'c' => fmt_code = Some(c),
+            _ => simple.push(c),
+        }
+    }
+    let mode_c = match fmt {
+        None => fmt_code,
+        Some(OutFmt::Sam { bgzf }) => bgzf.then_some('z'),
+        Some(OutFmt::Bam) => Some('b'),
+        Some(OutFmt::Cram) => Some('c'),
+        Some(OutFmt::Fastx(Kind::Fastq)) => Some('f'),
+        Some(OutFmt::Fastx(Kind::Fasta)) => Some('F'),
+    };
+    simple.extend(mode_c);
+    let z = simple.contains('z');
+    let format = if simple.contains('b') {
+        Written::Bam
+    } else if simple.contains('c') {
+        Written::Cram
+    } else if simple.contains('f') {
+        Written::Fastx(Kind::Fastq, z)
+    } else if simple.contains('F') {
+        Written::Fastx(Kind::Fasta, z)
+    } else {
+        Written::Sam { bgzf: z }
+    };
+    match fmt {
+        Some(OutFmt::Sam { .. }) if format != Written::Bam && format != Written::Cram => {
+            Written::Sam { bgzf: z }
+        }
+        Some(OutFmt::Fastx(k)) => Written::Fastx(k, z),
+        _ => format,
+    }
 }
 
 /// htslib `hts_parse_format`: `fmt[,opt[=val]]...`.
@@ -290,6 +347,8 @@ pub fn parse_out_format(
         "sam.gz" => OutFmt::Sam { bgzf: true },
         "bam" => OutFmt::Bam,
         "cram" => OutFmt::Cram,
+        "fastq" | "fq" | "fastq.gz" | "fq.gz" => OutFmt::Fastx(samx_core::fastq::Kind::Fastq),
+        "fasta" | "fa" | "fasta.gz" | "fa.gz" => OutFmt::Fastx(samx_core::fastq::Kind::Fasta),
         _ => {
             eprintln!("[E::hts_parse_format] Format '{kw}' not recognised");
             return false;
@@ -418,30 +477,12 @@ impl Global {
         letters: &str,
         digit: Option<i32>,
     ) -> Result<(OutKind, i32), &'static str> {
-        let mut fmt_code = if letters.contains('b') {
-            Some('b')
-        } else if letters.contains('c') {
-            Some('c')
-        } else {
-            None
-        };
-        let mut z = letters.contains('z');
-        let fastx = letters.contains('f') || letters.contains('F');
-        match self.out_fmt {
-            Some(OutFmt::Bam) => fmt_code = Some('b'),
-            Some(OutFmt::Cram) => fmt_code = Some('c'),
-            Some(OutFmt::Sam { bgzf }) => {
-                fmt_code = None;
-                z |= bgzf;
-            }
-            None => {}
-        }
-        let kind = match fmt_code {
-            Some('b') => OutKind::Bam,
-            Some(_) => return Err("CRAM output is not supported yet"),
-            None if fastx => return Err("FASTQ/FASTA output is not supported"),
-            None if z => OutKind::SamGz,
-            None => OutKind::Sam,
+        let kind = match written_format(letters, self.out_fmt) {
+            Written::Bam => OutKind::Bam,
+            Written::Cram => return Err("CRAM output is not supported yet"),
+            Written::Fastx(k, z) => OutKind::Fastx(k, z),
+            Written::Sam { bgzf: true } => OutKind::SamGz,
+            Written::Sam { bgzf: false } => OutKind::Sam,
         };
         let mut level = digit.map_or(-1, |d| d.min(9));
         if let Some((_, v)) = self.out_opts.iter().rev().find(|(n, _)| n == "level") {

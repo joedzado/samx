@@ -1,0 +1,8 @@
+# Checksum 2.0 for file: /data/small/checksum/corrupt_aux.bam
+# Aux tags:          NM
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      combined
+all        all            13  60a23644  51e76d16  6732e0fd  6759691b  2d8f1c64
+-          all            11  781f0dc8  7d2cf389  5d5fbbcc  028948a3  2756c4a0
+g          all             2  234494da  1065c60e  0d84635f  33e4762e  3397cbbc

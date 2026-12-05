@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -n -o paired.fastq
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools import /data/small/import/r1.fq
+p1	77	*	0	0	*	*	0	0	ACGTN	IIIII
+p2	77	*	0	0	*	*	0	0	GGCC	####
+p3	4	*	0	0	*	*	0	0	T	~

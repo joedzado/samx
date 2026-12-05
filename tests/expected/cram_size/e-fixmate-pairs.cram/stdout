@@ -1,0 +1,157 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	BETA(offset=0, nbits=11)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	HUFFMAN(codes={-1},lengths={0})
+	MF	HUFFMAN(codes={0},lengths={0})
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	HUFFMAN(codes={0},lengths={0})
+	RL	EXTERNAL(id=25)
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	DL	HUFFMAN(codes={5},lengths={0})
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={0},lengths={0})
+	HC	HUFFMAN(codes={3},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	HUFFMAN(codes={145},lengths={0})
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	HUFFMAN(codes={0},lengths={0})
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	HUFFMAN(codes={60},lengths={0})
+	NS	HUFFMAN(codes={-1},lengths={0})
+	MF	HUFFMAN(codes={0},lengths={0})
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	HUFFMAN(codes={0},lengths={0})
+	RL	HUFFMAN(codes={50},lengths={0})
+	FN	HUFFMAN(codes={39},lengths={0})
+	FC	HUFFMAN(codes={88},lengths={0})
+	FP	EXTERNAL(id=28)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={1},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	BETA(offset=0, nbits=12)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	HUFFMAN(codes={-1},lengths={0})
+	MF	HUFFMAN(codes={0},lengths={0})
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	HUFFMAN(codes={0},lengths={0})
+	RL	EXTERNAL(id=25)
+	FN	EXTERNAL(id=26)
+	FC	HUFFMAN(codes={88},lengths={0})
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	EXTERNAL(id=33)
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	BETA(offset=0, nbits=13)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	RL	EXTERNAL(id=25)
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	EXTERNAL(id=32)
+	RI	EXTERNAL(id=33)
+	HC	EXTERNAL(id=36)
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	XAZ	BYTE_ARRAY_STOP(stop=9,id=5783898)
+	MCC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5063491)}
+	MCZ	BYTE_ARRAY_STOP(stop=9,id=5063514)
+	MlB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=5073986)},val_codec={EXTERNAL(id=5073986)}
+	MLB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=5065794)},val_codec={EXTERNAL(id=5065794)}
+	MmZ	BYTE_ARRAY_STOP(stop=9,id=5074266)
+	MMZ	BYTE_ARRAY_STOP(stop=9,id=5066074)
+	MnC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5074499)}
+	MNC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5066307)}
+	MQZ	BYTE_ARRAY_STOP(stop=9,id=5067098)
+	MQI	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=5067081)}
+	MQC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5067075)}
+	MQA	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5067073)}
+	SAZ	BYTE_ARRAY_STOP(stop=9,id=5456218)
+	msC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=7172931)}
+	ctZ	BYTE_ARRAY_STOP(stop=9,id=6517850)
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE          103          103 100.00% .       AP
+BLOCK       11         1068          171  16.01% _.      RN
+BLOCK       12         2980         2128  71.41% 0g.     QS
+BLOCK       13           11           11 100.00% .       IN
+BLOCK       14           62           45  72.58% 2       SC
+BLOCK       15          102           85  83.33% 2.      BF
+BLOCK       19           61           38  62.30% .2      MQ
+BLOCK       20          195           39  20.00% _       NS
+BLOCK       21           43           12  27.91% 2       MF
+BLOCK       22           50           23  46.00% 2       TS
+BLOCK       23           44           18  40.91% 2       NP
+BLOCK       25           66           51  77.27% 2       RL
+BLOCK       26           61           61 100.00% .       FN
+BLOCK       27         1765           58   3.29% 2       FC
+BLOCK       28         2037          380  18.65% 02      FP
+BLOCK       30          190           64  33.68% 2       BA
+BLOCK       31         2023          485  23.97% 02      BS
+BLOCK       32           43           28  65.12% 2       TL
+BLOCK       33           63           44  69.84% 02      RI
+BLOCK       36            6            6 100.00% .       HC
+BLOCK  5063491            1            1 100.00% .       MCC
+BLOCK  5063514            5            5 100.00% .       MCZ
+BLOCK  5065794           63           51  80.95% 2       MLB
+BLOCK  5066074          101           62  61.39% _       MMZ
+BLOCK  5066307            3            3 100.00% .       MNC
+BLOCK  5067073            1            1 100.00% .       MQA
+BLOCK  5067075            1            1 100.00% .       MQC
+BLOCK  5067081            4            4 100.00% .       MQI
+BLOCK  5067098            5            5 100.00% .       MQZ
+BLOCK  5073986           16           16 100.00% .       MlB
+BLOCK  5074266           20           20 100.00% .       MmZ
+BLOCK  5074499            1            1 100.00% .       MnC
+BLOCK  5456218           52           45  86.54% 2       SAZ
+BLOCK  5783898            3            3 100.00% .       XAZ
+BLOCK  6517850            5            5 100.00% .       ctZ
+BLOCK  7172931            1            1 100.00% .       msC
+
+Number of containers                   4
+Number of slices                       4
+Number of sequences                   67
+Number of bases                     2980
+Total file size                     6562
+Format overhead size                2488

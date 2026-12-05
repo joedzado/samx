@@ -1,0 +1,7 @@
+@HD	VN:1.6
+
+chrUn_alt	0	chr1	100
+MT
+nosuch	x
+2
+chrM 

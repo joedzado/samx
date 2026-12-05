@@ -1,0 +1,68 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	HUFFMAN(codes={-1},lengths={0})
+	MF	HUFFMAN(codes={0},lengths={0})
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	HUFFMAN(codes={0},lengths={0})
+	RL	HUFFMAN(codes={100},lengths={0})
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	DL	HUFFMAN(codes={1},lengths={0})
+	BA	EXTERNAL(id=30)
+	TL	EXTERNAL(id=32)
+	RI	HUFFMAN(codes={0},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	MDZ	BYTE_ARRAY_STOP(stop=9,id=5063770)
+	XGC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5785411)}
+	XMC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5786947)}
+	ASC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4281155)}
+	XNC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5787203)}
+	ASc	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4281187)}
+	NMC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5131587)}
+	XOC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5787459)}
+	XSC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5788483)}
+	XSc	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5788515)}
+	YTZ	BYTE_ARRAY_STOP(stop=9,id=5854298)
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK       11        18675         3275  17.54% n       RN
+BLOCK       12       100027        20807  20.80% 5       QS
+BLOCK       13           26           22  84.62% 2       IN
+BLOCK       15         1000          123  12.30% 1       BF
+BLOCK       17         1000          112  11.20% 0       AP
+BLOCK       19         1000           75   7.50% 0       MQ
+BLOCK       26         1000           46   4.60% 0       FN
+BLOCK       27         1055           65   6.16% 0       FC
+BLOCK       28         1055           68   6.45% 2       FP
+BLOCK       30            6            6 100.00% .       BA
+BLOCK       32         1000          116  11.60% 1       TL
+BLOCK       37        99973         3319   3.32% 5       BB
+BLOCK       42         1014           66   6.51% 2       BB
+BLOCK  4281155          615            6   0.98% 2       ASC
+BLOCK  4281187          385          229  59.48% g       ASc
+BLOCK  5063770         7798         2283  29.28% g       MDZ
+BLOCK  5131587         1000          317  31.70% 0       NMC
+BLOCK  5785411         1000           44   4.40% 0       XGC
+BLOCK  5786947         1000          317  31.70% 0       XMC
+BLOCK  5787203         1000            6   0.60% 2       XNC
+BLOCK  5787459         1000           36   3.60% 0       XOC
+BLOCK  5788483          615            6   0.98% 2       XSC
+BLOCK  5788515          385          235  61.04% g       XSc
+BLOCK  5854298         4000           16   0.40% 2       YTZ
+
+Number of containers                   1
+Number of slices                       1
+Number of sequences                 1000
+Number of bases                   100000
+Total file size                    32647
+Format overhead size                1052

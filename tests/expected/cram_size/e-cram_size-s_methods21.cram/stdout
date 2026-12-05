@@ -1,0 +1,150 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=101)
+	QS	EXTERNAL(id=100)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+	AP	EXTERNAL(id=100)
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE          162          162 100.00% .       BF
+BLOCK      100         2666          906  33.98% .GbbbR0101458aAaAaAaaNb AP QS
+BLOCK      101         2408          805  33.43% glfbbB104542aAaAaaan RN
+BLOCK      102         2622          884  33.71% anb_bbbr0015458aAaAaa
+
+Number of containers                  23
+Number of slices                      69
+Number of sequences                  230
+Number of bases                    23000
+Total file size                     7559
+Format overhead size                4802

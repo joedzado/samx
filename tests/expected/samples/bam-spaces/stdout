@@ -1,0 +1,4 @@
+ leading	/data/small/samples/spaces.bam
+with space	/data/small/samples/spaces.bam
+a:b:c	/data/small/samples/spaces.bam
+trailing 	/data/small/samples/spaces.bam

@@ -1,0 +1,7 @@
+# Checksum 2.0 for file: /data/small/checksum/odd_int.bam
+# Aux tags:          XA,XB,XC,XD,XE,XF,XG,XH,XI,XJ
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      combined
+all        all            54  5e065d77  5911c000  110882dd  3d474f40  2cce9d6f
+g          all            54  5e065d77  5911c000  110882dd  3d474f40  2cce9d6f

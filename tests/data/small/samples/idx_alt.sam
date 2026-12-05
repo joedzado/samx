@@ -1,0 +1,7 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chrA	LN:1000
+@SQ	SN:chrB	LN:500
+@RG	ID:rg1	SM:alt
+r1	0	chrA	10	30	5M	*	0	0	ACGTA	IIIII
+r2	16	chrA	90	30	5M	*	0	0	ACGTA	IIIII
+r3	0	chrB	5	30	5M	*	0	0	ACGTA	IIIII

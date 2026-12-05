@@ -1,0 +1,4 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -n -o paired.fastq
+orig	77	*	0	0	*	*	0	0	AC	II
+orig	141	*	0	0	*	*	0	0	GT	II

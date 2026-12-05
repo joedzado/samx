@@ -1,0 +1,20 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK       11           15           15 100.00% .       RN
+BLOCK       12          100            5   5.00% 2       QS
+BLOCK       15            5            5 100.00% .       BF
+BLOCK       18           17           12  70.59% 2       RG
+BLOCK       20           13           12  92.31% 2       NS
+BLOCK       22            9            9 100.00% .       TS
+BLOCK       23            6            6 100.00% .       NP
+BLOCK       32            5            5 100.00% .       TL
+BLOCK  5392218           10           10 100.00% .       RGZ
+BLOCK  5783875            1            1 100.00% .       XAC
+BLOCK  5784154            3            3 100.00% .       XBZ
+
+Number of containers                   1
+Number of slices                       1
+Number of sequences                    5
+Number of bases                      100
+Total file size                      851
+Format overhead size                 768

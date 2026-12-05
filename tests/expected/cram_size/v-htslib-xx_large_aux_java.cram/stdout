@@ -1,0 +1,16 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            1            1 100.00% raw         TC TN HC PD RS TL BS DL FP FC NF
+BLOCK        0            0            0 100.00% raw         BA SC IN
+BLOCK        1            0            0 100.00% raw         QS
+BLOCK        2            6           26 433.33% gzip        RN
+BLOCK        3            6           31 516.66% r4x8-o1     NP TS
+BLOCK        4            3           29 966.64% r4x8-o0     AP
+BLOCK        5         1530           37   2.42% r4x8-o1     Byc Cvc Dsc Epc Fmc Gjc Hgc Idc Jac byc cvc dsc epc fmc gjc hgc idc jac Bxc Cuc Drc Eoc Flc Gic Hfc Icc bxc cuc drc eoc flc gic hfc icc Azc Bwc Ctc Dqc Enc Fkc Ghc Hec Ibc azc bwc ctc dqc enc fkc ghc hec ibc Ayc Bvc Csc Dpc Emc Fjc Ggc Hdc Iac ayc bvc csc dpc emc fjc ggc hdc iac Axc Buc Crc Doc Elc Fic Gfc Hcc axc buc crc doc elc fic gfc hcc Awc Btc Cqc Dnc Ekc Fhc Gec Hbc awc btc cqc dnc ekc fhc gec hbc Avc Bsc Cpc Dmc Ejc Fgc Gdc Hac avc bsc cpc dmc ejc fgc gdc hac Auc Brc Coc Dlc Eic Ffc Gcc auc brc coc dlc eic ffc gcc Atc Bqc Cnc Dkc Ehc Fec Gbc atc bqc cnc dkc ehc fec gbc Asc Bpc Cmc Djc Egc Fdc Gac asc bpc cmc djc egc fdc gac Arc Boc Clc Dic Efc Fcc Izc arc boc clc dic efc fcc izc Aqc Bnc Ckc Dhc Eec Fbc Iyc aqc bnc ckc dhc eec fbc iyc Apc Bmc Cjc Dgc Edc Fac Ixc Juc apc bmc cjc dgc edc fac ixc juc Aoc Blc Cic Dfc Ecc Hzc Iwc Jtc aoc blc cic dfc ecc hzc iwc jtc Anc Bkc Chc Dec Ebc Hyc Ivc Jsc anc bkc chc dec ebc hyc ivc jsc Amc Bjc Cgc Ddc Eac Hxc Iuc Jrc amc bjc cgc ddc eac hxc iuc jrc Alc Bic Cfc Dcc Gzc Hwc Itc Jqc alc bic cfc dcc gzc hwc itc jqc Akc Bhc Cec Dbc Gyc Hvc Isc Jpc akc bhc cec dbc gyc hvc isc jpc Ajc Bgc Cdc Dac Gxc Huc Irc Joc ajc bgc cdc dac gxc huc irc joc Aic Bfc Ccc Fzc Gwc Htc Iqc Jnc aic bfc ccc fzc gwc htc iqc jnc Ahc Bec Cbc Fyc Gvc Hsc Ipc Jmc ahc bec cbc fyc gvc hsc ipc jmc Agc Bdc Cac Fxc Guc Hrc Ioc Jlc agc bdc cac fxc guc hrc ioc jlc Afc Bcc Ezc Fwc Gtc Hqc Inc Jkc afc bcc ezc fwc gtc hqc inc jkc Aec Bbc Eyc Fvc Gsc Hpc Imc Jjc aec bbc eyc fvc gsc hpc imc jjc Adc Bac Exc Fuc Grc Hoc Ilc Jic adc bac exc fuc grc hoc ilc jic Acc Dzc Ewc Ftc Gqc Hnc Ikc Jhc acc dzc ewc ftc gqc hnc ikc jhc Abc Dyc Evc Fsc Gpc Hmc Ijc Jgc abc dyc evc fsc gpc hmc ijc jgc Aac Dxc Euc Frc Goc Hlc Iic Jfc aac dxc euc frc goc hlc iic jfc Czc Dwc Etc Fqc Gnc Hkc Ihc Jec czc dwc etc fqc gnc hkc ihc jec Cyc Dvc Esc Fpc Gmc Hjc Igc Jdc cyc dvc esc fpc gmc hjc igc jdc Cxc Duc Erc Foc Glc Hic Ifc Jcc cxc duc erc foc glc hic ifc jcc Bzc Cwc Dtc Eqc Fnc Gkc Hhc Iec Jbc bzc cwc dtc eqc fnc gkc hhc iec jbc
+BLOCK  5921370       900004         9814   1.09% r4x8-o1     ZZZ
+
+Number of containers                   1
+Number of slices                       1
+Number of sequences                    3
+Number of bases                       30
+Total file size                    22668
+Format overhead size               12730

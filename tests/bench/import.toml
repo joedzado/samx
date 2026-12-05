@@ -1,0 +1,27 @@
+# Benchmarks for `verify perf import` (gate: samx <= 1x samtools wall time on every entry, at the
+# same thread count). FASTQ inputs: the ~1.1M read pairs of chr20_2M.byname.bam, derived by
+# scripts/fetch-large.sh. import writes SAM unless told otherwise. --no-PG keeps the SAM output comparable byte for byte.
+
+[[bench]]
+id = "2m-pair-to-sam"
+args = ["--no-PG", "-O", "sam", "-1", "{large:chr20_2M_1.fq}", "-2", "{large:chr20_2M_2.fq}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-pair-to-bam"
+args = ["--no-PG", "-O", "bam", "-1", "{large:chr20_2M_1.fq}", "-2", "{large:chr20_2M_2.fq}"]
+
+[[bench]]
+id = "2m-pair-to-bam-4t"
+args = ["--no-PG", "-O", "bam", "-1", "{large:chr20_2M_1.fq}", "-2", "{large:chr20_2M_2.fq}"]
+threads = 4
+
+[[bench]]
+id = "1m-bgzf-single-to-sam"
+args = ["--no-PG", "-O", "sam", "-0", "{large:chr20_2M_1.fq.gz}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-pair-order-rg-to-sam"
+args = ["--no-PG", "-O", "sam", "--order", "RO", "-R", "grp1", "-1", "{large:chr20_2M_1.fq}", "-2", "{large:chr20_2M_2.fq}"]
+check = "stdout"

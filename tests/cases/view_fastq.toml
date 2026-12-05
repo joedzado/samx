@@ -1,0 +1,409 @@
+subcommand = "view"
+# FASTQ/FASTA input (htslib fastq_parse1 with the fastq_* input options) and FASTQ/FASTA
+# output (fastq_format1, -O fastq/fasta and .fq/.fa names). Fixtures: view_fastq/gen.py.
+in_scope_flags = ["-O", "--input-fmt-option", "--output-fmt-option"]
+
+[[case]]
+id = "in-basic-fq"
+args = ["--no-PG", "{in:view_fastq/basic.fq}"]
+
+[[case]]
+id = "in-basic-fq-gz"
+args = ["--no-PG", "{in:view_fastq/basic.fq.gz}"]
+
+[[case]]
+id = "in-basic-bgzf-fq-gz"
+args = ["--no-PG", "{in:view_fastq/basic.bgzf.fq.gz}"]
+
+[[case]]
+id = "in-crlf-fq"
+args = ["--no-PG", "{in:view_fastq/crlf.fq}"]
+
+[[case]]
+id = "in-noeol-fq"
+args = ["--no-PG", "{in:view_fastq/noeol.fq}"]
+
+[[case]]
+id = "in-noeol_crlf-fq-gz"
+args = ["--no-PG", "{in:view_fastq/noeol_crlf.fq.gz}"]
+
+[[case]]
+id = "in-empty_name-fq"
+args = ["--no-PG", "{in:view_fastq/empty_name.fq}"]
+
+[[case]]
+id = "in-long_name-fq"
+args = ["--no-PG", "{in:view_fastq/long_name.fq}"]
+
+[[case]]
+id = "in-multi-fa"
+args = ["--no-PG", "{in:view_fastq/multi.fa}"]
+
+[[case]]
+id = "in-multi-fa-gz"
+args = ["--no-PG", "{in:view_fastq/multi.fa.gz}"]
+
+[[case]]
+id = "in-multi-bgzf-fa-gz"
+args = ["--no-PG", "{in:view_fastq/multi.bgzf.fa.gz}"]
+
+[[case]]
+id = "in-crlf-fa"
+args = ["--no-PG", "{in:view_fastq/crlf.fa}"]
+
+[[case]]
+id = "in-bad_qual_len-fq"
+args = ["--no-PG", "{in:view_fastq/bad_qual_len.fq}"]
+
+[[case]]
+id = "in-bad_noplus-fq"
+args = ["--no-PG", "{in:view_fastq/bad_noplus.fq}"]
+
+[[case]]
+id = "in-bad_header-fq"
+args = ["--no-PG", "{in:view_fastq/bad_header.fq}"]
+
+[[case]]
+id = "in-truncated-fq"
+args = ["--no-PG", "{in:view_fastq/truncated.fq}"]
+
+[[case]]
+id = "in-bad_seq-fq"
+args = ["--no-PG", "{in:view_fastq/bad_seq.fq}"]
+
+[[case]]
+id = "in-tags-fq"
+args = ["--no-PG", "{in:view_fastq/tags.fq}"]
+
+[[case]]
+id = "in-casava-fq"
+args = ["--no-PG", "{in:view_fastq/casava.fq}"]
+
+[[case]]
+id = "in-umi-fq"
+args = ["--no-PG", "{in:view_fastq/umi.fq}"]
+
+[[case]]
+id = "in-name2-fq"
+args = ["--no-PG", "{in:view_fastq/name2.fq}"]
+
+[[case]]
+id = "in-header-pg"
+args = ["-h", "{in:view_fastq/basic.fq}"]
+
+[[case]]
+id = "in-stdin"
+args = ["--no-PG", "-"]
+stdin = "view_fastq/basic.fq"
+
+[[case]]
+id = "in-stdin-gz"
+args = ["--no-PG", "-"]
+stdin = "view_fastq/basic.fq.gz"
+
+[[case]]
+id = "in-bam"
+args = ["--no-PG", "-b", "-o", "{out:o.bam}", "{in:view_fastq/basic.fq}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "in-fa-bam"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:view_fastq/multi.fa}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "in-filter-read1"
+args = ["--no-PG", "-f", "64", "{in:view_fastq/basic.fq}"]
+
+[[case]]
+id = "in-count"
+args = ["-c", "{in:view_fastq/basic.fq}"]
+stdout = "text"
+
+[[case]]
+id = "in-count-fa"
+args = ["-c", "{in:view_fastq/multi.bgzf.fa.gz}"]
+stdout = "text"
+
+[[case]]
+id = "in-unoutput"
+args = ["--no-PG", "-F", "128", "-U", "{out:un.sam}", "{in:view_fastq/basic.fq}"]
+files = [{ name = "un.sam", compare = "sam" }]
+
+[[case]]
+id = "in-aux"
+args = ["--no-PG", "--input-fmt-option", "fastq_aux", "{in:view_fastq/tags.fq}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-aux-upper"
+args = ["--no-PG", "--input-fmt-option", "FASTQ_AUX", "{in:view_fastq/tags.fq}"]
+
+[[case]]
+id = "in-aux-list"
+args = ["--no-PG", "--input-fmt-option", "fastq_aux=XA,BC,XG", "{in:view_fastq/tags.fq}"]
+
+[[case]]
+id = "in-aux-badlist"
+args = ["--no-PG", "--input-fmt-option", "fastq_aux=XA,B,XG", "{in:view_fastq/tags.fq}"]
+
+[[case]]
+id = "in-aux-bad-b"
+args = ["--no-PG", "--input-fmt-option", "fastq_aux", "{in:view_fastq/tags_bad_b.fq}"]
+
+[[case]]
+id = "in-aux-bad-b-noaux"
+args = ["--no-PG", "{in:view_fastq/tags_bad_b.fq}"]
+
+[[case]]
+id = "in-casava"
+args = ["--no-PG", "--input-fmt-option", "fastq_casava", "{in:view_fastq/casava.fq}"]
+
+[[case]]
+id = "in-casava-aux"
+args = ["--no-PG", "--input-fmt-option", "fastq_casava", "--input-fmt-option", "fastq_aux", "{in:view_fastq/casava.fq}"]
+
+[[case]]
+id = "in-casava-barcode"
+args = ["--no-PG", "--input-fmt-option", "fastq_casava", "--input-fmt-option", "fastq_barcode=OX", "{in:view_fastq/casava.fq}"]
+
+[[case]]
+id = "in-casava-barcode-aux-order"
+args = ["--no-PG", "--input-fmt-option", "fastq_aux", "--input-fmt-option", "fastq_barcode=XB", "--input-fmt-option", "fastq_casava", "{in:view_fastq/tags.fq}"]
+
+[[case]]
+id = "in-umi"
+args = ["--no-PG", "--input-fmt-option", "fastq_umi", "{in:view_fastq/umi.fq}"]
+
+[[case]]
+id = "in-umi-tags"
+args = ["--no-PG", "--input-fmt-option", "fastq_umi=OX,MI", "{in:view_fastq/umi.fq}"]
+
+[[case]]
+id = "in-umi-badtags"
+args = ["--no-PG", "--input-fmt-option", "fastq_umi=O", "{in:view_fastq/umi.fq}"]
+
+[[case]]
+id = "in-umi-casava"
+args = ["--no-PG", "--input-fmt-option", "fastq_umi", "--input-fmt-option", "fastq_casava", "{in:view_fastq/umi.fq}"]
+
+[[case]]
+id = "in-umi-regex"
+args = ["--no-PG", "--input-fmt-option", "fastq_umi", "--input-fmt-option", "fastq_umi_regex=_([ACGT]+)$", "{in:view_fastq/umi_simple.fq}"]
+
+[[case]]
+id = "in-umi-regex-bad"
+args = ["--no-PG", "--input-fmt-option", "fastq_umi_regex=([AC", "{in:view_fastq/umi_simple.fq}"]
+
+[[case]]
+id = "in-name2"
+args = ["--no-PG", "--input-fmt-option", "fastq_name2", "{in:view_fastq/name2.fq}"]
+
+[[case]]
+id = "in-name2-umi"
+args = ["--no-PG", "--input-fmt-option", "fastq_name2", "--input-fmt-option", "fastq_umi", "{in:view_fastq/umi.fq}"]
+
+[[case]]
+id = "in-to-fastq"
+args = ["-O", "fastq", "{in:view_fastq/basic.fq}"]
+stdout = "text"
+flags = ["-O"]
+
+[[case]]
+id = "in-to-fasta"
+args = ["-O", "fasta", "{in:view_fastq/basic.fq}"]
+stdout = "text"
+
+[[case]]
+id = "in-fa-to-fastq"
+args = ["-O", "fastq", "{in:view_fastq/multi.fa}"]
+stdout = "text"
+
+[[case]]
+id = "in-aux-to-fastq-aux"
+args = ["-O", "fastq", "--input-fmt-option", "fastq_aux", "--output-fmt-option", "fastq_aux", "{in:view_fastq/tags.fq}"]
+stdout = "text"
+
+[[case]]
+id = "out-fastq"
+args = ["-O", "fastq", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-fq"
+args = ["-O", "fq", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-fasta"
+args = ["-O", "fasta", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-fastq-gz-stdout"
+args = ["-O", "fastq.gz", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-fasta-opt"
+args = ["-O", "fasta,fastq_rnum", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-rnum"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_rnum", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "out-aux"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_aux", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-aux-list"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_aux=RG,XB,XH", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-casava"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_casava", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-casava-barcode"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_casava", "--output-fmt-option", "fastq_barcode=RX", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-casava-rnum-aux"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_casava", "--output-fmt-option", "fastq_rnum", "--output-fmt-option", "fastq_aux", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-umi"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_umi", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-umi-tags"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_umi=OX,MI,RX", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-umi-rnum"
+args = ["-O", "fasta", "--output-fmt-option", "fastq_umi", "--output-fmt-option", "fastq_rnum", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-ext-fq"
+args = ["-o", "{out:o.fq}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }]
+
+[[case]]
+id = "out-ext-fastq-gz"
+args = ["-o", "{out:o.fastq.gz}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fastq.gz", compare = "gz" }]
+
+[[case]]
+id = "out-ext-fa"
+args = ["-o", "{out:o.fa}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }]
+
+[[case]]
+id = "out-ext-fa-gz"
+args = ["-o", "{out:o.fa.gz}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "gz" }]
+
+[[case]]
+id = "out-ext-fq-u"
+args = ["-u", "-o", "{out:o.fq.gz}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "out-ext-fq-1"
+args = ["-1", "-o", "{out:o.fq}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }]
+
+[[case]]
+id = "out-ext-fq-sam"
+args = ["-O", "sam", "-o", "{out:o.fq}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "sam" }]
+
+[[case]]
+id = "out-ext-fqgz-sam"
+args = ["--no-PG", "-O", "sam", "-o", "{out:o.fq.gz}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "out-ext-fq-bam"
+args = ["--no-PG", "-b", "-o", "{out:o.fq}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "bam" }]
+
+[[case]]
+id = "out-ext-bam-fastq"
+args = ["-O", "fastq", "-o", "{out:o.bam}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-ext-samgz-fastq"
+args = ["-O", "fastq", "-o", "{out:o.sam.gz}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "out-ext-fa-fastq"
+args = ["-O", "fastq", "-o", "{out:o.fa}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }]
+
+[[case]]
+id = "out-unout-fq"
+args = ["-O", "fastq", "-f", "64", "-U", "{out:un.fq}", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+files = [{ name = "un.fq", compare = "text" }]
+
+[[case]]
+id = "out-unout-ext"
+args = ["-f", "64", "-o", "{out:o.fa}", "-U", "{out:un.fq.gz}", "{in:view_fastq/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.fa", compare = "text" }, { name = "un.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "out-header-flag"
+args = ["-h", "-O", "fastq", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-regex-bad"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_umi_regex=(", "{in:view_fastq/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "out-sam-ignores-fastq-opts"
+args = ["--no-PG", "--output-fmt-option", "fastq_aux", "--output-fmt-option", "fastq_rnum", "{in:view_fastq/aln.sam}"]
+
+# Digits 0-3 are bases (seq_nt16_table); a fourth byte <= 4 is not FASTQ.
+[[case]]
+id = "in-digits"
+args = ["--no-PG", "{in:view_fastq/digits.fq}"]
+
+[[case]]
+id = "in-digits-second-line"
+args = ["--no-PG", "{in:view_fastq/digits_second.fq}"]
+
+[[case]]
+id = "in-binary-fourth-byte"
+args = ["--no-PG", "{in:view_fastq/binary4.fq}"]

@@ -11,6 +11,8 @@ Usage:   samx <command> [options]
 Commands:
   view           SAM<->BAM<->CRAM conversion
   faidx          index/extract FASTA
+  fqidx          index/extract FASTQ
+  dict           create a sequence dictionary file
   index          index alignment
   sort           sort alignment file
   flagstat       simple stats
@@ -20,6 +22,11 @@ Commands:
   merge          merge sorted alignment files
   fixmate        fix mate information
   markdup        mark duplicates
+  import         Converts FASTA or FASTQ files to SAM/BAM/CRAM
+  reset          Reverts aligner changes in reads
+  samples        list the samples in a set of SAM/BAM/CRAM files
+  cram-size      list CRAM Content-ID and Data-Series sizes
+  checksum       produce order-agnostic checksums of sequence content
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -70,6 +77,13 @@ fn main() -> ExitCode {
         "merge" => cmd::merge::run(rest),
         "fixmate" => cmd::fixmate::run(rest),
         "markdup" => cmd::markdup::run(rest),
+        "fqidx" => cmd::faidx::run_fqidx(rest),
+        "dict" => cmd::dict::run(rest),
+        "import" => cmd::import::run(rest),
+        "reset" => cmd::reset::run(rest),
+        "samples" => cmd::samples::run(rest),
+        "cram-size" => cmd::cram_size::run(rest),
+        "checksum" => cmd::checksum::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

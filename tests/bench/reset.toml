@@ -1,0 +1,26 @@
+# Benchmarks for `verify perf reset` (gate: samx <= 1x samtools wall time on every entry, at the
+# same thread count). chr20_2M: ~2.3M aligned reads (scripts/fetch-large.sh).
+
+[[bench]]
+id = "2m-bam-to-sam"
+args = ["--no-PG", "-O", "sam", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-to-bam"
+args = ["--no-PG", "-O", "bam", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "2m-bam-to-bam-4t"
+args = ["--no-PG", "-O", "bam", "{large:chr20_2M.bam}"]
+threads = 4
+
+[[bench]]
+id = "2m-bam-keep-tags-to-sam"
+args = ["--no-PG", "-O", "sam", "--keep-tag", "RG,BC", "--dupflag", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam-to-fastq"
+args = ["--no-PG", "-O", "fastq", "{large:chr20_2M.sam}"]
+check = "stdout"

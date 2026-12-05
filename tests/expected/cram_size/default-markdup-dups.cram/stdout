@@ -1,0 +1,36 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .       AP
+BLOCK       11         7170          978  13.64% g.      RN
+BLOCK       12        13290         8137  61.23% g.      QS
+BLOCK       14          428          176  41.12% 0       SC
+BLOCK       15          403          215  53.35% _2.     BF
+BLOCK       16          267           65  24.34% 02      CF
+BLOCK       17          290          223  76.90% g.      AP
+BLOCK       18          399          149  37.34% 10      RG
+BLOCK       19          264           17   6.44% 2       MQ
+BLOCK       20          361           75  20.78% _2      NS
+BLOCK       21          233           60  25.75% 02      MF
+BLOCK       22          689          317  46.01% g_      TS
+BLOCK       23          434          386  88.94% g       NP
+BLOCK       24           17           17 100.00% .       NF
+BLOCK       25           86           13  15.12% 2       RL
+BLOCK       26          264          197  74.62% 0g      FN
+BLOCK       27         9730          162   1.66% 0       FC
+BLOCK       28         9730         1363  14.01% 0       FP
+BLOCK       30          190           65  34.21% 2       BA
+BLOCK       31         9613         1954  20.33% 0       BS
+BLOCK       32          267           88  32.96% 02      TL
+BLOCK  4342618          800           91  11.38% g_      BCZ
+BLOCK  5063514         1379          176  12.76% g       MCZ
+BLOCK  5067113          928           26   2.80% 2       MQi
+BLOCK  5456218          115           46  40.00% g       SAZ
+BLOCK  6582106           48           41  85.42% g.      doZ
+BLOCK  6583386           32           22  68.75% 2.      dtZ
+BLOCK  7172969          928          437  47.09% 8.      msi
+
+Number of containers                   3
+Number of slices                       3
+Number of sequences                  269
+Number of bases                    13290
+Total file size                    17645
+Format overhead size                2149

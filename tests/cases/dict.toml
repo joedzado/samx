@@ -1,0 +1,199 @@
+subcommand = "dict"
+# Not covered: -o into a missing directory, where samtools 1.25 crashes (fclose(NULL)); samx
+# reports the error and exits 1.
+# Fixtures: dict/gen.py. UR:file:// lines hold the input path ("paths" compare).
+in_scope_flags = ["-a", "--assembly", "-A", "--alias", "--alternative-name", "-H", "--no-header", "-l", "--alt", "-o", "--output", "-s", "--species", "-u", "--uri", "-h", "--help"]
+
+[[case]]
+id = "default"
+args = ["{in:dict/ref.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "no-header"
+args = ["-H", "{in:dict/ref.fa}"]
+stdout = "paths"
+flags = ["-H"]
+
+[[case]]
+id = "no-header-long"
+args = ["--no-header", "{in:dict/ref.fa}"]
+stdout = "paths"
+flags = ["--no-header"]
+
+[[case]]
+id = "uri"
+args = ["-u", "http://example.org/ref.fa", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["-u"]
+
+[[case]]
+id = "uri-long"
+args = ["--uri=s3://b/r.fa", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["--uri"]
+
+[[case]]
+id = "assembly-species"
+args = ["-a", "GRCh38", "-s", "Homo sapiens", "-u", "x", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["-a", "-s"]
+
+[[case]]
+id = "assembly-species-long"
+args = ["--assembly", "hg19", "--species", "human", "--uri", "x", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["--assembly", "--species"]
+
+[[case]]
+id = "alias"
+args = ["-A", "-u", "x", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["-A"]
+
+[[case]]
+id = "alias-long"
+args = ["--alias", "-u", "x", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["--alias"]
+
+[[case]]
+id = "alternative-name"
+args = ["--alternative-name", "-u", "x", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["--alternative-name"]
+
+[[case]]
+id = "alt"
+args = ["-l", "{in:dict/alts.txt}", "-u", "x", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "alt-long"
+args = ["--alt", "{in:dict/alts.txt}", "-A", "-u", "x", "{in:dict/ref.fa}"]
+stdout = "text"
+flags = ["--alt"]
+
+[[case]]
+id = "alt-missing"
+args = ["-l", "nosuch.alt", "{in:dict/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "alt-gz"
+args = ["-l", "{in:dict/ref.fa.gz}", "-u", "x", "{in:dict/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "output"
+args = ["-o", "{out:o.dict}", "{in:dict/ref.fa}"]
+stdout = "none"
+files = [{ name = "o.dict", compare = "paths" }]
+flags = ["-o"]
+
+[[case]]
+id = "output-long"
+args = ["--output", "{out:o.dict}", "-u", "u", "{in:dict/ref.fa}"]
+stdout = "none"
+files = [{ name = "o.dict", compare = "text" }]
+flags = ["--output"]
+
+[[case]]
+id = "gz"
+args = ["{in:dict/ref.fa.gz}"]
+stdout = "paths"
+
+[[case]]
+id = "gz-2member"
+args = ["-u", "x", "{in:dict/ref.2member.fa.gz}"]
+stdout = "text"
+
+[[case]]
+id = "crlf"
+args = ["-u", "x", "{in:dict/crlf.fa}"]
+stdout = "text"
+
+[[case]]
+id = "weird"
+args = ["-u", "x", "{in:dict/weird.fa}"]
+stdout = "text"
+
+[[case]]
+id = "noeol"
+args = ["{in:dict/noeol.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "fastq"
+args = ["-u", "x", "{in:dict/reads.fq}"]
+stdout = "text"
+
+[[case]]
+id = "fastq-noqual"
+args = ["-u", "x", "{in:dict/reads_noqual.fq}"]
+stdout = "text"
+
+[[case]]
+id = "empty"
+args = ["{in:dict/empty.fa}"]
+stdout = "text"
+
+[[case]]
+id = "missing"
+args = ["nosuch.fa"]
+stdout = "text"
+
+[[case]]
+id = "stdin"
+args = []
+stdout = "text"
+stdin = "dict/ref.fa"
+
+[[case]]
+id = "stdin-dash"
+args = ["-A", "-"]
+stdout = "text"
+stdin = "dict/ref.fa.gz"
+
+[[case]]
+id = "stdin-devnull"
+args = []
+stdout = "text"
+
+[[case]]
+id = "help"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "help-long"
+args = ["--help"]
+stdout = "text"
+flags = ["--help"]
+
+[[case]]
+id = "question"
+args = ["-?"]
+stdout = "text"
+
+[[case]]
+id = "bad-option"
+args = ["-Z", "{in:dict/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "missing-arg"
+args = ["{in:dict/ref.fa}", "-a"]
+stdout = "text"
+
+[[case]]
+id = "extra-positional"
+args = ["-u", "x", "{in:dict/ref.fa}", "{in:dict/crlf.fa}"]
+stdout = "text"
+
+[[case]]
+id = "permute"
+args = ["{in:dict/ref.fa}", "-H", "-u", "x"]
+stdout = "text"

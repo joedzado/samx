@@ -117,3 +117,31 @@ path = "fuzz_targets/markdup_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "fastq_parse"
+path = "fuzz_targets/fastq_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import"
+path = "fuzz_targets/import.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cram_size"
+path = "fuzz_targets/cram_size.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "checksum"
+path = "fuzz_targets/checksum.rs"
+test = false
+doc = false
+bench = false

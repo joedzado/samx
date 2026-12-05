@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -n -o paired.fastq
+@RG	ID:z	LB:l
+p1	77	*	0	0	*	*	0	0	ACGTN	IIIII	RG:Z:z
+p2	77	*	0	0	*	*	0	0	GGCC	####	RG:Z:z
+p3	4	*	0	0	*	*	0	0	T	~	RG:Z:z

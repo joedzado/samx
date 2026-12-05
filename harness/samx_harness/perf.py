@@ -44,6 +44,7 @@ GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # give samx `-@ 0` there, so the gate compares equal thread counts; samx's default is timed too.
 DEFAULT_THREADED = {
     "view", "index", "sort", "flagstat", "idxstats", "depth", "coverage", "merge", "fixmate", "markdup",
+    "import", "reset", "checksum",
 }
 # Subcommands without `-@` (samtools rejects it): the single-thread samx run is pinned to one CPU
 # instead, so `available_parallelism` is 1 and samx_core::threads::default_extra() is 0.
@@ -62,6 +63,8 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
     base_path = METRICS / "perf-baseline.json"
     baseline = json.loads(base_path.read_text()) if base_path.exists() else {}
     first_cpu = CPUS.split(",")[0].split("-")[0]
+    # Bench files are named after the subcommand with `_` for `-` (tests/bench/cram_size.toml).
+    cmd = sub.replace("_", "-")
     results = {}
     with tempfile.TemporaryDirectory(prefix="perf-", dir=scratch()) as tmp:
         # Bench a private copy: a concurrent cargo build replacing the binary mid-run would make
@@ -76,10 +79,10 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
             elif sub in DEFAULT_THREADED:
                 sx_args = [*args] if sub in NO_THREAD_OPTION else ["-@", "0", *args]
             pin = ["taskset", "-c", first_cpu] if sub in NO_THREAD_OPTION and sx_args is not args else []
-            st_cmd = " ".join(shlex.quote(x) for x in ["samtools", sub, *args])
-            sx_cmds = [" ".join(shlex.quote(x) for x in [*pin, "/samx/samx", sub, *sx_args])]
+            st_cmd = " ".join(shlex.quote(x) for x in ["samtools", cmd, *args])
+            sx_cmds = [" ".join(shlex.quote(x) for x in [*pin, "/samx/samx", cmd, *sx_args])]
             if sx_args is not args:
-                sx_cmds.append(" ".join(shlex.quote(x) for x in ["/samx/samx", sub, *args]))
+                sx_cmds.append(" ".join(shlex.quote(x) for x in ["/samx/samx", cmd, *args]))
             key = f"{sub}/{b['id']}"
             check = b.get("check") == "stdout"
             # samtools 1.25 never changes: its time (and stdout md5) is measured once per bench

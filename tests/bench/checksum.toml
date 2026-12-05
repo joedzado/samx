@@ -1,0 +1,27 @@
+# Benchmarks for `verify perf checksum` (gate: samx <= 1x samtools wall time on every entry, at
+# the same thread count). chr20_2M: ~2.3M aligned reads (scripts/fetch-large.sh).
+
+[[bench]]
+id = "2m-bam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-all"
+args = ["-a", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-in-order-tabs"
+args = ["-O", "-T", "-q", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam-v1"
+args = ["-V", "{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram"
+args = ["--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+check = "stdout"

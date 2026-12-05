@@ -1,0 +1,80 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            0            0 100.00% raw        
+BLOCK        0            2           29   >999% r4x8-o0     BF
+BLOCK        1            2           32   >999% r4x8-o0     AP
+BLOCK        2            0           20   >999% gzip        FP
+BLOCK        3            0           20   >999% gzip        FC
+BLOCK        4           10           36 360.00% r4x8-o1     QS
+BLOCK        5            0           20   >999% gzip        DL
+BLOCK        6            0            0 100.00% raw         BA
+BLOCK        7            0           20   >999% gzip        TN
+BLOCK        8            0           20   >999% gzip        NF
+BLOCK        9            2           29   >999% r4x8-o0     RL
+BLOCK       10            6           39 649.99% r4x8-o1     RG
+BLOCK       11            2           22   >999% gzip        MQ
+BLOCK       12            9           29 322.22% gzip        RN
+BLOCK       13            2           22   >999% gzip        NP
+BLOCK       14            2           29   >999% r4x8-o0     TS
+BLOCK       15            2           22   >999% gzip        FN
+BLOCK       16            0           20   >999% gzip        BS
+BLOCK       17            0           20   >999% gzip        IN
+BLOCK       18            0           20   >999% gzip        TC
+BLOCK       19            2           22   >999% gzip        MF
+BLOCK       20           10           36 360.00% r4x8-o1     NS
+BLOCK       21            2           33   >999% r4x8-o0     CF
+BLOCK       24            2           22   >999% gzip        TL
+BLOCK       25            0            0 100.00% raw         RI
+BLOCK       26            0           20   >999% gzip        RS
+BLOCK       27            0           20   >999% gzip        SC
+BLOCK       28            0           20   >999% gzip        HC
+BLOCK       29            0           20   >999% gzip        PD
+BLOCK  4268353            1           21   >999% gzip        A!A
+BLOCK  4277057            1           21   >999% gzip        ACA
+BLOCK  4285249            1           21   >999% gzip        AcA
+BLOCK  4342594            9           27 300.00% gzip        BCB
+BLOCK  4344130           21           34 161.90% gzip        BIB
+BLOCK  4346690           13           31 238.46% gzip        BSB
+BLOCK  4350786            9           29 322.22% gzip        BcB
+BLOCK  4352322           21           34 161.90% gzip        BiB
+BLOCK  4354882           13           31 238.46% gzip        BsB
+BLOCK  4599910            4           24 599.99% gzip        F0f
+BLOCK  4600166            4           24 599.99% gzip        F1f
+BLOCK  4600422            4           24 599.99% gzip        F2f
+BLOCK  4600678            4           24 599.99% gzip        F3f
+BLOCK  4600934            4           24 599.99% gzip        F4f
+BLOCK  4601190            4           24 599.99% gzip        F5f
+BLOCK  4601446            4           24 599.99% gzip        F6f
+BLOCK  4730946            6           26 433.33% gzip        H0B
+BLOCK  4731202           10           30 300.00% gzip        H1B
+BLOCK  4746818           10           26 260.00% gzip        HnB
+BLOCK  4796515            1           21   >999% gzip        I0c
+BLOCK  4796771            1           21   >999% gzip        I1c
+BLOCK  4797027            1           21   >999% gzip        I2c
+BLOCK  4797251            1           21   >999% gzip        I3C
+BLOCK  4797507            1           21   >999% gzip        I4C
+BLOCK  4797811            2           22   >999% gzip        I5s
+BLOCK  4798067            2           22   >999% gzip        I6s
+BLOCK  4798291            2           22   >999% gzip        I7S
+BLOCK  4798547            2           22   >999% gzip        I8S
+BLOCK  4798825            4           24 599.99% gzip        I9i
+BLOCK  4800873            4           24 599.99% gzip        IAi
+BLOCK  5910618           12           29 241.67% gzip        Z0Z
+BLOCK  5926490            2           22   >999% gzip        ZnZ
+BLOCK  6893923            1           21   >999% gzip        i1c
+BLOCK  6894179            1           21   >999% gzip        i2c
+BLOCK  6894435            1           21   >999% gzip        i3c
+BLOCK  6894707            2           22   >999% gzip        i4s
+BLOCK  6894963            2           22   >999% gzip        i5s
+BLOCK  6895219            2           22   >999% gzip        i6s
+BLOCK  6895475            2           22   >999% gzip        i7s
+BLOCK  6895721            4           24 599.99% gzip        i8i
+BLOCK  6895977            4           24 599.99% gzip        i9i
+BLOCK  6898025            4           24 599.99% gzip        iAi
+BLOCK  6898281            4           24 599.99% gzip        iBi
+
+Number of containers                   1
+Number of slices                       1
+Number of sequences                    2
+Number of bases                       20
+Total file size                     5152
+Format overhead size                3472

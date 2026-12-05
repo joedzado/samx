@@ -59,6 +59,9 @@ def _compare(kind: str, expected: bytes, actual: bytes) -> str | None:
         if e is None or a is None:
             return "not decodable as gzip" + (" (expected)" if e is None else " (actual)")
         expected, actual, kind = e, a, "text"
+    if kind == "paths":
+        e, a = normalize.paths(expected, b"/data/small"), normalize.paths(actual, str(DATA / "small").encode())
+        return None if e == a else normalize.first_diff(e, a)
     norm = {"sam": normalize.sam, "bam": normalize.sam, "stats": normalize.stats}.get(kind, normalize.text)
     e, a = norm(expected), norm(actual)
     if e == a:

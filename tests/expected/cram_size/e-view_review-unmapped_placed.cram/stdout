@@ -1,0 +1,43 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	EXTERNAL(id=23)
+	RL	EXTERNAL(id=25)
+	FN	HUFFMAN(codes={1},lengths={0})
+	FC	HUFFMAN(codes={88},lengths={0})
+	FP	HUFFMAN(codes={18},lengths={0})
+	BA	EXTERNAL(id=30)
+	BS	HUFFMAN(codes={2},lengths={0})
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={0},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK       11            9            9 100.00% .       RN
+BLOCK       12           50           11  22.00% 2       QS
+BLOCK       15            4            4 100.00% .       BF
+BLOCK       17            3            3 100.00% .       AP
+BLOCK       19            1            1 100.00% .       MQ
+BLOCK       20            7            7 100.00% .       NS
+BLOCK       21            3            3 100.00% .       MF
+BLOCK       23            3            3 100.00% .       NP
+BLOCK       25            3            3 100.00% .       RL
+BLOCK       30           30           16  53.33% 2       BA
+
+Number of containers                   1
+Number of slices                       1
+Number of sequences                    3
+Number of bases                       50
+Total file size                      759
+Format overhead size                 699

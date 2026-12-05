@@ -29,6 +29,8 @@ pub enum OutKind {
     Sam,
     SamGz,
     Bam,
+    /// FASTQ or FASTA text, BGZF-compressed when `true`.
+    Fastx(crate::fastq::Kind, bool),
 }
 
 enum Sink {
@@ -48,6 +50,9 @@ pub struct RecordWriter {
     line: Vec<u8>,
     framed: Vec<u8>,
     rb: RecordBuf,
+    /// Reference names for the raw SAM formatter (set by `write_header`).
+    names: Option<Vec<Box<[u8]>>>,
+    fastq: crate::fastq::Opts,
 }
 
 impl RecordWriter {
@@ -55,8 +60,8 @@ impl RecordWriter {
     /// threads.
     pub fn new(out: Output, kind: OutKind, level: i32, threads: usize) -> Self {
         let sink = match kind {
-            OutKind::Sam => Sink::Plain(out),
-            OutKind::SamGz | OutKind::Bam => {
+            OutKind::Sam | OutKind::Fastx(_, false) => Sink::Plain(out),
+            OutKind::SamGz | OutKind::Bam | OutKind::Fastx(_, true) => {
                 Sink::Bgzf(Box::new(BgzfWriter::new(out, level, threads)))
             }
         };
@@ -69,6 +74,20 @@ impl RecordWriter {
             line: Vec::new(),
             framed: Vec::new(),
             rb: RecordBuf::default(),
+            names: None,
+            fastq: crate::fastq::Opts::default(),
+        }
+    }
+
+    /// `hts_opt_apply` of `--output-fmt-option` settings: the `fastq_*` ones configure FASTQ or
+    /// FASTA output; other formats ignore them.
+    pub fn set_fastq_options<'a>(
+        &mut self,
+        list: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<(), String> {
+        match self.kind {
+            OutKind::Fastx(..) => self.fastq.apply_all(list),
+            _ => Ok(()),
         }
     }
 
@@ -80,7 +99,17 @@ impl RecordWriter {
 
     /// `sam_hdr_write`.
     pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
+        if self.kind != OutKind::Bam && self.names.is_none() {
+            let names: Vec<Box<[u8]>> = header
+                .parsed()
+                .reference_sequences()
+                .keys()
+                .map(|k| k.to_vec().into_boxed_slice())
+                .collect();
+            self.names = Some(names);
+        }
         match (&mut self.sink, self.kind) {
+            (_, OutKind::Fastx(..)) => Ok(()),
             (Sink::Plain(w), _) => w.write_all(header.text()),
             (Sink::Bgzf(w), OutKind::Bam) => {
                 w.write(&header.to_bam_bytes())?;
@@ -100,6 +129,9 @@ impl RecordWriter {
         let Sink::Bgzf(w) = &mut self.sink else {
             return Err(());
         };
+        if matches!(self.kind, OutKind::Fastx(..)) {
+            return Err(());
+        }
         let n_refs = header.parsed().reference_sequences().len();
         let (fmt, min_shift, n_lvls) = if min_shift > 0 {
             let max_len = header
@@ -134,6 +166,18 @@ impl RecordWriter {
     /// `sam_write1` for a record in written form.
     pub fn write_record(&mut self, header: &Header, rec: &[u8]) -> io::Result<()> {
         match self.kind {
+            OutKind::Fastx(kind, _) => {
+                self.line.clear();
+                crate::fastq::format_record(&self.fastq, kind, rec, &mut self.line)
+                    .map_err(|()| io::Error::other("failed to format a FASTQ/FASTA record"))?;
+                match &mut self.sink {
+                    Sink::Plain(w) => w.write_all(&self.line)?,
+                    Sink::Bgzf(w) => {
+                        w.flush_try(self.line.len())?;
+                        w.write(&self.line)?;
+                    }
+                }
+            }
             OutKind::Bam => {
                 let Sink::Bgzf(w) = &mut self.sink else {
                     unreachable!("BAM output is BGZF")
@@ -148,6 +192,18 @@ impl RecordWriter {
                 w.flush_try(4 + rec.len())?;
                 w.write(&(rec.len() as u32).to_le_bytes())?;
                 w.write(rec)?;
+            }
+            OutKind::Sam | OutKind::SamGz if self.names.is_some() => {
+                self.line.clear();
+                let names = self.names.as_deref().unwrap_or(&[]);
+                crate::raw::sam::format_record(names, rec, &mut self.line)?;
+                match &mut self.sink {
+                    Sink::Plain(w) => w.write_all(&self.line)?,
+                    Sink::Bgzf(w) => {
+                        w.flush_try(self.line.len())?;
+                        w.write(&self.line)?;
+                    }
+                }
             }
             OutKind::Sam | OutKind::SamGz => {
                 let sub = stand_in(rec);

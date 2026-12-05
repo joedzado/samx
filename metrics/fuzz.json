@@ -1,10 +1,26 @@
 {
+ "checksum": {
+  "crashes": 0,
+  "last": "2026-12-06T03:28+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "checksum": 30.0
+  }
+ },
  "coverage": {
   "crashes": 0,
   "last": "2026-12-05T16:35+05:30",
   "minutes": 60.0,
   "targets": {
    "coverage_records": 60.0
+  }
+ },
+ "cram_size": {
+  "crashes": 0,
+  "last": "2026-12-06T03:28+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "cram_size": 30.0
   }
  },
  "depth": {
@@ -46,6 +62,16 @@
   "minutes": 90.0,
   "targets": {
    "stats": 90.0
+  }
+ },
+ "import": {
+  "crashes": 2,
+  "last": "2026-12-06T04:01+05:30",
+  "minutes": 60.0,
+  "note": "import target: first run stopped after ~8 min on a libFuzzer timeout (31 s for one unit while helium's load was >20); the unit and a slow-unit artifact run in 2 ms on replay and were not reproducible. A second 30-min run (6.8M execs) was clean. fastq_parse: 30 clean min (7.7M execs).",
+  "targets": {
+   "fastq_parse": 30.0,
+   "import": 38.0
   }
  },
  "index": {

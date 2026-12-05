@@ -1,0 +1,33 @@
+@r1
+ACGTACGTNN
++
+IIIIIIIII#
+@r2/1 a comment here
+acgtRYKMuu
++r2/1
+!!!!!!!!!!
+@r2/2	tabbed comment
+TTTT
++
+ABCD
+@r3
++
+
+@r4 multi-line record
+ACGT
+ACGT
++
+IIII
+IIII
+@r5/3
+NNNN
++
+~~~~
+@r6/1
+GATTACA
++
+5555555
+@r6/2
+TGTAATC
++
+6666666

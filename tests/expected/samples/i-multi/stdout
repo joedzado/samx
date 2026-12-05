@@ -1,0 +1,5 @@
+idxd	/data/small/samples/idx.bam	Y
+csid	/data/small/samples/idx_csi.bam	Y
+plain	/data/small/samples/noidx.bam	N
+cram	/data/small/samples/idx.cram	Y
+bad	/data/small/samples/idx_bad.bam	N
