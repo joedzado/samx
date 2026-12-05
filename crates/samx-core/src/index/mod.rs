@@ -82,12 +82,30 @@ pub fn build_from_path(path: &str, opts: BuildOptions) -> Result<Vec<u8>, BuildE
     if f.metadata().is_ok_and(|m| m.is_dir()) {
         return Err(BuildError::Open(io::Error::from_raw_os_error(21)));
     }
-    build(BufReader::with_capacity(1 << 16, f), opts)
+    // A file can be handed to a read-ahead thread (htslib's multithreaded BGZF reader), which
+    // takes the compressed reads off the thread that parses records.
+    build_with(
+        BufReader::with_capacity(1 << 16, f),
+        opts,
+        bgzf::Reader::with_read_thread,
+    )
 }
 
 /// Build the index file contents (BAI bytes, or BGZF-compressed CSI) for a BAM or BGZF SAM
 /// stream.
-pub fn build<R: Read>(mut input: R, opts: BuildOptions) -> Result<Vec<u8>, BuildError> {
+pub fn build<R: Read>(input: R, opts: BuildOptions) -> Result<Vec<u8>, BuildError> {
+    build_with(input, opts, bgzf::Reader::with_threads)
+}
+
+/// The BGZF reader over the bytes already read for detection, then the rest of the input.
+type Chained<R> = io::Chain<io::Cursor<Vec<u8>>, R>;
+
+/// [`build`], opening the BGZF reader (with `-@` threads) with `open`.
+fn build_with<R: Read>(
+    mut input: R,
+    opts: BuildOptions,
+    open: impl FnOnce(Chained<R>, i32) -> bgzf::Reader<Chained<R>>,
+) -> Result<Vec<u8>, BuildError> {
     let mut head = [0u8; 18];
     let n = bgzf::read_full(&mut input, &mut head).map_err(BuildError::Open)?;
     let head = &head[..n];
@@ -115,8 +133,7 @@ pub fn build<R: Read>(mut input: R, opts: BuildOptions) -> Result<Vec<u8>, Build
         }
     }
     // `-@`: inflate on worker threads (offsets are unaffected).
-    let mut r =
-        bgzf::Reader::with_threads(io::Cursor::new(head.to_vec()).chain(input), opts.threads);
+    let mut r = open(io::Cursor::new(head.to_vec()).chain(input), opts.threads);
     // Peek at the decompressed start to tell BAM from SAM (htslib's hts_detect_format2).
     let mut probe = [0u8; 256];
     let n = r

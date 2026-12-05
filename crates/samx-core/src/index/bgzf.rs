@@ -174,10 +174,19 @@ type Job = (Vec<(u64, Buf, usize)>, mpsc::Sender<Vec<Item>>);
 /// Blocks per job handed to a worker.
 const BATCH_BLOCKS: usize = 16;
 
-/// Parallel inflation for `-@`: the caller's thread reads raw blocks in order and hands batches
-/// to worker threads; decoded batches are consumed strictly in file order, so offsets and the
-/// first error reported are the same as on the single-threaded path.
-struct Pipeline {
+/// What the read-ahead thread sends, in file order: a batch being inflated, then how the raw
+/// stream ended.
+enum Ordered {
+    Batch(mpsc::Receiver<Vec<Item>>),
+    Tail(Item),
+}
+
+/// Parallel inflation for `-@`: raw blocks are read in order and handed in batches to worker
+/// threads; decoded batches are consumed strictly in file order, so offsets and the first error
+/// reported are the same as on the single-threaded path. The raw blocks are read either by the
+/// caller's thread ([`Self::next_item`] is given the stream) or, as htslib does, by a read-ahead
+/// thread that owns the stream ([`Self::spawn_reader`]).
+struct Pipeline<R> {
     jobs: Option<mpsc::Sender<Job>>,
     workers: Vec<thread::JoinHandle<()>>,
     inflight: VecDeque<mpsc::Receiver<Vec<Item>>>,
@@ -188,9 +197,13 @@ struct Pipeline {
     raw_pos: u64,
     max_inflight: usize,
     pool: Pool,
+    /// Read-ahead mode: batches in file order from the read-ahead thread, which returns the
+    /// stream when it stops.
+    ordered: Option<mpsc::Receiver<Ordered>>,
+    reader: Option<thread::JoinHandle<R>>,
 }
 
-impl Pipeline {
+impl<R: Read> Pipeline<R> {
     fn new(threads: usize) -> Option<Self> {
         let (tx, rx) = mpsc::channel::<Job>();
         let rx = Arc::new(Mutex::new(rx));
@@ -219,10 +232,58 @@ impl Pipeline {
             raw_pos: 0,
             max_inflight,
             pool,
+            ordered: None,
+            reader: None,
         })
     }
 
-    fn submit<R: Read>(&mut self, inner: &mut R) {
+    /// Hand `inner` (positioned at compressed offset `raw_pos`) to a read-ahead thread. `Err`
+    /// gives the stream back when the thread cannot be started.
+    fn spawn_reader(&mut self, inner: R, raw_pos: u64) -> Result<(), R>
+    where
+        R: Send + 'static,
+    {
+        let Some(jobs) = self.jobs.clone() else {
+            return Err(inner);
+        };
+        let pool = self.pool.clone();
+        let (otx, orx) = mpsc::sync_channel::<Ordered>(self.max_inflight);
+        // The stream goes through a slot so it can be taken back if the spawn fails.
+        let slot = Arc::new(Mutex::new(Some(inner)));
+        let thread_slot = Arc::clone(&slot);
+        let spawned = thread::Builder::new()
+            .name("bgzf-read".into())
+            .spawn(move || {
+                let mut inner = thread_slot
+                    .lock()
+                    .ok()
+                    .and_then(|mut s| s.take())
+                    .expect("stream handed to the read-ahead thread");
+                read_ahead(&mut inner, raw_pos, &jobs, &otx, &pool);
+                inner
+            });
+        match spawned {
+            Ok(handle) => {
+                self.jobs = None; // the read-ahead thread holds the job queue now
+                self.ordered = Some(orx);
+                self.reader = Some(handle);
+                Ok(())
+            }
+            Err(_) => Err(slot
+                .lock()
+                .ok()
+                .and_then(|mut s| s.take())
+                .expect("stream not taken by a thread that never started")),
+        }
+    }
+
+    /// Stop the read-ahead thread (if any) and take its stream back.
+    fn stop_reader(&mut self) -> Option<R> {
+        self.ordered = None; // its next send fails, so it stops
+        self.reader.take().and_then(|h| h.join().ok())
+    }
+
+    fn submit(&mut self, inner: &mut R) {
         let mut blocks = Vec::with_capacity(BATCH_BLOCKS);
         while blocks.len() < BATCH_BLOCKS {
             let mut buf = self.pool.get();
@@ -261,7 +322,35 @@ impl Pipeline {
         }
     }
 
-    fn next_item<R: Read>(&mut self, inner: &mut R) -> Item {
+    /// The next block or end of stream; `inner` is the stream unless a read-ahead thread owns it.
+    fn next_item(&mut self, inner: Option<&mut R>) -> Item {
+        if let Some(ordered) = &self.ordered {
+            loop {
+                if let Some(item) = self.ready.pop_front() {
+                    return item;
+                }
+                if self.raw_done {
+                    return self.tail.take().unwrap_or(Item::Eof);
+                }
+                match ordered.recv() {
+                    Ok(Ordered::Batch(rx)) => match rx.recv() {
+                        Ok(items) => self.ready.extend(items),
+                        Err(_) => return Item::Err(io::Error::other("BGZF worker thread failed")),
+                    },
+                    Ok(Ordered::Tail(item)) => {
+                        self.raw_done = true;
+                        self.tail = Some(item);
+                    }
+                    Err(_) => {
+                        self.raw_done = true;
+                        self.tail = Some(Item::Err(io::Error::other("BGZF read thread failed")));
+                    }
+                }
+            }
+        }
+        let Some(inner) = inner else {
+            return Item::Err(io::Error::other("BGZF stream unavailable"));
+        };
         loop {
             if let Some(item) = self.ready.pop_front() {
                 return item;
@@ -319,8 +408,63 @@ fn worker(rx: &Mutex<mpsc::Receiver<Job>>, pool: &Pool) {
     }
 }
 
-impl Drop for Pipeline {
+/// The read-ahead thread: raw blocks from `inner` in batches to the workers, each batch's reply
+/// channel (then how the stream ended) to the consumer in file order. Stops when the consumer
+/// goes away.
+fn read_ahead<R: Read>(
+    inner: &mut R,
+    mut pos: u64,
+    jobs: &mpsc::Sender<Job>,
+    ordered: &mpsc::SyncSender<Ordered>,
+    pool: &Pool,
+) {
+    loop {
+        let mut blocks = Vec::with_capacity(BATCH_BLOCKS);
+        let mut tail = None;
+        while blocks.len() < BATCH_BLOCKS {
+            let mut buf = pool.get();
+            match read_raw_block(inner, pos, &mut buf[..]) {
+                Ok(0) => {
+                    pool.put(buf);
+                    tail = Some(Item::Eof);
+                    break;
+                }
+                Ok(n) => {
+                    blocks.push((pos, buf, n));
+                    pos += n as u64;
+                }
+                Err(e) => {
+                    pool.put(buf);
+                    tail = Some(Item::Err(e));
+                    break;
+                }
+            }
+        }
+        if !blocks.is_empty() {
+            let (tx, rx) = mpsc::channel();
+            if jobs.send((blocks, tx)).is_err() {
+                let stopped = io::Error::other("BGZF worker threads stopped");
+                let _ = ordered.send(Ordered::Tail(Item::Err(stopped)));
+                return;
+            }
+            if ordered.send(Ordered::Batch(rx)).is_err() {
+                return;
+            }
+        }
+        if let Some(tail) = tail {
+            let _ = ordered.send(Ordered::Tail(tail));
+            return;
+        }
+    }
+}
+
+impl<R> Drop for Pipeline<R> {
     fn drop(&mut self) {
+        // The read-ahead thread (if any) stops at its next send and drops its job queue handle.
+        self.ordered = None;
+        if let Some(h) = self.reader.take() {
+            let _ = h.join();
+        }
         self.jobs = None; // the workers exit once the queue is empty
         self.inflight.clear();
         for w in self.workers.drain(..) {
@@ -331,7 +475,8 @@ impl Drop for Pipeline {
 
 /// A BGZF reader with htslib's virtual-offset bookkeeping.
 pub struct Reader<R> {
-    inner: R,
+    /// The stream; `None` while a read-ahead thread owns it.
+    inner: Option<R>,
     /// Compressed bytes consumed from `inner` (`htell`).
     htell: u64,
     block_address: u64,
@@ -344,13 +489,13 @@ pub struct Reader<R> {
     pub last_block_eof: bool,
     /// Uncompressed bytes consumed so far.
     upos: u64,
-    pipeline: Option<Pipeline>,
+    pipeline: Option<Pipeline<R>>,
 }
 
 impl<R: Read> Reader<R> {
     pub fn new(inner: R) -> Self {
         Self {
-            inner,
+            inner: Some(inner),
             htell: 0,
             block_address: 0,
             block_offset: 0,
@@ -370,6 +515,23 @@ impl<R: Read> Reader<R> {
         let mut r = Self::new(inner);
         if threads > 0 {
             r.pipeline = Pipeline::new(threads.min(MAX_THREADS) as usize);
+        }
+        r
+    }
+
+    /// Like [`Reader::with_threads`], with the compressed blocks read by a read-ahead thread
+    /// (htslib's `bgzf_mt` reader) instead of the caller's thread. Offsets and errors are
+    /// identical to the single-threaded reader.
+    pub fn with_read_thread(inner: R, threads: i32) -> Self
+    where
+        R: Send + 'static,
+    {
+        let mut r = Self::with_threads(inner, threads);
+        if let Some(p) = r.pipeline.as_mut()
+            && let Some(inner) = r.inner.take()
+            && let Err(inner) = p.spawn_reader(inner, 0)
+        {
+            r.inner = Some(inner);
         }
         r
     }
@@ -413,7 +575,7 @@ impl<R: Read> Reader<R> {
     fn read_block(&mut self) -> io::Result<()> {
         if let Some(pipe) = self.pipeline.as_mut() {
             loop {
-                match pipe.next_item(&mut self.inner) {
+                match pipe.next_item(self.inner.as_mut()) {
                     Item::Eof => {
                         self.block_length = 0;
                         return Ok(());
@@ -442,8 +604,11 @@ impl<R: Read> Reader<R> {
         }
         loop {
             let block_address = self.htell;
-            let block_length =
-                read_raw_block(&mut self.inner, block_address, &mut self.cblock[..])?;
+            let inner = self
+                .inner
+                .as_mut()
+                .ok_or_else(|| io::Error::other("BGZF stream unavailable"))?;
+            let block_length = read_raw_block(inner, block_address, &mut self.cblock[..])?;
             if block_length == 0 {
                 self.block_length = 0;
                 return Ok(());
@@ -613,8 +778,16 @@ impl<R: Read + Seek> Reader<R> {
         let address = voffset >> 16;
         let offset = (voffset & 0xffff) as usize;
         let threads = self.pipeline.as_ref().map(|p| p.workers.len());
-        self.pipeline = None;
-        self.inner.seek(SeekFrom::Start(address))?;
+        if let Some(mut p) = self.pipeline.take()
+            && let Some(inner) = p.stop_reader()
+        {
+            self.inner = Some(inner);
+        }
+        // Reads after a seek come from this thread again.
+        self.inner
+            .as_mut()
+            .ok_or_else(|| io::Error::other("BGZF stream unavailable"))?
+            .seek(SeekFrom::Start(address))?;
         self.htell = address;
         self.block_address = address;
         self.block_offset = 0;
@@ -696,7 +869,21 @@ mod tests {
 
     /// Read everything in uneven pieces, recording each `tell()` and the final result.
     fn trace(z: &[u8], threads: i32) -> (Vec<u64>, Vec<u8>, Result<(), String>) {
-        let mut r = Reader::with_threads(z, threads);
+        trace_with(z, threads, false)
+    }
+
+    /// [`trace`], with the compressed blocks read by a read-ahead thread when `read_thread`.
+    fn trace_with(
+        z: &[u8],
+        threads: i32,
+        read_thread: bool,
+    ) -> (Vec<u64>, Vec<u8>, Result<(), String>) {
+        let c = io::Cursor::new(z.to_vec());
+        let mut r = if read_thread {
+            Reader::with_read_thread(c, threads)
+        } else {
+            Reader::with_threads(c, threads)
+        };
         let mut tells = Vec::new();
         let mut out = Vec::new();
         let mut buf = vec![0u8; 70_000];
@@ -727,7 +914,9 @@ mod tests {
         assert_eq!(serial.2, Ok(()));
         for threads in [1, 3, 8] {
             assert_eq!(trace(&z, threads), serial, "threads={threads}");
+            assert_eq!(trace_with(&z, threads, true), serial, "read thread, threads={threads}");
         }
+        assert_eq!(trace_with(&z, 0, true), serial, "read thread without workers");
         // Damage: a corrupt block in the middle, a truncated block, trailing garbage.
         let second = u16::from_le_bytes([z[16], z[17]]) as usize + 1;
         let mut corrupt = z.clone();
@@ -739,8 +928,34 @@ mod tests {
             assert!(serial.2.is_err());
             for threads in [1, 4] {
                 assert_eq!(trace(&bad, threads), serial, "threads={threads}");
+                assert_eq!(
+                    trace_with(&bad, threads, true),
+                    serial,
+                    "read thread, threads={threads}"
+                );
             }
         }
+    }
+
+    #[test]
+    fn read_thread_seek_matches_serial() {
+        let data: Vec<u8> = (0..1_000_000u32).map(|i| (i % 253) as u8).collect();
+        let z = compress(&data).unwrap();
+        let read_from = |r: &mut Reader<io::Cursor<Vec<u8>>>, n: usize| {
+            let mut buf = vec![0u8; n];
+            let got = r.read(&mut buf).unwrap();
+            buf.truncate(got);
+            (buf, r.tell())
+        };
+        let mut serial = Reader::new(io::Cursor::new(z.clone()));
+        let mut ahead = Reader::with_read_thread(io::Cursor::new(z.clone()), 3);
+        assert_eq!(read_from(&mut ahead, 300_000), read_from(&mut serial, 300_000));
+        // Back to a virtual offset inside the second block, then read on.
+        let second = u16::from_le_bytes([z[16], z[17]]) as u64 + 1;
+        let voffset = (second << 16) | 1234;
+        serial.seek_virtual(voffset).unwrap();
+        ahead.seek_virtual(voffset).unwrap();
+        assert_eq!(read_from(&mut ahead, 500_000), read_from(&mut serial, 500_000));
     }
 
     #[test]
