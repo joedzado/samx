@@ -179,6 +179,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn test_push_context_matches_push_entries() {
+        let mut cases: Vec<[u32; ALPHABET_SIZE]> = vec![[0; ALPHABET_SIZE], [16; ALPHABET_SIZE]];
+        let mut f = [0; ALPHABET_SIZE];
+        f[b'A' as usize] = 1000;
+        f[b'C' as usize] = 1000;
+        f[b'G' as usize] = 2000;
+        f[255] = 96;
+        cases.push(f);
+        let mut short = [0; ALPHABET_SIZE];
+        short[3] = 7;
+        cases.push(short);
+        cases.push([100; ALPHABET_SIZE]); // sums past 4096
+        let mut big = [0; ALPHABET_SIZE];
+        big[9] = 70_000; // frequency too large for an entry
+        cases.push(big);
+        let mut wrap = [0; ALPHABET_SIZE];
+        wrap[1] = u32::MAX; // cumulative frequencies wrap
+        wrap[2] = 5;
+        cases.push(wrap);
+        for f in cases {
+            let cf: [u32; ALPHABET_SIZE] = {
+                let mut c = [0u32; ALPHABET_SIZE];
+                for i in 1..ALPHABET_SIZE {
+                    c[i] = c[i - 1].wrapping_add(f[i - 1]);
+                }
+                c
+            };
+            for bits in [10, 12] {
+                let (mut a, mut b) = (Vec::new(), Vec::new());
+                let ok_a = fast::push_context(&f, &cf, bits, &mut a);
+                let ok_b = fast::push_entries(&f, &cf, &build_symbol_table(&cf, bits), &mut b);
+                assert_eq!(ok_a, ok_b);
+                if ok_a {
+                    let key = |e: &fast::Entry| (e.freq, e.bias, e.sym);
+                    assert_eq!(
+                        a.iter().map(key).collect::<Vec<_>>(),
+                        b.iter().map(key).collect::<Vec<_>>()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_read_alphabet_run_past_255() {
         // 0xfd, then 0xfe starts a run of 1: 0xfd..=0xff.
         let mut src = &[0xfd, 0xfe, 0x01, 0x00][..];

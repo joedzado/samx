@@ -71,4 +71,5 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     states that enough input remains and then read renormalization bytes without bounds checks
     (the checked path, with the same end-of-input error, runs otherwise); 4-way striped data is
     transposed without per-byte bounds checks when the chunk lengths are the expected ones
-    (performance only; a unit test compares it with the original transpose).
+    (performance only; a unit test compares it with the original transpose). Order-1 context tables are filled
+    one symbol run at a time (`push_context`, the same entries; a unit test compares the two).

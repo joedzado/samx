@@ -2,7 +2,7 @@ use std::io;
 
 use super::{
     build_symbol_table,
-    fast::{Entry, push_entries, step, step_unchecked},
+    fast::{Entry, push_context, step, step_unchecked},
     order_0, read_alphabet, read_states, split_off, state_cumulative_frequency, state_renormalize,
     state_step,
 };
@@ -145,9 +145,8 @@ fn read_context_tables(
 
         if fs.iter().any(|&x| x != 0) {
             let cf = order_0::build_cumulative_frequencies(&fs);
-            let symbols = build_symbol_table(&cf, bits);
             offsets[ctx] = entries.len();
-            if !push_entries(&fs, &cf, &symbols, &mut entries) {
+            if !push_context(&fs, &cf, bits, &mut entries) {
                 return Ok(None);
             }
         }
@@ -157,7 +156,7 @@ fn read_context_tables(
         // An empty context decodes every slot as 255 (what the linear scan returned).
         let at = entries.len();
         let zeros = [0; ALPHABET_SIZE];
-        if !push_entries(&zeros, &zeros, &vec![255; 1 << bits], &mut entries) {
+        if !push_context(&zeros, &zeros, bits, &mut entries) {
             return Ok(None);
         }
         for o in offsets.iter_mut().filter(|o| **o == usize::MAX) {

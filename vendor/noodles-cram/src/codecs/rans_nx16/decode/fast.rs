@@ -6,6 +6,8 @@
 
 use std::io;
 
+use crate::codecs::rans_nx16::ALPHABET_SIZE;
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct Entry {
     pub(super) freq: u16,
@@ -32,6 +34,47 @@ pub(super) fn push_entries(
             return false;
         };
         out.push(Entry { freq, bias, sym });
+    }
+    true
+}
+
+/// The entries [`push_entries`] appends for `build_symbol_table(cumulative_frequencies, bits)`,
+/// built one symbol run at a time: with non-decreasing cumulative frequencies, symbol `s < 255`
+/// owns slots `[cf[s], cf[s + 1])` and 255 the rest (all clamped to `1 << bits`). Falls back to
+/// the symbol table otherwise (cumulative frequencies that wrapped).
+pub(super) fn push_context(
+    frequencies: &[u32; ALPHABET_SIZE],
+    cumulative_frequencies: &[u32; ALPHABET_SIZE],
+    bits: u32,
+    out: &mut Vec<Entry>,
+) -> bool {
+    let cf = cumulative_frequencies;
+    if cf[0] != 0 || cf.windows(2).any(|w| w[0] > w[1]) {
+        let symbols = super::build_symbol_table(cf, bits);
+        return push_entries(frequencies, cf, &symbols, out);
+    }
+    let n = 1usize << bits;
+    out.reserve(n);
+    for s in 0..ALPHABET_SIZE {
+        let start = (cf[s] as usize).min(n);
+        let end = if s < ALPHABET_SIZE - 1 {
+            (cf[s + 1] as usize).min(n)
+        } else {
+            n
+        };
+        if start >= end {
+            continue;
+        }
+        // `start < end <= n` means `cf[s] == start`; every bias is below `n <= 1 << 15`.
+        let Ok(freq) = u16::try_from(frequencies[s]) else {
+            return false;
+        };
+        let sym = s as u8;
+        out.extend((0..end - start).map(|b| Entry {
+            freq,
+            bias: b as u16,
+            sym,
+        }));
     }
     true
 }
