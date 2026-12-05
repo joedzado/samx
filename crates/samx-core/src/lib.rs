@@ -11,6 +11,7 @@ pub mod format;
 pub mod header;
 pub mod index;
 pub mod io;
+pub mod pileup;
 pub mod pg;
 pub mod raw;
 pub mod rawbam;

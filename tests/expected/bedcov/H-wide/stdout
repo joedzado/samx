@@ -1,0 +1,2 @@
+#chrom	chromStart	chromEnd	name	score	strand	thickStart	thickEnd	itemRgb	blockCount	blockSizes	blockStarts	.	.	/dev/stdin_cov
+chr1	100	400	4	5	6	7	8	9	10	11	12	13	14	1453

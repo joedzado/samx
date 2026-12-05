@@ -6,6 +6,25 @@
   }
  },
  "subcommands": {
+  "bedcov": {
+   "cases": {
+    "pass": 81,
+    "total": 81
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 14,
+    "missing": [],
+    "total": 14
+   },
+   "fuzz_minutes": 30.0,
+   "perf_ratio": 0.741,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
   "coverage": {
    "cases": {
     "pass": 114,
@@ -248,6 +267,25 @@
    },
    "fuzz_minutes": 0,
    "perf_ratio": null,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
+  "mpileup": {
+   "cases": {
+    "pass": 252,
+    "total": 252
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 70,
+    "missing": [],
+    "total": 70
+   },
+   "fuzz_minutes": 30.0,
+   "perf_ratio": 0.854,
    "platforms": {
     "linux": "green",
     "windows": "deferred"

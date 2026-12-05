@@ -1,0 +1,3 @@
+#chrom	chromStart	chromEnd	name	/dev/stdin_cov	/dev/stdin_depth	/dev/stdin_count
+chr1	10	300	x	1004	211	27
+chr2	0	200	y	234	53	8
