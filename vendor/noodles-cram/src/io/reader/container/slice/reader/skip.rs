@@ -26,8 +26,13 @@ pub struct Skip {
     pub bases: bool,
     /// QS, QQ
     pub quality_scores: bool,
-    /// every tag value (TL is still read)
+    /// every tag value (TL is still read, unless `tag_sets`)
     pub tags: bool,
+    /// core-only decoding: the features (FN, FC, FP, DL, RS, PD, HC, IN, SC), so no CIGAR (and
+    /// the alignment span is the read length)
+    pub features: bool,
+    /// core-only decoding with the tag values skipped: TL is not read either
+    pub tag_sets: bool,
 }
 
 /// External blocks a codec reads from, and whether it also reads core-block bits.
@@ -104,12 +109,22 @@ enum Group {
     Bases,
     QualityScores,
     Tags,
+    Features,
 }
 
 /// The series groups that can be skipped for minimal decoding, and the external blocks that then
-/// need no decompression.
-pub fn minimal(compression_header: &CompressionHeader) -> (Skip, HashSet<block::ContentId>) {
+/// need no decompression. With `core_only`, the features and the tag set ids are skippable too
+/// (records then carry flags, reference ids, MAPQ and mate fields only).
+pub fn minimal(
+    compression_header: &CompressionHeader,
+    core_only: bool,
+) -> (Skip, HashSet<block::ContentId>) {
     let e = compression_header.data_series_encodings();
+    let (feat, tag_sets) = if core_only {
+        (Group::Features, Group::Tags)
+    } else {
+        (Group::Required, Group::Required)
+    };
     let mut series: Vec<(Group, Usage)> = vec![
         (Group::Required, Usage::of_integer(e.bam_flags())),
         (Group::Required, Usage::of_integer(e.cram_flags())),
@@ -132,14 +147,11 @@ pub fn minimal(compression_header: &CompressionHeader) -> (Skip, HashSet<block::
         ),
         (Group::Required, Usage::of_integer(e.template_lengths())),
         (Group::Required, Usage::of_integer(e.mate_distances())),
-        (Group::Required, Usage::of_integer(e.tag_set_ids())),
-        (Group::Required, Usage::of_integer(e.feature_counts())),
-        (Group::Required, Usage::of_byte(e.feature_codes())),
-        (
-            Group::Required,
-            Usage::of_integer(e.feature_position_deltas()),
-        ),
-        (Group::Required, Usage::of_integer(e.deletion_lengths())),
+        (tag_sets, Usage::of_integer(e.tag_set_ids())),
+        (feat, Usage::of_integer(e.feature_counts())),
+        (feat, Usage::of_byte(e.feature_codes())),
+        (feat, Usage::of_integer(e.feature_position_deltas())),
+        (feat, Usage::of_integer(e.deletion_lengths())),
         (Group::Bases, Usage::of_byte_array(e.stretches_of_bases())),
         (
             Group::QualityScores,
@@ -147,14 +159,11 @@ pub fn minimal(compression_header: &CompressionHeader) -> (Skip, HashSet<block::
         ),
         (Group::Bases, Usage::of_byte(e.base_substitution_codes())),
         // Insertion and soft-clip lengths change the alignment span: always read.
-        (Group::Required, Usage::of_byte_array(e.insertion_bases())),
-        (
-            Group::Required,
-            Usage::of_integer(e.reference_skip_lengths()),
-        ),
-        (Group::Required, Usage::of_integer(e.padding_lengths())),
-        (Group::Required, Usage::of_integer(e.hard_clip_lengths())),
-        (Group::Required, Usage::of_byte_array(e.soft_clip_bases())),
+        (feat, Usage::of_byte_array(e.insertion_bases())),
+        (feat, Usage::of_integer(e.reference_skip_lengths())),
+        (feat, Usage::of_integer(e.padding_lengths())),
+        (feat, Usage::of_integer(e.hard_clip_lengths())),
+        (feat, Usage::of_byte_array(e.soft_clip_bases())),
         (Group::Required, Usage::of_integer(e.mapping_qualities())),
         (Group::Bases, Usage::of_byte(e.bases())),
         (Group::QualityScores, Usage::of_byte(e.quality_scores())),
@@ -167,13 +176,15 @@ pub fn minimal(compression_header: &CompressionHeader) -> (Skip, HashSet<block::
 
     // Fixpoint: a group is skippable when none of its series reads core bits and none of its
     // blocks is read by a series that is not skipped.
-    let mut skipped = [
+    let mut skipped = vec![
         Group::Names,
         Group::Bases,
         Group::QualityScores,
         Group::Tags,
-    ]
-    .to_vec();
+    ];
+    if core_only {
+        skipped.push(Group::Features);
+    }
     loop {
         let needed: HashSet<block::ContentId> = series
             .iter()
@@ -187,6 +198,12 @@ pub fn minimal(compression_header: &CompressionHeader) -> (Skip, HashSet<block::
                 .filter(|(sg, _)| *sg == g)
                 .all(|(_, u)| !u.core && u.blocks.iter().all(|b| !needed.contains(b)))
         });
+        // The features also read BA, BS, BB (bases) and QS, QQ (quality scores): leaving the
+        // features unread is only safe if those series are all unread too, or the streams they
+        // share with the series still read would fall out of step.
+        if !(skipped.contains(&Group::Bases) && skipped.contains(&Group::QualityScores)) {
+            skipped.retain(|&g| g != Group::Features);
+        }
         if skipped.len() == before {
             break;
         }
@@ -197,6 +214,8 @@ pub fn minimal(compression_header: &CompressionHeader) -> (Skip, HashSet<block::
         bases: skipped.contains(&Group::Bases),
         quality_scores: skipped.contains(&Group::QualityScores),
         tags: skipped.contains(&Group::Tags),
+        features: skipped.contains(&Group::Features),
+        tag_sets: core_only && skipped.contains(&Group::Tags),
     };
     let needed: HashSet<block::ContentId> = series
         .iter()

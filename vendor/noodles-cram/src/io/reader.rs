@@ -288,6 +288,24 @@ where
 
         Ok(())
     }
+
+    /// samx patch: [`Self::for_each_record`] with minimal decoding that also leaves the features
+    /// (CIGAR, alignment span) and the tag set ids unread, for callers that need only flags,
+    /// reference ids, MAPQ and mate reference ids. Everything else decodes as before.
+    pub fn for_each_record_core<F>(&mut self, header: &sam::Header, mut f: F) -> io::Result<()>
+    where
+        F: FnMut(&crate::Record<'_>) -> io::Result<bool>,
+    {
+        let mut container = Container::default();
+
+        while self.read_container(&mut container)? != 0 {
+            if !minimal::for_each_record_with(header, &container, true, &mut f)? {
+                break;
+            }
+        }
+
+        Ok(())
+    }
 }
 
 impl<R> Reader<R>

@@ -29,13 +29,28 @@ pub(crate) fn record_buf(header: &sam::Header, record: &Record<'_>) -> io::Resul
 pub(crate) fn for_each_record<F>(
     header: &sam::Header,
     container: &Container,
+    f: F,
+) -> io::Result<bool>
+where
+    F: FnMut(&Record<'_>) -> io::Result<bool>,
+{
+    for_each_record_with(header, container, false, f)
+}
+
+/// [`for_each_record`]; `core_only` also leaves the features (so the CIGAR and the alignment
+/// span) and the tag set ids unread: records then carry flags, reference ids, MAPQ and mate
+/// fields only.
+pub(crate) fn for_each_record_with<F>(
+    header: &sam::Header,
+    container: &Container,
+    core_only: bool,
     mut f: F,
 ) -> io::Result<bool>
 where
     F: FnMut(&Record<'_>) -> io::Result<bool>,
 {
     let compression_header = container.compression_header()?;
-    let (skip, blocks) = skip::minimal(&compression_header);
+    let (skip, blocks) = skip::minimal(&compression_header, core_only);
 
     for result in container.slices() {
         let slice = result?;

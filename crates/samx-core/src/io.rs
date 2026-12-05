@@ -222,6 +222,50 @@ impl AlignmentReader {
         }
     }
 
+    /// The core fields of every CRAM record (reference id, mate reference id, flag, MAPQ as
+    /// htslib decodes them), straight from the decoded record without building a `RecordBuf`
+    /// (always core-only decoding, whatever the reader's `minimal`: no names, bases,
+    /// qualities, tags or CIGARs, and no reference). `f` returns `Ok(false)` to stop. `None` when the input is
+    /// not CRAM, else whether every record was visited.
+    pub fn for_each_cram_core<F>(
+        &mut self,
+        header: &sam::Header,
+        mut f: F,
+    ) -> io::Result<Option<bool>>
+    where
+        F: FnMut(i32, i32, u16, u8) -> io::Result<bool>,
+    {
+        use sam::alignment::Record as _;
+
+        let Inner::Cram(r) = &mut self.inner else {
+            return Ok(None);
+        };
+        let id = |v: Option<io::Result<usize>>| -> io::Result<i32> {
+            Ok(v.transpose()?.map_or(-1, |i| i as i32))
+        };
+        let mut done = true;
+        r.for_each_record_core(header, |rec| {
+            let flags = rec.flags()?;
+            let tid = id(rec.reference_sequence_id(header))?;
+            // htslib decodes the mate reference of an unpaired record as `*`.
+            let mtid = if flags.is_segmented() {
+                id(rec.mate_reference_sequence_id(header))?
+            } else {
+                -1
+            };
+            // ... and unmapped records with MAPQ 0 (the MQ series is not stored for them).
+            let mapq = match rec.mapping_quality().transpose()? {
+                Some(m) => u8::from(m),
+                None if flags.is_unmapped() => 0,
+                None => 255,
+            };
+            let more = f(tid, mtid, flags.bits(), mapq)?;
+            done &= more;
+            Ok(more)
+        })?;
+        Ok(Some(done))
+    }
+
     /// Every CRAM record in file order as a raw BAM record (see [`crate::raw::cram`]). `f`
     /// returns `Ok(false)` to stop. `None` when the input is not CRAM, else whether every
     /// record was visited.

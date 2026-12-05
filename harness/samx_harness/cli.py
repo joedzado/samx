@@ -90,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     pf.add_argument("subcommand")
     pf.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
     pf.add_argument("--runs", type=int, default=5)
+    pf.add_argument("--refresh-baseline", action="store_true",
+                    help="re-time samtools too (its times are cached in metrics/perf-baseline.json)")
     rm = sp.add_parser("remote", help="run verify on a remote host (see harness/remote_hosts.toml)")
     rm.add_argument("host")
     rm.add_argument("verify_args", nargs=argparse.REMAINDER)
@@ -128,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
 
         bin_ = ns.bin or default_bin(prefer="release")
         print(f"perf: {bin_}")
-        return perf.run(ns.subcommand, bin_, ns.runs)
+        return perf.run(ns.subcommand, bin_, ns.runs, ns.refresh_baseline)
     if ns.cmd == "remote":
         from . import remote
 
