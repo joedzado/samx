@@ -95,6 +95,16 @@ struct Out {
     n: usize,
 }
 
+impl cramp::Sink for Out {
+    fn slot(&mut self) -> &mut Rec {
+        Out::slot(self)
+    }
+
+    fn commit(&mut self) -> bool {
+        Out::commit(self)
+    }
+}
+
 impl Out {
     fn new(tx: SyncSender<Msg>, recycle: Receiver<Vec<Rec>>) -> Self {
         Self {
@@ -493,7 +503,7 @@ impl Input {
     }
 }
 
-fn fill_raw(r: RawRecord<'_>, rec: &mut Rec, need: Need) -> io::Result<()> {
+pub(crate) fn fill_raw(r: RawRecord<'_>, rec: &mut Rec, need: Need) -> io::Result<()> {
     rec.tid = r.tid();
     rec.pos = r.pos();
     rec.flag = r.flag();
@@ -537,7 +547,7 @@ fn kind_code(k: Kind) -> u32 {
 }
 
 /// htslib `sam_parse1` rejects a mapped record whose CIGAR query length differs from SEQ.
-fn check_lengths(r: &Rec) -> io::Result<()> {
+pub(crate) fn check_lengths(r: &Rec) -> io::Result<()> {
     if r.l_qseq > 0 && !r.cigar.is_empty() && r.flag & 4 == 0 && r.qlen() != r.l_qseq as i64 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -690,12 +700,9 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), None)))).is_err() {
                         return;
                     }
-                    if is_cram.get() && path != "-" && opts.threads > 0 {
+                    if is_cram.get() && path != "-" {
                         drop(r);
-                        let result = cramp::run(cram_params(path, &h, opts, None), &mut |rec| {
-                            *out.slot() = rec;
-                            out.commit()
-                        });
+                        let result = cramp::run(cram_params(path, &h, opts, None), &mut out);
                         out.finish(result);
                         return;
                     }
@@ -731,8 +738,7 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), Some(itr))))).is_err() {
                         return;
                     }
-                    if opts.threads > 0
-                        && let Some(idx) = r.cram_index()
+                    if let Some(idx) = r.cram_index()
                         && !matches!(reg, Region::Unmapped)
                     {
                         let span = match reg {
@@ -746,10 +752,7 @@ fn feed(
                             )),
                             _ => None,
                         };
-                        let result = cramp::run(cram_params(path, &h, opts, span), &mut |rec| {
-                            *out.slot() = rec;
-                            out.commit()
-                        });
+                        let result = cramp::run(cram_params(path, &h, opts, span), &mut out);
                         out.finish(result);
                         return;
                     }
