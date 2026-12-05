@@ -51,3 +51,24 @@ pub(super) fn step(s: u32, e: Entry, bits: u32, src: &[u8], pos: &mut usize) -> 
     }
     Ok(s)
 }
+
+/// [`step`] when the caller has checked that `src[*pos..]` holds at least two bytes for every
+/// renormalization this step may do (one).
+///
+/// # Safety
+///
+/// `*pos + 2 <= src.len()`.
+#[inline(always)]
+pub(super) unsafe fn step_unchecked(s: u32, e: Entry, bits: u32, src: &[u8], pos: &mut usize) -> u32 {
+    let mut s = u32::from(e.freq)
+        .wrapping_mul(s >> bits)
+        .wrapping_add(u32::from(e.bias));
+    if s < (1 << 15) {
+        debug_assert!(*pos + 2 <= src.len());
+        // SAFETY: the caller guarantees two readable bytes at `*pos`.
+        let b = unsafe { src.as_ptr().add(*pos).cast::<[u8; 2]>().read_unaligned() };
+        s = (s << 16) + u32::from(u16::from_le_bytes(b));
+        *pos += 2;
+    }
+    s
+}

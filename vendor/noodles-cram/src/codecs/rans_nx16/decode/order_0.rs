@@ -18,18 +18,24 @@ pub fn decode(src: &mut &[u8], dst: &mut [u8], state_count: usize) -> io::Result
     // samx patch: packed decode table (see `fast`).
     let mut entries = Vec::new();
     if super::fast::push_entries(&frequencies, &cumulative_frequencies, &symbols, &mut entries) {
-        let buf = *src;
-        let mut pos = 0;
-        let mask = (1u32 << NORMALIZATION_BITS) - 1;
-        for chunk in dst.chunks_mut(states.len()) {
-            for (d, state) in chunk.iter_mut().zip(states.iter_mut()) {
-                let e = entries[(*state & mask) as usize];
-                *d = e.sym;
-                *state = super::fast::step(*state, e, NORMALIZATION_BITS, buf, &mut pos)?;
+        return match states.len() {
+            4 => decode_fast::<4>(src, dst, &states, &entries),
+            32 => decode_fast::<32>(src, dst, &states, &entries),
+            _ => {
+                let buf = *src;
+                let mut pos = 0;
+                let mask = (1u32 << NORMALIZATION_BITS) - 1;
+                for chunk in dst.chunks_mut(states.len()) {
+                    for (d, state) in chunk.iter_mut().zip(states.iter_mut()) {
+                        let e = entries[(*state & mask) as usize];
+                        *d = e.sym;
+                        *state = super::fast::step(*state, e, NORMALIZATION_BITS, buf, &mut pos)?;
+                    }
+                }
+                *src = &buf[pos..];
+                Ok(())
             }
-        }
-        *src = &buf[pos..];
-        return Ok(());
+        };
     }
 
     for chunk in dst.chunks_mut(states.len()) {
@@ -52,6 +58,49 @@ pub fn decode(src: &mut &[u8], dst: &mut [u8], state_count: usize) -> io::Result
         }
     }
 
+    Ok(())
+}
+
+/// The fast loop with `N` interleaved states (`entries` has `1 << NORMALIZATION_BITS` entries).
+fn decode_fast<const N: usize>(
+    src: &mut &[u8],
+    dst: &mut [u8],
+    states: &[u32],
+    entries: &[super::fast::Entry],
+) -> io::Result<()> {
+    const MASK: u32 = (1 << NORMALIZATION_BITS) - 1;
+    assert_eq!(entries.len(), 1 << NORMALIZATION_BITS);
+    let entry = |state: u32| {
+        // SAFETY: `state & MASK < 1 << NORMALIZATION_BITS == entries.len()`.
+        unsafe { *entries.get_unchecked((state & MASK) as usize) }
+    };
+    let buf = *src;
+    let mut pos = 0;
+    let mut st: [u32; N] = states.try_into().expect("N states");
+    let mut chunks = dst.chunks_exact_mut(N);
+    for chunk in &mut chunks {
+        if pos + 2 * N <= buf.len() {
+            // Each of the N steps reads at most two bytes.
+            for (d, s) in chunk.iter_mut().zip(st.iter_mut()) {
+                let e = entry(*s);
+                *d = e.sym;
+                // SAFETY: at most `2 * N` bytes are read after `pos` in this round.
+                *s = unsafe { super::fast::step_unchecked(*s, e, NORMALIZATION_BITS, buf, &mut pos) };
+            }
+        } else {
+            for (d, s) in chunk.iter_mut().zip(st.iter_mut()) {
+                let e = entry(*s);
+                *d = e.sym;
+                *s = super::fast::step(*s, e, NORMALIZATION_BITS, buf, &mut pos)?;
+            }
+        }
+    }
+    for (d, s) in chunks.into_remainder().iter_mut().zip(st.iter_mut()) {
+        let e = entry(*s);
+        *d = e.sym;
+        *s = super::fast::step(*s, e, NORMALIZATION_BITS, buf, &mut pos)?;
+    }
+    *src = &buf[pos..];
     Ok(())
 }
 

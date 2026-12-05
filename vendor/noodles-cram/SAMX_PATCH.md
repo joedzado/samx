@@ -66,3 +66,9 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     `Reader::reference_sequence_repository`, `index_record_intersects` and `record_intersects`
     (query's `intersects`) are public, so samx can read containers in order and decode them on
     worker threads with the same filters (API only; decoding is unchanged).
+15. `src/codecs/rans_nx16/decode/{fast,order_0,order_1,stripe}.rs`: order 0 decodes with the
+    state count fixed at compile time (4 and 32); the order-0/1 loops check once per round of
+    states that enough input remains and then read renormalization bytes without bounds checks
+    (the checked path, with the same end-of-input error, runs otherwise); 4-way striped data is
+    transposed without per-byte bounds checks when the chunk lengths are the expected ones
+    (performance only; a unit test compares it with the original transpose).

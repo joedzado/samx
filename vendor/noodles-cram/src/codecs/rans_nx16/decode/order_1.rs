@@ -2,7 +2,7 @@ use std::io;
 
 use super::{
     build_symbol_table,
-    fast::{Entry, push_entries, step},
+    fast::{Entry, push_entries, step, step_unchecked},
     order_0, read_alphabet, read_states, split_off, state_cumulative_frequency, state_renormalize,
     state_step,
 };
@@ -193,12 +193,24 @@ fn decode_fast<const N: usize>(
     };
 
     for i in 0..chunk_size {
-        for j in 0..N {
-            let e = entry(prev[j], st[j]);
-            // SAFETY: `j * chunk_size + i < N * chunk_size == body.len()`.
-            unsafe { *body.get_unchecked_mut(j * chunk_size + i) = e.sym };
-            st[j] = step(st[j], e, bits, buf, &mut pos)?;
-            prev[j] = e.sym;
+        if pos + 2 * N <= buf.len() {
+            // Each of the N steps reads at most two bytes.
+            for j in 0..N {
+                let e = entry(prev[j], st[j]);
+                // SAFETY: `j * chunk_size + i < N * chunk_size == body.len()`.
+                unsafe { *body.get_unchecked_mut(j * chunk_size + i) = e.sym };
+                // SAFETY: at most `2 * N` bytes are read after `pos` in this round.
+                st[j] = unsafe { step_unchecked(st[j], e, bits, buf, &mut pos) };
+                prev[j] = e.sym;
+            }
+        } else {
+            for j in 0..N {
+                let e = entry(prev[j], st[j]);
+                // SAFETY: as above.
+                unsafe { *body.get_unchecked_mut(j * chunk_size + i) = e.sym };
+                st[j] = step(st[j], e, bits, buf, &mut pos)?;
+                prev[j] = e.sym;
+            }
         }
     }
 

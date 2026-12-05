@@ -20,7 +20,34 @@ pub(super) fn decode(src: &mut &[u8], uncompressed_size: usize) -> io::Result<Ve
         })
         .collect::<io::Result<_>>()?;
 
+    // samx patch: 4-way interleaving (the common case) without bounds checks per byte.
+    if let [a, b, c, d] = &chunks[..]
+        && let Some(dst) = transpose4([a, b, c, d], uncompressed_size)
+    {
+        return Ok(dst);
+    }
+
     Ok(transpose(&chunks, uncompressed_size))
+}
+
+/// [`transpose`] for four chunks whose lengths are those [`build_uncompressed_sizes`] gives;
+/// `None` otherwise.
+fn transpose4(chunks: [&Vec<u8>; 4], uncompressed_size: usize) -> Option<Vec<u8>> {
+    let sizes = build_uncompressed_sizes(uncompressed_size, const { NonZero::new(4).unwrap() });
+    if chunks.iter().zip(&sizes).any(|(c, &n)| c.len() != n) {
+        return None;
+    }
+    let full = uncompressed_size / 4;
+    let mut dst = vec![0; uncompressed_size];
+    let (body, tail) = dst.split_at_mut(full * 4);
+    let [a, b, c, d] = chunks.map(|c| &c[..full]);
+    for ((((row, &w), &x), &y), &z) in body.chunks_exact_mut(4).zip(a).zip(b).zip(c).zip(d) {
+        row.copy_from_slice(&[w, x, y, z]);
+    }
+    for (t, chunk) in tail.iter_mut().zip(chunks) {
+        *t = chunk[full];
+    }
+    Some(dst)
 }
 
 fn read_chunk_count<R>(reader: &mut R) -> io::Result<NonZero<usize>>
@@ -114,6 +141,22 @@ mod tests {
             build_uncompressed_sizes(13, const { NonZero::new(3).unwrap() }),
             [5, 4, 4]
         );
+    }
+
+    #[test]
+    fn test_transpose4_matches_transpose() {
+        for len in 0..40 {
+            let sizes = build_uncompressed_sizes(len, const { NonZero::new(4).unwrap() });
+            let chunks: Vec<Vec<u8>> = sizes
+                .iter()
+                .enumerate()
+                .map(|(i, &n)| (0..n).map(|j| (i * 64 + j) as u8).collect())
+                .collect();
+            let fast = transpose4([&chunks[0], &chunks[1], &chunks[2], &chunks[3]], len);
+            assert_eq!(fast, Some(transpose(&chunks, len)), "len {len}");
+        }
+        let short = vec![vec![1u8; 2], vec![2; 2], vec![3; 2], vec![4; 1]];
+        assert_eq!(transpose4([&short[0], &short[1], &short[2], &short[3]], 8), None);
     }
 
     #[test]
