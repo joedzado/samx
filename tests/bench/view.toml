@@ -76,3 +76,29 @@ check = "stdout"
 id = "na12878-cram-region-count"
 args = ["-c", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:NA12878.final.cram}", "chr20:30000000-31000000"]
 check = "stdout"
+
+# -B / -z / -P (calmd-reheader session). chr20_2M.bam has no B operators, so -B times the check.
+[[bench]]
+id = "2m-remove-b-to-bam"
+args = ["--no-PG", "-B", "-b", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sanitize-to-bam"
+args = ["--no-PG", "-z", "all", "-b", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sanitize-sam-to-sam"
+args = ["--no-PG", "-z", "all", "{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-fetch-pairs-to-sam"
+args = ["--no-PG", "-P", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30100000"]
+check = "stdout"
+
+[[bench]]
+id = "large-fetch-pairs-bed-to-bam"
+args = ["--no-PG", "-P", "-b", "-L", "{in:view_bzp/chr20.bed}", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"

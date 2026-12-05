@@ -114,6 +114,15 @@ fn get_rg_id(line: &[u8]) -> Option<Vec<u8>> {
     )
 }
 
+/// The `-r` text after `basic_unescape`: its ID and the line (a C string, so cut at a NUL).
+/// `None` when it does not unescape or has no ID.
+fn parse_rg_line(line: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    let un = basic_unescape(&String::from_utf8_lossy(line))?;
+    let id = get_rg_id(&un)?;
+    let end = un.iter().position(|&b| b == 0).unwrap_or(un.len());
+    Some((id, un[..end].to_vec()))
+}
+
 /// Lines of the header text (without `\n`).
 fn lines(text: &[u8]) -> Vec<&[u8]> {
     text.split_inclusive(|&b| b == b'\n')
@@ -263,20 +272,12 @@ pub fn run(args: &[String]) -> Result<u8> {
         return Ok(1);
     }
     if let Some(line) = rg_line.take() {
-        let Some(un) = basic_unescape(&String::from_utf8_lossy(&line)) else {
+        let Some((id, line)) = parse_rg_line(&line) else {
             eprintln!("[parse_args] The supplied RG line lacks an ID tag.");
             return Ok(1);
         };
-        match get_rg_id(&un) {
-            Some(id) => rg_id = Some(id),
-            None => {
-                eprintln!("[parse_args] The supplied RG line lacks an ID tag.");
-                return Ok(1);
-            }
-        }
-        // The line is a C string from here on.
-        let end = un.iter().position(|&b| b == 0).unwrap_or(un.len());
-        rg_line = Some(un[..end].to_vec());
+        rg_id = Some(id);
+        rg_line = Some(line);
     }
 
     // init(): open input, read header, open output.
@@ -342,73 +343,16 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
 
     // Header edits.
-    let id: Vec<u8>;
-    if let Some(line) = &rg_line {
-        let rid = rg_id.clone().expect("set with the line");
-        let text = header.text().to_vec();
-        let mut ls = lines(&text);
-        if let Some(i) = find_rg(&text, &rid) {
-            if overwrite_hdr_rg {
-                ls.remove(i);
-            } else {
-                eprintln!(
-                    "[init] RG line with ID:{} already present in the header. Use -w to overwrite.",
-                    String::from_utf8_lossy(&rid)
-                );
-                let _ = w.finish();
-                return Ok(1);
-            }
-        }
-        if !valid_line(line) {
-            eprintln!(
-                "[init] Error adding RG line with ID:{} to the output header.",
-                String::from_utf8_lossy(&rid)
-            );
-            let _ = w.finish();
-            return Ok(1);
-        }
-        // sam_hdr_add_lines appends at the end (unlike sam_hdr_add_line, which goes after the
-        // last line of the same type).
-        ls.push(&line[..]);
-        if set_lines(&mut header, &ls).is_err() {
-            let _ = w.finish();
-            return Ok(1);
-        }
-        if mode == Mode::OverwriteAll {
-            let text = header.text().to_vec();
-            let keep = find_rg(&text, &rid);
-            let ls: Vec<&[u8]> = lines(&text)
-                .into_iter()
-                .enumerate()
-                .filter(|(i, l)| !is_rg(l) || Some(*i) == keep)
-                .map(|(_, l)| l)
-                .collect();
-            let _ = set_lines(&mut header, &ls);
-        }
-        id = rid;
-    } else if let Some(rid) = &rg_id {
-        if find_rg(header.text(), rid).is_none() {
-            eprintln!(
-                "RG ID supplied does not exist in header. Supply full @RG line with -r instead?"
-            );
-            let _ = w.finish();
-            return Ok(1);
-        }
-        id = rid.clone();
-    } else {
-        let first = lines(header.text())
-            .into_iter()
-            .find(|l| is_rg(l))
-            .and_then(|l| line_tag(l, b"ID").map(<[u8]>::to_vec));
-        match first {
-            Some(x) => id = x,
-            None => {
-                eprintln!("No RG specified on command line or in existing header.");
-                let _ = w.finish();
-                return Ok(1);
-            }
-        }
-    }
+    let Some(id) = edit_header(
+        &mut header,
+        rg_line.as_deref(),
+        rg_id.as_deref(),
+        overwrite_hdr_rg,
+        mode,
+    ) else {
+        let _ = w.finish();
+        return Ok(1);
+    };
     // Every path above looked the header up by record, so htslib rebuilds its text.
     if !no_pg && header.add_pg(&samx_core::pg::command_line()).is_err() {
         let _ = w.finish();
@@ -466,6 +410,120 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
     }
     Ok(code)
+}
+
+/// Entry point for the `addreplacerg_header` fuzz target (not a public API). Input layout:
+/// `<option bits><-r text or -R ID>\n<header text>`; the header goes through the `-r` / `-R` /
+/// default header edits, the @PG line and `@HD` reordering. Must never panic.
+pub mod fuzzing {
+    use super::*;
+
+    pub fn fuzz_header(data: &[u8]) {
+        let (line, text) = match data.iter().position(|&b| b == b'\n') {
+            Some(p) => (&data[..p], &data[p + 1..]),
+            None => (data, &data[..0]),
+        };
+        let (bits, arg) = match line {
+            [b, rest @ ..] => (*b, rest),
+            [] => (0, line),
+        };
+        let Ok(mut header) = Header::from_text(text.to_vec()) else {
+            return;
+        };
+        let mode = if bits & 2 != 0 {
+            Mode::OrphanOnly
+        } else {
+            Mode::OverwriteAll
+        };
+        let parsed = parse_rg_line(arg);
+        let (rg_line, rg_id) = match bits & 0x0c {
+            0 => match &parsed {
+                Some((id, l)) => (Some(&l[..]), Some(&id[..])),
+                None => return,
+            },
+            4 => (None, Some(arg)),
+            _ => (None, None),
+        };
+        if edit_header(&mut header, rg_line, rg_id, bits & 1 != 0, mode).is_some() {
+            let _ = header.add_pg("samx addreplacerg fuzz");
+            let _ = htsopts::hd_to_top(&mut header);
+        }
+    }
+}
+
+/// The header edits of `init()`: add the `-r` line (replacing an existing one with `-w`, and with
+/// `-m overwrite_all` dropping the other `@RG` lines), check the `-R` ID, or take the first
+/// `@RG` ID. Returns the read group ID, or `None` after printing samtools' message.
+fn edit_header(
+    header: &mut Header,
+    rg_line: Option<&[u8]>,
+    rg_id: Option<&[u8]>,
+    overwrite_hdr_rg: bool,
+    mode: Mode,
+) -> Option<Vec<u8>> {
+    let id: Vec<u8>;
+    if let Some(line) = rg_line {
+        let rid = rg_id.expect("set with the line").to_vec();
+        let text = header.text().to_vec();
+        let mut ls = lines(&text);
+        if let Some(i) = find_rg(&text, &rid) {
+            if overwrite_hdr_rg {
+                ls.remove(i);
+            } else {
+                eprintln!(
+                    "[init] RG line with ID:{} already present in the header. Use -w to overwrite.",
+                    String::from_utf8_lossy(&rid)
+                );
+                return None;
+            }
+        }
+        if !valid_line(line) {
+            eprintln!(
+                "[init] Error adding RG line with ID:{} to the output header.",
+                String::from_utf8_lossy(&rid)
+            );
+            return None;
+        }
+        // sam_hdr_add_lines appends at the end (unlike sam_hdr_add_line, which goes after the
+        // last line of the same type).
+        ls.push(line);
+        if set_lines(header, &ls).is_err() {
+            return None;
+        }
+        if mode == Mode::OverwriteAll {
+            let text = header.text().to_vec();
+            let keep = find_rg(&text, &rid);
+            let ls: Vec<&[u8]> = lines(&text)
+                .into_iter()
+                .enumerate()
+                .filter(|(i, l)| !is_rg(l) || Some(*i) == keep)
+                .map(|(_, l)| l)
+                .collect();
+            let _ = set_lines(header, &ls);
+        }
+        id = rid;
+    } else if let Some(rid) = rg_id {
+        if find_rg(header.text(), rid).is_none() {
+            eprintln!(
+                "RG ID supplied does not exist in header. Supply full @RG line with -r instead?"
+            );
+            return None;
+        }
+        id = rid.to_vec();
+    } else {
+        let first = lines(header.text())
+            .into_iter()
+            .find(|l| is_rg(l))
+            .and_then(|l| line_tag(l, b"ID").map(<[u8]>::to_vec));
+        match first {
+            Some(x) => id = x,
+            None => {
+                eprintln!("No RG specified on command line or in existing header.");
+                return None;
+            }
+        }
+    }
+    Some(id)
 }
 
 /// `readgroupise`: header, optional index, then every record with its RG tag set. Returns the

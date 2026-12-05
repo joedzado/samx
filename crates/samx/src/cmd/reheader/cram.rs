@@ -248,6 +248,10 @@ pub fn parse_block(b: &[u8], major: u8) -> io::Result<(Block<'_>, usize)> {
     if comp < 0 || uncomp < 0 || b.len() < at + comp as usize {
         return Err(bad("truncated block"));
     }
+    // cram_read_block: a raw block's two sizes must agree.
+    if method == RAW && comp != uncomp {
+        return Err(bad("bad raw block"));
+    }
     let data = &b[at..at + comp as usize];
     at += comp as usize + if major >= 3 { 4 } else { 0 };
     if at > b.len() {
@@ -286,6 +290,16 @@ pub struct Head {
     pub bytes: Vec<u8>,
 }
 
+/// Append exactly `n` more bytes from `r` to `bytes`, growing the buffer only as data arrives
+/// (a corrupt length must not allocate gigabytes up front).
+fn read_more<R: Read>(r: &mut R, bytes: &mut Vec<u8>, n: usize) -> io::Result<()> {
+    let got = r.take(n as u64).read_to_end(bytes)?;
+    if got < n {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    Ok(())
+}
+
 /// Read the file definition and the header container.
 pub fn read_head<R: Read>(r: &mut R) -> io::Result<Head> {
     let mut bytes = vec![0u8; FILE_DEF_LEN];
@@ -303,9 +317,7 @@ pub fn read_head<R: Read>(r: &mut R) -> io::Result<Head> {
         if n < 0 {
             return Err(bad("bad header length"));
         }
-        let at = bytes.len();
-        bytes.resize(at + n as usize, 0);
-        r.read_exact(&mut bytes[at..])?;
+        read_more(r, &mut bytes, n as usize)?;
         return Ok(Head {
             major,
             minor,
@@ -321,10 +333,8 @@ pub fn read_head<R: Read>(r: &mut R) -> io::Result<Head> {
                 if c.length < 0 {
                     return Err(bad("bad container length"));
                 }
-                let at = bytes.len();
-                debug_assert_eq!(at, start + hlen);
-                bytes.resize(at + c.length as usize, 0);
-                r.read_exact(&mut bytes[at..])?;
+                debug_assert_eq!(bytes.len(), start + hlen);
+                read_more(r, &mut bytes, c.length as usize)?;
                 return Ok(Head {
                     major,
                     minor,
@@ -429,6 +439,11 @@ pub fn inplace(head: &Head, text: &[u8]) -> Result<Vec<u8>, InplaceError> {
     let header_len = text.len();
     if major == 2 {
         let (b, _) = parse_block(body, major).map_err(|_| InplaceError::Fail)?;
+        // htslib fills `uncomp` bytes of a buffer sized for the compressed data here (a
+        // compressed 2.x header block is undefined behaviour there): refused.
+        if b.method != RAW {
+            return Err(InplaceError::Fail);
+        }
         if b.uncomp < header_len + 4 {
             eprintln!(
                 "New header will not fit. Use non-inplace version ({} > {})",
@@ -441,12 +456,7 @@ pub fn inplace(head: &Head, text: &[u8]) -> Result<Vec<u8>, InplaceError> {
         data.resize(b.uncomp, 0);
         let mut out = c.store(major);
         // The block keeps its method byte as read; its data is now uncompressed.
-        let mut blk = store_block(major, b.method, FILE_HEADER, &data, b.uncomp);
-        if b.method != RAW {
-            // htslib leaves the method as read; a compressed v2 header block is not expected.
-            blk[0] = b.method;
-        }
-        out.append(&mut blk);
+        out.append(&mut store_block(major, RAW, FILE_HEADER, &data, b.uncomp));
         return Ok(out);
     }
     // Version 3.
@@ -458,7 +468,7 @@ pub fn inplace(head: &Head, text: &[u8]) -> Result<Vec<u8>, InplaceError> {
         nc.landmarks = vec![0];
     }
     let s1 = nc.store(major).len();
-    if s1 > max_container_sz {
+    if s1 > max_container_sz || s1 > sz {
         return Err(InplaceError::Fail);
     }
     nc.length = (sz - s1) as i32;

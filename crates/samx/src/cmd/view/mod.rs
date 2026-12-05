@@ -4,6 +4,7 @@ pub(crate) mod bed;
 mod edits;
 pub mod expr;
 mod filter;
+pub mod fuzzing;
 mod getopt;
 mod opts;
 mod pairs;

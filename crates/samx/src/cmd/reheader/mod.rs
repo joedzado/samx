@@ -6,6 +6,7 @@
 //! byte for byte; `-i` rewrites the header container of the file itself.
 
 mod cram;
+pub mod fuzzing;
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};

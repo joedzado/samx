@@ -5,6 +5,7 @@
 //! quality capping (`-C`, `sam_cap_mapq`), and written to standard output.
 
 mod baq;
+pub mod fuzzing;
 pub mod out;
 
 use std::io::{BufWriter, Write};

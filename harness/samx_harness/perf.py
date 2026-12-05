@@ -44,7 +44,7 @@ GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # give samx `-@ 0` there, so the gate compares equal thread counts; samx's default is timed too.
 DEFAULT_THREADED = {
     "view", "index", "sort", "flagstat", "idxstats", "depth", "coverage", "merge", "fixmate", "markdup",
-    "mpileup", "bedcov",
+    "mpileup", "bedcov", "calmd", "addreplacerg",
 }
 # Subcommands without `-@` (samtools rejects it): the single-thread samx run is pinned to one CPU
 # instead, so `available_parallelism` is 1 and samx_core::threads::default_extra() is 0.
@@ -55,8 +55,14 @@ def _render(a: str) -> str:
     return a.replace("{in:", "/data/small/").replace("{large:", "/large/").replace("}", "")
 
 
-def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
+def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str | None = None) -> int:
     benches = tomllib.loads((ROOT / "tests" / "bench" / f"{sub}.toml").read_text()).get("bench", [])
+    if match:
+        # Only the matching benches run; the other entries in metrics/perf.json are kept.
+        import re
+
+        pat = re.compile(match)
+        benches = [b for b in benches if pat.search(b["id"])]
     if not benches:
         print(f"no benchmarks in tests/bench/{sub}.toml")
         return 2
@@ -138,7 +144,14 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
     worst = max(ratios) if ratios else None
     p = METRICS / "perf.json"
     allp = json.loads(p.read_text()) if p.exists() else {}
-    allp[sub] = {"ratio": worst, "benches": results, "at": datetime.now().isoformat(timespec="minutes")}
+    if match and sub in allp:
+        merged = {**allp[sub].get("benches", {}), **results}
+        merged_ratios = [r["ratio"] for r in merged.values() if "ratio" in r]
+        allp[sub] = {"ratio": max(merged_ratios) if merged_ratios else None, "benches": merged,
+                     "at": datetime.now().isoformat(timespec="minutes")}
+    else:
+        allp[sub] = {"ratio": worst, "benches": results,
+                     "at": datetime.now().isoformat(timespec="minutes")}
     p.write_text(json.dumps(allp, indent=1, sort_keys=True) + "\n")
     print(f"{sub}: worst ratio {worst}")
     if mismatched:
