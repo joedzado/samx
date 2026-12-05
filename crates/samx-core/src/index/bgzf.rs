@@ -122,14 +122,54 @@ fn inflate_block(
     Ok(count)
 }
 
+/// A block-sized buffer (compressed or inflated), recycled through [`Pool`].
+type Buf = Box<[u8; MAX_BLOCK_SIZE]>;
+
+fn new_buf() -> Buf {
+    // `vec!` of zeros is a calloc: the pages are zeroed lazily, not written here.
+    vec![0u8; MAX_BLOCK_SIZE]
+        .into_boxed_slice()
+        .try_into()
+        .expect("MAX_BLOCK_SIZE bytes")
+}
+
+/// Buffers shared by the reading thread and the inflate workers, so the threaded reader neither
+/// allocates nor copies whole blocks: compressed blocks are read straight into a pooled buffer,
+/// and an inflated block is swapped into the reader rather than copied.
+#[derive(Clone, Default)]
+struct Pool(Arc<Mutex<Vec<Buf>>>);
+
+impl Pool {
+    fn get(&self) -> Buf {
+        self.0
+            .lock()
+            .ok()
+            .and_then(|mut v| v.pop())
+            .unwrap_or_else(new_buf)
+    }
+
+    fn put(&self, b: Buf) {
+        if let Ok(mut v) = self.0.lock() {
+            v.push(b);
+        }
+    }
+}
+
 /// One decoded block, or how the stream ended, in file order.
 enum Item {
-    Block { start: u64, end: u64, data: Vec<u8> },
+    /// `data[..len]` is the block's content.
+    Block {
+        start: u64,
+        end: u64,
+        data: Buf,
+        len: usize,
+    },
     Eof,
     Err(io::Error),
 }
 
-type Job = (Vec<(u64, Vec<u8>)>, mpsc::Sender<Vec<Item>>);
+/// Raw blocks (address, buffer, length) and where to send them inflated.
+type Job = (Vec<(u64, Buf, usize)>, mpsc::Sender<Vec<Item>>);
 
 /// Blocks per job handed to a worker.
 const BATCH_BLOCKS: usize = 16;
@@ -147,18 +187,21 @@ struct Pipeline {
     raw_done: bool,
     raw_pos: u64,
     max_inflight: usize,
+    pool: Pool,
 }
 
 impl Pipeline {
     fn new(threads: usize) -> Option<Self> {
         let (tx, rx) = mpsc::channel::<Job>();
         let rx = Arc::new(Mutex::new(rx));
+        let pool = Pool::default();
         let workers: Vec<_> = (0..threads)
             .filter_map(|i| {
                 let rx = Arc::clone(&rx);
+                let pool = pool.clone();
                 thread::Builder::new()
                     .name(format!("bgzf-inflate-{i}"))
-                    .spawn(move || worker(&rx))
+                    .spawn(move || worker(&rx, &pool))
                     .ok()
             })
             .collect();
@@ -175,24 +218,27 @@ impl Pipeline {
             raw_done: false,
             raw_pos: 0,
             max_inflight,
+            pool,
         })
     }
 
     fn submit<R: Read>(&mut self, inner: &mut R) {
         let mut blocks = Vec::with_capacity(BATCH_BLOCKS);
-        let mut buf = vec![0u8; MAX_BLOCK_SIZE];
         while blocks.len() < BATCH_BLOCKS {
-            match read_raw_block(inner, self.raw_pos, &mut buf) {
+            let mut buf = self.pool.get();
+            match read_raw_block(inner, self.raw_pos, &mut buf[..]) {
                 Ok(0) => {
+                    self.pool.put(buf);
                     self.raw_done = true;
                     self.tail = Some(Item::Eof);
                     break;
                 }
                 Ok(n) => {
-                    blocks.push((self.raw_pos, buf[..n].to_vec()));
+                    blocks.push((self.raw_pos, buf, n));
                     self.raw_pos += n as u64;
                 }
                 Err(e) => {
+                    self.pool.put(buf);
                     self.raw_done = true;
                     self.tail = Some(Item::Err(e));
                     break;
@@ -235,7 +281,7 @@ impl Pipeline {
     }
 }
 
-fn worker(rx: &Mutex<mpsc::Receiver<Job>>) {
+fn worker(rx: &Mutex<mpsc::Receiver<Job>>, pool: &Pool) {
     let mut decomp = Decompressor::new();
     loop {
         let job = match rx.lock() {
@@ -244,19 +290,30 @@ fn worker(rx: &Mutex<mpsc::Receiver<Job>>) {
         };
         let Ok((blocks, reply)) = job else { return };
         let mut items = Vec::with_capacity(blocks.len());
-        for (start, raw) in blocks {
-            let mut data = vec![0u8; MAX_BLOCK_SIZE];
-            match inflate_block(&mut decomp, &raw, &mut data, start) {
-                Ok(n) => {
-                    data.truncate(n);
-                    let end = start + raw.len() as u64;
-                    items.push(Item::Block { start, end, data });
+        let mut blocks = blocks.into_iter();
+        for (start, raw, n) in blocks.by_ref() {
+            let mut data = pool.get();
+            let r = inflate_block(&mut decomp, &raw[..n], &mut data[..], start);
+            pool.put(raw);
+            match r {
+                Ok(len) => {
+                    let end = start + n as u64;
+                    items.push(Item::Block {
+                        start,
+                        end,
+                        data,
+                        len,
+                    });
                 }
                 Err(e) => {
+                    pool.put(data);
                     items.push(Item::Err(e));
                     break;
                 }
             }
+        }
+        for (_, raw, _) in blocks {
+            pool.put(raw);
         }
         let _ = reply.send(items);
     }
@@ -350,14 +407,21 @@ impl<R: Read> Reader<R> {
                         return Ok(());
                     }
                     Item::Err(e) => return Err(e),
-                    Item::Block { start, end, data } => {
+                    Item::Block {
+                        start,
+                        end,
+                        data,
+                        len,
+                    } => {
                         self.htell = end;
-                        self.last_block_eof = data.is_empty();
-                        if !data.is_empty() {
-                            self.data[..data.len()].copy_from_slice(&data);
+                        self.last_block_eof = len == 0;
+                        if len == 0 {
+                            pipe.pool.put(data);
+                        } else {
+                            pipe.pool.put(std::mem::replace(&mut self.data, data));
                             self.block_offset = 0;
                             self.block_address = start;
-                            self.block_length = data.len();
+                            self.block_length = len;
                             return Ok(());
                         }
                     }

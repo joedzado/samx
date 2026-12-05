@@ -45,12 +45,15 @@ pub fn next_record<R: Read>(
         ));
     }
     let want = block_len as usize;
-    rec.clear();
-    // Grow in steps so a corrupt length cannot force a huge allocation.
+    // Reuse the buffer without zeroing it (bytes past `have` are overwritten before use), and
+    // grow in steps so a corrupt length cannot force a huge allocation.
+    rec.truncate(want);
     let mut have = 0;
     while have < want {
         let step = (want - have).min(1 << 20);
-        rec.resize(have + step, 0);
+        if rec.len() < have + step {
+            rec.resize(have + step, 0);
+        }
         let got = r.read(&mut rec[have..have + step])?;
         have += got;
         if got < step {

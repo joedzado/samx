@@ -263,10 +263,12 @@ impl BamRecords {
             return Err(CORRUPT.into());
         }
         let want = block_len as usize - 32;
-        self.buf.clear();
         if want <= 1 << 16 {
-            self.buf.resize(want, 0);
-            if r.read(&mut self.buf).map_err(io_msg)? != want {
+            // Grow only: refilling the buffer is enough, zeroing it per record is not needed.
+            if self.buf.len() < want {
+                self.buf.resize(want, 0);
+            }
+            if r.read(&mut self.buf[..want]).map_err(io_msg)? != want {
                 return Err(CORRUPT.into());
             }
         } else {
@@ -275,7 +277,7 @@ impl BamRecords {
                 return Err(CORRUPT.into());
             }
         }
-        let data = &self.buf;
+        let data = &self.buf[..want];
         let l_qname = l_qname as usize;
         let n_cigar = n_cigar as usize;
         let cig = &data[l_qname..l_qname + 4 * n_cigar];
