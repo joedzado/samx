@@ -1,8 +1,11 @@
 """`verify perf SUB`: wall time of samx vs samtools on tests/bench/<SUB>.toml (run on helium).
 
 Both tools run inside the reference container (same OS, same files, page cache warmed) under
-hyperfine; samx is the release build of this tree, mounted read-only. The gate is
-max(samx / samtools) <= 1.0 over the benchmark set (never slower than samtools). Results go to metrics/perf.json.
+hyperfine, pinned to the CPUs in SAMX_PERF_CPUS (default 40-47, reserved for benches on helium);
+samx is the release build of this tree, mounted read-only. The gate is max(samx / samtools) <= 1.0
+over the benchmark set (never slower than samtools). Results go to metrics/perf.json.
+samtools' time and stdout md5 per bench are cached in metrics/perf-baseline.json (samtools 1.25 is
+pinned), so a run times only samx; `--refresh-baseline` re-times samtools.
 
 Bench file:
     [[bench]]
@@ -19,6 +22,7 @@ Placeholders: {in:REL} = tests/data/small/REL, {large:REL} = /data/shared/samx-d
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -31,6 +35,9 @@ from .paths import DATA, METRICS, REFERENCE_IMAGE, ROOT, scratch
 
 LARGE = Path("/data/shared/samx-data/large")
 
+
+# CPUs the benches run on (SAMX_PERF_CPUS overrides); everything else on helium is kept off them.
+CPUS = os.environ.get("SAMX_PERF_CPUS", "40-47")
 
 GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # Subcommands where samx runs extra threads without `-@` (samx_core::threads). Single-thread benches
@@ -47,11 +54,14 @@ def _render(a: str) -> str:
     return a.replace("{in:", "/data/small/").replace("{large:", "/large/").replace("}", "")
 
 
-def run(sub: str, bin_: Path, runs: int = 5) -> int:
+def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
     benches = tomllib.loads((ROOT / "tests" / "bench" / f"{sub}.toml").read_text()).get("bench", [])
     if not benches:
         print(f"no benchmarks in tests/bench/{sub}.toml")
         return 2
+    base_path = METRICS / "perf-baseline.json"
+    baseline = json.loads(base_path.read_text()) if base_path.exists() else {}
+    first_cpu = CPUS.split(",")[0].split("-")[0]
     results = {}
     with tempfile.TemporaryDirectory(prefix="perf-", dir=scratch()) as tmp:
         # Bench a private copy: a concurrent cargo build replacing the binary mid-run would make
@@ -65,43 +75,63 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
                 args = sx_args = ["-@", str(b["threads"]), *args]
             elif sub in DEFAULT_THREADED:
                 sx_args = [*args] if sub in NO_THREAD_OPTION else ["-@", "0", *args]
-            pin = ["taskset", "-c", "0"] if sub in NO_THREAD_OPTION and sx_args is not args else []
-            cmds = [
-                " ".join(shlex.quote(x) for x in ["samtools", sub, *args]),
-                " ".join(shlex.quote(x) for x in [*pin, "/samx/samx", sub, *sx_args]),
-            ]
+            pin = ["taskset", "-c", first_cpu] if sub in NO_THREAD_OPTION and sx_args is not args else []
+            st_cmd = " ".join(shlex.quote(x) for x in ["samtools", sub, *args])
+            sx_cmds = [" ".join(shlex.quote(x) for x in [*pin, "/samx/samx", sub, *sx_args])]
             if sx_args is not args:
-                cmds.append(" ".join(shlex.quote(x) for x in ["/samx/samx", sub, *args]))
+                sx_cmds.append(" ".join(shlex.quote(x) for x in ["/samx/samx", sub, *args]))
+            key = f"{sub}/{b['id']}"
+            check = b.get("check") == "stdout"
+            # samtools 1.25 never changes: its time (and stdout md5) is measured once per bench
+            # command and CPU set, and re-measured only with --refresh-baseline.
+            cached = baseline.get(key)
+            if refresh or not cached or cached.get("cmd") != st_cmd or cached.get("cpus") != CPUS \
+                    or (check and "md5" not in cached):
+                cached = None
+            cmds = sx_cmds if cached else [st_cmd, *sx_cmds]
             out = f"/out/{b['id']}.json"
-            argv = [
+            docker = [
                 "docker", "run", "--rm", "--network=none",
                 "-v", f"{DATA}:/data:ro", "-v", f"{tmp}:/out",
                 "-v", f"{frozen}:/samx/samx:ro",
             ]
             if LARGE.exists():
-                argv += ["-v", f"{LARGE}:/large:ro"]
-            argv += [REFERENCE_IMAGE, "hyperfine", "-N", "--warmup", "1", "--runs", str(runs),
-                     "--style", "none", "--export-json", out, *cmds]
+                docker += ["-v", f"{LARGE}:/large:ro"]
+            docker += [REFERENCE_IMAGE]
+            # Benches run on CPUs reserved for them (helium: 40-47; builds and fuzz use 0-39).
+            argv = [*docker, "taskset", "-c", CPUS, "hyperfine", "-N", "--warmup", "1",
+                    "--runs", str(runs), "--style", "none", "--export-json", out, *cmds]
             r = subprocess.run(argv, capture_output=True, text=True)
             if r.returncode != 0:
                 print(f"  {b['id']}: hyperfine failed: {r.stderr.strip().splitlines()[-1:]}")
                 results[b["id"]] = {"error": True}
                 continue
-            data = json.loads((Path(tmp) / f"{b['id']}.json").read_text())["results"]
-            st, sx = data[0]["mean"], data[1]["mean"]
+            data = [d["mean"] for d in json.loads((Path(tmp) / f"{b['id']}.json").read_text())["results"]]
+            if cached:
+                st, sxs = cached["samtools_s"], data
+            else:
+                st, sxs = data[0], data[1:]
+                cached = {"cmd": st_cmd, "cpus": CPUS, "samtools_s": round(st, 4),
+                          "at": datetime.now().isoformat(timespec="minutes")}
+                baseline[key] = cached
+            sx = sxs[0]
             entry = {"samtools_s": round(st, 4), "samx_s": round(sx, 4), "ratio": round(sx / st, 3)}
-            note = ""
-            if len(data) > 2:
-                dflt = data[2]["mean"]
+            note = "" if len(cmds) > len(sx_cmds) else "  (samtools time cached)"
+            if len(sxs) > 1:
+                dflt = sxs[1]
                 entry["samx_default_threads_s"] = round(dflt, 4)
                 entry["default_threads_ratio"] = round(dflt / st, 3)
-                note = f"  (default threads {dflt:.3f}s, ratio {dflt / st:.2f})"
-            if b.get("check") == "stdout":
-                same = _same_stdout(argv[: argv.index(REFERENCE_IMAGE) + 1], cmds)
+                note += f"  (default threads {dflt:.3f}s, ratio {dflt / st:.2f})"
+            if check:
+                if "md5" not in cached:
+                    cached["md5"] = _md5s(docker, [st_cmd])[0]
+                sums = _md5s(docker, sx_cmds)
+                same = None not in sums and set(sums) == {cached["md5"]}
                 entry["stdout_match"] = same
                 note += "  stdout identical" if same else "  STDOUT DIFFERS"
             results[b["id"]] = entry
             print(f"  {b['id']}: samtools {st:.3f}s  samx {sx:.3f}s  ratio {sx / st:.2f}{note}")
+            base_path.write_text(json.dumps(baseline, indent=1, sort_keys=True) + "\n")
     mismatched = [k for k, r in results.items() if r.get("stdout_match") is False]
     ratios = [r["ratio"] for r in results.values() if "ratio" in r]
     worst = max(ratios) if ratios else None
@@ -116,9 +146,11 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
     return 0 if ok else 1
 
 
-def _same_stdout(docker_prefix: list[str], cmds: list[str]) -> bool:
-    """Run each command once in the container; True if all their stdouts have the same md5."""
-    script = " ; ".join(f"{c} | md5sum" for c in cmds)
-    r = subprocess.run([*docker_prefix, "sh", "-c", script], capture_output=True, text=True)
-    sums = [line.split()[0] for line in r.stdout.splitlines() if line.strip()]
-    return r.returncode == 0 and len(sums) == len(cmds) and len(set(sums)) == 1
+def _md5s(docker_prefix: list[str], cmds: list[str]) -> list[str | None]:
+    """Run each command once in the container; the md5 of each one's stdout (None if it failed)."""
+    out: list[str | None] = []
+    for c in cmds:
+        r = subprocess.run([*docker_prefix, "bash", "-c", f"set -o pipefail; {c} | md5sum"],
+                           capture_output=True, text=True)
+        out.append(r.stdout.split()[0] if r.returncode == 0 and r.stdout.strip() else None)
+    return out
