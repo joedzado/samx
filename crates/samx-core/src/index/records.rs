@@ -68,12 +68,15 @@ fn le_i32(b: &[u8]) -> i32 {
 
 /// Read up to `n` bytes without trusting `n` for the allocation.
 fn read_vec<R: Read>(r: &mut Reader<R>, n: usize) -> std::io::Result<Vec<u8>> {
-    let mut out = Vec::with_capacity(n.min(1 << 16));
-    let mut buf = [0u8; 1 << 16];
+    // At most 64 KiB is added per step, so a bogus `n` cannot force a huge allocation; only the
+    // bytes about to be read are zeroed (header names are short).
+    let mut out = Vec::new();
     while out.len() < n {
-        let want = (n - out.len()).min(buf.len());
-        let got = r.read(&mut buf[..want])?;
-        out.extend_from_slice(&buf[..got]);
+        let at = out.len();
+        let want = (n - at).min(1 << 16);
+        out.resize(at + want, 0);
+        let got = r.read(&mut out[at..])?;
+        out.truncate(at + got);
         if got < want {
             break;
         }
@@ -226,7 +229,28 @@ impl BamRecords {
 
     /// Next record, `Ok(None)` at a clean EOF.
     pub fn next<R: Read>(&mut self, r: &mut Reader<R>, rec: &mut Rec) -> Result<bool, String> {
-        const CORRUPT: &str = "[E::bam_read1] Corrupted BAM record";
+        // Fast path: a record that lies wholly in the current block is parsed in place (no copy).
+        // The checks and messages are those of the copying path; only reads that cannot fail
+        // are skipped.
+        if r.block_rest().is_empty() && r.peek().map_err(io_msg)?.is_none() {
+            return Ok(false);
+        }
+        let rest = r.block_rest();
+        if let Some(b4) = rest.first_chunk::<4>() {
+            let block_len = i32::from_le_bytes(*b4);
+            if block_len < 32 {
+                return Err(CORRUPT.into());
+            }
+            let total = 4 + block_len as usize;
+            if total <= rest.len() {
+                let core: &[u8; 32] = rest[4..36].try_into().expect("32 bytes");
+                let want = check_core(core, block_len)?;
+                parse_record(core, &rest[36..total], want, self.n_targets, rec)?;
+                r.consume_block(total);
+                return Ok(true);
+            }
+        }
+
         let mut b4 = [0u8; 4];
         match r.read(&mut b4).map_err(io_msg)? {
             0 => return Ok(false),
@@ -241,28 +265,7 @@ impl BamRecords {
         if r.read(&mut core).map_err(io_msg)? != 32 {
             return Err("[E::bam_read1] Truncated BAM record".into());
         }
-        let tid = le_i32(&core[0..]);
-        let pos = le_i32(&core[4..]);
-        let l_qname = (le_u32(&core[8..]) & 0xff) as u64;
-        let x3 = le_u32(&core[12..]);
-        let flag = (x3 >> 16) as u16;
-        let n_cigar = (x3 & 0xffff) as u64;
-        let l_qseq = le_i32(&core[16..]);
-        let mtid = le_i32(&core[20..]);
-        let l_extranul = if !l_qname.is_multiple_of(4) {
-            4 - l_qname % 4
-        } else {
-            0
-        };
-        let new_l_data = (block_len as u64 - 32) + l_extranul;
-        if new_l_data > i32::MAX as u64 || l_qseq < 0 || l_qname < 1 {
-            return Err(CORRUPT.into());
-        }
-        let l_qseq_u = l_qseq as u64;
-        if (n_cigar << 2) + l_qname + l_extranul + ((l_qseq_u + 1) >> 1) + l_qseq_u > new_l_data {
-            return Err(CORRUPT.into());
-        }
-        let want = block_len as usize - 32;
+        let want = check_core(&core, block_len)?;
         if want <= 1 << 16 {
             // Grow only: refilling the buffer is enough, zeroing it per record is not needed.
             if self.buf.len() < want {
@@ -277,87 +280,130 @@ impl BamRecords {
                 return Err(CORRUPT.into());
             }
         }
-        let data = &self.buf[..want];
-        let l_qname = l_qname as usize;
-        let n_cigar = n_cigar as usize;
-        let cig = &data[l_qname..l_qname + 4 * n_cigar];
-        let aux_start = l_qname + 4 * n_cigar + (l_qseq as usize).div_ceil(2) + l_qseq as usize;
-        let aux = &data[aux_start..];
-        let cigar_at = |i: usize| le_u32(&cig[4 * i..]);
-
-        // bam_tag2cigar(b, 0, 0)
-        let mut cg: Option<&[u8]> = None;
-        if n_cigar > 0
-            && cigar_at(0) == BAM_CSOFT_CLIP | ((l_qseq as u32) << 4)
-            && tid >= 0
-            && pos >= 0
-        {
-            let s = find_cg(aux).map_err(|()| {
-                format!(
-                    "[E::bam_aux_get] Corrupted aux data for read {} flag {flag}",
-                    String::from_utf8_lossy(qname_of(&data[..l_qname]))
-                )
-            })?;
-            if let Some(s) = s
-                && aux[s] == b'B'
-                && (aux[s + 1] == b'I' || aux[s + 1] == b'i')
-            {
-                let cg_len = le_u32(&aux[s + 2..]) as usize;
-                if cg_len >= n_cigar && cg_len < 1 << 29 {
-                    let arr = &aux[s + 6..s + 6 + 4 * cg_len];
-                    if l_qseq != 0 {
-                        let (_, ql) = cigar_lens(
-                            arr.as_chunks::<4>()
-                                .0
-                                .iter()
-                                .map(|c| u32::from_le_bytes(*c)),
-                        );
-                        if ql != l_qseq as i64 {
-                            return Err("[E::bam_tag2cigar] CIGAR and query sequence are of \
-                                        different length"
-                                .into());
-                        }
-                    }
-                    cg = Some(arr);
-                }
-            }
-        }
-        let (rlen, qlen) = match cg {
-            Some(arr) => cigar_lens(
-                arr.as_chunks::<4>()
-                    .0
-                    .iter()
-                    .map(|c| u32::from_le_bytes(*c)),
-            ),
-            None => cigar_lens((0..n_cigar).map(cigar_at)),
-        };
-        if n_cigar > 0
-            && cg.is_none()
-            && l_qseq > 0
-            && flag & BAM_FUNMAP == 0
-            && qlen != l_qseq as i64
-        {
-            return Err(format!(
-                "[E::bam_read1] CIGAR and query sequence lengths differ for {}",
-                String::from_utf8_lossy(qname_of(&data[..l_qname]))
-            ));
-        }
-        if tid >= self.n_targets || tid < -1 || mtid >= self.n_targets || mtid < -1 {
-            return Err("[E::sam_read1] Reference ID out of range".into());
-        }
-        let rlen = if flag & BAM_FUNMAP != 0 || rlen == 0 {
-            1
-        } else {
-            rlen
-        };
-        rec.tid = tid;
-        rec.pos = pos as i64;
-        rec.end = pos as i64 + rlen;
-        rec.flag = flag;
-        rec.qname.clear();
-        rec.qname.extend_from_slice(qname_of(&data[..l_qname]));
+        parse_record(&core, &self.buf[..want], want, self.n_targets, rec)?;
         Ok(true)
     }
+}
+
+const CORRUPT: &str = "[E::bam_read1] Corrupted BAM record";
+
+/// `bam_read1`'s checks on the fixed fields before the variable-length data is read; returns
+/// the data length (`block_len - 32`).
+fn check_core(core: &[u8; 32], block_len: i32) -> Result<usize, String> {
+    let l_qname = (le_u32(&core[8..]) & 0xff) as u64;
+    let n_cigar = (le_u32(&core[12..]) & 0xffff) as u64;
+    let l_qseq = le_i32(&core[16..]);
+    let l_extranul = if !l_qname.is_multiple_of(4) {
+        4 - l_qname % 4
+    } else {
+        0
+    };
+    let new_l_data = (block_len as u64 - 32) + l_extranul;
+    if new_l_data > i32::MAX as u64 || l_qseq < 0 || l_qname < 1 {
+        return Err(CORRUPT.into());
+    }
+    let l_qseq_u = l_qseq as u64;
+    if (n_cigar << 2) + l_qname + l_extranul + ((l_qseq_u + 1) >> 1) + l_qseq_u > new_l_data {
+        return Err(CORRUPT.into());
+    }
+    Ok(block_len as usize - 32)
+}
+
+/// The rest of `bam_read1` + `sam_read1_bam` on a record whose fixed fields passed
+/// [`check_core`] and whose `want` data bytes are `data`.
+fn parse_record(
+    core: &[u8; 32],
+    data: &[u8],
+    want: usize,
+    n_targets: i32,
+    rec: &mut Rec,
+) -> Result<(), String> {
+    debug_assert_eq!(data.len(), want);
+    let tid = le_i32(&core[0..]);
+    let pos = le_i32(&core[4..]);
+    let l_qname = (le_u32(&core[8..]) & 0xff) as usize;
+    let x3 = le_u32(&core[12..]);
+    let flag = (x3 >> 16) as u16;
+    let n_cigar = (x3 & 0xffff) as usize;
+    let l_qseq = le_i32(&core[16..]);
+    let mtid = le_i32(&core[20..]);
+    let cig = &data[l_qname..l_qname + 4 * n_cigar];
+    let aux_start = l_qname + 4 * n_cigar + (l_qseq as usize).div_ceil(2) + l_qseq as usize;
+    let aux = &data[aux_start..];
+    let cigar_at = |i: usize| le_u32(&cig[4 * i..]);
+
+    // bam_tag2cigar(b, 0, 0)
+    let mut cg: Option<&[u8]> = None;
+    if n_cigar > 0
+        && cigar_at(0) == BAM_CSOFT_CLIP | ((l_qseq as u32) << 4)
+        && tid >= 0
+        && pos >= 0
+    {
+        let s = find_cg(aux).map_err(|()| {
+            format!(
+                "[E::bam_aux_get] Corrupted aux data for read {} flag {flag}",
+                String::from_utf8_lossy(qname_of(&data[..l_qname]))
+            )
+        })?;
+        if let Some(s) = s
+            && aux[s] == b'B'
+            && (aux[s + 1] == b'I' || aux[s + 1] == b'i')
+        {
+            let cg_len = le_u32(&aux[s + 2..]) as usize;
+            if cg_len >= n_cigar && cg_len < 1 << 29 {
+                let arr = &aux[s + 6..s + 6 + 4 * cg_len];
+                if l_qseq != 0 {
+                    let (_, ql) = cigar_lens(
+                        arr.as_chunks::<4>()
+                            .0
+                            .iter()
+                            .map(|c| u32::from_le_bytes(*c)),
+                    );
+                    if ql != l_qseq as i64 {
+                        return Err("[E::bam_tag2cigar] CIGAR and query sequence are of \
+                                    different length"
+                            .into());
+                    }
+                }
+                cg = Some(arr);
+            }
+        }
+    }
+    let (rlen, qlen) = match cg {
+        Some(arr) => cigar_lens(
+            arr.as_chunks::<4>()
+                .0
+                .iter()
+                .map(|c| u32::from_le_bytes(*c)),
+        ),
+        None => cigar_lens((0..n_cigar).map(cigar_at)),
+    };
+    if n_cigar > 0
+        && cg.is_none()
+        && l_qseq > 0
+        && flag & BAM_FUNMAP == 0
+        && qlen != l_qseq as i64
+    {
+        return Err(format!(
+            "[E::bam_read1] CIGAR and query sequence lengths differ for {}",
+            String::from_utf8_lossy(qname_of(&data[..l_qname]))
+        ));
+    }
+    if tid >= n_targets || tid < -1 || mtid >= n_targets || mtid < -1 {
+        return Err("[E::sam_read1] Reference ID out of range".into());
+    }
+    let rlen = if flag & BAM_FUNMAP != 0 || rlen == 0 {
+        1
+    } else {
+        rlen
+    };
+    rec.tid = tid;
+    rec.pos = pos as i64;
+    rec.end = pos as i64 + rlen;
+    rec.flag = flag;
+    rec.qname.clear();
+    rec.qname.extend_from_slice(qname_of(&data[..l_qname]));
+    Ok(())
 }
 
 fn qname_of(q: &[u8]) -> &[u8] {

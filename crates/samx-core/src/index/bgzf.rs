@@ -379,6 +379,18 @@ impl<R: Read> Reader<R> {
         self.upos
     }
 
+    /// The unread rest of the current block (empty when it is used up; [`Self::peek`] loads the
+    /// next one).
+    pub fn block_rest(&self) -> &[u8] {
+        &self.data[self.block_offset..self.block_length]
+    }
+
+    /// Consume `n` bytes of [`Self::block_rest`] (at most what is left), moving the offsets as a
+    /// read of those bytes would.
+    pub fn consume_block(&mut self, n: usize) {
+        self.consume_in_block(n);
+    }
+
     /// Copy the start of the unread data of the current (or next) block into `buf` without
     /// consuming it.
     pub fn peek_into(&mut self, buf: &mut [u8]) -> io::Result<usize> {
