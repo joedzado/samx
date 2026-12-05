@@ -23,6 +23,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
+pub use header::update_hd;
 pub use input::{Input, OpenError};
 pub use merge::{MergeConfig, merge};
 pub use order::strnum_cmp;
