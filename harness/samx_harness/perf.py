@@ -35,7 +35,12 @@ LARGE = Path("/data/shared/samx-data/large")
 GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # Subcommands where samx runs extra threads without `-@` (samx_core::threads). Single-thread benches
 # give samx `-@ 0` there, so the gate compares equal thread counts; samx's default is timed too.
-DEFAULT_THREADED = {"view", "index", "sort"}
+DEFAULT_THREADED = {
+    "view", "index", "sort", "flagstat", "idxstats", "depth", "coverage", "merge", "fixmate", "markdup",
+}
+# Subcommands without `-@` (samtools rejects it): the single-thread samx run is pinned to one CPU
+# instead, so `available_parallelism` is 1 and samx_core::threads::default_extra() is 0.
+NO_THREAD_OPTION = {"coverage"}
 
 
 def _render(a: str) -> str:
@@ -59,10 +64,11 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
             if b.get("threads", 1) > 1:
                 args = sx_args = ["-@", str(b["threads"]), *args]
             elif sub in DEFAULT_THREADED:
-                sx_args = ["-@", "0", *args]
+                sx_args = [*args] if sub in NO_THREAD_OPTION else ["-@", "0", *args]
+            pin = ["taskset", "-c", "0"] if sub in NO_THREAD_OPTION and sx_args is not args else []
             cmds = [
                 " ".join(shlex.quote(x) for x in ["samtools", sub, *args]),
-                " ".join(shlex.quote(x) for x in ["/samx/samx", sub, *sx_args]),
+                " ".join(shlex.quote(x) for x in [*pin, "/samx/samx", sub, *sx_args]),
             ]
             if sx_args is not args:
                 cmds.append(" ".join(shlex.quote(x) for x in ["/samx/samx", sub, *args]))
