@@ -375,6 +375,11 @@ impl<'c> Reader<'c> {
     }
 
     fn read_data(&mut self, data: &mut Vec<(Tag, Value<'c>)>) -> io::Result<Range<usize>> {
+        if self.skip.tag_sets {
+            let start = data.len();
+            return Ok(start..start);
+        }
+
         let tag_set_id = self.read_tag_set_id()?;
 
         let tag_set = self
@@ -414,9 +419,25 @@ impl<'c> Reader<'c> {
         read_length: usize,
         features: &mut Vec<Feature<'c>>,
     ) -> io::Result<(Range<usize>, isize, Option<MappingQuality>, Cow<'c, [u8]>)> {
-        let feature_count = self.read_feature_count()?;
-
         let features_start = features.len();
+
+        if self.skip.features {
+            // Core-only decoding: no features (the alignment span stays the read length).
+            let mapping_quality = self.read_mapping_quality()?;
+            let quality_scores = if cram_flags.quality_scores_are_stored_as_array() {
+                self.read_quality_scores(read_length)?
+            } else {
+                Cow::from(&[])
+            };
+            return Ok((
+                features_start..features_start,
+                0,
+                mapping_quality,
+                quality_scores,
+            ));
+        }
+
+        let feature_count = self.read_feature_count()?;
         features.reserve(feature_count);
 
         let mut prev_position = 0;

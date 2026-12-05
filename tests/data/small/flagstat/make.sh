@@ -13,7 +13,7 @@ ref '
   for s in mix other two_refs hdronly odd norefs revisit outoforder unplaced_first unplaced_revisit; do
     samtools view -b --no-PG -o /o/$s.bam $s.sam
   done
-  cp mix.sam norefs.sam hdronly.sam nosq.sam unknown_ref.sam odd.sam revisit.sam outoforder.sam unplaced_first.sam unplaced_revisit.sam /o/
+  cp mix.sam norefs.sam hdronly.sam nosq.sam unknown_ref.sam odd.sam revisit.sam outoforder.sam unplaced_first.sam unplaced_revisit.sam cigarlen_bad.sam cigarlen_ok.sam qual_bad.sam nonl.sam blankline.sam auxtags.sam bad_flag.sam bad_pos.sam bad_mapq.sam bad_cigar.sam bad_fields.sam cigarlen_bad_unmapped.sam cigar_max.sam cigar_toolong.sam cigar_huge.sam /o/
   bgzip -c mix.sam > /o/mix.sam.gz
   cd /o
   samtools index mix.bam

@@ -99,7 +99,7 @@ pub fn fuzz_sam_lines(data: &[u8]) {
     use noodles::sam::alignment::RecordBuf;
 
     use super::input::{Rec, from_buf, refs_of};
-    use super::samline::{SamParser, text_flag};
+    use samx_core::samline::{SamParser, text_flag};
 
     const HEADER: &[u8] = b"@SQ\tSN:chr1\tLN:1000\n@SQ\tSN:chr2\tLN:500\n@SQ\tSN:c=3\tLN:10\n";
     let h = samx_core::header::Header::from_text(HEADER.to_vec()).expect("fixed header");
