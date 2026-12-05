@@ -94,8 +94,20 @@ id = "2m-sanitize-to-bam"
 args = ["--no-PG", "-z", "all", "-b", "{large:chr20_2M.bam}"]
 
 [[bench]]
+id = "2m-sanitize-to-sam"
+args = ["--no-PG", "-z", "all", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+# SAM input: over 1x, blocked on the shared raw SAM parser (an htslib `sam_parse1` port); view
+# parses SAM through noodles records. 2m-sam-to-sam tracks the plain SAM input cost.
+[[bench]]
 id = "2m-sanitize-sam-to-sam"
 args = ["--no-PG", "-z", "all", "{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam-to-sam"
+args = ["--no-PG", "{large:chr20_2M.sam}"]
 check = "stdout"
 
 [[bench]]

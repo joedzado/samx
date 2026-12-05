@@ -1,4 +1,46 @@
 {
+ "addreplacerg/large-bam": {
+  "at": "2026-12-06T03:21",
+  "cmd": "samtools addreplacerg --no-PG -r 'ID:x\\tSM:y' -O bam /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "d14471f47be5f3d105c842a379b1e378",
+  "samtools_s": 18.2713
+ },
+ "addreplacerg/large-bam-4t": {
+  "at": "2026-12-06T03:22",
+  "cmd": "samtools addreplacerg -@ 4 --no-PG -r 'ID:x\\tSM:y' -O bam /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "d14471f47be5f3d105c842a379b1e378",
+  "samtools_s": 4.9279
+ },
+ "addreplacerg/large-orphan-only": {
+  "at": "2026-12-06T03:24",
+  "cmd": "samtools addreplacerg --no-PG -m orphan_only -r ID:x -O bam /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "fba3772dc093aee2935a67cf7193040a",
+  "samtools_s": 18.2494
+ },
+ "addreplacerg/large-sam": {
+  "at": "2026-12-06T03:18",
+  "cmd": "samtools addreplacerg --no-PG -r 'ID:x\\tSM:y' /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "ee293ed75d1f77b475ae76eabcd4ce14",
+  "samtools_s": 1.6787
+ },
+ "addreplacerg/large-uncompressed": {
+  "at": "2026-12-06T03:25",
+  "cmd": "samtools addreplacerg --no-PG -r ID:x -u /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "de42f32e0262a17fed6abdb1732eb2b0",
+  "samtools_s": 1.6585
+ },
+ "addreplacerg/small-reads": {
+  "at": "2026-12-06T03:18",
+  "cmd": "samtools addreplacerg --no-PG -R grpA /data/small/addreplacerg/reads.bam",
+  "cpus": "40-47",
+  "md5": "cb31c24b31e47fe81fc9ec84c84a255a",
+  "samtools_s": 0.0065
+ },
  "bedcov/2m-big-c-d-j": {
   "at": "2026-12-06T00:32",
   "cmd": "samtools bedcov -c -j -d 10 -X /data/small/bedcov/chr20_big.bed /large/chr20_2M.bam /data/small/bedcov/chr20_2M.bam.bai",
@@ -54,6 +96,76 @@
   "cpus": "40-47",
   "md5": "ee96a3b947d74ddf76d6133c74746be0",
   "samtools_s": 0.0266
+ },
+ "calmd/large-bam": {
+  "at": "2026-12-06T03:53",
+  "cmd": "samtools calmd --no-PG -b /large/chr20_2M.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "e7a9ea0bc3fd1d37d257f6b3076c626a",
+  "samtools_s": 19.1757
+ },
+ "calmd/large-bam-4t": {
+  "at": "2026-12-06T03:54",
+  "cmd": "samtools calmd -@ 4 --no-PG -b /large/chr20_2M.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "e7a9ea0bc3fd1d37d257f6b3076c626a",
+  "samtools_s": 4.5686
+ },
+ "calmd/large-cap-mapq": {
+  "at": "2026-12-06T03:58",
+  "cmd": "samtools calmd --no-PG -C 50 /large/chr20_2M.chunk0.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "fe01f163c9eaafbdd59760c363f5c64a",
+  "samtools_s": 0.8151
+ },
+ "calmd/large-extended-baq": {
+  "at": "2026-12-06T03:57",
+  "cmd": "samtools calmd --no-PG -r -A /large/chr20_2M.chunk0.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "cee31663a316ed0bac79fe44f963c3ca",
+  "samtools_s": 12.1771
+ },
+ "calmd/large-sam": {
+  "at": "2026-12-06T03:50",
+  "cmd": "samtools calmd --no-PG /large/chr20_2M.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "f388c11aee374e55139e3d4b235c9482",
+  "samtools_s": 2.4291
+ },
+ "calmd/large-uncompressed-equal": {
+  "at": "2026-12-06T03:55",
+  "cmd": "samtools calmd --no-PG -u -e /large/chr20_2M.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "4fe61ca443f88b94e6f3a5f898f6670f",
+  "samtools_s": 2.2568
+ },
+ "calmd/small-reads": {
+  "at": "2026-12-06T03:15",
+  "cmd": "samtools calmd --no-PG /data/small/calmd/reads.bam /data/small/calmd/ref.fa",
+  "cpus": "40-47",
+  "md5": "2e73d9505b898115f7ee23653c046a96",
+  "samtools_s": 0.0076
+ },
+ "coverage/hg002-region": {
+  "at": "2026-12-06T05:16",
+  "cmd": "samtools coverage -r chr20:30000000-31000000 /large/HG002.GRCh38.300x_chr20.bam",
+  "cpus": "40-47",
+  "md5": "dff4c99a96448849fb54dd00b27f501e",
+  "samtools_s": 4.7117
+ },
+ "depth/hg002-region": {
+  "at": "2026-12-06T05:15",
+  "cmd": "samtools depth -r chr20:30000000-31000000 /large/HG002.GRCh38.300x_chr20.bam",
+  "cpus": "40-47",
+  "md5": "f1f8e36af835de58525deff57fde1c6d",
+  "samtools_s": 1.1643
+ },
+ "depth/hg002-region-a-4t": {
+  "at": "2026-12-06T05:15",
+  "cmd": "samtools depth -@ 4 -a -r chr20:30000000-31000000 /large/HG002.GRCh38.300x_chr20.bam",
+  "cpus": "40-47",
+  "md5": "f626281505dd68ac5073d2815b854dfd",
+  "samtools_s": 0.2591
  },
  "faidx/grch38-build-fai": {
   "at": "2026-12-06T01:58",
@@ -172,5 +284,137 @@
   "cpus": "40-47",
   "md5": "197cf01a6debb8589b3029c349cd6a12",
   "samtools_s": 0.0112
+ },
+ "reheader/large-bam": {
+  "at": "2026-12-06T04:48",
+  "cmd": "samtools reheader /large/chr20_2M.bam /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 0.0475
+ },
+ "reheader/large-bam-no-pg": {
+  "at": "2026-12-06T04:48",
+  "cmd": "samtools reheader -P /data/small/reheader/hdr.sam /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 0.0399
+ },
+ "reheader/large-command": {
+  "at": "2026-12-06T04:48",
+  "cmd": "samtools reheader -c 'grep -v ^@CO' /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "samtools_s": 0.0522
+ },
+ "reheader/large-cram": {
+  "at": "2026-12-06T04:48",
+  "cmd": "samtools reheader /large/chr20_2M.cram /large/chr20_2M.cram",
+  "cpus": "40-47",
+  "samtools_s": 0.0561
+ },
+ "reheader/small-bam": {
+  "at": "2026-12-06T04:48",
+  "cmd": "samtools reheader /data/small/reheader/hdr.sam /data/small/reheader/in.bam",
+  "cpus": "40-47",
+  "samtools_s": 0.0066
+ },
+ "view/2m-remove-b-to-bam": {
+  "at": "2026-12-06T03:28",
+  "cmd": "samtools view --no-PG -B -b /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "e7a9ea0bc3fd1d37d257f6b3076c626a",
+  "samtools_s": 18.093
+ },
+ "view/2m-remove-b-to-sam": {
+  "at": "2026-12-06T03:59",
+  "cmd": "samtools view --no-PG -B /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "01eec328473427f4b663c3263616baee",
+  "samtools_s": 1.7006
+ },
+ "view/2m-sam-to-sam": {
+  "at": "2026-12-06T05:12",
+  "cmd": "samtools view --no-PG /large/chr20_2M.sam",
+  "cpus": "40-47",
+  "md5": "01eec328473427f4b663c3263616baee",
+  "samtools_s": 1.5377
+ },
+ "view/2m-sanitize-sam-to-sam": {
+  "at": "2026-12-06T04:02",
+  "cmd": "samtools view --no-PG -z all /large/chr20_2M.sam",
+  "cpus": "40-47",
+  "md5": "01eec328473427f4b663c3263616baee",
+  "samtools_s": 1.5907
+ },
+ "view/2m-sanitize-to-bam": {
+  "at": "2026-12-06T03:31",
+  "cmd": "samtools view --no-PG -z all -b /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "e7a9ea0bc3fd1d37d257f6b3076c626a",
+  "samtools_s": 18.0865
+ },
+ "view/2m-sanitize-to-sam": {
+  "at": "2026-12-06T05:11",
+  "cmd": "samtools view --no-PG -z all /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "01eec328473427f4b663c3263616baee",
+  "samtools_s": 1.6129
+ },
+ "view/large-bam-region-count": {
+  "at": "2026-12-06T05:07",
+  "cmd": "samtools view -c /large/HG002.GRCh38.300x_chr20.bam chr20:30000000-31000000",
+  "cpus": "40-47",
+  "md5": "6ee9bf8a1f21c59b8b354d258d284d87",
+  "samtools_s": 1.0591
+ },
+ "view/large-bam-region-to-bam": {
+  "at": "2026-12-06T05:08",
+  "cmd": "samtools view -b /large/HG002.GRCh38.300x_chr20.bam chr20:30000000-30300000",
+  "cpus": "40-47",
+  "samtools_s": 3.701
+ },
+ "view/large-bam-region-to-bam-4t": {
+  "at": "2026-12-06T05:08",
+  "cmd": "samtools view -@ 4 -b /large/HG002.GRCh38.300x_chr20.bam chr20:30000000-30300000",
+  "cpus": "40-47",
+  "samtools_s": 0.94
+ },
+ "view/large-bam-region-to-sam": {
+  "at": "2026-12-06T05:07",
+  "cmd": "samtools view /large/HG002.GRCh38.300x_chr20.bam chr20:30000000-30300000",
+  "cpus": "40-47",
+  "md5": "aecdfbf8079c3f45651f14b5c7ffec17",
+  "samtools_s": 0.3413
+ },
+ "view/large-fetch-pairs-bed-to-bam": {
+  "at": "2026-12-06T04:03",
+  "cmd": "samtools view --no-PG -P -b -L /data/small/view_bzp/chr20.bed /large/HG002.GRCh38.300x_chr20.bam",
+  "cpus": "40-47",
+  "samtools_s": 1.5615
+ },
+ "view/large-fetch-pairs-to-sam": {
+  "at": "2026-12-06T04:02",
+  "cmd": "samtools view --no-PG -P /large/HG002.GRCh38.300x_chr20.bam chr20:30000000-30100000",
+  "cpus": "40-47",
+  "md5": "3f53b6560055f0bec3f99e061af58dfe",
+  "samtools_s": 0.216
+ },
+ "view/na12878-cram-region-count": {
+  "at": "2026-12-06T05:08",
+  "cmd": "samtools view -c -T /large/GRCh38_full_analysis_set_plus_decoy_hla.fa /large/NA12878.final.cram chr20:30000000-31000000",
+  "cpus": "40-47",
+  "md5": "97adf52656d9dc265546862c932582f4",
+  "samtools_s": 0.1089
+ },
+ "view/na12878-cram-region-to-sam": {
+  "at": "2026-12-06T05:08",
+  "cmd": "samtools view -T /large/GRCh38_full_analysis_set_plus_decoy_hla.fa /large/NA12878.final.cram chr20:30000000-31000000",
+  "cpus": "40-47",
+  "md5": "97da8d5a805e71d10b504a83dc0d4647",
+  "samtools_s": 0.6826
+ },
+ "view/small-sam-to-sam": {
+  "at": "2026-12-06T05:07",
+  "cmd": "samtools view /data/small/samtools/mpileup.1.sam",
+  "cpus": "40-47",
+  "md5": "4c52b535943454f2303e7b1e4fde85a2",
+  "samtools_s": 0.0073
  }
 }

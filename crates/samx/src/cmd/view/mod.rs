@@ -147,6 +147,15 @@ impl Ctx<'_> {
             rec
         };
         self.processed += 1;
+        if self.s.sanitize != 0 && raw_path(self.s, Format::Bam, self.unmap) {
+            // As BAM input does: encode once, then filter and write the raw record (decoding it
+            // back for the record path costs more than the whole SAM read).
+            let mut raw = std::mem::take(&mut self.buf);
+            edits::to_raw(self.header, rec, &mut raw)?;
+            let r = self.process_raw_edit_inner(&mut raw);
+            self.buf = raw;
+            return r;
+        }
         let sanitized;
         let rec = if self.s.sanitize != 0 {
             let mut raw = std::mem::take(&mut self.buf);

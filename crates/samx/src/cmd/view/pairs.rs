@@ -38,7 +38,7 @@ fn parse_reg(s: &str) -> (Vec<u8>, i64, i64) {
         return whole();
     };
     let (b, rest) = samx_core::region::parse_decimal(&s[colon + 1..]);
-    let beg = (b - 1).max(0);
+    let beg = b.wrapping_sub(1).max(0);
     let end = if rest.is_empty() {
         i64::MAX
     } else if let Some(e) = rest.strip_prefix('-') {

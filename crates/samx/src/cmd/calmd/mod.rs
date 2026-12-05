@@ -211,30 +211,32 @@ pub fn fillmd1_core(
         let (op, oplen) = (c & 0xf, (c >> 4) as i64);
         match op {
             BAM_CMATCH | BAM_CEQUAL | BAM_CDIFF => {
+                // htslib stops at the first base past the reference or the sequence, or at a NUL
+                // in the reference: work out that bound once, then run the bases unchecked.
+                let n = match_run(rf, rpos, oplen, l_qseq - qpos.min(l_qseq));
+                let seq = &mut rec[seq_off..qual_off];
+                let refs = if n == 0 {
+                    &[][..]
+                } else {
+                    &rf[rpos as usize..][..n]
+                };
                 let mut j = 0;
-                while j < oplen {
-                    let z = qpos + j as usize;
-                    if rpos + j >= ref_len || z >= l_qseq || ref_at(rpos + j) == 0 {
-                        break;
+                while j < n {
+                    let run = matching_run(seq, qpos + j, &refs[j..]);
+                    if flag & USE_EQUAL != 0 {
+                        set_equal(seq, qpos + j, qpos + j + run);
                     }
-                    let byte = rec[seq_off + z / 2];
-                    let c1 = if z & 1 == 1 { byte & 0xf } else { byte >> 4 };
-                    let r = ref_at(rpos + j);
-                    let c2 = SEQ_NT16_TABLE[r as usize];
-                    if (c1 == c2 && c1 != 15 && c2 != 15) || c1 == 0 {
-                        if flag & USE_EQUAL != 0 {
-                            rec[seq_off + z / 2] &= if z & 1 == 1 { 0xf0 } else { 0x0f };
-                        }
-                        matched += 1;
-                    } else {
+                    matched += run as i32;
+                    j += run;
+                    if j < n {
                         push_num(md, matched);
-                        md.push(r.to_ascii_uppercase());
+                        md.push(refs[j].to_ascii_uppercase());
                         matched = 0;
                         nm += 1;
+                        j += 1;
                     }
-                    j += 1;
                 }
-                if j < oplen {
+                if (n as i64) < oplen {
                     break;
                 }
                 rpos += oplen;
@@ -334,10 +336,11 @@ pub fn fillmd1_core(
     }
     // update MD
     if flag & UPDATE_MD != 0 && !unmapped {
-        let mut val = md.clone();
-        val.push(0);
+        let n = md.len();
+        md.push(0);
+        let (md, val) = (&md[..n], &md[..]);
         match rb::find(rec, b"MD") {
-            None => rb::append(rec, b"MD", b'Z', &val),
+            None => rb::append(rec, b"MD", b'Z', val),
             Some(s) => {
                 let old_z = rec[s] == b'Z';
                 let old = &rec[s + 1..];
@@ -358,7 +361,7 @@ pub fn fillmd1_core(
                         );
                     }
                     rb::del(rec, s).map_err(|_| aux_fail())?;
-                    rb::append(rec, b"MD", b'Z', &val);
+                    rb::append(rec, b"MD", b'Z', val);
                 }
             }
         }
@@ -383,7 +386,95 @@ pub fn fillmd1_core(
 
 /// `kputw`
 fn push_num(md: &mut Vec<u8>, n: i32) {
-    md.extend_from_slice(n.to_string().as_bytes());
+    let mut buf = [0u8; 11];
+    let mut i = buf.len();
+    let mut v = n.unsigned_abs();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (v % 10) as u8;
+        v /= 10;
+        if v == 0 {
+            break;
+        }
+    }
+    if n < 0 {
+        md.push(b'-');
+    }
+    md.extend_from_slice(&buf[i..]);
+}
+
+/// Bases `[a, b)` of the packed sequence become `=` (code 0): whole bytes at once.
+fn set_equal(seq: &mut [u8], mut a: usize, b: usize) {
+    if a >= b {
+        return;
+    }
+    if a & 1 == 1 {
+        seq[a / 2] &= 0xf0;
+        a += 1;
+    }
+    seq[a / 2..b / 2].fill(0);
+    if b & 1 == 1 && a < b {
+        seq[b / 2] &= 0x0f;
+    }
+}
+
+/// How many bases from query position `z` match `refs` in `bam_fillmd1_core`'s sense: equal and
+/// not N, or `=` in the read.
+#[inline]
+fn matching_run(seq: &[u8], z: usize, refs: &[u8]) -> usize {
+    let one = |j: usize| -> bool {
+        let z = z + j;
+        let c1 = (seq[z / 2] >> ((!z & 1) << 2)) & 0xf;
+        let c2 = SEQ_NT16_TABLE[refs[j] as usize];
+        (c1 == c2 && c1 != 15) || c1 == 0
+    };
+    let n = refs.len();
+    let mut j = 0;
+    if z & 1 == 1 && n > 0 {
+        if !one(0) {
+            return 0;
+        }
+        j = 1;
+    }
+    // Two bases per sequence byte: a byte equal to the two reference codes, neither N, is two
+    // matches; anything else is looked at base by base.
+    let pairs = (n - j) / 2;
+    let start = (z + j) / 2;
+    for (k, (&sb, r)) in seq[start..start + pairs]
+        .iter()
+        .zip(refs[j..j + 2 * pairs].as_chunks::<2>().0)
+        .enumerate()
+    {
+        let e = (SEQ_NT16_TABLE[r[0] as usize] << 4) | SEQ_NT16_TABLE[r[1] as usize];
+        if sb == e && e & 0x0f != 0x0f && e < 0xf0 {
+            continue;
+        }
+        let at = j + 2 * k;
+        if !one(at) {
+            return at;
+        }
+        if !one(at + 1) {
+            return at + 1;
+        }
+    }
+    j += 2 * pairs;
+    if j < n && !one(j) {
+        return j;
+    }
+    n
+}
+
+/// How many bases of an M/=/X operation of `oplen` at reference `rpos` htslib compares: it stops
+/// at the end of the reference, after `left` more query bases, or at a NUL in the reference.
+fn match_run(rf: &[u8], rpos: i64, oplen: i64, left: usize) -> usize {
+    if rpos < 0 || rpos >= rf.len() as i64 || oplen <= 0 {
+        return 0;
+    }
+    let n = (oplen as u64)
+        .min((rf.len() as i64 - rpos) as u64)
+        .min(left as u64) as usize;
+    let s = &rf[rpos as usize..][..n];
+    s.iter().position(|&b| b == 0).unwrap_or(n)
 }
 
 /// `bam_aux2i` on a value (type byte first); 0 for non-integer types.
@@ -691,4 +782,80 @@ fn input_is_sam_text(path: &str) -> bool {
         return r.read_exact(&mut b).is_ok() && &b != b"BAM\x01";
     }
     n > 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SEQ_NT16_TABLE, match_run, matching_run, push_num, set_equal};
+
+    #[test]
+    fn matching_run_matches_per_base() {
+        let one = |seq: &[u8], z: usize, r: u8| {
+            let c1 = (seq[z / 2] >> ((!z & 1) << 2)) & 0xf;
+            let c2 = SEQ_NT16_TABLE[r as usize];
+            (c1 == c2 && c1 != 15) || c1 == 0
+        };
+        // Random packed reads (with =, N and ambiguity codes) against random references.
+        let codes = [0u8, 1, 2, 4, 8, 15, 3];
+        let bases = b"ACGTNacgtnRX=";
+        let mut state = 12345u64;
+        let mut rnd = |n: usize| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33) as usize % n
+        };
+        for _ in 0..20000 {
+            let len = rnd(12);
+            let z = rnd(3);
+            let nib: Vec<u8> = (0..z + len).map(|_| codes[rnd(codes.len())]).collect();
+            let mut seq = vec![0u8; (z + len).div_ceil(2) + 1];
+            for (i, &c) in nib.iter().enumerate() {
+                seq[i / 2] |= c << ((!i & 1) << 2);
+            }
+            let refs: Vec<u8> = (0..len).map(|_| bases[rnd(bases.len())]).collect();
+            let want = (0..len)
+                .position(|j| !one(&seq, z + j, refs[j]))
+                .unwrap_or(len);
+            assert_eq!(matching_run(&seq, z, &refs), want, "{nib:?} {refs:?} {z}");
+        }
+    }
+
+    #[test]
+    fn set_equal_matches_per_base() {
+        for a in 0..9 {
+            for b in a..10 {
+                let mut fast = vec![0xffu8; 5];
+                let mut slow = fast.clone();
+                set_equal(&mut fast, a, b);
+                for z in a..b {
+                    slow[z / 2] &= if z & 1 == 1 { 0xf0 } else { 0x0f };
+                }
+                assert_eq!(fast, slow, "{a}..{b}");
+            }
+        }
+    }
+
+    #[test]
+    fn numbers_print_like_kputw() {
+        let mut v = Vec::new();
+        for n in [0, 7, 10, 65535, i32::MAX, -1, i32::MIN] {
+            v.clear();
+            push_num(&mut v, n);
+            assert_eq!(v, n.to_string().as_bytes());
+        }
+    }
+
+    #[test]
+    fn match_run_stops_where_htslib_does() {
+        let rf = b"ACGT\0ACGT";
+        assert_eq!(match_run(rf, 0, 3, 10), 3);
+        assert_eq!(match_run(rf, 0, 9, 10), 4); // NUL
+        assert_eq!(match_run(rf, 5, 9, 10), 4); // reference end
+        assert_eq!(match_run(rf, 5, 9, 2), 2); // query end
+        assert_eq!(match_run(rf, -1, 3, 10), 0);
+        assert_eq!(match_run(rf, 9, 3, 10), 0);
+        assert_eq!(match_run(rf, 20, 3, 10), 0);
+        assert_eq!(match_run(rf, 0, 0, 10), 0);
+    }
 }

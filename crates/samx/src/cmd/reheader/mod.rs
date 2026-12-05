@@ -569,7 +569,7 @@ fn bam_reheader(
         return -1;
     }
     let stdout = io::stdout();
-    let mut out = stdout.lock();
+    let mut out = io::BufWriter::with_capacity(1 << 17, stdout.lock());
     let mut first = Vec::new();
     bgzf_blocks(&h.to_bam_bytes(), &mut first);
     if b.off < b.block.len() {
@@ -583,7 +583,7 @@ fn bam_reheader(
         return write_fail(e);
     }
     // The remaining compressed blocks, as they are.
-    let mut buf = vec![0u8; 1 << 16];
+    let mut buf = vec![0u8; 1 << 20];
     loop {
         let n = match b.r.read(&mut buf) {
             Ok(0) => break,
@@ -625,7 +625,7 @@ fn cram_reheader(
         return -1;
     }
     let stdout = io::stdout();
-    let mut out = stdout.lock();
+    let mut out = io::BufWriter::with_capacity(1 << 17, stdout.lock());
     let mut ret = 0;
     if out
         .write_all(&cram::new_head(head.major, head.minor, h.text()))

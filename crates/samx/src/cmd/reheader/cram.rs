@@ -10,9 +10,8 @@
 use std::io::{self, Read};
 
 fn crc32(data: &[u8]) -> u32 {
-    let mut c = flate2::Crc::new();
-    c.update(data);
-    c.sum()
+    // SAFETY: libdeflate_crc32 reads `len` bytes from a valid slice.
+    unsafe { libdeflate_sys::libdeflate_crc32(0, data.as_ptr().cast(), data.len()) }
 }
 
 pub const FILE_DEF_LEN: usize = 26;
@@ -333,6 +332,7 @@ pub struct Head {
 /// Append exactly `n` more bytes from `r` to `bytes`, growing the buffer only as data arrives
 /// (a corrupt length must not allocate gigabytes up front).
 fn read_more<R: Read>(r: &mut R, bytes: &mut Vec<u8>, n: usize) -> io::Result<()> {
+    bytes.reserve(n.min(1 << 24));
     let got = r.take(n as u64).read_to_end(bytes)?;
     if got < n {
         return Err(io::ErrorKind::UnexpectedEof.into());
@@ -456,19 +456,16 @@ pub fn copy_block<R: Read>(r: &mut R, major: u8) -> io::Result<Vec<u8>> {
     if comp < 0 || uncomp < 0 || (method == RAW && comp != uncomp) {
         return Err(bad("bad block sizes"));
     }
-    let mut data = Vec::new();
-    read_more(r, &mut data, comp as usize)?;
-    if major >= 3 {
-        read_more(r, &mut Vec::with_capacity(4), 4)?;
-    }
-    let mut out = Vec::with_capacity(data.len() + 32);
+    let mut out = Vec::with_capacity(32);
     out.push(method);
     out.push(h[1]);
     put_itf8(&mut out, id);
     put_itf8(&mut out, comp);
     put_itf8(&mut out, uncomp);
-    out.extend_from_slice(&data);
+    read_more(r, &mut out, comp as usize)?;
     if major >= 3 {
+        // htslib checks nothing here and writes a fresh CRC.
+        r.read_exact(&mut [0u8; 4])?;
         let crc = crc32(&out);
         out.extend_from_slice(&crc.to_le_bytes());
     }
