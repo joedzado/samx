@@ -406,6 +406,13 @@ fn parse_crai_text(text: &[u8]) -> Option<cram::crai::Index> {
     }
 }
 
+/// The BGZF reader for region queries: inflating on `opts.threads` workers when threads are on
+/// (each seek restarts the read-ahead at the new offset, so records and errors are unchanged).
+fn bgzf_reader(path: &str, opts: &ReaderOptions) -> io::Result<BgzfReader<BufReader<File>>> {
+    let f = BufReader::new(File::open(path)?);
+    Ok(BgzfReader::with_threads(f, opts.threads.min(64) as i32))
+}
+
 enum BgzfRecords {
     /// The reader, and scratch space for raw records.
     Bam(bam::io::Reader<BgzfReader<BufReader<File>>>, Vec<u8>),
@@ -502,8 +509,7 @@ impl IndexedReader {
             Format::Bam => {
                 let ip = index_path(".bai")?;
                 let index = read_binning_index(&ip)?;
-                let mut reader =
-                    bam::io::Reader::from(BgzfReader::new(BufReader::new(File::open(path)?)));
+                let mut reader = bam::io::Reader::from(bgzf_reader(path, opts)?);
                 reader.read_header()?;
                 Kind::Bam {
                     reader: Box::new(BgzfRecords::Bam(reader, Vec::new())),
@@ -513,8 +519,7 @@ impl IndexedReader {
             Format::SamGz => {
                 let ip = index_path(".bai")?;
                 let index = read_binning_index(&ip)?;
-                let mut reader =
-                    sam::io::Reader::new(BgzfReader::new(BufReader::new(File::open(path)?)));
+                let mut reader = sam::io::Reader::new(bgzf_reader(path, opts)?);
                 reader.read_header()?;
                 Kind::Bam {
                     reader: Box::new(BgzfRecords::SamGz(reader)),
