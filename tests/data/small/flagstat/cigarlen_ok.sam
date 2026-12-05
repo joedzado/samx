@@ -1,0 +1,7 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:3000
+@SQ	SN:chr2	LN:2500
+@SQ	SN:chr3	LN:1000
+@SQ	SN:chr4	LN:800
+c2	0	chr1	20	30	30M	*	0	0	*	*
+c3	0	chr1	30	30	10M5S35H	*	0	0	ATCTTTGGTTTAATG	*

@@ -12,6 +12,7 @@
 mod cfmt;
 pub mod fuzzing;
 mod pileup;
+mod pileup_ref;
 
 use std::io::{self, Write};
 
@@ -20,7 +21,8 @@ use anyhow::Result;
 use crate::cmd::depth::getopt::{self, Ev, LongOpt, code};
 use crate::cmd::depth::input::{self, Input, OpenError, OpenOpts, Rec};
 use crate::cmd::depth::{fmt_option, parse_int_value};
-use pileup::Mplp;
+use pileup::{Engine, Mplp, Plp};
+use pileup_ref::RefPlp;
 use samx_core::rawbam::RefSeq;
 
 const USAGE: &str = "\
@@ -637,6 +639,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         print_histogram,
         plot_coverage,
         full_utf,
+        reference_pileup: false,
     };
     let status = match out_file {
         Some(f) => coverage(
@@ -668,6 +671,8 @@ struct Params<'a> {
     print_histogram: bool,
     plot_coverage: bool,
     full_utf: bool,
+    /// Use the line-by-line pileup port (the fuzz target's oracle) instead of the fast one.
+    reference_pileup: bool,
 }
 
 fn coverage<W: Write>(inputs: &mut [Input], mut out: W, p: &Params<'_>) -> u8 {
@@ -689,6 +694,18 @@ fn coverage<W: Write>(inputs: &mut [Input], mut out: W, p: &Params<'_>) -> u8 {
 }
 
 fn coverage_inner<W: Write>(inputs: &mut [Input], out: &mut W, p: &Params<'_>) -> io::Result<u8> {
+    if p.reference_pileup {
+        coverage_with::<W, RefPlp>(inputs, out, p)
+    } else {
+        coverage_with::<W, Plp>(inputs, out, p)
+    }
+}
+
+fn coverage_with<W: Write, E: Engine>(
+    inputs: &mut [Input],
+    out: &mut W,
+    p: &Params<'_>,
+) -> io::Result<u8> {
     let h: Vec<RefSeq> = inputs[0].refs.clone();
     let n_targets = h.len();
     let mut stats = vec![Stats::default(); n_targets];
@@ -718,7 +735,7 @@ fn coverage_inner<W: Write>(inputs: &mut [Input], out: &mut W, p: &Params<'_>) -
     } else {
         8000
     };
-    let mut mplp = Mplp::new(inputs.len(), maxcnt, p.min_baseq);
+    let mut mplp = Mplp::<E>::new(inputs.len(), maxcnt, p.min_baseq);
     let mut hist = vec![0u32; p.opt_n_bins.max(0) as usize];
     let mut active = vec![false; inputs.len()];
     let mut header = p.print_header;

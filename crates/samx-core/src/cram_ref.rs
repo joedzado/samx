@@ -327,6 +327,16 @@ fn expand_path(file: &str, dir: &str, max_digits: usize) -> String {
     out
 }
 
+/// [`repository`] for a file whose header has been read already.
+pub fn repository_for(
+    reference: Option<&Path>,
+    header: &sam::Header,
+) -> io::Result<fasta::Repository> {
+    let (repo, refs) = repository(reference)?;
+    refs.set(header);
+    Ok(repo)
+}
+
 /// The repository for a CRAM reader: `-T` (if given) with htslib's fallbacks. The returned
 /// [`HeaderRefs`] must be [set](HeaderRefs::set) from the file's header before records are read.
 pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Repository, HeaderRefs)> {

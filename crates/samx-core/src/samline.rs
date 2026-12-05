@@ -1,4 +1,4 @@
-//! Fast path for SAM record lines: the fields `depth` and `coverage` use, straight from the
+//! Fast path for SAM record lines: the fields `depth`, `coverage`, `flagstat` and `idxstats` use, straight from the
 //! text, without building a noodles `RecordBuf` (most of the cost of reading SAM).
 //!
 //! The parser is deliberately strict: it accepts only lines it can prove noodles would accept
@@ -9,11 +9,63 @@
 
 use std::collections::HashMap;
 
-use samx_core::rawbam::RefSeq;
+use crate::rawbam::{self, RefSeq};
 
-use super::input::{Need, Rec};
+/// The record fields `depth` and `coverage` use, in htslib's `bam1_core_t` terms.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Rec {
+    pub tid: i32,
+    /// 0-based; -1 when unset.
+    pub pos: i64,
+    pub flag: u16,
+    /// 255 when unavailable, as BAM stores it.
+    pub mapq: u8,
+    pub mtid: i32,
+    pub mpos: i64,
+    pub l_qseq: usize,
+    /// BAM-encoded operations (`len << 4 | op`).
+    pub cigar: Vec<u32>,
+    /// Base qualities (only filled when asked for); 0xFF for each base when the record has
+    /// none, as htslib stores a `*` QUAL.
+    pub qual: Vec<u8>,
+    /// Read name (only filled when asked for).
+    pub qname: Vec<u8>,
+}
 
-pub(crate) struct SamParser {
+impl Rec {
+    /// `bam_endpos`: 0-based exclusive end; unmapped or zero-length alignments span one base.
+    pub fn endpos(&self) -> i64 {
+        let rlen = if self.flag & 4 != 0 { 0 } else { self.rlen() };
+        self.pos + if rlen == 0 { 1 } else { rlen }
+    }
+
+    /// `bam_cigar2rlen`.
+    pub fn rlen(&self) -> i64 {
+        self.cigar
+            .iter()
+            .filter(|&&c| rawbam::cigar_type(c & 0xf) & 2 != 0)
+            .map(|&c| i64::from(c >> 4))
+            .sum()
+    }
+
+    /// `bam_cigar2qlen`.
+    pub fn qlen(&self) -> i64 {
+        self.cigar
+            .iter()
+            .filter(|&&c| rawbam::cigar_type(c & 0xf) & 1 != 0)
+            .map(|&c| i64::from(c >> 4))
+            .sum()
+    }
+}
+
+/// Which optional fields to fill.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Need {
+    pub qual: bool,
+    pub qname: bool,
+}
+
+pub struct SamParser {
     names: HashMap<Vec<u8>, i32>,
     /// The last reference name looked up (records come sorted, so mostly a hit).
     last: (Vec<u8>, i32),
@@ -176,7 +228,7 @@ impl<'a> Iterator for Fields<'a> {
 
 /// FLAG of a SAM line noodles accepted. noodles keeps only the 12 defined bits; htslib keeps
 /// all 16, and so do `depth` and `coverage` filters.
-pub(crate) fn text_flag(line: &[u8]) -> Option<u16> {
+pub fn text_flag(line: &[u8]) -> Option<u16> {
     let mut it = Fields {
         s: line,
         done: false,
@@ -186,7 +238,7 @@ pub(crate) fn text_flag(line: &[u8]) -> Option<u16> {
 }
 
 impl SamParser {
-    pub(crate) fn new(refs: &[RefSeq]) -> Self {
+    pub fn new(refs: &[RefSeq]) -> Self {
         let mut names = HashMap::with_capacity(refs.len());
         for (i, r) in refs.iter().enumerate() {
             names.entry(r.name.clone()).or_insert(i as i32);
@@ -210,7 +262,7 @@ impl SamParser {
     }
 
     /// Parse `line` (no trailing newline) into `rec`; `None` means "let noodles do it".
-    pub(crate) fn parse(&mut self, line: &[u8], need: Need, rec: &mut Rec) -> Option<()> {
+    pub fn parse(&mut self, line: &[u8], need: Need, rec: &mut Rec) -> Option<()> {
         let mut it = Fields {
             s: line,
             done: false,

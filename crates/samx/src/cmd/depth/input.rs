@@ -17,61 +17,9 @@ use samx_core::rawbam::{self, RawBamQuery, RawBamReader, RawRecord, RefSeq};
 use samx_core::region::{self, IndexedReader, Region};
 
 use super::cramp;
-use super::samline::{SamParser, text_flag};
+use samx_core::samline::{SamParser, text_flag};
 
-/// The record fields `depth` and `coverage` use, in htslib's `bam1_core_t` terms.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Rec {
-    pub tid: i32,
-    /// 0-based; -1 when unset.
-    pub pos: i64,
-    pub flag: u16,
-    /// 255 when unavailable, as BAM stores it.
-    pub mapq: u8,
-    pub mtid: i32,
-    pub mpos: i64,
-    pub l_qseq: usize,
-    /// BAM-encoded operations (`len << 4 | op`).
-    pub cigar: Vec<u32>,
-    /// Base qualities (only filled when asked for); 0xFF for each base when the record has
-    /// none, as htslib stores a `*` QUAL.
-    pub qual: Vec<u8>,
-    /// Read name (only filled when asked for).
-    pub qname: Vec<u8>,
-}
-
-impl Rec {
-    /// `bam_endpos`: 0-based exclusive end; unmapped or zero-length alignments span one base.
-    pub fn endpos(&self) -> i64 {
-        let rlen = if self.flag & 4 != 0 { 0 } else { self.rlen() };
-        self.pos + if rlen == 0 { 1 } else { rlen }
-    }
-
-    /// `bam_cigar2rlen`.
-    pub fn rlen(&self) -> i64 {
-        self.cigar
-            .iter()
-            .filter(|&&c| rawbam::cigar_type(c & 0xf) & 2 != 0)
-            .map(|&c| i64::from(c >> 4))
-            .sum()
-    }
-
-    /// `bam_cigar2qlen`.
-    pub fn qlen(&self) -> i64 {
-        self.cigar
-            .iter()
-            .filter(|&&c| rawbam::cigar_type(c & 0xf) & 1 != 0)
-            .map(|&c| i64::from(c >> 4))
-            .sum()
-    }
-}
-
-/// Which optional fields to fill.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Need {
-    pub qual: bool,
-    pub qname: bool,
-}
+pub use samx_core::samline::{Need, Rec};
 
 /// Why an input could not be set up (each tool prints its own message, then exits 1).
 #[derive(Debug)]
@@ -145,6 +93,16 @@ struct Out {
     recycle: Receiver<Vec<Rec>>,
     batch: Vec<Rec>,
     n: usize,
+}
+
+impl cramp::Sink for Out {
+    fn slot(&mut self) -> &mut Rec {
+        Out::slot(self)
+    }
+
+    fn commit(&mut self) -> bool {
+        Out::commit(self)
+    }
 }
 
 impl Out {
@@ -545,7 +503,7 @@ impl Input {
     }
 }
 
-fn fill_raw(r: RawRecord<'_>, rec: &mut Rec, need: Need) -> io::Result<()> {
+pub(crate) fn fill_raw(r: RawRecord<'_>, rec: &mut Rec, need: Need) -> io::Result<()> {
     rec.tid = r.tid();
     rec.pos = r.pos();
     rec.flag = r.flag();
@@ -589,7 +547,7 @@ fn kind_code(k: Kind) -> u32 {
 }
 
 /// htslib `sam_parse1` rejects a mapped record whose CIGAR query length differs from SEQ.
-fn check_lengths(r: &Rec) -> io::Result<()> {
+pub(crate) fn check_lengths(r: &Rec) -> io::Result<()> {
     if r.l_qseq > 0 && !r.cigar.is_empty() && r.flag & 4 == 0 && r.qlen() != r.l_qseq as i64 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -742,12 +700,9 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), None)))).is_err() {
                         return;
                     }
-                    if is_cram.get() && path != "-" && opts.threads > 0 {
+                    if is_cram.get() && path != "-" {
                         drop(r);
-                        let result = cramp::run(cram_params(path, &h, opts, None), &mut |rec| {
-                            *out.slot() = rec;
-                            out.commit()
-                        });
+                        let result = cramp::run(cram_params(path, &h, opts, None), &mut out);
                         out.finish(result);
                         return;
                     }
@@ -783,8 +738,7 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), Some(itr))))).is_err() {
                         return;
                     }
-                    if opts.threads > 0
-                        && let Some(idx) = r.cram_index()
+                    if let Some(idx) = r.cram_index()
                         && !matches!(reg, Region::Unmapped)
                     {
                         let span = match reg {
@@ -798,10 +752,7 @@ fn feed(
                             )),
                             _ => None,
                         };
-                        let result = cramp::run(cram_params(path, &h, opts, span), &mut |rec| {
-                            *out.slot() = rec;
-                            out.commit()
-                        });
+                        let result = cramp::run(cram_params(path, &h, opts, span), &mut out);
                         out.finish(result);
                         return;
                     }

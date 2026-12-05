@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read};
 use std::panic::{self, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, mpsc};
 
 use noodles::cram;
@@ -32,6 +33,7 @@ pub struct CramRaw<'a> {
     header: std::marker::PhantomData<&'a sam::Header>,
     n_targets: usize,
     core_only: bool,
+    md_nm: bool,
     scratch: BamScratch,
     md: Vec<u8>,
     tail: Vec<u8>,
@@ -48,11 +50,18 @@ impl<'a> CramRaw<'a> {
             header: std::marker::PhantomData,
             n_targets: header.reference_sequences().len(),
             core_only,
+            md_nm: true,
             scratch,
             md: Vec::new(),
             tail: Vec::new(),
             rec: Vec::new(),
         }
+    }
+
+    /// Leaves out MD/NM generation (and the `cF` drop), for callers that read no tags.
+    pub fn without_md_nm(mut self) -> Self {
+        self.md_nm = false;
+        self
     }
 
     /// The raw BAM record for `record`.
@@ -84,7 +93,7 @@ impl<'a> CramRaw<'a> {
         if flag & BAM_FUNMAP != 0 && rec[9] == 255 {
             rec[9] = 0;
         }
-        if self.core_only {
+        if self.core_only || !self.md_nm {
             return Ok(());
         }
         fill_md(
@@ -376,16 +385,23 @@ where
     let (job_tx, job_rx) = mpsc::channel::<(usize, cram::io::reader::Container, Q)>();
     let (done_tx, done_rx) = mpsc::channel();
     let job_rx = Mutex::new(job_rx);
+    // Set once `f` has what it wants (or the loop failed): the containers still queued or being
+    // decoded are not needed, so workers drop them (`samtools head` stops after its records).
+    let stop = AtomicBool::new(false);
 
     std::thread::scope(|s| {
         for _ in 0..t.workers.max(1) {
             let done_tx = done_tx.clone();
             let job_rx = &job_rx;
+            let stop = &stop;
             s.spawn(move || {
                 let mut conv = CramRaw::new(t.header, t.minimal, t.prefix);
                 loop {
                     let job = job_rx.lock().expect("unpoisoned").recv();
                     let Ok((i, container, q)) = job else { break };
+                    if stop.load(Ordering::Relaxed) {
+                        break;
+                    }
                     let mut batch = Batch::default();
                     let result = panic::catch_unwind(AssertUnwindSafe(|| {
                         cram::io::reader::visit_container_with(
@@ -394,6 +410,9 @@ where
                             t.decode_repo,
                             t.minimal,
                             &mut |rec| {
+                                if stop.load(Ordering::Relaxed) {
+                                    return Ok(false);
+                                }
                                 if pre(&q, rec) {
                                     let raw = conv.encode(rec)?;
                                     if post(&q, raw) {
@@ -425,8 +444,11 @@ where
             });
         }
         drop(done_tx);
-        // `job_tx` is dropped when this returns, which ends the workers.
-        run_in_order(next, job_tx, &done_rx, 2 * t.workers.max(1), f)
+        let r = run_in_order(next, &job_tx, &done_rx, 2 * t.workers.max(1), f);
+        stop.store(true, Ordering::Relaxed);
+        // Ends the workers once the queue is drained.
+        drop(job_tx);
+        r
     })
 }
 
@@ -436,7 +458,7 @@ type Job<Q> = (usize, cram::io::reader::Container, Q);
 /// being decoded at once.
 fn run_in_order<Q, N, F>(
     mut next_container: N,
-    job_tx: mpsc::Sender<Job<Q>>,
+    job_tx: &mpsc::Sender<Job<Q>>,
     done_rx: &mpsc::Receiver<(usize, cram::io::reader::Container, Batch)>,
     ahead: usize,
     mut f: F,
