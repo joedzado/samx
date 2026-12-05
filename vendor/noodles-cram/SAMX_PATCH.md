@@ -76,3 +76,6 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 16. `src/io/reader/num/{itf8,vlq}.rs`: `read_itf8_slice` / `read_uint7_slice` return one-byte
     values straight from the slice and fall back to `read_itf8` / `read_uint7` otherwise (same
     results and errors); used for external integer series and RLE run lengths (performance only).
+17. `src/record/bam.rs`: tag values are written as BAM bytes straight from the CRAM value
+    (scalars, strings, hex; arrays still go through `SamValue`), with the same type codes,
+    validation and errors as `ty::encode` + `write_value` (a unit test compares the two).

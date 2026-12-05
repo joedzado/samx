@@ -7,6 +7,7 @@ use noodles_bam::record::codec::encoder::data::field::{ty, write_value};
 use noodles_sam::alignment::record::data::field::{Tag, Value as SamValue};
 
 use super::{Feature, Record, ReferenceSequence};
+use crate::record::data::field::Value as CramValue;
 use crate::container::compression_header::preservation_map::substitution_matrix::Base;
 
 const MISSING_QUALITY: u8 = 0xff;
@@ -362,12 +363,10 @@ impl Record<'_> {
                 }
                 continue;
             }
-            let v = SamValue::from(value);
             let t: &[u8; 2] = tag.as_ref();
             fields.push((*t, dst.len()));
             dst.extend_from_slice(t);
-            dst.push(ty::encode(v.ty()));
-            write_value(dst, &v)?;
+            write_typed_value(dst, value)?;
         }
         if let (Some(name), false) = (rg, rg_written) {
             fields.push((*b"RG", dst.len()));
@@ -375,6 +374,61 @@ impl Record<'_> {
         }
         Ok(())
     }
+}
+
+/// The BAM type and value bytes of `value`: what `ty::encode` and `write_value` give for its
+/// `SamValue` (same validation and errors), without the conversion for scalars and strings.
+fn write_typed_value(dst: &mut Vec<u8>, value: &CramValue<'_>) -> io::Result<()> {
+    match value {
+        CramValue::Character(c) => dst.extend_from_slice(&[b'A', *c]),
+        CramValue::Int8(n) => dst.extend_from_slice(&[b'c', *n as u8]),
+        CramValue::UInt8(n) => dst.extend_from_slice(&[b'C', *n]),
+        CramValue::Int16(n) => {
+            dst.push(b's');
+            dst.extend_from_slice(&n.to_le_bytes());
+        }
+        CramValue::UInt16(n) => {
+            dst.push(b'S');
+            dst.extend_from_slice(&n.to_le_bytes());
+        }
+        CramValue::Int32(n) => {
+            dst.push(b'i');
+            dst.extend_from_slice(&n.to_le_bytes());
+        }
+        CramValue::UInt32(n) => {
+            dst.push(b'I');
+            dst.extend_from_slice(&n.to_le_bytes());
+        }
+        CramValue::Float(n) => {
+            dst.push(b'f');
+            dst.extend_from_slice(&n.to_le_bytes());
+        }
+        CramValue::String(s) => {
+            dst.push(b'Z');
+            if !s.iter().all(|b| matches!(b, b' '..=b'~')) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "invalid string",
+                ));
+            }
+            dst.extend_from_slice(s);
+            dst.push(0);
+        }
+        CramValue::Hex(s) => {
+            dst.push(b'H');
+            if !s.len().is_multiple_of(2) {
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid hex"));
+            }
+            dst.extend_from_slice(s);
+            dst.push(0);
+        }
+        CramValue::Array(_) => {
+            let v = SamValue::from(value);
+            dst.push(ty::encode(v.ty()));
+            write_value(dst, &v)?;
+        }
+    }
+    Ok(())
 }
 
 fn write_rg(dst: &mut Vec<u8>, name: &[u8]) {
@@ -432,4 +486,51 @@ fn reg2bin(beg: i64, end: i64) -> u16 {
         0
     };
     bin as u16
+}
+
+#[cfg(test)]
+mod typed_value_tests {
+    use std::borrow::Cow;
+
+    use super::*;
+    use crate::record::data::field::value::{Array, array::Values};
+
+    #[test]
+    fn test_write_typed_value_matches_sam_value() {
+        let strings: [&[u8]; 4] = [b"", b"ndls ~", b"tab\there", b"\x7f"];
+        let mut values = vec![
+            CramValue::Character(b'n'),
+            CramValue::Int8(-3),
+            CramValue::UInt8(250),
+            CramValue::Int16(-300),
+            CramValue::UInt16(60000),
+            CramValue::Int32(i32::MIN),
+            CramValue::UInt32(u32::MAX),
+            CramValue::Float(-1.5),
+            CramValue::Hex(Cow::Borrowed(b"CAFE".into())),
+            CramValue::Hex(Cow::Borrowed(b"CAF".into())),
+            CramValue::Array(Array::UInt8(Values::new(
+                Cow::Borrowed(&[b'C', 2, 0, 0, 0, 1, 7][..]),
+                2,
+            ))),
+        ];
+        for s in strings {
+            values.push(CramValue::String(Cow::Borrowed(s.into())));
+        }
+        for v in &values {
+            let mut a = Vec::new();
+            let ra = write_typed_value(&mut a, v);
+            let mut b = Vec::new();
+            let sv = SamValue::from(v);
+            b.push(ty::encode(sv.ty()));
+            let rb = write_value(&mut b, &sv);
+            assert_eq!(ra.is_ok(), rb.is_ok(), "{v:?}");
+            if let (Err(ea), Err(eb)) = (&ra, &rb) {
+                assert_eq!(ea.kind(), eb.kind());
+                assert_eq!(ea.to_string(), eb.to_string());
+            } else {
+                assert_eq!(a, b, "{v:?}");
+            }
+        }
+    }
 }
