@@ -22,6 +22,7 @@ find ../tests/data/small -type f \( -name '*.sam' -o -name '*.bam' -o -name '*.c
   -exec cp -n {} corpus/read_alignment/ \; 2>/dev/null || true
 mkdir -p corpus/cram_raw
 find ../tests/data/small -type f -name '*.cram' -size -200k -exec cp -n {} corpus/cram_raw/ \; 2>/dev/null || true
+mkdir -p corpus/parse_region
 printf 'chr1:1-100' > corpus/parse_region/seed1
 printf '{chr1:1-2}:3-4' > corpus/parse_region/seed2
 # faidx input is `<region>\n<file bytes>`.

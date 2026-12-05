@@ -9,10 +9,10 @@
  },
  "index": {
   "crashes": 0,
-  "last": "2026-12-05T02:32+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-05T12:12+05:30",
+  "minutes": 60.0,
   "targets": {
-   "index_build": 30.0
+   "index_build": 60.0
   }
  },
  "sort": {
