@@ -96,7 +96,74 @@ fn has_name(reader: &Fasta, name: &[u8]) -> bool {
 }
 
 fn query(reader: &mut Fasta, name: &[u8]) -> io::Result<fasta::Record> {
+    if let Some(seq) = fetch_plain(reader, name)? {
+        return Ok(fasta::Record::new(
+            fasta::record::Definition::new(name, None),
+            fasta::record::Sequence::from(seq),
+        ));
+    }
     reader.query(&noodles::core::Region::new(name, ..))
+}
+
+/// `fai_fetch` of a whole sequence from an uncompressed FASTA: read the indexed byte range in one
+/// go and keep the `isgraph` characters, as htslib does (`None`: not an uncompressed FASTA, or
+/// the name is not indexed). Uniform lines are copied a line at a time.
+fn fetch_plain(reader: &mut Fasta, name: &[u8]) -> io::Result<Option<Vec<u8>>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Some(rec) = reader
+        .index()
+        .as_ref()
+        .iter()
+        .find(|r| <[u8]>::eq(r.name().as_ref(), name))
+    else {
+        return Ok(None);
+    };
+    let (len, offset, lb, lw) = (
+        rec.length(),
+        rec.position(),
+        rec.line_base_count().get(),
+        rec.line_width().get(),
+    );
+    let fasta::io::BufReader::Uncompressed(r) = reader.get_mut() else {
+        return Ok(None);
+    };
+    if lw < lb {
+        return Ok(None);
+    }
+    let len = usize::try_from(len).map_err(io::Error::other)?;
+    let (lb, lw) = (lb as usize, lw as usize);
+    let span = (len / lb) * lw + len % lb;
+    r.seek(SeekFrom::Start(offset))?;
+    let mut raw = Vec::with_capacity(span);
+    r.by_ref().take(span as u64).read_to_end(&mut raw)?;
+    // The copied bases are the FASTA's isgraph bytes, in order, exactly when every one of them
+    // is isgraph and every line terminator is not. (An OR-reduction over the bases vectorises.)
+    let not_graphic = |c: u8| c.wrapping_sub(b'!') >= 94;
+    let mut seq = Vec::with_capacity(len);
+    let mut regular = raw.len() == span;
+    if regular {
+        for line in raw.chunks(lw) {
+            let (bases, end) = line.split_at(lb.min(line.len()));
+            seq.extend_from_slice(bases);
+            regular &= end.iter().all(|&c| not_graphic(c));
+        }
+        regular &= seq.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
+    }
+    if !regular {
+        seq.clear();
+        // Irregular lines: keep every isgraph byte, reading on until `len` of them or EOF.
+        seq.extend(raw.iter().copied().filter(u8::is_ascii_graphic));
+        let mut buf = [0u8; 1 << 16];
+        while seq.len() < len {
+            let n = r.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            seq.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
+        }
+    }
+    seq.truncate(len);
+    Ok(Some(seq))
 }
 
 impl fasta::repository::Adapter for Adapter {
@@ -278,6 +345,30 @@ pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Reposit
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fetch_matches_noodles() {
+        let dir = std::env::temp_dir().join(format!("samx-cram-ref-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, text) in [
+            (
+                "lf.fa",
+                &b">a desc\nACGTacgtNN\nACGTacgtNN\nACG\n>b\nTTTT\nTT\n"[..],
+            ),
+            ("crlf.fa", b">a\r\nACGTA\r\nCGTAC\r\nG\r\n>b\r\nNNNN\r\n"),
+        ] {
+            let path = dir.join(name);
+            std::fs::write(&path, text).unwrap();
+            for seq in [&b"a"[..], b"b"] {
+                let mut r = open_fasta(&path).unwrap();
+                let fast = fetch_plain(&mut r, seq).unwrap().expect("plain FASTA");
+                let mut r = open_fasta(&path).unwrap();
+                let slow = r.query(&noodles::core::Region::new(seq, ..)).unwrap();
+                assert_eq!(fast, slow.sequence().as_ref(), "{name} {seq:?}");
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn expands_like_htslib() {

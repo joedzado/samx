@@ -5,7 +5,7 @@
 
 use std::fs::File;
 use std::io::{self, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use noodles::csi::BinningIndex;
 use noodles::sam::alignment::RecordBuf;
@@ -297,6 +297,62 @@ fn no_random_access() -> io::Error {
 
 /// Record reader over a BGZF file indexed by virtual offsets: BAM, or BGZF SAM (htslib indexes
 /// `.sam.gz` with a BAI/CSI too).
+/// `cram::crai::fs::read`, faster: the gzip text is inflated in one go and the six integer
+/// columns parsed by hand. Anything the fast parser does not expect goes to noodles, so errors
+/// stay the same.
+fn read_crai(path: &Path) -> io::Result<cram::crai::Index> {
+    match read_crai_fast(path) {
+        Some(index) => Ok(index),
+        None => cram::crai::fs::read(path),
+    }
+}
+
+fn read_crai_fast(path: &Path) -> Option<cram::crai::Index> {
+    use std::io::Read;
+    let raw = std::fs::read(path).ok()?;
+    let mut text = Vec::new();
+    flate2::read::GzDecoder::new(&raw[..])
+        .read_to_end(&mut text)
+        .ok()?;
+    fn num(f: &[u8]) -> Option<u64> {
+        if f.is_empty() || f.len() > 19 || !f.iter().all(u8::is_ascii_digit) {
+            return None;
+        }
+        Some(f.iter().fold(0u64, |n, &d| n * 10 + u64::from(d - b'0')))
+    }
+    let body = text.strip_suffix(b"\n").unwrap_or(&text);
+    if text.is_empty() {
+        return Some(Vec::new());
+    }
+    let mut index = Vec::new();
+    for line in body.split(|&b| b == b'\n') {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        let mut f = line.split(|&b| b == b'\t');
+        let tid = f.next()?;
+        let tid = match tid {
+            b"-1" => None,
+            _ => Some(usize::try_from(i32::try_from(num(tid)?).ok()?).ok()?),
+        };
+        let start = noodles::core::Position::new(usize::try_from(num(f.next()?)?).ok()?);
+        let span = usize::try_from(num(f.next()?)?).ok()?;
+        let offset = num(f.next()?)?;
+        let landmark = num(f.next()?)?;
+        let slice_length = num(f.next()?)?;
+        if f.next().is_some() {
+            return None;
+        }
+        index.push(cram::crai::Record::new(
+            tid,
+            start,
+            span,
+            offset,
+            landmark,
+            slice_length,
+        ));
+    }
+    Some(index)
+}
+
 enum BgzfRecords {
     /// The reader, and scratch space for raw records.
     Bam(bam::io::Reader<BgzfReader<BufReader<File>>>, Vec<u8>),
@@ -409,7 +465,7 @@ impl IndexedReader {
             }
             Format::Cram => {
                 let ip = index_path(".crai")?;
-                let index = cram::crai::fs::read(&ip)?;
+                let index = read_crai(&ip)?;
                 let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
                 let reference = (!opts.minimal).then(|| repo.clone());
                 let mut reader = cram::io::reader::Builder::default()
