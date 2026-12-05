@@ -658,4 +658,65 @@ mod tests {
             }
         }
     }
+
+    /// Core-only CRAM decoding (features, tag sets and everything else not needed left unread)
+    /// gives the core fields of the `RecordBuf` path, on CRAMs with features (substitutions,
+    /// insertions, soft clips, deletions), tags, mates, multiple slices and unmapped reads.
+    #[test]
+    fn cram_core_only_matches_record_decoding() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/small");
+        let files = [
+            "flagstat/mix.cram",
+            "flagstat/mix_v30.cram",
+            "flagstat/mix_multi.cram",
+            "flagstat/mix_embed.cram",
+            "flagstat/mix_noref.cram",
+            "flagstat/hdronly.cram",
+            "htslib/range.cram",
+            "htslib/auxf#values_java.cram",
+            "samtools/test_input_1_a.cram",
+            "sort/mixed.cram",
+            "view_review/cram_quirks.cram",
+            "view_review/count_pair.cram",
+        ];
+        let mut checked = 0;
+        for f in files {
+            let path = root.join(f);
+            if !path.exists() {
+                continue;
+            }
+            let opts = ReaderOptions {
+                minimal: true,
+                ..Default::default()
+            };
+            let open = || AlignmentReader::open(path.to_str().unwrap(), &opts).unwrap();
+            let mut a = open();
+            let header = a.read_header().unwrap();
+            let mut want = Vec::new();
+            a.for_each_record(header.parsed(), |r| {
+                let id = |v: Option<usize>| v.map_or(-1, |i| i as i32);
+                want.push((
+                    id(r.reference_sequence_id()),
+                    id(r.mate_reference_sequence_id()),
+                    u16::from(r.flags()),
+                    r.mapping_quality().map_or(255, u8::from),
+                ));
+                Ok(true)
+            })
+            .unwrap();
+            let mut b = open();
+            let header = b.read_header().unwrap();
+            let mut got = Vec::new();
+            let all = b
+                .for_each_cram_core(header.parsed(), |t, m, fl, q| {
+                    got.push((t, m, fl, q));
+                    Ok(true)
+                })
+                .unwrap();
+            assert_eq!(all, Some(true), "{f}");
+            assert_eq!(got, want, "{f}");
+            checked += want.len();
+        }
+        assert!(checked > 500, "only {checked} records compared");
+    }
 }

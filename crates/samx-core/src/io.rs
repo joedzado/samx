@@ -216,7 +216,8 @@ impl AlignmentReader {
 
     /// The core fields of every CRAM record (reference id, mate reference id, flag, MAPQ as
     /// htslib decodes them), straight from the decoded record without building a `RecordBuf`
-    /// (use with minimal decoding). `f` returns `Ok(false)` to stop. `None` when the input is
+    /// (always core-only decoding, whatever the reader's `minimal`: no names, bases,
+    /// qualities, tags or CIGARs, and no reference). `f` returns `Ok(false)` to stop. `None` when the input is
     /// not CRAM, else whether every record was visited.
     pub fn for_each_cram_core<F>(
         &mut self,
@@ -235,7 +236,7 @@ impl AlignmentReader {
             Ok(v.transpose()?.map_or(-1, |i| i as i32))
         };
         let mut done = true;
-        r.for_each_record(header, |rec| {
+        r.for_each_record_core(header, |rec| {
             let flags = rec.flags()?;
             let tid = id(rec.reference_sequence_id(header))?;
             // htslib decodes the mate reference of an unpaired record as `*`.

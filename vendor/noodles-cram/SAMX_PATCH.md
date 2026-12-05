@@ -98,3 +98,11 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     renormalizes without a branch: the next two bytes are read either way and kept only when the
     state is below 2^15 (`select_unpredictable`); same states, same bytes consumed (performance
     only: the data-dependent branch mispredicted often; 2M-read CRAM 3.1 to SAM ~15% faster).
+23. Core-only decoding (upstream candidate; off by default): `Reader::for_each_record_core`
+    (`src/io/reader.rs`), `minimal::for_each_record_with(.., core_only, ..)` and
+    `skip::minimal(.., core_only)` (`slice/reader/skip.rs`). Like minimal decoding, but the
+    feature series (FN, FC, FP, DL, RS, PD, HC, IN, SC) and the tag set ids (TL) are left unread
+    too, under the same safety rule (no core-block bits, no external block shared with a series
+    still read); their blocks stay compressed. Records carry flags, reference ids, MAPQ and mate
+    fields only (no CIGAR, alignment span 0). For callers that count records by flag, reference
+    and MAPQ (`samtools flagstat`/`idxstats`). Every other caller decodes exactly as before.
