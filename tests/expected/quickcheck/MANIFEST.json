@@ -302,6 +302,8 @@
   "v-x.crypt4gh/stdout": "72a2a12e0c8f2881f7f69300c754152a05e4b1096cefa2f41eb00f38744ce841",
   "v-x.d4/exit": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
   "v-x.d4/stdout": "978d37c4d0f031156c8a48cea460fffc0816a67f07b38f019afb001f4c57a8a0",
+  "v-xz-dict128m/exit": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+  "v-xz-dict128m/stdout": "2bca0bcad8ddadc70ef547794833d6066e07c283cee3038e68f4a8d835af1575",
   "v-xz.sam.xz/exit": "aa67a169b0bba217aa0aa88a65346920c84c42447c36ba5f7ea65f422c1fe5d8",
   "v-xz.sam.xz/stdout": "6e4be9a7dab7d50b5e2b202023a3f3172c064f989e4d86bedf8f686cfe0c4071",
   "v-xz.vcf.xz/exit": "7de1555df0c2700329e815b93b32c571c3ea54dc967b89e81ab73b9972b72d1d",

@@ -293,8 +293,8 @@
   },
   "quickcheck": {
    "cases": {
-    "pass": 166,
-    "total": 166
+    "pass": 167,
+    "total": 167
    },
    "ci": {},
    "cross_read": "not-run",

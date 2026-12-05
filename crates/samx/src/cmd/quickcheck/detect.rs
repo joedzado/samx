@@ -176,7 +176,10 @@ fn peek_gz(input: &[u8], cap: usize) -> Vec<u8> {
 /// `None` is a decoder error (htslib then fails to open the file); running out of input is not.
 fn peek_xz(input: &[u8], cap: usize) -> Option<Vec<u8>> {
     use std::io::Read;
-    let mut r = lzma_rust2::XzReader::new(input, false);
+    // htslib passes `lzma_easy_decoder_memusage(9)` (the 64 MiB dictionary of `xz -9` plus
+    // decoder state, about 65 MiB) as the limit: a larger dictionary fails the peek.
+    const MEM_LIMIT_KB: u32 = 65 * 1024;
+    let mut r = lzma_rust2::XzReader::new_mem_limit(input, false, MEM_LIMIT_KB);
     let mut out = vec![0u8; cap];
     let mut n = 0;
     while n < cap {

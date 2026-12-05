@@ -1158,3 +1158,12 @@ args = ["-vvvvv", "{in:quickcheck/noeof.bam}"]
 stdout = "text"
 stdout_on_error = true
 flags = ["-v"]
+
+# xz with a 128 MiB LZMA2 dictionary: over htslib's decoder memory limit, so the format peek
+# fails and the file cannot be opened.
+[[case]]
+id = "v-xz-dict128m"
+args = ["-v", "{in:quickcheck/xz_dict128m.sam.xz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
