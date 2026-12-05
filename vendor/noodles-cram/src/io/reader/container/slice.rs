@@ -193,8 +193,12 @@ impl<'c> Slice<'c> {
             .iter()
             .any(|set| !set.is_empty());
 
+        // samx patch: records usually have several tags and features; size both from the
+        // previous slice on this thread (capped by what it used) so they rarely regrow.
+        let (data_hint, features_hint) = LAST_SLICE.with(|h| h.get());
+
         let mut data = if has_tags {
-            Vec::with_capacity(reserve)
+            Vec::with_capacity(reserve.max(data_hint.estimate(reserve)))
         } else {
             Vec::new()
         };
@@ -202,7 +206,7 @@ impl<'c> Slice<'c> {
         let mut features = if matches!(reference_sequence_context, ReferenceSequenceContext::None) {
             Vec::new()
         } else {
-            Vec::with_capacity(reserve)
+            Vec::with_capacity(reserve.max(features_hint.estimate(reserve)))
         };
 
         let mut has_mates = false;
@@ -248,6 +252,14 @@ impl<'c> Slice<'c> {
             resolve_mates(&mut records)?;
         }
 
+        LAST_SLICE.with(|h| {
+            let (d, f) = h.get();
+            h.set((
+                d.update(data.len(), records.len()),
+                f.update(features.len(), records.len()),
+            ))
+        });
+
         Ok(Records {
             records,
             header,
@@ -257,6 +269,37 @@ impl<'c> Slice<'c> {
             features,
         })
     }
+}
+
+/// samx patch: how many entries per record a slice's tag or feature list held.
+#[derive(Clone, Copy, Default)]
+struct SizeHint {
+    len: usize,
+    records: usize,
+}
+
+impl SizeHint {
+    /// The capacity for `records` records at the last slice's ratio (plus a quarter), at most
+    /// twice what the last slice used.
+    fn estimate(self, records: usize) -> usize {
+        if self.records == 0 {
+            return 0;
+        }
+        let per = self.len.div_ceil(self.records);
+        records
+            .saturating_mul(per)
+            .saturating_add(records / 4)
+            .min(self.len.saturating_mul(2))
+    }
+
+    fn update(self, len: usize, records: usize) -> Self {
+        if records == 0 { self } else { Self { len, records } }
+    }
+}
+
+thread_local! {
+    static LAST_SLICE: std::cell::Cell<(SizeHint, SizeHint)> =
+        const { std::cell::Cell::new((SizeHint { len: 0, records: 0 }, SizeHint { len: 0, records: 0 })) };
 }
 
 pub fn read_slice<'c>(src: &mut &'c [u8]) -> io::Result<Slice<'c>> {

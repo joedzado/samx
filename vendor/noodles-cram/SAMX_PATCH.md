@@ -82,3 +82,6 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 18. `src/codecs/aac/model.rs`: `Model::decode` returns `InvalidData` when the decoded frequency
     lies past every symbol (corrupt data; htslib's `decodeSymbol` fails there) instead of
     indexing past the table (a panic; found by the `cram_raw` fuzz target).
+19. `src/io/reader/container/slice.rs`: `records_with` sizes the tag and feature lists from the
+    previous slice decoded on the same thread (its entries per record plus a quarter, at most
+    twice its total) instead of one entry per record, so they rarely regrow (performance only).
