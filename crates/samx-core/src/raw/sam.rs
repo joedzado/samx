@@ -44,6 +44,22 @@ pub(crate) fn push_i64(out: &mut Vec<u8>, v: i64) {
     push_u64(out, v.unsigned_abs());
 }
 
+/// Append the record's sequence as text (`seq_nt16_str` per base).
+pub fn push_seq(rec: &[u8], out: &mut Vec<u8>) {
+    let l_seq = rec.l_seq();
+    let seq_at = 32 + rec.l_read_name() + 4 * rec.n_cigar();
+    let seq = &rec[seq_at..seq_at + l_seq.div_ceil(2)];
+    let start = out.len();
+    out.resize(start + l_seq, 0);
+    let (pairs, rest) = out[start..].as_chunks_mut::<2>();
+    for (d, &b) in pairs.iter_mut().zip(seq) {
+        *d = NT16_PAIRS[b as usize];
+    }
+    if let [last] = rest {
+        *last = NT16[(seq[l_seq / 2] >> 4) as usize];
+    }
+}
+
 /// Corrupted aux data (`sam_format1` fails with `EINVAL` after logging).
 fn bad_aux(rec: &[u8]) -> io::Error {
     eprintln!(
@@ -111,14 +127,8 @@ pub fn format_record(names: &[&[u8]], rec: &[u8], out: &mut Vec<u8>) -> io::Resu
     let seq_at = 32 + l_read_name + 4 * n_cigar;
     let qual_at = seq_at + l_seq.div_ceil(2);
     if l_seq > 0 {
-        let seq = &rec[seq_at..qual_at];
         out.reserve(2 * l_seq + 2);
-        for &b in &seq[..l_seq / 2] {
-            out.extend_from_slice(&NT16_PAIRS[b as usize]);
-        }
-        if l_seq % 2 == 1 {
-            out.push(NT16[(seq[l_seq / 2] >> 4) as usize]);
-        }
+        push_seq(rec, out);
         out.push(b'\t');
         let qual = &rec[qual_at..qual_at + l_seq];
         if qual[0] == 0xff {

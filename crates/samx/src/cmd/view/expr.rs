@@ -26,7 +26,49 @@ const MAX_DEPTH: u32 = 100;
 #[derive(Debug)]
 pub struct Filter {
     src: Vec<u8>,
-    regexes: Mutex<Vec<regex::bytes::Regex>>,
+    regexes: Mutex<Cache>,
+}
+
+/// What evaluation learns about the expression text that no record changes: compiled regexes (in
+/// evaluation order, as htslib caches them) and, per text position, the number `str2dbl` reads
+/// there and the symbol `lookup` resolves there. htslib re-parses the text for every record;
+/// caching these keeps the same parse while skipping the repeated work.
+#[derive(Debug, Default)]
+struct Cache {
+    regexes: Vec<regex::bytes::Regex>,
+    /// `str2dbl` at each position: (value, end).
+    nums: Vec<Option<(f64, usize)>>,
+    /// `lookup`'s symbol at each position: `Some(None)` when no symbol starts there.
+    syms: Vec<Option<Option<(Sym, usize)>>>,
+}
+
+/// A record field or tag `lookup` can name (`bam_sym_lookup`).
+#[derive(Debug, Clone, Copy)]
+enum Sym {
+    Cigar,
+    Endpos,
+    /// `flag`, or `flag.<name>` with that name's bit.
+    Flag(Option<u16>),
+    Hclen,
+    Library,
+    Mapq,
+    Mpos,
+    Mrname,
+    Mrefid,
+    Ncigar,
+    Pos,
+    Pnext,
+    Qlen,
+    Qname,
+    Qual,
+    Rlen,
+    Rname,
+    Rnext,
+    Refid,
+    Seq,
+    Sclen,
+    Tlen,
+    Aux(u8, u8),
 }
 
 /// Error compiling or evaluating an expression (htslib reports these and fails the command).
@@ -47,7 +89,7 @@ impl Filter {
     pub fn compile(src: &str) -> Result<Self, ExprError> {
         Ok(Filter {
             src: src.as_bytes().to_vec(),
-            regexes: Mutex::new(Vec::new()),
+            regexes: Mutex::new(Cache::default()),
         })
     }
 
@@ -71,6 +113,10 @@ impl Filter {
             rec: Rec {
                 h: header,
                 r: record,
+                mem: match record {
+                    RecRef::Raw(b) => samx_core::raw::mem_view(b),
+                    RecRef::Buf(_) => (&[], &[]),
+                },
             },
             depth: 0,
             curr_regex: 0,
@@ -151,6 +197,9 @@ enum RecRef<'a> {
 struct Rec<'a> {
     h: &'a Header,
     r: RecRef<'a>,
+    /// For raw records, htslib's in-memory CIGAR and aux bytes ([`samx_core::raw::mem_view`]),
+    /// worked out once per record.
+    mem: (&'a [u8], &'a [u8]),
 }
 
 /// An aux value as `bam_sym_lookup` sees it.
@@ -180,9 +229,6 @@ fn kind_code(k: Kind) -> u32 {
 const BAM_CSOFT_CLIP: u32 = 4;
 const BAM_CHARD_CLIP: u32 = 5;
 
-/// `seq_nt16_str`
-const NT16: &[u8; 16] = b"=ACMGRSVTWYHKDBN";
-
 /// The C string at the start of `v` (up to its NUL, or all of it).
 fn c_str(v: &[u8]) -> &[u8] {
     v.iter().position(|&b| b == 0).map_or(v, |i| &v[..i])
@@ -198,7 +244,8 @@ impl Rec<'_> {
                 .iter()
                 .map(|o| (kind_code(o.kind()), o.len() as i64))
                 .collect(),
-            RecRef::Raw(b) => samx_core::raw::mem_view(b)
+            RecRef::Raw(_) => self
+                .mem
                 .0
                 .as_chunks::<4>()
                 .0
@@ -301,11 +348,9 @@ impl Rec<'_> {
                 .map(|&b| nt16_char(b))
                 .collect(),
             RecRef::Raw(b) => {
-                let l = b.l_seq();
-                let at = 32 + b.l_read_name() + 4 * b.n_cigar();
-                (0..l)
-                    .map(|i| NT16[usize::from((b[at + i / 2] >> (4 * (1 - i % 2))) & 0xf)])
-                    .collect()
+                let mut out = Vec::new();
+                samx_core::raw::sam::push_seq(b, &mut out);
+                out
             }
         }
     }
@@ -325,8 +370,8 @@ impl Rec<'_> {
                 Value::Float(f) => AuxVal::Num(f64::from(*f)),
                 Value::Array(_) => AuxVal::Unsupported,
             }),
-            RecRef::Raw(b) => {
-                let aux = samx_core::raw::mem_view(b).1;
+            RecRef::Raw(_) => {
+                let aux = self.mem.1;
                 let i = aux_get(aux, tag).ok().flatten()?;
                 let v = &aux[i..];
                 Some(match v[0] {
@@ -347,8 +392,8 @@ impl Rec<'_> {
                 Some(Value::String(s)) => Some(s.to_vec()),
                 _ => None,
             },
-            RecRef::Raw(b) => {
-                let aux = samx_core::raw::mem_view(b).1;
+            RecRef::Raw(_) => {
+                let aux = self.mem.1;
                 let i = aux_get(aux, *b"RG").ok().flatten()?;
                 // htslib uses the bytes after the type as a string, whatever the type.
                 Some(c_str(&aux[i + 1..]).to_vec())
@@ -362,7 +407,7 @@ struct Ev<'a> {
     rec: Rec<'a>,
     depth: u32,
     curr_regex: usize,
-    cache: &'a mut Vec<regex::bytes::Regex>,
+    cache: &'a mut Cache,
 }
 
 impl Ev<'_> {
@@ -542,7 +587,7 @@ impl Ev<'_> {
             return Ok(());
         }
 
-        let (d, e) = str2dbl(self.src, str);
+        let (d, e) = self.number(str);
         *end = e;
         if str != e {
             res.is_str = false;
@@ -853,7 +898,7 @@ impl Ev<'_> {
     /// `regcomp` (cached per evaluation position, as in htslib) + `regexec`.
     fn regex_match(&mut self, pat: &[u8], text: &[u8]) -> Result<bool, ()> {
         let idx = self.curr_regex;
-        if idx >= self.cache.len() {
+        if idx >= self.cache.regexes.len() {
             // Sanity check for known cases that can cause memory exhaustion.
             let mut nquant = 0;
             for &b in pat {
@@ -871,12 +916,12 @@ impl Ev<'_> {
             }
             let re = posix::compile(pat).map_err(|_| ())?;
             if idx < MAX_REGEX {
-                self.cache.push(re);
+                self.cache.regexes.push(re);
             } else {
                 return Ok(re.is_match(text));
             }
         }
-        Ok(self.cache[idx].is_match(text))
+        Ok(self.cache.regexes[idx].is_match(text))
     }
 
     fn and_expr(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
@@ -918,56 +963,41 @@ impl Ev<'_> {
         Ok(())
     }
 
-    // ---- symbols (htslib sam.c `bam_sym_lookup`) -------------------------------------------
-
-    fn lookup(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
-        res.is_str = false;
-        let r = &self.rec;
-        let flag = r.flag();
-        let q = |name: &[u8]| self.starts(str, name);
-        let num = |res: &mut Val, end: &mut usize, n: usize, d: f64| {
-            *end = str + n;
-            res.d = d;
-            Ok(())
-        };
-        let ref_name = |id: i64| -> Vec<u8> {
-            usize::try_from(id)
-                .ok()
-                .and_then(|i| self.rec.h.parsed().reference_sequences().get_index(i))
-                .map_or_else(|| b"*".to_vec(), |(n, _)| n.to_vec())
-        };
-
-        if q(b"cigar") {
-            *end = str + 5;
-            let ops = r.ops();
-            let mut s = Vec::new();
-            if ops.is_empty() {
-                s.push(b'*');
-            } else {
-                for &(k, l) in &ops {
-                    s.extend_from_slice(l.to_string().as_bytes());
-                    s.push(op_char(k));
-                }
-            }
-            res.set_str(s);
-            return Ok(());
+    /// `str2dbl` at `str`, cached per position.
+    fn number(&mut self, str: usize) -> (f64, usize) {
+        if self.cache.nums.len() <= self.src.len() {
+            self.cache.nums = vec![None; self.src.len() + 1];
         }
-        if q(b"endpos") {
-            let mut span = if flag & 0x4 != 0 { 0 } else { rlen(&r.ops()) };
-            if span == 0 {
-                span = 1;
+        match self.cache.nums.get(str).copied().flatten() {
+            Some(v) => v,
+            None => {
+                let v = str2dbl(self.src, str);
+                if let Some(slot) = self.cache.nums.get_mut(str) {
+                    *slot = Some(v);
+                }
+                v
             }
-            let end_pos = r.start0() + span;
-            return num(res, end, 6, end_pos as f64);
+        }
+    }
+
+    /// The symbol named at `str` and where its name ends (`bam_sym_lookup`'s name matching, in its
+    /// order); `None` when no symbol starts there.
+    fn resolve(&self, str: usize) -> Option<(Sym, usize)> {
+        // Most names fail on their first byte: test it before comparing the rest.
+        let c0 = self.at(str);
+        let q = |name: &[u8]| name[0] == c0 && self.starts(str, name);
+        const NAMED: &[(&[u8], Sym)] = &[(b"cigar", Sym::Cigar), (b"endpos", Sym::Endpos)];
+        for &(name, sym) in NAMED {
+            if q(name) {
+                return Some((sym, str + name.len()));
+            }
         }
         if q(b"flag") {
-            let mut e = str + 4;
-            *end = e;
+            let e = str + 4;
             if self.at(e) != b'.' {
-                res.d = f64::from(flag);
-                return Ok(());
+                return Some((Sym::Flag(None), e));
             }
-            e += 1;
+            let e = e + 1;
             const NAMES: &[(&[u8], u16)] = &[
                 (b"paired", 0x1),
                 (b"proper_pair", 0x2),
@@ -984,103 +1014,153 @@ impl Ev<'_> {
             ];
             for &(name, bit) in NAMES {
                 if self.starts(e, name) {
-                    *end = e + name.len();
-                    res.d = f64::from(flag & bit);
-                    return Ok(());
+                    return Some((Sym::Flag(Some(bit)), e + name.len()));
                 }
             }
-            return Err(());
+            return None;
         }
-        if q(b"hclen") {
-            let ops = r.ops();
-            let mut h = 0;
-            if let Some(&(BAM_CHARD_CLIP, l)) = ops.first() {
-                h = l;
+        const REST: &[(&[u8], Sym)] = &[
+            (b"hclen", Sym::Hclen),
+            (b"library", Sym::Library),
+            (b"mapq", Sym::Mapq),
+            (b"mpos", Sym::Mpos),
+            (b"mrname", Sym::Mrname),
+            (b"mrefid", Sym::Mrefid),
+            (b"ncigar", Sym::Ncigar),
+            (b"pos", Sym::Pos),
+            (b"pnext", Sym::Pnext),
+            (b"qlen", Sym::Qlen),
+            (b"qname", Sym::Qname),
+            (b"qual", Sym::Qual),
+            (b"rlen", Sym::Rlen),
+            (b"rname", Sym::Rname),
+            (b"rnext", Sym::Rnext),
+            (b"refid", Sym::Refid),
+            (b"seq", Sym::Seq),
+            (b"sclen", Sym::Sclen),
+            (b"tlen", Sym::Tlen),
+        ];
+        for &(name, sym) in REST {
+            if q(name) {
+                return Some((sym, str + name.len()));
             }
-            if ops.len() > 1
-                && let Some(&(BAM_CHARD_CLIP, l)) = ops.last()
-            {
-                h += l;
-            }
-            return num(res, end, 5, h as f64);
         }
-        if q(b"library") {
-            *end = str + 7;
-            res.set_str(self.library());
-            return Ok(());
-        }
-        if q(b"mapq") {
-            return num(res, end, 4, f64::from(r.mapq()));
-        }
-        if q(b"mpos") {
-            return num(res, end, 4, (r.mstart0() + 1) as f64);
-        }
-        if q(b"mrname") {
-            *end = str + 6;
-            res.set_str(ref_name(r.mtid()));
-            return Ok(());
-        }
-        if q(b"mrefid") {
-            return num(res, end, 6, r.mtid() as f64);
-        }
-        if q(b"ncigar") {
-            return num(res, end, 6, r.ops().len() as f64);
-        }
-        if q(b"pos") {
-            return num(res, end, 3, (r.start0() + 1) as f64);
-        }
-        if q(b"pnext") {
-            return num(res, end, 5, (r.mstart0() + 1) as f64);
-        }
-        if q(b"qlen") {
-            return num(res, end, 4, qlen(&r.ops()) as f64);
-        }
-        if q(b"qname") {
-            *end = str + 5;
-            res.set_str(r.qname());
-            return Ok(());
-        }
-        if q(b"qual") {
-            *end = str + 4;
-            res.set_str(r.qual());
-            return Ok(());
-        }
-        if q(b"rlen") {
-            return num(res, end, 4, rlen(&r.ops()) as f64);
-        }
-        if q(b"rname") {
-            *end = str + 5;
-            res.set_str(ref_name(r.tid()));
-            return Ok(());
-        }
-        if q(b"rnext") {
-            *end = str + 5;
-            res.set_str(ref_name(r.mtid()));
-            return Ok(());
-        }
-        if q(b"refid") {
-            return num(res, end, 5, r.tid() as f64);
-        }
-        if q(b"seq") {
-            *end = str + 3;
-            res.set_str(r.seq());
-            return Ok(());
-        }
-        if q(b"sclen") {
-            return num(res, end, 5, sclen(&r.ops()) as f64);
-        }
-        if q(b"tlen") {
-            return num(res, end, 4, f64::from(r.tlen()));
-        }
-        if self.at(str) == b'['
-            && self.at(str + 1) != 0
-            && self.at(str + 2) != 0
-            && self.at(str + 3) == b']'
+        if c0 == b'[' && self.at(str + 1) != 0 && self.at(str + 2) != 0 && self.at(str + 3) == b']'
         {
-            *end = str + 4;
-            return self.aux(self.at(str + 1), self.at(str + 2), res);
+            return Some((Sym::Aux(self.at(str + 1), self.at(str + 2)), str + 4));
         }
-        Err(())
+        None
+    }
+
+    // ---- symbols (htslib sam.c `bam_sym_lookup`) -------------------------------------------
+
+    fn lookup(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
+        res.is_str = false;
+        if self.cache.syms.len() <= self.src.len() {
+            self.cache.syms = vec![None; self.src.len() + 1];
+        }
+        let found = match self.cache.syms.get(str).copied().flatten() {
+            Some(f) => f,
+            None => {
+                let f = self.resolve(str);
+                if let Some(slot) = self.cache.syms.get_mut(str) {
+                    *slot = Some(f);
+                }
+                f
+            }
+        };
+        let Some((sym, e)) = found else {
+            return Err(());
+        };
+        *end = e;
+        let r = &self.rec;
+        let num = |res: &mut Val, d: f64| {
+            res.d = d;
+            Ok(())
+        };
+        let ref_name = |id: i64| -> Vec<u8> {
+            usize::try_from(id)
+                .ok()
+                .and_then(|i| self.rec.h.parsed().reference_sequences().get_index(i))
+                .map_or_else(|| b"*".to_vec(), |(n, _)| n.to_vec())
+        };
+        match sym {
+            Sym::Cigar => {
+                let ops = r.ops();
+                let mut s = Vec::new();
+                if ops.is_empty() {
+                    s.push(b'*');
+                } else {
+                    for &(k, l) in &ops {
+                        s.extend_from_slice(l.to_string().as_bytes());
+                        s.push(op_char(k));
+                    }
+                }
+                res.set_str(s);
+                Ok(())
+            }
+            Sym::Endpos => {
+                let mut span = if r.flag() & 0x4 != 0 {
+                    0
+                } else {
+                    rlen(&r.ops())
+                };
+                if span == 0 {
+                    span = 1;
+                }
+                num(res, (r.start0() + span) as f64)
+            }
+            Sym::Flag(None) => num(res, f64::from(r.flag())),
+            Sym::Flag(Some(bit)) => num(res, f64::from(r.flag() & bit)),
+            Sym::Hclen => {
+                let ops = r.ops();
+                let mut h = 0;
+                if let Some(&(BAM_CHARD_CLIP, l)) = ops.first() {
+                    h = l;
+                }
+                if ops.len() > 1
+                    && let Some(&(BAM_CHARD_CLIP, l)) = ops.last()
+                {
+                    h += l;
+                }
+                num(res, h as f64)
+            }
+            Sym::Library => {
+                res.set_str(self.library());
+                Ok(())
+            }
+            Sym::Mapq => num(res, f64::from(r.mapq())),
+            Sym::Mpos | Sym::Pnext => num(res, (r.mstart0() + 1) as f64),
+            Sym::Mrname | Sym::Rnext => {
+                res.set_str(ref_name(r.mtid()));
+                Ok(())
+            }
+            Sym::Mrefid => num(res, r.mtid() as f64),
+            Sym::Ncigar => num(res, r.ops().len() as f64),
+            Sym::Pos => num(res, (r.start0() + 1) as f64),
+            Sym::Qlen => num(res, qlen(&r.ops()) as f64),
+            Sym::Qname => {
+                res.set_str(r.qname());
+                Ok(())
+            }
+            Sym::Qual => {
+                res.set_str(r.qual());
+                Ok(())
+            }
+            Sym::Rlen => num(res, rlen(&r.ops()) as f64),
+            Sym::Rname => {
+                res.set_str(ref_name(r.tid()));
+                Ok(())
+            }
+            Sym::Refid => num(res, r.tid() as f64),
+            Sym::Seq => {
+                res.set_str(r.seq());
+                Ok(())
+            }
+            Sym::Sclen => num(res, sclen(&r.ops()) as f64),
+            Sym::Tlen => num(res, f64::from(r.tlen())),
+            Sym::Aux(a, b) => self.aux(a, b, res),
+        }
     }
 
     fn aux(&self, a: u8, b: u8, res: &mut Val) -> R {
@@ -1196,18 +1276,17 @@ fn str2dbl(s: &[u8], start: usize) -> (f64, usize) {
     let sign = |d: f64| if neg { -d } else { d };
 
     // inf / infinity / nan
-    let lower = |j: usize, n: usize| -> Vec<u8> {
-        (j..j + n).map(|k| at(k).to_ascii_lowercase()).collect()
+    // Case-insensitive match of `pat` at `j` (no allocation: this runs for every token).
+    let lower = |j: usize, pat: &[u8]| -> bool {
+        pat.iter()
+            .enumerate()
+            .all(|(k, &p)| at(j + k).to_ascii_lowercase() == p)
     };
-    if lower(i, 3) == b"inf" {
-        let e = if lower(i, 8) == b"infinity" {
-            i + 8
-        } else {
-            i + 3
-        };
+    if lower(i, b"inf") {
+        let e = if lower(i, b"infinity") { i + 8 } else { i + 3 };
         return (sign(f64::INFINITY), e);
     }
-    if lower(i, 3) == b"nan" {
+    if lower(i, b"nan") {
         let mut e = i + 3;
         if at(e) == b'(' {
             let mut j = e + 1;

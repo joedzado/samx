@@ -281,12 +281,19 @@ pub(crate) fn cg_cigar(rec: &[u8]) -> Option<(usize, &[u8])> {
 
 /// [`cg_cigar`], with `Err` where `bam_tag2cigar` fails: the CIGAR looks like a placeholder
 /// and the aux data is corrupted.
+#[inline]
 fn cg_lookup(rec: &[u8]) -> Result<Option<(usize, &[u8])>, CorruptAux> {
+    // Almost every record fails this first test; keep it cheap and inlined.
     let n_cigar = rec.n_cigar();
     let l_seq = rec.l_seq() as u32;
     if n_cigar == 0 || le_u32(rec.cigar_bytes()) != BAM_CSOFT_CLIP | (l_seq << 4) {
         return Ok(None);
     }
+    cg_lookup_slow(rec, n_cigar)
+}
+
+#[inline(never)]
+fn cg_lookup_slow(rec: &[u8], n_cigar: usize) -> Result<Option<(usize, &[u8])>, CorruptAux> {
     if rec.tid() < 0 || rec.pos() < 0 {
         return Ok(None);
     }
