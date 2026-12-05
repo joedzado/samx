@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000
+@SQ	SN:chr2	LN:2000
+@SQ	SN:chr3	LN:500
+@RG	ID:rgC
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa r.fq
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools split -f %.-%*_%#.%. /data/small/split/rg.bam
+@CO	split test data

@@ -501,8 +501,8 @@
   "total": 189
  },
  "fixmate": {
-  "at": "2026-12-05T22:49+05:30",
-  "cross_read": "pass",
+  "at": "2026-12-05T23:04+05:30",
+  "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
    "--input-fmt-option",
@@ -645,8 +645,8 @@
   "total": 5
  },
  "markdup": {
-  "at": "2026-12-05T22:49+05:30",
-  "cross_read": "pass",
+  "at": "2026-12-05T23:04+05:30",
+  "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
    "--barcode-name",
@@ -733,8 +733,8 @@
   "total": 11
  },
  "merge": {
-  "at": "2026-12-05T22:49+05:30",
-  "cross_read": "pass",
+  "at": "2026-12-05T23:04+05:30",
+  "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
    "--input-fmt-option",
@@ -809,8 +809,8 @@
   "total": 14
  },
  "sort": {
-  "at": "2026-12-05T22:49+05:30",
-  "cross_read": "pass",
+  "at": "2026-12-05T23:04+05:30",
+  "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
    "--input-fmt-option",
@@ -866,9 +866,65 @@
   "pass": 9,
   "total": 9
  },
- "view": {
-  "at": "2026-12-05T22:49+05:30",
+ "split": {
+  "at": "2026-12-05T23:04+05:30",
+  "cross_read": "not-run",
+  "failed": [],
+  "flags_covered": [
+   "--input-fmt-option",
+   "--max-split",
+   "--no-PG",
+   "--output-fmt",
+   "--output-fmt-option",
+   "--reference",
+   "--threads",
+   "--verbosity",
+   "--write-index",
+   "--zero-pad",
+   "-@",
+   "-M",
+   "-d",
+   "-f",
+   "-h",
+   "-p",
+   "-u",
+   "-v"
+  ],
+  "flags_total": [
+   "-f",
+   "-u",
+   "-h",
+   "-d",
+   "-p",
+   "-M",
+   "--max-split",
+   "--zero-pad",
+   "-v",
+   "--no-PG",
+   "--output-fmt",
+   "--output-fmt-option",
+   "--input-fmt-option",
+   "--reference",
+   "-@",
+   "--threads",
+   "--write-index",
+   "--verbosity"
+  ],
+  "pass": 270,
+  "total": 270
+ },
+ "split_xread": {
+  "at": "2026-12-05T23:05+05:30",
   "cross_read": "pass",
+  "failed": [],
+  "flags_covered": [],
+  "flags_total": [],
+  "pass": 178,
+  "total": 178
+ },
+ "view": {
+  "at": "2026-12-05T23:04+05:30",
+  "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
    "--add-flags",

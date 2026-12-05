@@ -1,0 +1,10 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000
+@SQ	SN:chr2	LN:2000
+@SQ	SN:chr3	LN:500
+@RG	ID:rgA	SM:sA	PL:ILLUMINA
+@RG	ID:rgB	SM:sB	LB:libB
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools split -d XI -M 1 -u un.bam /data/small/split/many.sam
+r000	0	chr1	1	60	30M	*	0	0	TACGGCTGGACCTTCGTTTACTCCGCCCGC	#$%&'()*+,-./0123456789:;<=>?@	RG:Z:rgA	XS:Z:v0	XI:i:0
+r007	0	chr1	141	60	30M	*	0	0	TGTTTGTTCGCAACCCTGCCAGGATGCTGC	89:;<=>?@ABCDEFGH#$%&'()*+,-./	RG:Z:rgB	XS:Z:v0	XI:i:0
+r014	0	chr2	81	60	30M	*	0	0	CTTTGACAACGGGATGTCAAAGTCTATCAA	'()*+,-./0123456789:;<=>?@ABCD	RG:Z:rgB	XS:Z:v0	XI:i:0

@@ -48,6 +48,9 @@ pub struct RecordWriter {
     line: Vec<u8>,
     framed: Vec<u8>,
     rb: RecordBuf,
+    /// Reference names for the raw SAM formatter (set by `write_header`; leaked, one small
+    /// slice per output).
+    names: Option<&'static [&'static [u8]]>,
 }
 
 impl RecordWriter {
@@ -69,6 +72,7 @@ impl RecordWriter {
             line: Vec::new(),
             framed: Vec::new(),
             rb: RecordBuf::default(),
+            names: None,
         }
     }
 
@@ -80,6 +84,15 @@ impl RecordWriter {
 
     /// `sam_hdr_write`.
     pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
+        if self.kind != OutKind::Bam && self.names.is_none() {
+            let names: Vec<&'static [u8]> = header
+                .parsed()
+                .reference_sequences()
+                .keys()
+                .map(|k| &*Box::leak(k.to_vec().into_boxed_slice()))
+                .collect();
+            self.names = Some(Box::leak(names.into_boxed_slice()));
+        }
         match (&mut self.sink, self.kind) {
             (Sink::Plain(w), _) => w.write_all(header.text()),
             (Sink::Bgzf(w), OutKind::Bam) => {
@@ -148,6 +161,17 @@ impl RecordWriter {
                 w.flush_try(4 + rec.len())?;
                 w.write(&(rec.len() as u32).to_le_bytes())?;
                 w.write(rec)?;
+            }
+            OutKind::Sam | OutKind::SamGz if self.names.is_some() => {
+                self.line.clear();
+                crate::raw::sam::format_record(self.names.unwrap_or(&[]), rec, &mut self.line)?;
+                match &mut self.sink {
+                    Sink::Plain(w) => w.write_all(&self.line)?,
+                    Sink::Bgzf(w) => {
+                        w.flush_try(self.line.len())?;
+                        w.write(&self.line)?;
+                    }
+                }
             }
             OutKind::Sam | OutKind::SamGz => {
                 let sub = stand_in(rec);
