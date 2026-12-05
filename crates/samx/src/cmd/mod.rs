@@ -1,3 +1,4 @@
+pub mod bedcov;
 pub mod addreplacerg;
 pub mod calmd;
 pub mod coverage;
@@ -10,6 +11,7 @@ pub mod idxstats;
 pub mod index;
 pub mod markdup;
 pub mod merge;
+pub mod mpileup;
 pub mod rawbam;
 pub mod reheader;
 pub mod sort;

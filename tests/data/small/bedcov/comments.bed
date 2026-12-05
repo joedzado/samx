@@ -1,0 +1,10 @@
+# a comment
+track name=x
+browser position chr1:1-100
+
+chr1	10	300
+trackchr	1	2
+#chrom	chromStart	chromEnd
+
+chr2	50	80	crlf
+chr1	300	900

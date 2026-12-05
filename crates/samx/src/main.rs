@@ -23,6 +23,8 @@ Commands:
   calmd          recalculate MD/NM tags and '=' bases
   reheader       replace BAM header
   addreplacerg   adds or replaces RG tags
+  mpileup        multi-way pileup
+  bedcov         read depth per BED region
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -76,6 +78,8 @@ fn main() -> ExitCode {
         "calmd" | "fillmd" => cmd::calmd::run(rest),
         "reheader" => cmd::reheader::run(rest),
         "addreplacerg" => cmd::addreplacerg::run(rest),
+        "mpileup" => cmd::mpileup::run(rest),
+        "bedcov" => cmd::bedcov::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

@@ -139,20 +139,29 @@ fn fetch_plain(reader: &mut Fasta, name: &[u8]) -> io::Result<Option<Vec<u8>>> {
     // The copied bases are the FASTA's isgraph bytes, in order, exactly when every one of them
     // is isgraph and every line terminator is not. (An OR-reduction over the bases vectorises.)
     let not_graphic = |c: u8| c.wrapping_sub(b'!') >= 94;
-    let mut seq = Vec::with_capacity(len);
     let mut regular = raw.len() == span;
     if regular {
+        let mut bad = 0u8;
         for line in raw.chunks(lw) {
             let (bases, end) = line.split_at(lb.min(line.len()));
-            seq.extend_from_slice(bases);
+            bad |= bases.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c)));
             regular &= end.iter().all(|&c| not_graphic(c));
         }
-        regular &= seq.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
+        regular &= bad == 0;
     }
-    if !regular {
-        seq.clear();
+    // The bases are compacted in place (one buffer, as htslib's `fai_retrieve` uses).
+    let mut seq = raw;
+    if regular {
+        let mut w = 0;
+        for start in (0..seq.len()).step_by(lw) {
+            let n = lb.min(seq.len() - start);
+            seq.copy_within(start..start + n, w);
+            w += n;
+        }
+        seq.truncate(w);
+    } else {
         // Irregular lines: keep every isgraph byte, reading on until `len` of them or EOF.
-        seq.extend(raw.iter().copied().filter(u8::is_ascii_graphic));
+        seq.retain(u8::is_ascii_graphic);
         let mut buf = [0u8; 1 << 16];
         while seq.len() < len {
             let n = r.read(&mut buf)?;
