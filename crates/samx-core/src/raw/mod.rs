@@ -30,6 +30,20 @@ pub fn next_record<R: Read>(
     n_targets: i32,
     rec: &mut Vec<u8>,
 ) -> io::Result<bool> {
+    // Fast path: the whole record lies in the current block; copy it out in one go.
+    let rest = r.block_rest();
+    if let Some(len) = rest.first_chunk::<4>().map(|b| i32::from_le_bytes(*b))
+        && len >= 32
+        && rest.len() - 4 >= len as usize
+    {
+        let total = 4 + len as usize;
+        rec.clear();
+        rec.extend_from_slice(&rest[4..total]);
+        r.consume_block(total);
+        from_bam_block(rec, n_targets)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.0))?;
+        return Ok(true);
+    }
     let mut b4 = [0u8; 4];
     let got = r.read(&mut b4)?;
     if got == 0 {

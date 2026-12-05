@@ -318,9 +318,12 @@ impl Filters<'_> {
                 return true;
             }
         }
-        let aux = samx_core::raw::mem_view(b).1;
-        // `bam_aux_get` returns NULL for corrupt aux data too.
-        let get = |tag: [u8; 2]| aux_get(aux, tag).ok().flatten().map(|i| &aux[i..]);
+        // `bam_aux_get` returns NULL for corrupt aux data too. The aux bytes are only looked up
+        // when a filter needs them.
+        let get = |tag: [u8; 2]| {
+            let aux = samx_core::raw::mem_view(b).1;
+            aux_get(aux, tag).ok().flatten().map(|i| &aux[i..])
+        };
         if s.rghash.is_some() || s.exclude_no_rg {
             match get(*b"RG") {
                 Some(v) if v[0] == b'Z' => {

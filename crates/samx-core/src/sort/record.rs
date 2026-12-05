@@ -286,7 +286,12 @@ fn cg_lookup(rec: &[u8]) -> Result<Option<(usize, &[u8])>, CorruptAux> {
     // Almost every record fails this first test; keep it cheap and inlined.
     let n_cigar = rec.n_cigar();
     let l_seq = rec.l_seq() as u32;
-    if n_cigar == 0 || le_u32(rec.cigar_bytes()) != BAM_CSOFT_CLIP | (l_seq << 4) {
+    let at = 32 + rec.l_read_name();
+    let first = match rec.get(at..at + 4) {
+        Some(c) if n_cigar > 0 => u32::from_le_bytes(c.try_into().expect("4 bytes")),
+        _ => return Ok(None),
+    };
+    if first != BAM_CSOFT_CLIP | (l_seq << 4) {
         return Ok(None);
     }
     cg_lookup_slow(rec, n_cigar)
@@ -413,7 +418,12 @@ pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError
         converted = true;
     }
 
-    let cigar = real_cigar(rec);
+    // Unconverted records have no CG CIGAR (`cg_lookup` found none above).
+    let cigar = if converted {
+        real_cigar(rec)
+    } else {
+        RealCigar(rec.cigar_bytes())
+    };
     if cigar.ops().len() > 0 {
         // Recompute "bin" and check CIGAR-qlen consistency.
         let (rlen, qlen) = cigar_lens(cigar.ops());

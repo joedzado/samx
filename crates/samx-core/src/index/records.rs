@@ -334,10 +334,7 @@ fn parse_record(
 
     // bam_tag2cigar(b, 0, 0)
     let mut cg: Option<&[u8]> = None;
-    if n_cigar > 0
-        && cigar_at(0) == BAM_CSOFT_CLIP | ((l_qseq as u32) << 4)
-        && tid >= 0
-        && pos >= 0
+    if n_cigar > 0 && cigar_at(0) == BAM_CSOFT_CLIP | ((l_qseq as u32) << 4) && tid >= 0 && pos >= 0
     {
         let s = find_cg(aux).map_err(|()| {
             format!(
@@ -378,11 +375,7 @@ fn parse_record(
         ),
         None => cigar_lens((0..n_cigar).map(cigar_at)),
     };
-    if n_cigar > 0
-        && cg.is_none()
-        && l_qseq > 0
-        && flag & BAM_FUNMAP == 0
-        && qlen != l_qseq as i64
+    if n_cigar > 0 && cg.is_none() && l_qseq > 0 && flag & BAM_FUNMAP == 0 && qlen != l_qseq as i64
     {
         return Err(format!(
             "[E::bam_read1] CIGAR and query sequence lengths differ for {}",

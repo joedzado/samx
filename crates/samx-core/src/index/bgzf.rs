@@ -917,9 +917,17 @@ mod tests {
         assert_eq!(serial.2, Ok(()));
         for threads in [1, 3, 8] {
             assert_eq!(trace(&z, threads), serial, "threads={threads}");
-            assert_eq!(trace_with(&z, threads, true), serial, "read thread, threads={threads}");
+            assert_eq!(
+                trace_with(&z, threads, true),
+                serial,
+                "read thread, threads={threads}"
+            );
         }
-        assert_eq!(trace_with(&z, 0, true), serial, "read thread without workers");
+        assert_eq!(
+            trace_with(&z, 0, true),
+            serial,
+            "read thread without workers"
+        );
         // Damage: a corrupt block in the middle, a truncated block, trailing garbage.
         let second = u16::from_le_bytes([z[16], z[17]]) as usize + 1;
         let mut corrupt = z.clone();
@@ -952,13 +960,19 @@ mod tests {
         };
         let mut serial = Reader::new(io::Cursor::new(z.clone()));
         let mut ahead = Reader::with_read_thread(io::Cursor::new(z.clone()), 3);
-        assert_eq!(read_from(&mut ahead, 300_000), read_from(&mut serial, 300_000));
+        assert_eq!(
+            read_from(&mut ahead, 300_000),
+            read_from(&mut serial, 300_000)
+        );
         // Back to a virtual offset inside the second block, then read on.
         let second = u16::from_le_bytes([z[16], z[17]]) as u64 + 1;
         let voffset = (second << 16) | 1234;
         serial.seek_virtual(voffset).unwrap();
         ahead.seek_virtual(voffset).unwrap();
-        assert_eq!(read_from(&mut ahead, 500_000), read_from(&mut serial, 500_000));
+        assert_eq!(
+            read_from(&mut ahead, 500_000),
+            read_from(&mut serial, 500_000)
+        );
     }
 
     #[test]
