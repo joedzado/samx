@@ -114,7 +114,7 @@
     "total": 0
    },
    "fuzz_minutes": 0,
-   "perf_ratio": null,
+   "perf_ratio": 0.423,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -122,8 +122,8 @@
   },
   "flagstat": {
    "cases": {
-    "pass": 199,
-    "total": 199
+    "pass": 214,
+    "total": 214
    },
    "ci": {},
    "cross_read": "not-run",
@@ -151,8 +151,8 @@
     "missing": [],
     "total": 11
    },
-   "fuzz_minutes": 0,
-   "perf_ratio": null,
+   "fuzz_minutes": 60.0,
+   "perf_ratio": 1.842,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -160,8 +160,8 @@
   },
   "idxstats": {
    "cases": {
-    "pass": 189,
-    "total": 189
+    "pass": 204,
+    "total": 204
    },
    "ci": {},
    "cross_read": "not-run",
@@ -303,8 +303,8 @@
     "missing": [],
     "total": 3
    },
-   "fuzz_minutes": 0,
-   "perf_ratio": null,
+   "fuzz_minutes": 60.0,
+   "perf_ratio": 0.814,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -343,6 +343,25 @@
    },
    "fuzz_minutes": 0,
    "perf_ratio": null,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
+  "stats": {
+   "cases": {
+    "pass": 226,
+    "total": 226
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 27,
+    "missing": [],
+    "total": 27
+   },
+   "fuzz_minutes": 41.6,
+   "perf_ratio": 0.769,
    "platforms": {
     "linux": "green",
     "windows": "deferred"

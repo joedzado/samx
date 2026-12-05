@@ -98,10 +98,10 @@
  },
  "stats": {
   "crashes": 1,
-  "last": "2026-12-05T23:38+05:30",
-  "minutes": 11.6,
+  "last": "2026-12-06T00:17+05:30",
+  "minutes": 41.6,
   "targets": {
-   "stats_records": 11.6
+   "stats_records": 41.6
   }
  },
  "view": {

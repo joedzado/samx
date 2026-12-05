@@ -29,3 +29,21 @@ reads whatever the allocator left there (undefined behaviour, glibc-dependent), 
 reorder groups. samx keeps comparing the emulated buffer in place. Cases only use inputs whose
 first record is the longest.
 Status: proposed, not yet approved.
+
+### `head` / `quickcheck`: CRAM 2.1 input
+samx (samx-core / noodles) cannot read CRAM 2.1 files at all (`samx view` fails too), so `head`
+and `quickcheck` report them as unreadable where samtools reads them. CRAM 2.1 cases are left out
+of the suites with a comment. Status: proposed, not yet approved (fix belongs to the CRAM reader).
+
+### `head` / `quickcheck`: htsget redirects
+A valid htsget redirect is not followed (JSON parsing and multipart reads are not implemented);
+only the invalid-redirect case is tested. Status: proposed, not yet approved.
+
+### `head`: some `--input-fmt-option`s when reading records
+`filter`, CRAM `decode_md` / `required_fields` and the `fastq_*` options are refused with
+"not supported yet" and exit 1 when `head` reads records, instead of producing different output.
+Status: proposed, not yet approved.
+
+### `quickcheck` / `head`: `-@` on a truncated BGZF file
+htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
+Status: proposed, not yet approved.
