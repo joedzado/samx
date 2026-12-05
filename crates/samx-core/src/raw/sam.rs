@@ -185,8 +185,9 @@ pub fn format_record(names: &[&[u8]], rec: &[u8], out: &mut Vec<u8>) -> io::Resu
     Ok(())
 }
 
-/// `sam_format_aux1` for the field at `aux[s..]` (tag, type, value); returns the index after it.
-fn format_aux1(aux: &[u8], s: usize, out: &mut Vec<u8>) -> Option<usize> {
+/// `sam_format_aux1` for the field at `aux[s..]` (tag, type, value); returns the index after it
+/// (`None` for corrupted data). `aux` must hold at least 4 bytes from `s` (htslib's loop test).
+pub fn format_aux1(aux: &[u8], s: usize, out: &mut Vec<u8>) -> Option<usize> {
     let end = aux.len();
     out.extend_from_slice(&aux[s..s + 2]);
     out.push(b':');

@@ -1,0 +1,72 @@
+@i1/1 1:N:0:ACGTAC+GGTTAA
+AAAACCCC
++
+&?5,6,,;
+@i1/2 2:N:0:ACGTAC+GGTTAA
+GGGGTTTT
++
+3&3+,7*+
+@i2/1 1:N:0:0
+AACC
++
++?$C
+@i2/2 2:N:0:TTTT+CCCC
+GGTT
++
+770>
+@i3/1 1:N:0:ACGTACGT
+ACGT
++
+$.-F
+@i3/2 2:N:0:ACGTACGT
+ACGA
++
+@$GF
+@i4/1 1:N:0:ACGT+TGCA
+CCCC
++
+;D0,
+@i4/2 2:N:0:ACGT+TGCA
+GGGG
++
+=B&>
+@i5/1 1:N:0:0
+CCCA
++
+=@@B
+@i5/2 2:N:0:0
+GGGA
++
+/$&2
+@i6/1 1:N:0:0
+CCCT
++
+9ID6
+@i6/2 2:N:0:0
+GGGT
++
+7(F:
+@i7/1 1:N:0:0
+CCTT
++
+'+;/
+@i7/2 2:N:0:0
+GGTT
++
+7:GA
+@i8 0:N:0:NNAC+GTXX
+ACACAC
++
+(((1H#
+@i9 0:N:0:GATC
+GAGGA
++
+;@$'$
+@i10/1 1:N:0:AC
+AAAAT
++
+I>8#*
+@i10/2 2:N:0:AC
+TTTTA
++
+E.IBD

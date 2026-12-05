@@ -1,0 +1,1078 @@
+subcommand = "fastq"
+# samtools fastq (bam_fastq.c). Fixtures: tests/data/small/fastq (gen.py + make.sh) and samtools'
+# own test/dat/bam2fq.* in tests/data/small/samtools. The "st-" cases are the invocations of
+# samtools' test.pl test_bam2fq (BAM/CRAM versions of bam2fq.001.sam are in fastq/).
+# Quirks reproduced: the copy of a read with qualities wins over an earlier one without, and the
+# record slot holding the current read name can be reused (dupq.sam: "d1" READ1 then pairs with
+# "d2" READ2); -i copies READ1's barcode/quality tags into READ2; a '*' index part skips one byte
+# after its letters, so without a separator the next part reads the following aux field; -G, --rf
+# errors say "invalid -f value"; -D errors are reported as "view"; CRAM input decodes no aux
+# data unless a tag option needs it (only RG for -d RG) and never generates MD/NM.
+# Stderr is not compared; error cases compare exit codes.
+# Not covered: reading FASTQ input (samtools accepts it through htslib, samx reads SAM/BAM/CRAM),
+# and an --index-format ending in a bare letter (samtools reads past the string).
+in_scope_flags = ["-0", "-1", "-2", "-o", "-s", "-n", "-N", "-O", "-v", "-t", "-T", "-i", "-c", "-f", "-F", "--excl-flags", "--exclude-flags", "--require-flags", "--rf", "--incl-flags", "--include-flags", "-G", "-d", "--tag", "-D", "--tag-file", "-U", "--UMI", "--UMI-tag", "--i1", "--i2", "--barcode-tag", "--quality-tag", "--index-format", "--no-sc", "--sc-aux", "--no-sc-bkp", "--input-fmt-option", "--reference", "-@", "--threads", "--verbosity", "--write-index"]
+
+# ---- samtools test.pl test_bam2fq ------------------------------------------------------------
+
+[[case]]
+id = "st-001-sam"
+args = ["{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-001-sam-n"
+args = ["-n", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "st-001-bam"
+args = ["{in:fastq/bam2fq.001.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st-001-bam-n"
+args = ["-n", "{in:fastq/bam2fq.001.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st-001-cram"
+args = ["--reference", "{in:fastq/bam2fq_ref.fa}", "{in:fastq/bam2fq.001.cram}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "st-001-cram-n"
+args = ["-n", "--reference", "{in:fastq/bam2fq_ref.fa}", "{in:fastq/bam2fq.001.cram}"]
+stdout = "text"
+
+[[case]]
+id = "st-001-bam-threads"
+args = ["-@", "2", "{in:fastq/bam2fq.001.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "st-1"
+args = ["-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }]
+flags = ["-1", "-2"]
+
+[[case]]
+id = "st-2"
+args = ["-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+flags = ["-s"]
+
+[[case]]
+id = "st-3"
+args = ["-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.002.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "st-4"
+args = ["-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.003.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "st-bc"
+args = ["--barcode-tag", "BC", "--index-format", "n2i2", "--i1", "{out:bc.fq}", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.004.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }, { name = "bc.fq", compare = "text" }]
+flags = ["--barcode-tag", "--index-format", "--i1"]
+
+[[case]]
+id = "st-bc-O-no-oq"
+args = ["--barcode-tag", "BC", "-O", "--index-format", "n2i2", "--i1", "{out:bc.fq}", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.004.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }, { name = "bc.fq", compare = "text" }]
+flags = ["-O"]
+
+[[case]]
+id = "st-bc-O-oq"
+args = ["--barcode-tag", "BC", "-O", "--index-format", "n2i2", "--i1", "{out:bc.fq}", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.010.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }, { name = "bc.fq", compare = "text" }]
+
+[[case]]
+id = "st-bc-split-N"
+args = ["--barcode-tag", "BC", "-N", "--index-format", "n*i*", "--i1", "{out:bc_split.fq}", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.005.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }, { name = "bc_split.fq", compare = "text" }]
+flags = ["-N"]
+
+[[case]]
+id = "st-t"
+args = ["-N", "-t", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.005.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+flags = ["-t"]
+
+[[case]]
+id = "st-T-list"
+args = ["-N", "-t", "-T", "MD,ia", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.005.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+flags = ["-T"]
+
+[[case]]
+id = "st-i-index"
+args = ["--barcode-tag", "BC", "-i", "--index-format", "n2i2", "--i1", "{out:i.fq}", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.004.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }, { name = "i.fq", compare = "text" }]
+flags = ["-i"]
+
+[[case]]
+id = "st-i-dual"
+args = ["--barcode-tag", "BC", "-i", "--index-format", "i*i*", "--i1", "{out:i.fq}", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.005.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }, { name = "i.fq", compare = "text" }]
+
+[[case]]
+id = "st-i-dual-no-files"
+args = ["-i", "--index-format", "i*i*", "-s", "{out:s.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.005.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "st-703"
+args = ["-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:samtools/bam2fq.703.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }]
+
+[[case]]
+id = "st-same-file"
+args = ["-N", "-1", "{out:o.fq}", "-2", "{out:o.fq}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+files = [{ name = "o.fq", compare = "text" }]
+
+[[case]]
+id = "st-o"
+args = ["-N", "-o", "{out:o.fq}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+files = [{ name = "o.fq", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "st-discard"
+args = ["-N", "-s", "{out:discard.s.fq}", "-0", "{out:discard.0.fq}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+files = [{ name = "discard.s.fq", compare = "text" }, { name = "discard.0.fq", compare = "text" }]
+flags = ["-0"]
+
+[[case]]
+id = "st-B-aux"
+args = ["-T", "ba,bb,bc,bd,be,bf,bg", "{in:samtools/bam2fq.013.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-se-dual-index"
+args = ["--index-format", "i8n1i8", "--i1", "{out:i1.fq}", "--i2", "{out:i2.fq}", "-0", "{out:0.fq}", "{in:samtools/bam2fq.014.sam}"]
+stdout = "text"
+files = [{ name = "0.fq", compare = "text" }, { name = "i1.fq", compare = "text" }, { name = "i2.fq", compare = "text" }]
+flags = ["--i2"]
+
+[[case]]
+id = "st-T-empty"
+args = ["-N", "-T", "", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-T-star"
+args = ["-N", "-t", "-T", "*", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-d-MD"
+args = ["-N", "-T", "*", "-d", "MD:10", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "st-d-NM"
+args = ["-N", "-T", "*", "-d", "NM:0", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-d-tag-only"
+args = ["-N", "-T", "*", "-d", "ia", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-d-twice"
+args = ["-d", "NM:13", "-d", "NM:14", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-D-list-NM"
+args = ["-D", "NM:{in:samtools/bam2fq.NM-D}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+flags = ["-D"]
+
+[[case]]
+id = "st-D-list-MD"
+args = ["-D", "MD:{in:samtools/bam2fq.MD-D}", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-sc-no-bkp"
+args = ["-O", "--no-sc", "--no-sc-bkp", "-T", "s0", "{in:samtools/bam2fq.sc.sam}"]
+stdout = "text"
+flags = ["--no-sc", "--no-sc-bkp"]
+
+[[case]]
+id = "st-sc-dump"
+args = ["-O", "--no-sc", "-Ts0", "{in:samtools/bam2fq.sc.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-sc-no-dump"
+args = ["-O", "--no-sc", "{in:samtools/bam2fq.sc.sam}"]
+stdout = "text"
+
+[[case]]
+id = "st-sc-aux"
+args = ["-O", "--no-sc", "--sc-aux", "s1", "-Ts0,s1", "{in:samtools/bam2fq.sc.sam}"]
+stdout = "text"
+flags = ["--sc-aux"]
+
+[[case]]
+id = "st-umi"
+args = ["-U", "{in:fastq/umi.sam}"]
+stdout = "text"
+flags = ["-U"]
+
+[[case]]
+id = "st-umi-ox"
+args = ["-U", "--UMI-tag", "RX,OX", "{in:fastq/umi_ox.sam}"]
+stdout = "text"
+flags = ["--UMI-tag"]
+
+# ---- inputs ----------------------------------------------------------------------------------
+
+[[case]]
+id = "sam"
+args = ["{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "bam"
+args = ["{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "cram"
+args = ["--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-all-tags"
+args = ["-T", "*", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-input-fmt-option"
+args = ["-T", "*", "--input-fmt-option", "reference={in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "sam-gz"
+args = ["-T", "*", "{in:fastq/pairs.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "stdin-bam"
+args = ["-"]
+stdout = "text"
+stdin = "fastq/pairs.bam"
+
+[[case]]
+id = "stdin-sam-no-arg"
+args = ["-t"]
+stdout = "text"
+stdin = "fastq/pairs.sam"
+
+[[case]]
+id = "stdin-cram"
+args = ["-T", "*", "--reference", "{in:fastq/ref.fa}"]
+stdout = "text"
+stdin = "fastq/pairs.cram"
+
+[[case]]
+id = "idx-suffix"
+args = ["{in:fastq/pairs.bam}##idx##{in:fastq/pairs.bam}.bai"]
+stdout = "text"
+
+[[case]]
+id = "coord-sorted"
+args = ["{in:fastq/coord.bam}"]
+stdout = "text"
+
+[[case]]
+id = "header-only"
+args = ["-s", "{out:s.fq}", "-o", "{out:o.fq}", "{in:fastq/hdronly.sam}"]
+stdout = "text"
+files = [{ name = "s.fq", compare = "text" }, { name = "o.fq", compare = "text" }]
+
+[[case]]
+id = "no-eof-block"
+args = ["{in:fastq/pairs_noeof.bam}"]
+stdout = "text"
+
+[[case]]
+id = "long-cigar"
+args = ["-T", "*", "{in:fastq/long.bam}"]
+stdout = "text"
+
+[[case]]
+id = "long-cigar-no-sc"
+args = ["--no-sc", "-T", "*", "{in:fastq/long.bam}"]
+stdout = "text"
+
+# ---- routing and naming ----------------------------------------------------------------------
+
+[[case]]
+id = "all-files"
+args = ["-0", "{out:0.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "-s", "{out:s.fq}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "0.fq", compare = "text" }, { name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "only-1"
+args = ["-1", "{out:1.fq}", "{in:fastq/pairs.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }]
+
+[[case]]
+id = "only-2-N"
+args = ["-N", "-2", "{out:2.fq}", "{in:fastq/pairs.sam}"]
+stdout = "text"
+files = [{ name = "2.fq", compare = "text" }]
+
+[[case]]
+id = "only-0"
+args = ["-0", "{out:0.fq}", "{in:fastq/pairs.sam}"]
+stdout = "text"
+files = [{ name = "0.fq", compare = "text" }]
+
+[[case]]
+id = "only-s"
+args = ["-s", "{out:s.fq}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "s-same-as-0"
+args = ["-s", "{out:x.fq}", "-0", "{out:x.fq}", "-1", "{out:1.fq}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "x.fq", compare = "text" }, { name = "1.fq", compare = "text" }]
+
+[[case]]
+id = "index-same-as-read"
+args = ["--index-format", "i*i*", "--i1", "{out:o.fq}", "--i2", "{out:o.fq}", "-o", "{out:o.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "o.fq", compare = "text" }]
+
+[[case]]
+id = "o-and-n"
+args = ["-n", "-o", "{out:o.fq}", "-0", "{out:0.fq}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.fq", compare = "text" }, { name = "0.fq", compare = "text" }]
+
+[[case]]
+id = "N-to-stdout"
+args = ["-N", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "dash-file-names"
+args = ["-1", "-", "-2", "-", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "dupq-sam"
+args = ["-0", "{out:0.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "-s", "{out:s.fq}", "{in:fastq/dupq.sam}"]
+stdout = "text"
+files = [{ name = "0.fq", compare = "text" }, { name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "dupq-bam"
+args = ["-0", "{out:0.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "-s", "{out:s.fq}", "{in:fastq/dupq.bam}"]
+stdout = "text"
+files = [{ name = "0.fq", compare = "text" }, { name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "dupq-cram"
+args = ["-0", "{out:0.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "-s", "{out:s.fq}", "--reference", "{in:fastq/ref.fa}", "{in:fastq/dupq.cram}"]
+stdout = "text"
+files = [{ name = "0.fq", compare = "text" }, { name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "dupq-stdout"
+args = ["{in:fastq/dupq.bam}"]
+stdout = "text"
+
+# ---- qualities -------------------------------------------------------------------------------
+
+[[case]]
+id = "O-oq"
+args = ["-O", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "O-cram-oq"
+args = ["-O", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v-index"
+args = ["-v", "20", "--index-format", "i*i*", "--i1", "{out:i1.fq}", "--i2", "{out:i2.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }, { name = "i2.fq", compare = "text" }]
+flags = ["-v"]
+
+[[case]]
+id = "v-93"
+args = ["-v", "93", "--index-format", "i3", "--i1", "{out:i1.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }]
+
+# ---- tags ------------------------------------------------------------------------------------
+
+[[case]]
+id = "t-pairs"
+args = ["-t", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "T-types"
+args = ["-T", "XA,Xf,Xd,XH,XI,XS,XF,XZ,XC,Xc,Xs,XU,OQ", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "T-star-bam"
+args = ["-T", "*", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "T-one"
+args = ["-T", "1", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "T-bad-group"
+args = ["-T", "XA,X,Xf", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "T-long-group"
+args = ["-t", "-T", "XAB,Xf", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "T-high-bit"
+args = ["-T", "éX,XA", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "T-list-cram"
+args = ["-T", "XA,MD,NM", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "t-cram"
+args = ["-t", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "umi-pairs"
+args = ["-U", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "umi-long"
+args = ["--UMI", "-t", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--UMI"]
+
+[[case]]
+id = "umi-tag-list"
+args = ["-U", "--UMI-tag", "XZ,OX,RX,ZZ,QQ,AA", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "umi-tag-int"
+args = ["-U", "--UMI-tag", "RX", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "umi-tag-without-U"
+args = ["--UMI-tag", "RX", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "umi-cram"
+args = ["-U", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+# ---- index reads and -i ----------------------------------------------------------------------
+
+[[case]]
+id = "index-dual"
+args = ["--index-format", "i*i*", "--i1", "{out:i1.fq}", "--i2", "{out:i2.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "-0", "{out:0.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }, { name = "i2.fq", compare = "text" }, { name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "0.fq", compare = "text" }]
+
+[[case]]
+id = "index-dual-bam"
+args = ["--index-format", "i*i*", "--i1", "{out:i1.fq}", "--i2", "{out:i2.fq}", "{in:fastq/index.bam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }, { name = "i2.fq", compare = "text" }]
+
+[[case]]
+id = "index-dual-cram"
+args = ["--index-format", "i*i*", "--i1", "{out:i1.fq}", "--i2", "{out:i2.fq}", "--reference", "{in:fastq/ref.fa}", "{in:fastq/index.cram}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }, { name = "i2.fq", compare = "text" }]
+
+[[case]]
+id = "index-i-casava"
+args = ["-i", "--index-format", "i*i*", "{in:fastq/index.sam}"]
+stdout = "text"
+
+[[case]]
+id = "index-i-casava-cram"
+args = ["-i", "--index-format", "i*i*", "--reference", "{in:fastq/ref.fa}", "{in:fastq/index.cram}"]
+stdout = "text"
+
+[[case]]
+id = "index-i-t-files"
+args = ["-i", "-t", "--index-format", "n2i3", "--i1", "{out:i1.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "{in:fastq/index.bam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }, { name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }]
+
+[[case]]
+id = "index-fixed-lengths"
+args = ["--index-format", "i3n1i9", "--i1", "{out:i1.fq}", "--i2", "{out:i2.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }, { name = "i2.fq", compare = "text" }]
+
+[[case]]
+id = "index-n-star"
+args = ["--index-format", "n*i*", "--i1", "{out:i1.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }]
+
+[[case]]
+id = "index-i0"
+args = ["--index-format", "i0i*", "--i1", "{out:i1.fq}", "--i2", "{out:i2.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }, { name = "i2.fq", compare = "text" }]
+
+[[case]]
+id = "index-other-tags"
+args = ["--barcode-tag", "XB", "--quality-tag", "QT", "--index-format", "i*", "--i1", "{out:i1.fq}", "-T", "*", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }]
+flags = ["--quality-tag"]
+
+[[case]]
+id = "index-quality-tag-bc"
+args = ["--quality-tag", "BC", "--index-format", "i*i*", "--i1", "{out:i1.fq}", "--i2", "{out:i2.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq", compare = "text" }, { name = "i2.fq", compare = "text" }]
+
+[[case]]
+id = "index-gz"
+args = ["--index-format", "i*i*", "--i1", "{out:i1.fq.gz}", "--i2", "{out:i2.fq.bgz}", "-o", "{out:o.fq.bgzf}", "{in:fastq/index.sam}"]
+stdout = "text"
+files = [{ name = "i1.fq.gz", compare = "gz" }, { name = "i2.fq.bgz", compare = "gz" }, { name = "o.fq.bgzf", compare = "gz" }]
+
+[[case]]
+id = "index-i-only-format"
+args = ["-i", "--index-format", "n*n*i*", "{in:fastq/index.sam}"]
+stdout = "text"
+
+# ---- compression -----------------------------------------------------------------------------
+
+[[case]]
+id = "gz-default"
+args = ["-0", "{out:0.fq.gz}", "-o", "{out:o.fq.gz}", "-s", "{out:s.fq.gz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "0.fq.gz", compare = "gz" }, { name = "o.fq.gz", compare = "gz" }, { name = "s.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "gz-levels-default"
+args = ["-0", "{out:0.fq.gz}", "-o", "{out:o.fq.gz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "0.fq.gz", compare = "gz" }, { name = "o.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "gz-c0"
+args = ["-c", "0", "-o", "{out:o.fq.gz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+flags = ["-c"]
+
+[[case]]
+id = "gz-c9"
+args = ["-c", "9", "-o", "{out:o.fq.gz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "gz-c-clamped"
+args = ["-c", "300", "-o", "{out:o.fq.gz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "gz-c-negative"
+args = ["-c", "-5", "-o", "{out:o.fq.gz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "gz-c-text"
+args = ["-c", "x7", "-0", "{out:0.fq.gz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "0.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "gz-threads"
+args = ["-@", "3", "-c", "6", "-o", "{out:o.fq.gz}", "-0", "{out:0.fq.gz}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.fq.gz", compare = "gz" }, { name = "0.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "gz-threads-long"
+args = ["--threads", "2", "-o", "{out:o.fq.gz}", "{in:fastq/long.bam}"]
+stdout = "text"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+flags = ["--threads"]
+
+[[case]]
+id = "gz-threads-eq"
+args = ["--threads=4", "{in:fastq/pairs.cram}", "--reference={in:fastq/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "threads-0"
+args = ["-@", "0", "-o", "{out:o.fq.gz}", "{in:fastq/pairs.sam}"]
+stdout = "text"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+
+# ---- filters ---------------------------------------------------------------------------------
+
+[[case]]
+id = "f-read1"
+args = ["-f", "0x40", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "f-octal"
+args = ["-f", "0100", "-F", "0", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "F-zero"
+args = ["-F", "0", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["-F"]
+
+[[case]]
+id = "F-zero-files"
+args = ["-F", "0", "-0", "{out:0.fq}", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "-s", "{out:s.fq}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "0.fq", compare = "text" }, { name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "s.fq", compare = "text" }]
+
+[[case]]
+id = "F-unmapped"
+args = ["-F", "4", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "excl-flags"
+args = ["--excl-flags", "0x600", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--excl-flags"]
+
+[[case]]
+id = "exclude-flags"
+args = ["--exclude-flags=1024", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--exclude-flags"]
+
+[[case]]
+id = "require-flags"
+args = ["--require-flags", "1", "-F", "0x900", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--require-flags"]
+
+[[case]]
+id = "rf"
+args = ["--rf", "0x10", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "rf-twice"
+args = ["--rf", "0x40", "--rf", "0x80", "-F", "0", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "incl-flags"
+args = ["--incl-flags", "0x200", "-F", "0", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--incl-flags"]
+
+[[case]]
+id = "include-flags"
+args = ["--include-flags", "4", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--include-flags"]
+
+[[case]]
+id = "G"
+args = ["-G", "0x41", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["-G"]
+
+[[case]]
+id = "G-combined"
+args = ["-G", "0x80", "-G", "0x1", "-F", "0", "-f", "0x1", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "f-large"
+args = ["-F", "0x100000000", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "d-rg"
+args = ["-d", "RG:grp1", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "d-rg-cram"
+args = ["-d", "RG:grp2", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "d-rg-cram-t"
+args = ["-t", "-d", "RG:grp1", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "d-tag-cram"
+args = ["-d", "XA", "--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "d-long"
+args = ["--tag", "XA:x", "-T", "*", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--tag"]
+
+[[case]]
+id = "d-float"
+args = ["-d", "Xf:1.500000", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "d-float-short"
+args = ["-d", "Xf:1.5", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "d-ints"
+args = ["-d", "XI:-70000", "-d", "XI:255", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "d-int-types"
+args = ["-d", "XC:255", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "d-hex"
+args = ["-d", "XH:1AE3", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "d-array"
+args = ["-d", "Xd:c,1,-2,3", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "d-array-tag-only"
+args = ["-d", "Xd", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "d-empty-value"
+args = ["-d", "XZ:", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "D-list-rg"
+args = ["--tag-file", "RG:{in:fastq/rg_list.txt}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+flags = ["--tag-file"]
+
+[[case]]
+id = "D-semicolon"
+args = ["-D", "XI;{in:fastq/xi_list.txt}", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "D-and-d"
+args = ["-d", "RG:grp1", "-D", "RG:{in:fastq/rg_list.txt}", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+# ---- soft clips ------------------------------------------------------------------------------
+
+[[case]]
+id = "sc-sam"
+args = ["--no-sc", "-T", "*", "{in:fastq/softclip.sam}"]
+stdout = "text"
+
+[[case]]
+id = "sc-bam"
+args = ["--no-sc", "-T", "s0,s1", "{in:fastq/softclip.bam}"]
+stdout = "text"
+
+[[case]]
+id = "sc-cram"
+args = ["--no-sc", "-T", "s0,s1", "--reference", "{in:fastq/ref.fa}", "{in:fastq/softclip.cram}"]
+stdout = "text"
+
+[[case]]
+id = "sc-cram-no-aux"
+args = ["--no-sc", "--reference", "{in:fastq/ref.fa}", "{in:fastq/softclip.cram}"]
+stdout = "text"
+
+[[case]]
+id = "sc-O"
+args = ["-O", "--no-sc", "--sc-aux", "XS", "-T", "XS,OQ", "{in:fastq/softclip.bam}"]
+stdout = "text"
+
+[[case]]
+id = "sc-no-bkp-files"
+args = ["--no-sc", "--no-sc-bkp", "-T", "*", "-1", "{out:1.fq}", "-2", "{out:2.fq}", "-0", "{out:0.fq}", "{in:fastq/softclip.sam}"]
+stdout = "text"
+files = [{ name = "1.fq", compare = "text" }, { name = "2.fq", compare = "text" }, { name = "0.fq", compare = "text" }]
+
+[[case]]
+id = "sc-aux-without-no-sc"
+args = ["--sc-aux", "s1", "-T", "*", "{in:fastq/softclip.sam}"]
+stdout = "text"
+
+# ---- global options --------------------------------------------------------------------------
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "0", "{in:fastq/coord.sam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "-o", "{out:o.fq}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.fq", compare = "text" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "reference-sam"
+args = ["--reference", "{in:fastq/ref.fa}", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+# ---- errors (exit codes) ---------------------------------------------------------------------
+
+[[case]]
+id = "err-no-input"
+args = []
+stdout = "text"
+
+[[case]]
+id = "err-missing-file"
+args = ["{in:fastq/nonexistent.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-directory"
+args = ["{in:fastq}"]
+stdout = "text"
+
+[[case]]
+id = "err-garbage"
+args = ["{in:fastq/garbage.txt}"]
+stdout = "text"
+
+[[case]]
+id = "err-zero-bytes"
+args = ["{in:fastq/empty0.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-truncated"
+args = ["-o", "{out:o.fq}", "{in:fastq/pairs_trunc.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-too-many-args"
+args = ["{in:fastq/pairs.bam}", "{in:fastq/pairs.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-unknown-option"
+args = ["-X", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-output-fmt"
+args = ["--output-fmt", "sam", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-missing-optarg"
+args = ["{in:fastq/pairs.bam}", "-1"]
+stdout = "text"
+
+[[case]]
+id = "err-f-bad"
+args = ["-f", "abc", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-F-bad-value"
+args = ["-F", "12x", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-G-bad"
+args = ["-G", "", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-rf-bad"
+args = ["--rf", "0xg", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-v-bad"
+args = ["-v", "q", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-v-range"
+args = ["-v", "94", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-v-negative"
+args = ["-v", "-1", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-d-short"
+args = ["-d", "X", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-d-no-colon"
+args = ["-d", "XAx", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-d-two-tags"
+args = ["-d", "XA:x", "-d", "RG:grp1", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-D-missing"
+args = ["-D", "RG:{in:fastq/nonexistent.txt}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-D-bad"
+args = ["-D", "RGx", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-sc-aux-bad"
+args = ["--no-sc", "--sc-aux", "s", "{in:fastq/softclip.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-index-format-3"
+args = ["--index-format", "i1i1i1", "--i1", "{out:i1.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-i2-without-i1"
+args = ["--index-format", "i*i*", "--i2", "{out:i2.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-i-without-format"
+args = ["-i", "{in:fastq/index.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-i1-without-format"
+args = ["--i1", "{out:i1.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-index-format-code"
+args = ["--index-format", "i2x2", "--i1", "{out:i1.fq}", "-o", "{out:o.fq}", "{in:fastq/index.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-index-format-code-no-files"
+args = ["--index-format", "x*i*", "{in:fastq/index.sam}"]
+stdout = "text"
+
+[[case]]
+id = "err-output-dir"
+args = ["-1", "{out:nodir/1.fq}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-index-dir"
+args = ["--index-format", "i*", "--i1", "{out:nodir/i1.fq}", "{in:fastq/index.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-singleton-dir"
+args = ["-s", "{out:nodir/s.fq}", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-threads-bad"
+args = ["-@", "x", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "err-cram-no-ref"
+args = ["--reference", "{in:fastq/nonexistent.fa}", "{in:fastq/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "err-input-fmt-option"
+args = ["--input-fmt-option", "bogus", "{in:fastq/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "sc-to-file"
+args = ["--no-sc", "-o", "{out:o.fq}", "{in:fastq/softclip.sam}"]
+stdout = "text"
