@@ -598,6 +598,7 @@ impl NRuns {
     fn new(sequence: &ReferenceSequence<'_>, slice_header: &Header) -> Self {
         let (bases, lo, hi): (&[u8], usize, usize) = match sequence {
             ReferenceSequence::Embedded { sequence, .. } => (sequence, 0, sequence.len()),
+            ReferenceSequence::Portion { sequence, .. } => (sequence, 0, sequence.len()),
             ReferenceSequence::External { sequence } => {
                 let ReferenceSequenceContext::Some(context) =
                     slice_header.reference_sequence_context()
@@ -665,6 +666,9 @@ impl ReferenceSequences<'_> {
         let first = match sequence {
             ReferenceSequence::Embedded {
                 reference_start, ..
+            }
+            | ReferenceSequence::Portion {
+                reference_start, ..
             } => *reference_start,
             ReferenceSequence::External { .. } => 1,
         };
@@ -703,6 +707,12 @@ enum ReferenceSequence<'c> {
     External {
         sequence: Arc<fasta::record::Sequence>,
     },
+    /// samx patch: the slice's span of the external reference only (htslib's `cram_get_ref`
+    /// partial load): records see it as they see an embedded reference.
+    Portion {
+        reference_start: usize,
+        sequence: Vec<u8>,
+    },
 }
 
 impl ReferenceSequence<'_> {
@@ -717,6 +727,13 @@ impl ReferenceSequence<'_> {
             },
             Self::External { sequence } => crate::record::ReferenceSequence::External {
                 sequence: (**sequence).as_ref(),
+            },
+            Self::Portion {
+                reference_start,
+                sequence,
+            } => crate::record::ReferenceSequence::Embedded {
+                reference_start: *reference_start,
+                sequence,
             },
         }
     }
@@ -776,8 +793,14 @@ fn get_slice_reference_sequence<'c>(
                 )
             })?;
 
-        let sequence = reference_sequence_repository
-            .get(reference_sequence_name)
+        // samx patch: only the slice's span, as htslib loads it when that is under half the
+        // sequence (`Repository::get_range`); records reaching past the span fail either way.
+        let range = reference_sequence_repository
+            .get_range(
+                reference_sequence_name,
+                context.stored_alignment_start(),
+                usize::from(context.alignment_end()),
+            )
             .transpose()?
             .ok_or_else(|| {
                 io::Error::new(
@@ -789,15 +812,32 @@ fn get_slice_reference_sequence<'c>(
                 )
             })?;
 
+        let reference = match range {
+            fasta::repository::Range::Whole(sequence) => ReferenceSequence::External { sequence },
+            fasta::repository::Range::Part(sequence) => ReferenceSequence::Portion {
+                reference_start: context.stored_alignment_start(),
+                sequence,
+            },
+        };
+
         // § 8.5 "Slice header block" (2024-09-04): "MD5sums should not be validated if the stored
         // checksum is all-zero."
         if let Some(expected_md5) = slice_header.reference_md5() {
-            let interval = context.alignment_start()..=context.alignment_end();
-            let subsequence = &sequence[interval];
+            // samx patch: over the span within the sequence, as htslib (no panic past its end).
+            let subsequence = match &reference {
+                ReferenceSequence::External { sequence } => {
+                    let bases: &[u8] = (**sequence).as_ref();
+                    let hi = usize::from(context.alignment_end()).min(bases.len());
+                    let lo = (usize::from(context.alignment_start()) - 1).min(hi);
+                    &bases[lo..hi]
+                }
+                ReferenceSequence::Portion { sequence, .. } => &sequence[..],
+                ReferenceSequence::Embedded { sequence, .. } => sequence,
+            };
             validate_sequence(subsequence, expected_md5)?;
         }
 
-        Ok(Some(ReferenceSequence::External { sequence }))
+        Ok(Some(reference))
     } else {
         Ok(None)
     }

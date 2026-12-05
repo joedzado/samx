@@ -432,8 +432,6 @@ dependencies = [
 [[package]]
 name = "noodles-fasta"
 version = "0.70.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f5b918d202f3242bbcb01829846fe4a18430f8ecf06c05977af7ddaf9306399e"
 dependencies = [
  "bstr",
  "memchr",

@@ -18,6 +18,7 @@ samx = { path = "../crates/samx" }
 [patch.crates-io]
 noodles-bam = { path = "../vendor/noodles-bam" }
 noodles-cram = { path = "../vendor/noodles-cram" }
+noodles-fasta = { path = "../vendor/noodles-fasta" }
 noodles-sam = { path = "../vendor/noodles-sam" }
 
 [[bin]]

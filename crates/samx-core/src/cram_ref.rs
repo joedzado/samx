@@ -172,7 +172,74 @@ fn fetch_plain(reader: &mut Fasta, name: &[u8]) -> io::Result<Option<Vec<u8>>> {
     Ok(Some(raw))
 }
 
+/// `fai_retrieve` of bases `lo..hi` (0-based) of an indexed sequence in an uncompressed FASTA, as
+/// htslib reads a slice's part of a reference: from the byte the `.fai` line layout gives for
+/// `lo`, the next `hi - lo` `isgraph` characters. `None`: not an uncompressed FASTA, the name is
+/// not indexed, or the file ends first (the caller then loads the whole sequence).
+fn fetch_plain_range(
+    reader: &mut Fasta,
+    name: &[u8],
+    lo: usize,
+    hi: usize,
+) -> io::Result<Option<Vec<u8>>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Some(rec) = reader
+        .index()
+        .as_ref()
+        .iter()
+        .find(|r| <[u8]>::eq(r.name().as_ref(), name))
+    else {
+        return Ok(None);
+    };
+    let (len, offset, lb, lw) = (
+        rec.length(),
+        rec.position(),
+        rec.line_base_count().get() as usize,
+        rec.line_width().get() as usize,
+    );
+    let fasta::io::BufReader::Uncompressed(r) = reader.get_mut() else {
+        return Ok(None);
+    };
+    if lw < lb || lb == 0 || lo >= hi || hi as u64 > len {
+        return Ok(None);
+    }
+    let at = |i: usize| offset + ((i / lb) * lw + i % lb) as u64;
+    let n = hi - lo;
+    r.seek(SeekFrom::Start(at(lo)))?;
+    let mut raw = Vec::with_capacity((at(hi - 1) - at(lo) + 1) as usize);
+    r.by_ref()
+        .take(at(hi - 1) - at(lo) + 1)
+        .read_to_end(&mut raw)?;
+    raw.retain(u8::is_ascii_graphic);
+    let mut buf = [0u8; 4096];
+    while raw.len() < n {
+        let k = r.read(&mut buf)?;
+        if k == 0 {
+            return Ok(None);
+        }
+        raw.extend(buf[..k].iter().copied().filter(u8::is_ascii_graphic));
+    }
+    raw.truncate(n);
+    Ok(Some(raw))
+}
+
 impl fasta::repository::Adapter for Adapter {
+    // Ranges come from the `-T` FASTA only; other sources load whole sequences.
+    fn length(&mut self, name: &[u8]) -> Option<usize> {
+        let r = self.primary.as_ref()?;
+        let rec = r
+            .index()
+            .as_ref()
+            .iter()
+            .find(|r| <[u8]>::eq(r.name().as_ref(), name))?;
+        usize::try_from(rec.length()).ok()
+    }
+
+    fn get_range(&mut self, name: &[u8], lo: usize, hi: usize) -> Option<io::Result<Vec<u8>>> {
+        let r = self.primary.as_mut()?;
+        fetch_plain_range(r, name, lo, hi).transpose()
+    }
+
     fn get(&mut self, name: &[u8]) -> Option<io::Result<fasta::Record>> {
         if let Some(r) = &mut self.primary
             && has_name(r, name)
@@ -543,6 +610,18 @@ mod tests {
                 let mut r = open_fasta(&path).unwrap();
                 let slow = r.query(&noodles::core::Region::new(seq, ..)).unwrap();
                 assert_eq!(fast, slow.sequence().as_ref(), "{name} {seq:?}");
+                // Every range reads as the same bases as the whole sequence.
+                for lo in 0..fast.len() {
+                    for hi in lo + 1..=fast.len() {
+                        let mut r = open_fasta(&path).unwrap();
+                        let part = fetch_plain_range(&mut r, seq, lo, hi).unwrap();
+                        assert_eq!(
+                            part.as_deref(),
+                            Some(&fast[lo..hi]),
+                            "{name} {seq:?} {lo}..{hi}"
+                        );
+                    }
+                }
             }
         }
         std::fs::remove_dir_all(&dir).unwrap();
