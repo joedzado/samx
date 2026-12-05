@@ -1,0 +1,65 @@
+# Benchmarks for `verify perf collate` (gate: samx <= 1x samtools wall time on every entry).
+# chr20_2M.bam is coordinate sorted (~2.3M reads of HG002 chr20), so mates are far apart: the
+# default mode spreads every read over the 64 buckets, fast mode (-f) keeps 10000 waiting reads.
+# `-o -` writes SAM to stdout (no extension: htslib picks SAM), so those entries also compare
+# both tools' output (check = "stdout"; --no-PG, as the @PG command lines differ). `-O` writes
+# BAM (level 1, or 0 with -u) to stdout.
+# Temporary files go to $TMPDIR (unset: /tmp) inside the container, or next to the -o file.
+
+[[bench]]
+id = "small-default"
+args = ["-O", "{in:collate/pairs.bam}"]
+
+[[bench]]
+id = "small-fast"
+args = ["-O", "-f", "{in:collate/pairs.bam}"]
+
+[[bench]]
+id = "large-default-sam"
+args = ["--no-PG", "-o", "-", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-default-sam-4t"
+args = ["--no-PG", "-o", "-", "{large:chr20_2M.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-default-bam"
+args = ["-O", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-default-bam-4t"
+args = ["-O", "{large:chr20_2M.bam}"]
+threads = 4
+
+[[bench]]
+id = "large-default-uncompressed"
+args = ["-O", "-u", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-default-l5-file"
+args = ["-l", "5", "-o", "/tmp/collate-bench.bam", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-default-n8"
+args = ["-n", "8", "-O", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-fast-sam"
+args = ["--no-PG", "-f", "-o", "-", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-fast-bam"
+args = ["-f", "-O", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-fast-bam-4t"
+args = ["-f", "-O", "{large:chr20_2M.bam}"]
+threads = 4
+
+[[bench]]
+id = "large-fast-r100-uncompressed"
+args = ["-f", "-r", "100", "-O", "-u", "{large:chr20_2M.bam}"]
