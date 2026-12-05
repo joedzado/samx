@@ -20,8 +20,54 @@ pub fn decode(src: &[u8], dst: &mut [u8]) -> io::Result<()> {
 
     use flate2::bufread::GzDecoder;
 
+    // samx patch: libdeflate first (what htslib uses; several times faster than zlib-rs). Any
+    // failure falls back to flate2, so the accepted inputs and errors stay the same.
+    if libdeflate_gzip(src, dst) {
+        return Ok(());
+    }
+
     let mut decoder = GzDecoder::new(src);
     decoder.read_exact(dst)
+}
+
+/// One gzip member of exactly `dst.len()` bytes, decompressed with libdeflate.
+#[cfg(not(feature = "libdeflate"))]
+fn libdeflate_gzip(src: &[u8], dst: &mut [u8]) -> bool {
+    use libdeflate_sys as sys;
+
+    struct Decompressor(*mut sys::libdeflate_decompressor);
+
+    impl Drop for Decompressor {
+        fn drop(&mut self) {
+            // SAFETY: allocated by libdeflate_alloc_decompressor, freed once.
+            unsafe { sys::libdeflate_free_decompressor(self.0) }
+        }
+    }
+
+    thread_local! {
+        // SAFETY: plain allocation; null is checked before use.
+        static DECOMPRESSOR: Decompressor =
+            Decompressor(unsafe { sys::libdeflate_alloc_decompressor() });
+    }
+
+    DECOMPRESSOR.with(|d| {
+        if d.0.is_null() {
+            return false;
+        }
+        // SAFETY: the pointers and lengths describe live slices; libdeflate writes at most
+        // `dst.len()` bytes. A null `actual_out_nbytes_ret` requires the output to fill `dst`.
+        let r = unsafe {
+            sys::libdeflate_gzip_decompress(
+                d.0,
+                src.as_ptr().cast(),
+                src.len(),
+                dst.as_mut_ptr().cast(),
+                dst.len(),
+                std::ptr::null_mut(),
+            )
+        };
+        r == sys::libdeflate_result_LIBDEFLATE_SUCCESS
+    })
 }
 
 #[cfg(feature = "libdeflate")]

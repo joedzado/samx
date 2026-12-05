@@ -307,13 +307,39 @@ fn read_crai(path: &Path) -> io::Result<cram::crai::Index> {
     }
 }
 
+/// Whether `path` starts with the CRAM magic (`false` when it cannot be read: opening it the
+/// usual way then reports the error).
+fn is_cram(path: &str) -> io::Result<bool> {
+    use std::io::Read;
+    let mut magic = [0u8; 4];
+    let Ok(mut f) = File::open(path) else {
+        return Ok(false);
+    };
+    let mut got = 0;
+    while got < 4 {
+        match f.read(&mut magic[got..])? {
+            0 => break,
+            n => got += n,
+        }
+    }
+    Ok(got == 4 && &magic == b"CRAM")
+}
+
 fn read_crai_fast(path: &Path) -> Option<cram::crai::Index> {
     use std::io::Read;
     let raw = std::fs::read(path).ok()?;
-    let mut text = Vec::new();
-    flate2::read::GzDecoder::new(&raw[..])
-        .read_to_end(&mut text)
-        .ok()?;
+    // One gzip member covering the whole file (as htslib writes it) inflates with libdeflate;
+    // anything else goes through flate2 as before.
+    let text = match crate::index::deflate::gunzip_whole(&raw) {
+        Some(text) => text,
+        None => {
+            let mut text = Vec::new();
+            flate2::read::GzDecoder::new(&raw[..])
+                .read_to_end(&mut text)
+                .ok()?;
+            text
+        }
+    };
     fn num(f: &[u8]) -> Option<u64> {
         if f.is_empty() || f.len() > 19 || !f.iter().all(u8::is_ascii_digit) {
             return None;
@@ -433,7 +459,12 @@ impl IndexedReader {
             Some((p, i)) => (p, Some(i.to_string())),
             None => (path, index.map(str::to_string)),
         };
-        let format = AlignmentReader::open(path, opts)?.format();
+        // The format only: CRAM by its magic (opening a CRAM reader sets up the reference).
+        let format = if path != crate::io::STDIO && is_cram(path)? {
+            Format::Cram
+        } else {
+            AlignmentReader::open(path, opts)?.format()
+        };
         let index_path = |second: &str| -> io::Result<PathBuf> {
             match &index {
                 Some(i) => Ok(PathBuf::from(i)),
@@ -567,7 +598,7 @@ impl IndexedReader {
     where
         F: FnMut(&[u8]) -> io::Result<bool>,
     {
-        if !self.is_bam() {
+        if !self.is_raw() {
             return Ok(false);
         }
         match region {
@@ -592,7 +623,7 @@ impl IndexedReader {
     where
         F: FnMut(&[u8]) -> io::Result<bool>,
     {
-        if !self.is_bam() {
+        if !self.is_raw() {
             return Ok(false);
         }
         if regions.contains(&Region::All) {
@@ -608,6 +639,11 @@ impl IndexedReader {
             self.unmapped_raw(header, &mut f)?;
         }
         Ok(true)
+    }
+
+    /// Whether the raw-record queries work: BAM (BAI/CSI) or CRAM input.
+    fn is_raw(&self) -> bool {
+        self.is_bam() || matches!(self.kind, Kind::Cram { .. })
     }
 
     fn is_bam(&self) -> bool {
@@ -630,6 +666,22 @@ impl IndexedReader {
     where
         F: FnMut(&[u8]) -> io::Result<bool>,
     {
+        if let Kind::Cram {
+            reader,
+            index,
+            reference,
+        } = &mut self.kind
+        {
+            return cram_spans_raw(
+                reader,
+                index,
+                reference.as_ref(),
+                self.opts.minimal,
+                header,
+                spans,
+                f,
+            );
+        }
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let (reader, index) = self.bam_parts();
         let merged = bam_chunks(index, spans)?;
@@ -668,6 +720,9 @@ impl IndexedReader {
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let mut reader = AlignmentReader::open(&self.path, &self.opts)?;
         reader.read_header()?;
+        if let Some(done) = reader.for_each_raw_cram(header.parsed(), |r| f(r))? {
+            return Ok(done);
+        }
         let stream = reader
             .bam_stream()
             .ok_or_else(|| io::Error::other("not BAM"))?;
@@ -685,6 +740,12 @@ impl IndexedReader {
     where
         F: FnMut(&[u8]) -> io::Result<bool>,
     {
+        if !self.is_bam() {
+            // CRAM: no index entry for the unplaced records; scan (as `unmapped` does).
+            return self.scan_raw(header, &mut |r: &[u8]| {
+                if r.tid() < 0 { f(r) } else { Ok(true) }
+            });
+        }
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let (reader, index) = self.bam_parts();
         match index.last_first_record_start_position() {
@@ -864,6 +925,66 @@ impl IndexedReader {
             }
         }
     }
+}
+
+/// Raw version of the CRAM branch of [`IndexedReader::spans`]: per reference, one query over
+/// [min beg, max end), filtered to the spans with the same overlap test.
+fn cram_spans_raw<F>(
+    reader: &mut cram::io::Reader<File>,
+    index: &cram::crai::Index,
+    reference: Option<&noodles::fasta::Repository>,
+    minimal: bool,
+    header: &Header,
+    spans: &[Span],
+    f: &mut F,
+) -> io::Result<bool>
+where
+    F: FnMut(&[u8]) -> io::Result<bool>,
+{
+    let parsed = header.parsed();
+    let mut conv = crate::raw::cram::CramRaw::new(parsed, reference, minimal);
+    let mut i = 0;
+    while i < spans.len() {
+        let tid = spans[i].tid;
+        let mut j = i;
+        while j < spans.len() && spans[j].tid == tid {
+            j += 1;
+        }
+        let group = &spans[i..j];
+        let (beg, end) = (
+            group[0].beg,
+            group.iter().map(|s| s.end).max().unwrap_or(POS_MAX),
+        );
+        let name = parsed
+            .reference_sequences()
+            .get_index(tid)
+            .map(|(n, _)| n.clone())
+            .ok_or_else(|| io::Error::other("bad reference id"))?;
+        let region = noodles::core::Region::new(name.to_vec(), interval(beg, end)?);
+        let query = reader.query(parsed, index, &region)?;
+        let mut stopped = false;
+        query.for_each_record(|record| {
+            let rec = conv.encode(record)?;
+            let (rtid, pos) = (rec.tid(), rec.pos());
+            if rtid < 0 || pos < 0 {
+                return Ok(true);
+            }
+            let (beg0, end0) = (pos as u64, crate::raw::endpos(rec) as u64);
+            let hit = group
+                .iter()
+                .any(|s| s.tid as i64 == i64::from(rtid) && beg0 < s.end && end0 > s.beg);
+            if hit && !f(rec)? {
+                stopped = true;
+                return Ok(false);
+            }
+            Ok(true)
+        })?;
+        if stopped {
+            return Ok(false);
+        }
+        i = j;
+    }
+    Ok(true)
 }
 
 /// Sort and merge spans (`-M`): overlapping spans on one reference become one.

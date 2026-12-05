@@ -127,6 +127,50 @@ where
         Records::new(self)
     }
 
+    /// samx patch: pass each record that intersects the region to `f` as decoded, without
+    /// converting it to a `RecordBuf`. `f` returns `Ok(false)` to stop; the result is then
+    /// `Ok(false)`.
+    pub fn for_each_record<F>(self, mut f: F) -> io::Result<bool>
+    where
+        F: FnMut(&Record<'_>) -> io::Result<bool>,
+    {
+        let Self {
+            reader,
+            header,
+            index,
+            reference_sequence_id: id,
+            interval,
+            mut container,
+            ..
+        } = self;
+
+        for index_record in index {
+            if !index_record_intersects(index_record, id, interval) {
+                continue;
+            }
+
+            reader.seek(SeekFrom::Start(index_record.offset()))?;
+
+            if reader.read_container(&mut container)? == 0 {
+                break;
+            }
+
+            let mut g = |record: &Record<'_>| {
+                if intersects(record, id, interval) {
+                    f(record)
+                } else {
+                    Ok(true)
+                }
+            };
+
+            if !super::records::visit_container(reader, header, &container, &mut g)? {
+                return Ok(false);
+            }
+        }
+
+        Ok(true)
+    }
+
     fn read_next_container(&mut self) -> Option<io::Result<()>> {
         let index_record = self.index.next()?;
 
@@ -160,8 +204,9 @@ where
                 if intersects(record, id, interval) {
                     records.push_back(super::minimal::record_buf(header, record)?);
                 }
-                Ok(())
-            });
+                Ok(true)
+            })
+            .map(|_| ());
         }
 
         let compression_header = self.container.compression_header()?;

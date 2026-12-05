@@ -263,6 +263,23 @@ where
     pub fn records<'r, 'h: 'r>(&'r mut self, header: &'h sam::Header) -> Records<'r, 'h, R> {
         Records::new(self, header)
     }
+
+    /// samx patch: pass each record to `f` as decoded, in file order, without converting it to
+    /// a `RecordBuf`. `f` returns `Ok(false)` to stop.
+    pub fn for_each_record<F>(&mut self, header: &sam::Header, mut f: F) -> io::Result<()>
+    where
+        F: FnMut(&crate::Record<'_>) -> io::Result<bool>,
+    {
+        let mut container = Container::default();
+
+        while self.read_container(&mut container)? != 0 {
+            if !records::visit_container(self, header, &container, &mut f)? {
+                break;
+            }
+        }
+
+        Ok(())
+    }
 }
 
 impl<R> Reader<R>

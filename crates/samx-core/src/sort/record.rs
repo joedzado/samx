@@ -156,7 +156,7 @@ fn aux_type2size(t: u8) -> usize {
 
 /// htslib `skip_aux`: `s` indexes the type byte; returns the index after the value, `None` when
 /// the data is bad.
-fn skip_aux(aux: &[u8], s: usize) -> Option<usize> {
+pub(crate) fn skip_aux(aux: &[u8], s: usize) -> Option<usize> {
     let end = aux.len();
     if s >= end {
         return Some(end);

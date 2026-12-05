@@ -24,14 +24,15 @@ pub(crate) fn record_buf(header: &sam::Header, record: &Record<'_>) -> io::Resul
     Ok(buf)
 }
 
-/// Decode every slice of `container` minimally, passing each record to `f`.
+/// Decode every slice of `container` minimally, passing each record to `f` (which returns
+/// `Ok(false)` to stop; the result is then `Ok(false)`).
 pub(crate) fn for_each_record<F>(
     header: &sam::Header,
     container: &Container,
     mut f: F,
-) -> io::Result<()>
+) -> io::Result<bool>
 where
-    F: FnMut(&Record<'_>) -> io::Result<()>,
+    F: FnMut(&Record<'_>) -> io::Result<bool>,
 {
     let compression_header = container.compression_header()?;
     let (skip, blocks) = skip::minimal(&compression_header);
@@ -49,9 +50,11 @@ where
         )?;
 
         for record in &records {
-            f(&record)?;
+            if !f(&record)? {
+                return Ok(false);
+            }
         }
     }
 
-    Ok(())
+    Ok(true)
 }

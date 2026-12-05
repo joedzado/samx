@@ -2,6 +2,7 @@
 //! without decoding them into noodles records. This is how `samtools view` gets its speed, and
 //! the path samx uses wherever the options allow it.
 
+pub mod cram;
 pub mod sam;
 
 use std::io::{self, Read};

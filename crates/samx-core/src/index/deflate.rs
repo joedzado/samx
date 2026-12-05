@@ -39,6 +39,48 @@ impl Decompressor {
     }
 }
 
+unsafe extern "C" {
+    // In libdeflate 1.14 (bundled by libdeflate-sys 0.11.0), which does not bind it.
+    fn libdeflate_gzip_decompress_ex(
+        decompressor: *mut sys::libdeflate_decompressor,
+        in_: *const std::os::raw::c_void,
+        in_nbytes: usize,
+        out: *mut std::os::raw::c_void,
+        out_nbytes_avail: usize,
+        actual_in_nbytes_ret: *mut usize,
+        actual_out_nbytes_ret: *mut usize,
+    ) -> sys::libdeflate_result;
+}
+
+/// `data` as exactly one gzip member (nothing after it), sized by its ISIZE trailer; `None`
+/// otherwise (callers fall back to a streaming decoder).
+pub fn gunzip_whole(data: &[u8]) -> Option<Vec<u8>> {
+    let isize = u32::from_le_bytes(data.get(data.len().checked_sub(4)?..)?.try_into().ok()?);
+    // ISIZE is the length mod 2^32; DEFLATE expands at most ~1032x.
+    let len = isize as usize;
+    if len > data.len().saturating_mul(1032) {
+        return None;
+    }
+    let mut out = vec![0u8; len];
+    let d = Decompressor::new();
+    let (mut used_in, mut used_out) = (0usize, 0usize);
+    // SAFETY: the pointers and lengths describe live slices; libdeflate writes at most
+    // `out.len()` bytes and the two counts.
+    let r = unsafe {
+        libdeflate_gzip_decompress_ex(
+            d.0,
+            data.as_ptr() as *const _,
+            data.len(),
+            out.as_mut_ptr() as *mut _,
+            out.len(),
+            &mut used_in,
+            &mut used_out,
+        )
+    };
+    (r == sys::libdeflate_result_LIBDEFLATE_SUCCESS && used_in == data.len() && used_out == len)
+        .then_some(out)
+}
+
 impl Drop for Decompressor {
     fn drop(&mut self) {
         // SAFETY: allocated by libdeflate_alloc_decompressor and freed once.

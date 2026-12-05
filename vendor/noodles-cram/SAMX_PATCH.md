@@ -36,3 +36,14 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    fetched (`Slice::records_with` without a repository). Records carry flags, reference IDs,
    positions, CIGAR, MAPQ and mate fields only. Insertion and soft-clip bases are always read
    (their lengths set the alignment span).
+9. Records without `RecordBuf` (performance only): `Reader::for_each_record` and
+   `Query::for_each_record` pass each decoded `Record` to a callback instead of converting it
+   (`io/reader.rs`, `io/reader/records.rs` `visit_container`, `io/reader/query.rs`; minimal
+   decoding's `for_each_record` callback can stop early). `Record::encode_bam`
+   (`src/record/bam.rs`) writes a record's BAM bytes straight from the CRAM fields: the same
+   CIGAR, sequence, qualities and tag order as `RecordBuf::try_from_alignment_record` followed by
+   noodles-bam's encoder, with errors instead of panics for a missing reference or a read past
+   its end. samx applies htslib's CRAM decode fix-ups to the bytes (`samx-core/src/raw/cram.rs`).
+10. `src/codecs/gzip.rs`: gzip blocks are inflated with libdeflate 1.14 (`libdeflate-sys`
+    =0.11.0, the version samx already links), falling back to flate2 on any failure, so accepted
+    inputs and errors are unchanged (performance only: zlib-rs was ~8% of CRAM region decoding).

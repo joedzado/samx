@@ -45,7 +45,7 @@ where
             let records = &mut self.records;
             super::minimal::for_each_record(header, &self.container, |record| {
                 records.push_back(super::minimal::record_buf(header, record)?);
-                Ok(())
+                Ok(true)
             })?;
             return Ok(container_size);
         }
@@ -77,6 +77,47 @@ where
 
         Ok(container_size)
     }
+}
+
+/// samx patch: pass each record of `container` to `f` as decoded, without converting it to a
+/// `RecordBuf` (minimal decoding if the reader is set to it). `f` returns `Ok(false)` to stop;
+/// the result is then `Ok(false)`.
+pub(crate) fn visit_container<R, F>(
+    reader: &Reader<R>,
+    header: &sam::Header,
+    container: &Container,
+    f: &mut F,
+) -> io::Result<bool>
+where
+    F: FnMut(&crate::Record<'_>) -> io::Result<bool>,
+{
+    if reader.minimal {
+        return super::minimal::for_each_record(header, container, f);
+    }
+
+    let compression_header = container.compression_header()?;
+
+    for result in container.slices() {
+        let slice = result?;
+
+        let (core_data_src, external_data_srcs) = slice.decode_blocks()?;
+
+        let records = slice.records(
+            reader.reference_sequence_repository.clone(),
+            header,
+            &compression_header,
+            &core_data_src,
+            &external_data_srcs,
+        )?;
+
+        for record in &records {
+            if !f(&record)? {
+                return Ok(false);
+            }
+        }
+    }
+
+    Ok(true)
 }
 
 impl<R> Iterator for Records<'_, '_, R>

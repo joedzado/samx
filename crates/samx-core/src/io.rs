@@ -59,6 +59,8 @@ pub struct AlignmentReader {
     /// CRAM `@SQ` M5/UR fields for the reference lookup, set when the header is read.
     header_refs: Option<crate::cram_ref::HeaderRefs>,
     fai_list: Option<PathBuf>,
+    /// CRAM minimal decoding ([`ReaderOptions::minimal`]).
+    minimal: bool,
 }
 
 fn open_input(path: &str) -> io::Result<Input> {
@@ -120,6 +122,7 @@ impl AlignmentReader {
             reference,
             header_refs,
             fai_list: opts.fai_list.clone(),
+            minimal: opts.minimal,
         })
     }
 
@@ -177,6 +180,31 @@ impl AlignmentReader {
                 Ok(header)
             }
         }
+    }
+
+    /// Every CRAM record in file order as a raw BAM record (see [`crate::raw::cram`]). `f`
+    /// returns `Ok(false)` to stop. `None` when the input is not CRAM, else whether every
+    /// record was visited.
+    pub fn for_each_raw_cram<F>(
+        &mut self,
+        header: &sam::Header,
+        mut f: F,
+    ) -> io::Result<Option<bool>>
+    where
+        F: FnMut(&[u8]) -> io::Result<bool>,
+    {
+        let Inner::Cram(r) = &mut self.inner else {
+            return Ok(None);
+        };
+        let mut conv =
+            crate::raw::cram::CramRaw::new(header, self.reference.as_ref(), self.minimal);
+        let mut done = true;
+        r.for_each_record(header, |rec| {
+            let more = f(conv.encode(rec)?)?;
+            done &= more;
+            Ok(more)
+        })?;
+        Ok(Some(done))
     }
 
     /// Visit every record in file order. `f` returns `Ok(false)` to stop early.
@@ -322,17 +350,29 @@ pub(crate) fn fill_cram_md(
     let (Some(repo), Some(tid)) = (repo, record.reference_sequence_id()) else {
         return Ok(());
     };
-    if cache.tid != Some(tid) {
-        let Some((name, _)) = header.reference_sequences().get_index(tid) else {
-            return Ok(());
-        };
-        cache.seq = repo.get(name.as_ref()).transpose()?;
-        cache.tid = Some(tid);
-    }
-    if let Some(seq) = &cache.seq {
-        crate::cram_md::fill(record, seq.as_ref().as_ref(), header);
+    if let Some(seq) = cache.get(header, repo, tid)? {
+        crate::cram_md::fill(record, seq, header);
     }
     Ok(())
+}
+
+impl RefCache {
+    /// The sequence of reference `tid` (`None` if the header or the repository lacks it).
+    pub(crate) fn get(
+        &mut self,
+        header: &sam::Header,
+        repo: &fasta::Repository,
+        tid: usize,
+    ) -> io::Result<Option<&[u8]>> {
+        if self.tid != Some(tid) {
+            let Some((name, _)) = header.reference_sequences().get_index(tid) else {
+                return Ok(None);
+            };
+            self.seq = repo.get(name.as_ref()).transpose()?;
+            self.tid = Some(tid);
+        }
+        Ok(self.seq.as_ref().map(|s| s.as_ref().as_ref()))
+    }
 }
 
 /// Output sink type: `Send` so it can sit under a multithreaded BGZF writer.

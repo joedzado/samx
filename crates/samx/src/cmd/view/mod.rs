@@ -194,10 +194,11 @@ impl Ctx<'_> {
     }
 }
 
-/// Whether records can stay raw (BAM input, as samtools handles them): every filter reads raw
-/// fields, and no option rewrites selected or rejected records.
+/// Whether records can stay raw (BAM input, as samtools handles them; CRAM records are encoded
+/// to raw BAM records as they are decoded): every filter reads raw fields, and no option
+/// rewrites selected or rejected records.
 fn raw_path(s: &Settings, format: Format, unmap: bool) -> bool {
-    format == Format::Bam
+    matches!(format, Format::Bam | Format::Cram)
         && !unmap
         && s.add_flag == 0
         && s.remove_flag == 0
@@ -459,10 +460,7 @@ fn run_records(
     let mut indexed = None;
     if need_index {
         match IndexedReader::open(&s.fn_in, idx_file.as_deref(), ropts) {
-            Ok(mut ir) => {
-                let _ = ir.read_header();
-                indexed = Some(ir);
-            }
+            Ok(ir) => indexed = Some(ir),
             Err(_) => {
                 error(NO_INDEX_MSG);
                 return Err(Exit(1));
@@ -551,6 +549,17 @@ fn run_records(
         while samx_core::raw::next_record(stream, n_targets, &mut rec).map_err(fail)? {
             ctx.process_raw(&rec).map_err(fail)?;
         }
+    } else if sequential
+        && raw
+        && reader.format() == Format::Cram
+        && reader
+            .for_each_raw_cram(header.parsed(), |rec| {
+                ctx.process_raw(rec)?;
+                Ok(true)
+            })
+            .map_err(fail)?
+            .is_some()
+    {
     } else if sequential {
         let parsed = header.parsed().clone();
         reader

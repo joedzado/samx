@@ -1,5 +1,6 @@
 //! CRAM record.
 
+pub mod bam;
 mod cigar;
 pub(crate) mod data;
 pub(crate) mod feature;
