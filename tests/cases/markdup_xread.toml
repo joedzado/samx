@@ -1,0 +1,52 @@
+subcommand = "view"
+# Cross-read of `samx markdup` output: samtools (expected) and samx view files and indexes that
+# samx markdup wrote (tests/data/small/fixmate/make_samx.sh): CSI by default, BAI via ##idx##
+# with -S and 4 threads, BGZF SAM with CSI, uncompressed BAM with UMIs moved to RX.
+# Region queries go through the samx-built indexes. Also reads samx fixmate output (BAM, and
+# BGZF SAM written with 4 threads).
+in_scope_flags = []
+
+[[case]]
+id = "xread-markdup-header"
+args = ["-h", "{in:markdup/dups.samx.bam}"]
+
+[[case]]
+id = "xread-markdup-csi-regions"
+args = ["-X", "{in:markdup/dups.samx.bam}", "{in:markdup/dups.samx.bam.csi}", "chr1:100-900", "chr2:3000-3300", "chr3"]
+
+[[case]]
+id = "xread-markdup-csi-default-name"
+args = ["-M", "{in:markdup/dups.samx.bam}", "chr1:4000-5000", "chr2"]
+
+[[case]]
+id = "xread-markdup-dup-count"
+args = ["-c", "-f", "1024", "{in:markdup/dups.samx.bam}", "chr1", "chr2", "*"]
+stdout = "text"
+
+[[case]]
+id = "xread-markdup-bai-supp"
+args = ["-X", "{in:markdup/dups.samx.S.bam}", "{in:markdup/dups.samx.S.bam.bai}", "chr2:3900-4200", "chr1:1-2000"]
+
+[[case]]
+id = "xread-markdup-bai-count"
+args = ["-c", "{in:markdup/dups.samx.S.bam}", "chr1", "chr2", "chr3", "*"]
+stdout = "text"
+
+[[case]]
+id = "xread-markdup-samgz-csi"
+args = ["-X", "{in:markdup/dups.samx.sam.gz}", "{in:markdup/dups.samx.sam.gz.csi}", "chr1:2000-3000", "chr2"]
+
+[[case]]
+id = "xread-markdup-samgz-whole"
+args = ["-h", "{in:markdup/dups.samx.sam.gz}"]
+
+[[case]]
+id = "xread-markdup-uncompressed-umi"
+args = ["-h", "{in:markdup/dups.samx.u.bam}"]
+[[case]]
+id = "xread-fixmate-bam-view"
+args = ["-h", "{in:fixmate/pairs.samx.bam}"]
+
+[[case]]
+id = "xread-fixmate-samgz-threads-view"
+args = ["-h", "{in:fixmate/pairs.samx.sam.gz}"]

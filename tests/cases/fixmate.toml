@@ -1,0 +1,405 @@
+subcommand = "fixmate"
+# samtools fixmate. Fixtures: tests/data/small/fixmate (gen.py + make.sh): name-grouped pairs with
+# stale or empty mate fields, every orientation, unmapped mates, orphans, secondary and
+# supplementary alignments, sanitizer targets (past the reference end, =/X and duplicate CIGAR
+# operators, unmapped reads with alignment fields) and MM/ML base modifications with hard clips.
+# samtools -M corrupts the aux data of supplementary reads that already have MN (its trim_MM
+# rebuild is off by two); SAM output of those fails, so pairs.bam is checked byte-for-byte and
+# basemods.sam (no MN on supplementary reads) as SAM.
+# Outputs written with --no-PG and compare = "text" are byte-for-byte BGZF.
+# samtools cannot decode its own output for z07 (bam_trim leaves CIGAR and SEQ lengths apart), so
+# the cases decoded as BAM run with -z off; the byte-for-byte cases cover the default.
+# Not covered: CRAM output (not implemented). --write-index is accepted and ignored, as in samtools.
+in_scope_flags = ["-r", "-p", "-c", "-m", "-u", "-z", "--sanitize", "-M", "--no-PG", "-O", "--output-fmt", "--output-fmt-option", "--input-fmt-option", "--reference", "-@", "--threads", "--verbosity"]
+
+[[case]]
+id = "sam-stdout"
+args = ["-O", "sam", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-O"]
+
+[[case]]
+id = "bam-stdout"
+args = ["-z", "off", "{in:fixmate/pairs.bam}", "-"]
+stdout = "bam"
+
+[[case]]
+id = "bam-file"
+args = ["-z", "off", "{in:fixmate/pairs.bam}", "{out:o.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bytes"
+args = ["--no-PG", "{in:fixmate/pairs.bam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--no-PG"]
+
+[[case]]
+id = "bytes-sam-in"
+args = ["--no-PG", "{in:fixmate/pairs.sam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "bytes-stdout"
+args = ["--no-PG", "{in:fixmate/pairs.bam}", "-"]
+stdout = "text"
+
+[[case]]
+id = "bytes-threads"
+args = ["--no-PG", "-@", "3", "{in:fixmate/pairs.bam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-@"]
+
+[[case]]
+id = "bytes-threads-long"
+args = ["--no-PG", "--threads=2", "{in:fixmate/pairs.sam}", "-"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "uncompressed-stdout"
+args = ["--no-PG", "-u", "{in:fixmate/pairs.bam}", "-"]
+stdout = "text"
+flags = ["-u"]
+
+[[case]]
+id = "uncompressed-ext-dropped"
+args = ["--no-PG", "-u", "{in:fixmate/pairs.bam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "uncompressed-noext"
+args = ["--no-PG", "-u", "{in:fixmate/pairs.bam}", "{out:o.out}"]
+stdout = "text"
+files = [{ name = "o.out", compare = "text" }]
+
+[[case]]
+id = "level-option"
+args = ["--no-PG", "--output-fmt-option", "level=1", "{in:fixmate/pairs.bam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "output-fmt-bam-level"
+args = ["--no-PG", "--output-fmt", "bam,level=9", "{in:fixmate/pairs.bam}", "-"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "sam-ext"
+args = ["{in:fixmate/pairs.bam}", "{out:o.sam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "samgz-ext"
+args = ["--no-PG", "{in:fixmate/pairs.bam}", "{out:o.sam.gz}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "samgz-fmt"
+args = ["--no-PG", "-O", "sam.gz", "{in:fixmate/pairs.bam}", "-"]
+stdout = "gz"
+
+[[case]]
+id = "sam-in-gz"
+args = ["-O", "sam", "{in:fixmate/pairs.sam.gz}", "-"]
+
+[[case]]
+id = "cram-in"
+args = ["--reference", "{in:fixmate/ref.fa}", "-O", "sam", "{in:fixmate/pairs.cram}", "-"]
+flags = ["--reference"]
+
+[[case]]
+id = "cram-in-fmt-option"
+args = ["--input-fmt-option", "reference={in:fixmate/ref.fa}", "--no-PG", "{in:fixmate/pairs.cram}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "stdin"
+args = ["-O", "sam", "-", "-"]
+stdin = "fixmate/pairs.bam"
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "1", "-O", "sam", "{in:fixmate/pairs.sam}", "-"]
+flags = ["--verbosity"]
+
+[[case]]
+id = "write-index-ignored"
+args = ["--write-index", "--no-PG", "{in:fixmate/pairs.bam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "opt-r"
+args = ["-O", "sam", "-r", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-r"]
+
+[[case]]
+id = "opt-p"
+args = ["-O", "sam", "-p", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-p"]
+
+[[case]]
+id = "opt-c"
+args = ["-O", "sam", "-c", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-c"]
+
+[[case]]
+id = "opt-m"
+args = ["-O", "sam", "-m", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-m"]
+
+[[case]]
+id = "opt-basemods"
+args = ["-O", "sam", "-M", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-M"]
+
+[[case]]
+id = "basemods-bytes-mn-quirk"
+args = ["--no-PG", "-M", "{in:fixmate/pairs.bam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "basemods-sam"
+args = ["-O", "sam", "-M", "{in:fixmate/basemods.sam}", "-"]
+
+[[case]]
+id = "basemods-sam-m-c"
+args = ["-O", "sam", "-M", "-m", "-c", "{in:fixmate/basemods.sam}", "-"]
+
+[[case]]
+id = "basemods-supfirst-bytes"
+args = ["--no-PG", "-M", "{in:fixmate/basemods_supfirst.sam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "basemods-off"
+args = ["-O", "sam", "{in:fixmate/basemods.sam}", "-"]
+
+[[case]]
+id = "basemods-bytes"
+args = ["--no-PG", "-M", "-r", "{in:fixmate/basemods.sam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "opt-all"
+args = ["-O", "sam", "-rpcmM", "{in:fixmate/pairs.sam}", "-"]
+
+[[case]]
+id = "opt-rcm-bytes"
+args = ["--no-PG", "-r", "-c", "-m", "{in:fixmate/pairs.bam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "opt-M-sanitize-off"
+args = ["-O", "sam", "-M", "-z", "off", "{in:fixmate/pairs.sam}", "-"]
+
+[[case]]
+id = "opt-M-m"
+args = ["-O", "sam", "-M", "-m", "-c", "{in:fixmate/pairs.sam}", "-"]
+
+[[case]]
+id = "sanitize-off"
+args = ["-O", "sam", "-z", "off", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-none"
+args = ["-O", "sam", "-z", "none", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-on"
+args = ["-O", "sam", "-z", "on", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-all"
+args = ["-O", "sam", "-z", "all", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-star"
+args = ["-O", "sam", "-z", "*", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-pos"
+args = ["-O", "sam", "-z", "pos", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-mqual"
+args = ["-O", "sam", "-z", "mqual", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-unmap"
+args = ["-O", "sam", "-z", "unmap", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-cigar"
+args = ["-O", "sam", "-z", "cigar", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-aux"
+args = ["-O", "sam", "-z", "aux", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-cigdup"
+args = ["-O", "sam", "-z", "cigdup", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-cigarx"
+args = ["-O", "sam", "-z", "cigarx", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-cigar_unmap"
+args = ["-O", "sam", "-z", "cigar,unmap", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-pos_unmap_cigar"
+args = ["-O", "sam", "-z", "pos,unmap,cigar", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-off_cigarx"
+args = ["-O", "sam", "-z", "off,cigarx", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-all_off_aux"
+args = ["-O", "sam", "-z", "all,off,aux", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-__mqual_"
+args = ["-O", "sam", "-z", ",,mqual,", "{in:fixmate/pairs.sam}", "-"]
+flags = ["-z"]
+
+[[case]]
+id = "sanitize-long"
+args = ["-O", "sam", "--sanitize", "unmap,cigar", "{in:fixmate/pairs.sam}", "-"]
+flags = ["--sanitize"]
+
+[[case]]
+id = "sanitize-long-eq"
+args = ["-O", "sam", "--sanitize=pos", "{in:fixmate/pairs.sam}", "-"]
+
+[[case]]
+id = "sanitize-bad"
+args = ["-z", "bogus", "{in:fixmate/pairs.sam}", "-"]
+stdout = "none"
+
+[[case]]
+id = "sanitize-trailing-comma-pos"
+args = ["-z", "pos,", "{in:fixmate/pairs.sam}", "-"]
+stdout = "none"
+
+[[case]]
+id = "sanitize-prefix-keyword"
+args = ["-O", "sam", "-z", "onx", "{in:fixmate/pairs.sam}", "-"]
+
+[[case]]
+id = "hd-none"
+args = ["-O", "sam", "{in:fixmate/pairs_nohd.sam}", "-"]
+
+[[case]]
+id = "hd-late"
+args = ["-O", "sam", "{in:fixmate/pairs_hdlate.sam}", "-"]
+
+[[case]]
+id = "hd-late-nopg"
+args = ["--no-PG", "-O", "sam", "{in:fixmate/pairs_hdlate.sam}", "-"]
+
+[[case]]
+id = "hd-queryname"
+args = ["-O", "sam", "{in:fixmate/pairs_qsort.sam}", "-"]
+
+[[case]]
+id = "no-refs"
+args = ["-O", "sam", "{in:fixmate/pairs_noref.sam}", "-"]
+
+[[case]]
+id = "empty"
+args = ["-O", "sam", "{in:fixmate/empty.sam}", "-"]
+
+[[case]]
+id = "empty-bytes"
+args = ["--no-PG", "{in:fixmate/empty.sam}", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "sort-output-pipeline"
+args = ["-m", "-O", "sam", "{in:sort/names.sam}", "-"]
+
+[[case]]
+id = "err-coordinate-sorted"
+args = ["-O", "sam", "{in:fixmate/pairs_coord.sam}", "-"]
+stdout = "none"
+
+[[case]]
+id = "err-truncated"
+args = ["--no-PG", "{in:fixmate/pairs_trunc.bam}", "{out:o.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-input"
+args = ["{in:fixmate/nope.bam}", "{out:o.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-output-dir"
+args = ["{in:fixmate/pairs.bam}", "{out:nodir/o.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-one-arg"
+args = ["{in:fixmate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-option"
+args = ["-Q", "{in:fixmate/pairs.bam}", "-"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-threads"
+args = ["-@", "x", "{in:fixmate/pairs.bam}", "-"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-format"
+args = ["-O", "xyz", "{in:fixmate/pairs.bam}", "-"]
+stdout = "none"
+
+[[case]]
+id = "err-garbage-input"
+args = ["{in:sort/garbage.txt}", "-"]
+stdout = "none"
+
+[[case]]
+id = "no-args-usage"
+args = []
+stdout = "none"

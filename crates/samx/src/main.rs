@@ -18,6 +18,8 @@ Commands:
   depth          compute the depth
   coverage       alignment depth and percent coverage
   merge          merge sorted alignment files
+  fixmate        fix mate information
+  markdup        mark duplicates
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -66,6 +68,8 @@ fn main() -> ExitCode {
         "depth" => cmd::depth::run(rest),
         "coverage" => cmd::coverage::run(rest),
         "merge" => cmd::merge::run(rest),
+        "fixmate" => cmd::fixmate::run(rest),
+        "markdup" => cmd::markdup::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

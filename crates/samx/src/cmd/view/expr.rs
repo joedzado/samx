@@ -7,7 +7,7 @@
 //! stale fields) because several observable behaviours (undefined/"null" propagation, `is_true`
 //! overrides, the regex cache keyed by evaluation order) depend on it.
 
-mod posix;
+pub(crate) mod posix;
 
 use std::cmp::Ordering;
 use std::sync::Mutex;

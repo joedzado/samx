@@ -95,6 +95,7 @@ impl RecordWriter {
 
     /// `sam_idx_init` after the header: `min_shift` 0 means BAI, otherwise CSI. Fails for
     /// uncompressed SAM, which cannot be indexed.
+    #[allow(clippy::result_unit_err)]
     pub fn start_index(&mut self, header: &Header, min_shift: i32) -> Result<(), ()> {
         let Sink::Bgzf(w) = &mut self.sink else {
             return Err(());

@@ -23,16 +23,16 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
+pub use input::{Input, OpenError};
 pub use merge::{MergeConfig, merge};
 pub use order::strnum_cmp;
-pub use output::OutKind;
+pub use output::{IndexPushError, OutKind, RecordWriter};
 
 use crate::header::Header;
 use crate::index::IdxFormat;
 use engine::{Batch, Merger, Source, sort_blocks};
-use input::{Input, OpenError, TempReader};
+use input::TempReader;
 use order::{ByTag, Coordinate, Order, QueryName, TemplateCoordinate};
-use output::{IndexPushError, RecordWriter};
 use record::{BAM1_T_SIZE, ReadError, mem_l_data};
 
 /// `MAX_TMP_FILES`

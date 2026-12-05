@@ -51,3 +51,32 @@ fn view_expr_regressions_and_seeds() {
         }
     }
 }
+
+/// Inputs that crashed `fixmate_records` / `markdup_records` (bodies are the fuzz targets').
+fn regressions(target: &str) -> Vec<Vec<u8>> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fuzz/regressions")
+        .join(target);
+    let mut v: Vec<_> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| std::fs::read(e.path()).unwrap())
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn fixmate_records_regressions() {
+    for data in regressions("fixmate_records") {
+        samx::cmd::fixmate::fuzzing::fuzz_records(&data);
+    }
+}
+
+#[test]
+fn markdup_records_regressions() {
+    for data in regressions("markdup_records") {
+        samx::cmd::markdup::fuzzing::fuzz_records(&data);
+    }
+}

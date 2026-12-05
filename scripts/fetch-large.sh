@@ -77,4 +77,7 @@ for k in 0 1 2 3; do
   derive "chr20_2M.part$k.bam" "samtools view -h /large/chr20_2M.bam | awk -v k=$k '/^@/ {print; next} {n++; if (n % 4 == k) print}' | samtools view -b -1 --no-PG -o /large/chr20_2M.part$k.bam -"
   derive "chr20_2M.chunk$k.bam" "samtools view -h /large/chr20_2M.bam | awk -v k=$k -v t=$N_READS '/^@/ {print; next} {n++; if (int((n - 1) * 4 / t) == k) print}' | samtools view -b -1 --no-PG -o /large/chr20_2M.chunk$k.bam -"
 done
+
+# fixmate -m then coordinate sort: the markdup bench input.
+derive chr20_2M.markdup-in.bam "samtools fixmate -m -@ 8 --no-PG /large/chr20_2M.byname.bam - | samtools sort -@ 8 --no-PG -o /large/chr20_2M.markdup-in.bam -"
 ls -la "$LARGE"

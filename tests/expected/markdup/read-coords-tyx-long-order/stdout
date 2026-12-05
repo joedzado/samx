@@ -1,0 +1,11 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:6000
+@SQ	SN:chr2	LN:5000
+@SQ	SN:chr3	LN:400
+@RG	ID:rgA	SM:s	LB:libA
+@RG	ID:rgB	SM:s	LB:libB
+@RG	ID:rgC	SM:s	LB:libC
+@PG	ID:bwa	PN:bwa	VN:0.7
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools markdup -O sam -d 100 --read-coords ^(L[0-9]+)M.*-y([0-9]+)-x?([0-9]*) --coords-order tyxzzz /data/small/markdup/dups_rgx.bam -
+L0M0_tile1101_FC0-x1000-y2000-uAACC	609	chr1	100	60	50M	=	250	200	AGGGTCAACGCCCGGGCCGGCTATATGTTACCAGCGCCGTTAGTCTTTCT	7<;8BDI7DAA5B89G%:B38</H97,2/8*:>G@1=0?+.,,HE'=-:E	RG:Z:rgA	BC:Z:AC	MQ:i:60	MC:Z:50M	ms:i:883
+L0M0_tile1101_FC0-x1000-y2000-uAACC	657	chr1	250	60	50M	=	100	-200	AGCTGTGTCTACCTAAGTTGCGCAGCCCGTGCTCGAACACCCGCACTCGC	3G@.8G3A$ED9:4=>391(8EB5(@*+<A2'&8*6C/,0%-,30(:&B=	RG:Z:rgA	BC:Z:AC	MQ:i:60	MC:Z:50M	ms:i:1092

@@ -1,0 +1,29 @@
+# Benchmarks for `verify perf fixmate` (gate: samx <= 1x samtools wall time on every entry).
+# Output goes to stdout as BAM with --no-PG, so `check = "stdout"` also compares the bytes.
+# chr20_2M.byname.bam (scripts/fetch-large.sh): ~2.3M reads of HG002 chr20:30-31 Mb by name.
+
+[[bench]]
+id = "small-pairs"
+args = ["--no-PG", "-m", "{in:fixmate/pairs.bam}", "-"]
+check = "stdout"
+
+[[bench]]
+id = "large-mate-score"
+args = ["--no-PG", "-m", "{large:chr20_2M.byname.bam}", "-"]
+check = "stdout"
+
+[[bench]]
+id = "large-mate-score-4t"
+args = ["--no-PG", "-m", "{large:chr20_2M.byname.bam}", "-"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-all-options"
+args = ["--no-PG", "-r", "-c", "-m", "-M", "{large:chr20_2M.byname.bam}", "-"]
+check = "stdout"
+
+[[bench]]
+id = "large-sanitize-off"
+args = ["--no-PG", "-z", "off", "{large:chr20_2M.byname.bam}", "-"]
+check = "stdout"

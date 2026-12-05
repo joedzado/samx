@@ -70,6 +70,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "fixmate_records"
+path = "fuzz_targets/fixmate_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "depth_records"
 path = "fuzz_targets/depth_records.rs"
 test = false
@@ -100,6 +107,13 @@ bench = false
 [[bin]]
 name = "merge_records"
 path = "fuzz_targets/merge_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "markdup_records"
+path = "fuzz_targets/markdup_records.rs"
 test = false
 doc = false
 bench = false

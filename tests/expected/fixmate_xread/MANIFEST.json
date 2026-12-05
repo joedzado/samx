@@ -1,0 +1,30 @@
+{
+ "files": {
+  "xread-fixmate-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-bam/stdout": "a3874144be049a38dad1ac120db1a2f07d11bff778a73dfbae0b9c7dfcaed24d",
+  "xread-fixmate-bytes/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-bytes/o.bam": "7c2b514a0aa7cff41416334c6511b1057d951070217d8205b46c7594502dd4aa",
+  "xread-fixmate-bytes/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "xread-fixmate-mode-s/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-mode-s/stats.txt": "413993b3e970a1e2c0a6c662158150a83a68eda0cd0811a1eb3d408dd2e43158",
+  "xread-fixmate-mode-s/stdout": "ce35a6d03c768f57c45796436214c5534c9d1da26ab46372ad723aae0d582121",
+  "xread-fixmate-optical-supp/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-optical-supp/stats.txt": "a1858ec714b7ceb1af1733231f2d59aa638f2feb9f1c0d0a94efb602bad205e1",
+  "xread-fixmate-optical-supp/stdout": "3ede16bad7ddb8d93fb688684823cd875d4025bb9879bb3f5904cfd29ede9685",
+  "xread-fixmate-read-groups/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-read-groups/stdout": "4c7baf9da72cfd4020d0b55b1456644b700c8cd5838306c58037efb51871641b",
+  "xread-fixmate-sam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-sam/stdout": "21c945fcbac9e2c278181897f2957787ef2482682c201f71ef255c7c6d92c29d"
+ },
+ "reference": {
+  "htslib": "Using htslib 1.25",
+  "lock": {
+   "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+   "htslib_version": "1.25 (bundled in samtools tarball)",
+   "image_tag": "samx-reference:1.25",
+   "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+   "samtools_version": "1.25"
+  },
+  "samtools": "samtools 1.25"
+ }
+}
