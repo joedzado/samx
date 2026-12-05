@@ -280,7 +280,9 @@ fn parse_output_modes() {
     assert!(parse(&a(&["-n", "0", "-O", "in.bam"])).is_err());
     assert!(parse(&a(&["in.bam"])).is_err());
     assert!(parse(&a(&["--input-fmt", "sam", "-O", "in.bam"])).is_err());
-    assert!(parse(&a(&["-O", "--output-fmt", "cram", "in.bam"])).is_err());
+    // CRAM output is supported since the CRAM writer landed.
+    let c = parse(&a(&["-O", "--output-fmt", "cram", "in.bam"])).expect("ok");
+    assert_eq!(c.out_kind, OutKind::Cram);
 }
 
 /// Inputs that once crashed the `collate_records` fuzz target, and its seeds.
