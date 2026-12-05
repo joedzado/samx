@@ -90,11 +90,17 @@ impl<R: Read> Src<R> {
     /// before it); `None` at EOF. A `\r` is only dropped when the line ended with `\n`.
     pub fn getline(&mut self) -> io::Result<Option<Vec<u8>>> {
         let mut line = Vec::new();
+        Ok(self.getline_into(&mut line)?.then_some(line))
+    }
+
+    /// [`Src::getline`] into `line` (cleared first): `false` at EOF.
+    pub fn getline_into(&mut self, line: &mut Vec<u8>) -> io::Result<bool> {
+        line.clear();
         loop {
             if self.pos == self.buf.len() {
                 self.fill(1)?;
                 if self.pos == self.buf.len() {
-                    return Ok((!line.is_empty()).then_some(line));
+                    return Ok(!line.is_empty());
                 }
             }
             let rest = &self.buf[self.pos..];
@@ -105,7 +111,7 @@ impl<R: Read> Src<R> {
                     if line.last() == Some(&b'\r') {
                         line.pop();
                     }
-                    return Ok(Some(line));
+                    return Ok(true);
                 }
                 None => {
                     line.extend_from_slice(rest);
@@ -336,6 +342,12 @@ impl<R: Read> Bgzf<R> {
     /// of a line was read). A trailing `\r` is dropped.
     pub fn getline(&mut self) -> Result<Option<Vec<u8>>, ()> {
         let mut line = Vec::new();
+        Ok(self.getline_into(&mut line)?.then_some(line))
+    }
+
+    /// [`Bgzf::getline`] into `line` (cleared first): `Ok(false)` at EOF.
+    pub fn getline_into(&mut self, line: &mut Vec<u8>) -> Result<bool, ()> {
+        line.clear();
         let mut state = 0;
         while state == 0 {
             if self.off >= self.len {
@@ -363,12 +375,12 @@ impl<R: Read> Bgzf<R> {
             }
         }
         if line.is_empty() && state < 0 {
-            return Ok(None);
+            return Ok(false);
         }
         if line.last() == Some(&b'\r') {
             line.pop();
         }
-        Ok(Some(line))
+        Ok(true)
     }
 
     /// `bgzf_peek`: the next byte, `Ok(None)` at EOF.

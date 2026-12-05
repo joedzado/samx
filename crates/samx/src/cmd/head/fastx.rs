@@ -1,6 +1,8 @@
 //! FASTA/FASTQ records as htslib's `fastq_parse1` turns them into unmapped BAM records
 //! (default options: no CASAVA, UMI, aux or SRA-name handling).
 
+use std::io::Read;
+
 use crate::cmd::quickcheck::TextIn;
 use crate::cmd::quickcheck::detect::NT16;
 
@@ -32,7 +34,11 @@ impl Reader {
 
     /// The next record as a raw BAM record (the bytes after `block_size`) into `rec`.
     /// `Ok(false)` at EOF, `Err` where htslib returns -2.
-    pub(crate) fn next(&mut self, t: &mut TextIn, rec: &mut Vec<u8>) -> Result<bool, ()> {
+    pub(crate) fn next<R: Read>(
+        &mut self,
+        t: &mut TextIn<R>,
+        rec: &mut Vec<u8>,
+    ) -> Result<bool, ()> {
         let name_line = match (self.fasta, self.line.take()) {
             (true, Some(l)) => {
                 if l.is_empty() {

@@ -81,7 +81,7 @@ pub(crate) fn hopen(name: &str) -> io::Result<File> {
 }
 
 /// `bgzf_check_EOF`: 1 = EOF marker present, 0 = absent, 2 = not seekable, -1 = error.
-fn bgzf_check_eof(f: &mut File) -> i32 {
+fn bgzf_check_eof<F: Read + Seek>(f: &mut F) -> i32 {
     match f.seek(SeekFrom::End(-28)) {
         Ok(_) => {}
         Err(e) if e.kind() == io::ErrorKind::NotSeekable => return 2,
@@ -100,7 +100,7 @@ fn samx_eof_block() -> &'static [u8; 28] {
     b"\x1f\x8b\x08\x04\x00\x00\x00\x00\x00\xff\x06\x00\x42\x43\x02\x00\x1b\x00\x03\x00\x00\x00\x00\x00\x00\x00\x00\x00"
 }
 
-fn stream_read_full(f: &mut File, buf: &mut [u8]) -> Option<usize> {
+fn stream_read_full<F: Read>(f: &mut F, buf: &mut [u8]) -> Option<usize> {
     let mut n = 0;
     while n < buf.len() {
         match f.read(&mut buf[n..]) {
@@ -114,7 +114,7 @@ fn stream_read_full(f: &mut File, buf: &mut [u8]) -> Option<usize> {
 }
 
 /// `cram_check_EOF`: as [`bgzf_check_eof`], 3 for CRAM before 2.1 (no EOF container).
-fn cram_check_eof(f: &mut File, major: i32, minor: i32) -> i32 {
+fn cram_check_eof<F: Read + Seek>(f: &mut F, major: i32, minor: i32) -> i32 {
     const T21: [u8; 30] = [
         0x0b, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xe0, 0x45, 0x4f, 0x46, 0x00, 0x00,
         0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x06, 0x06, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00,
@@ -145,19 +145,27 @@ fn cram_check_eof(f: &mut File, major: i32, minor: i32) -> i32 {
 }
 
 /// An open input as `hts_open` leaves it: the detected format and the reader positioned at the
-/// start (for CRAM, after the header `cram_dopen` read: its reference count).
-pub(crate) enum Opened {
+/// start (for CRAM, after the header `cram_dopen` read).
+pub(crate) enum Opened<R> {
     Cram {
-        nref: usize,
-        header: Box<samx_core::header::Header>,
-        reader: Box<AlignmentReader>,
+        /// The header lines as htslib holds them.
+        lines: Vec<samhdr::Line>,
+        /// The header as samx-core reads it and the reader positioned at the first container,
+        /// when records are wanted.
+        records: Option<(Box<samx_core::header::Header>, Box<AlignmentReader>)>,
     },
-    Other(Src<File>),
+    Other(Src<R>),
 }
 
-/// `hts_open(fn, "r")`: `None` when htslib cannot open the file.
-pub(crate) fn hts_open(name: &str, file: File, ropts: &ReaderOptions) -> Option<(Format, Opened)> {
-    let mut src = Src::new(file);
+/// `hts_open(fn, "r")`: `None` when htslib cannot open the file. `records`: whether CRAM
+/// records will be read (else only the header is, without samx-core parsing it too).
+pub(crate) fn hts_open<R: Read + 'static>(
+    name: &str,
+    input: R,
+    ropts: &ReaderOptions,
+    records: bool,
+) -> Option<(Format, Opened<R>)> {
+    let mut src = Src::new(input);
     let head = src.peek(2048).ok()?.to_vec();
     let path = name.split_once("##idx##").map_or(name, |(p, _)| p);
     let fmt = detect::detect(&head, path)?;
@@ -170,16 +178,25 @@ pub(crate) fn hts_open(name: &str, file: File, ropts: &ReaderOptions) -> Option<
             return None;
         }
         let input: Box<dyn io::BufRead> = Box::new(BufReader::new(src.into_rest()));
+        if !records {
+            let text = cram_header_text(input).ok()?;
+            let lines = samhdr::parse_lines(&text).ok()?;
+            return Some((
+                fmt,
+                Opened::Cram {
+                    lines,
+                    records: None,
+                },
+            ));
+        }
         let mut reader = AlignmentReader::from_reader(input, ropts).ok()?;
         let header = reader.read_header().ok()?;
         let lines = samhdr::parse_lines(header.text()).ok()?;
-        let nref = lines.iter().filter(|l| l.typ == *b"SQ").count();
         return Some((
             fmt,
             Opened::Cram {
-                nref,
-                header: Box::new(header),
-                reader: Box::new(reader),
+                lines,
+                records: Some((Box::new(header), Box::new(reader))),
             },
         ));
     }
@@ -190,12 +207,30 @@ pub(crate) fn hts_open(name: &str, file: File, ropts: &ReaderOptions) -> Option<
     Some((fmt, Opened::Other(src)))
 }
 
+/// The SAM header text of a CRAM file: the file definition, then the header container's
+/// header block (as samx-core reads it, without parsing the text).
+fn cram_header_text(input: Box<dyn io::BufRead>) -> io::Result<Vec<u8>> {
+    let mut r = noodles::cram::io::Reader::new(input);
+    let mut text = Vec::new();
+    let mut hr = r.header_reader();
+    hr.read_magic_number()?;
+    hr.read_format_version()?;
+    hr.read_file_id()?;
+    let mut cr = hr.container_reader()?;
+    {
+        let mut raw = cr.raw_sam_header_reader()?;
+        raw.read_to_end(&mut text)?;
+    }
+    cr.discard_to_end()?;
+    Ok(text)
+}
+
 /// What `sam_hdr_read` makes of a SAM header (`sam_hdr_build_from_sam_file`): the header, or
 /// `Err` when htslib fails. Lines are read up to the first one not starting with `@`; that line
 /// (if any) is returned too, as htslib keeps it for the first record.
-pub(crate) fn read_sam_header(
+pub(crate) fn read_sam_header<R: Read>(
     fmt: &Format,
-    text: &mut TextIn,
+    text: &mut TextIn<R>,
 ) -> Result<(samhdr::SamFileHeader, Option<Vec<u8>>), ()> {
     if !matches!(
         fmt.compression,
@@ -207,10 +242,11 @@ pub(crate) fn read_sam_header(
     let mut h = samhdr::SamFileHeader::default();
     let mut pending = None;
     let mut next_c = Some(b'@');
+    let mut line = Vec::new();
     while next_c == Some(b'@') {
-        let Some(line) = text.getline()? else {
+        if !text.getline_into(&mut line)? {
             break;
-        };
+        }
         if line.first() != Some(&b'@') {
             pending = Some(line);
             break;
@@ -222,13 +258,13 @@ pub(crate) fn read_sam_header(
 }
 
 /// Text input after `hts_open`: uncompressed through the `hFILE`, or through BGZF.
-pub(crate) enum TextIn {
-    Raw(Src<File>),
-    Bgzf(Box<Bgzf<File>>),
+pub(crate) enum TextIn<R> {
+    Raw(Src<R>),
+    Bgzf(Box<Bgzf<R>>),
 }
 
-impl TextIn {
-    pub(crate) fn new(fmt: &Format, src: Src<File>) -> io::Result<Self> {
+impl<R: Read> TextIn<R> {
+    pub(crate) fn new(fmt: &Format, src: Src<R>) -> io::Result<Self> {
         Ok(if fmt.compression == Compression::None {
             TextIn::Raw(src)
         } else {
@@ -240,6 +276,14 @@ impl TextIn {
         match self {
             TextIn::Raw(s) => s.getline().map_err(|_| ()),
             TextIn::Bgzf(b) => b.getline(),
+        }
+    }
+
+    /// [`TextIn::getline`] into `line` (cleared first): `Ok(false)` at EOF.
+    pub(crate) fn getline_into(&mut self, line: &mut Vec<u8>) -> Result<bool, ()> {
+        match self {
+            TextIn::Raw(s) => s.getline_into(line).map_err(|_| ()),
+            TextIn::Bgzf(b) => b.getline_into(line),
         }
     }
 
@@ -279,14 +323,24 @@ impl Check {
 
     /// One file's failures.
     fn file(&self, name: &str) -> u8 {
-        let mut state = 0u8;
         self.note(format!("checking {name}\n"));
-        let opened = hopen(name).ok().and_then(|f| {
-            let eof_handle = f.try_clone().ok()?;
-            let ropts = ReaderOptions::default();
-            hts_open(name, f, &ropts).map(|o| (o, eof_handle))
-        });
-        let Some(((fmt, opened), mut eof_handle)) = opened else {
+        match hopen(name).and_then(|f| Ok((f.try_clone()?, f))) {
+            Ok((input, mut eof_handle)) => self.check(name, Some(input), &mut eof_handle),
+            Err(_) => self.check(name, None::<io::Empty>, &mut io::Cursor::new([0u8; 0])),
+        }
+    }
+
+    /// The checks on an input opened as `name` (`None`: it could not be opened), with a second
+    /// handle on it for the EOF check.
+    fn check<R: Read + 'static, E: Read + Seek>(
+        &self,
+        name: &str,
+        input: Option<R>,
+        eof_handle: &mut E,
+    ) -> u8 {
+        let mut state = 0u8;
+        let opened = input.and_then(|f| hts_open(name, f, &ReaderOptions::default(), false));
+        let Some((fmt, opened)) = opened else {
             self.err(
                 &mut state,
                 QC_FAIL_OPEN,
@@ -305,7 +359,9 @@ impl Check {
         } else {
             self.note(format!("{name} is sequence data\n"));
             let nref: Option<usize> = match opened {
-                Opened::Cram { nref, .. } => Some(nref),
+                Opened::Cram { lines, .. } => {
+                    Some(lines.iter().filter(|l| l.typ == *b"SQ").count())
+                }
                 Opened::Other(src) => match fmt.exact {
                     Exact::Fasta | Exact::Fastq => Some(0),
                     Exact::Bam => match Bgzf::new(src) {
@@ -345,9 +401,9 @@ impl Check {
             }
         }
         let eof = if fmt.compression == Compression::Bgzf {
-            bgzf_check_eof(&mut eof_handle)
+            bgzf_check_eof(eof_handle)
         } else if fmt.exact == Exact::Cram {
-            cram_check_eof(&mut eof_handle, fmt.major, fmt.minor)
+            cram_check_eof(eof_handle, fmt.major, fmt.minor)
         } else {
             3
         };
@@ -378,6 +434,37 @@ impl Check {
             );
         }
         state
+    }
+}
+
+/// Fuzzing entry points (see `fuzz/fuzz_targets/quickcheck_input.rs`).
+pub mod fuzzing {
+    use std::io::Cursor;
+
+    /// quickcheck on in-memory file bytes: the first byte picks the name (its extension steers
+    /// format detection) and `-u`; the rest is the file. Must never panic.
+    pub fn fuzz_quickcheck(data: &[u8]) -> u8 {
+        const NAMES: [&str; 8] = [
+            "x",
+            "x.bam",
+            "x.sam.gz",
+            "x.cram",
+            "x.fai",
+            "x.gzi",
+            "x.vcf.bgz",
+            "x.fqi",
+        ];
+        let Some((&sel, body)) = data.split_first() else {
+            return 0;
+        };
+        let c = super::Check {
+            verbose: 0,
+            quiet: true,
+            unmapped: sel & 0x80 != 0,
+        };
+        let name = NAMES[usize::from(sel) % NAMES.len()];
+        let mut eof = Cursor::new(body.to_vec());
+        c.check(name, Some(Cursor::new(body.to_vec())), &mut eof)
     }
 }
 

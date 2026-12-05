@@ -8,7 +8,6 @@
 mod fastx;
 mod samrec;
 
-use std::fs::File;
 use std::io::{self, BufReader, BufWriter, IsTerminal, Write};
 
 use anyhow::Result;
@@ -242,6 +241,19 @@ pub fn run(args: &[String]) -> Result<u8> {
 
 /// Open failures are reported here; header and record failures by the caller.
 fn head(fname: &str, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
+    match quickcheck::hopen(fname) {
+        Ok(file) => head_input(fname, Some(file), o, out),
+        Err(_) => head_input(fname, None::<io::Empty>, o, out),
+    }
+}
+
+/// [`head`] on an opened input (`None`: it could not be opened).
+fn head_input<R: io::Read + 'static>(
+    fname: &str,
+    input: Option<R>,
+    o: &Opts,
+    out: &mut impl Write,
+) -> Result<(), Failure> {
     let open_failed = || {
         if fname == "-" {
             eprintln!("samtools head: failed to open standard input for reading");
@@ -261,8 +273,9 @@ fn head(fname: &str, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
         threads,
         minimal: false,
     };
-    let file = quickcheck::hopen(fname).map_err(|_| open_failed())?;
-    let Some((fmt, opened)) = quickcheck::hts_open(fname, file, &ropts) else {
+    let records = o.nrecords > 0;
+    let Some((fmt, opened)) = input.and_then(|f| quickcheck::hts_open(fname, f, &ropts, records))
+    else {
         return Err(open_failed());
     };
     if let Some(opt) = unsupported_option(&o.ga.in_opts, &fmt, o.nrecords > 0) {
@@ -271,15 +284,12 @@ fn head(fname: &str, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
     }
     let wr = |r: io::Result<()>| r.map_err(|_| Failure::Records);
     match opened {
-        Opened::Cram {
-            header, mut reader, ..
-        } => {
-            let lines = samhdr::parse_lines(header.text()).map_err(|_| Failure::Header)?;
+        Opened::Cram { lines, records } => {
             let text = samhdr::rebuild(&lines);
             wr(out.write_all(header_part(&text, o.all_headers, o.nheaders)))?;
-            if o.nrecords == 0 {
+            let Some((header, mut reader)) = records else {
                 return Ok(());
-            }
+            };
             let names = samx_core::raw::ref_names(&header);
             let mut n = 0u64;
             let mut line = Vec::new();
@@ -322,8 +332,8 @@ fn head(fname: &str, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
     }
 }
 
-fn bam(
-    src: Src<File>,
+fn bam<R: io::Read + 'static>(
+    src: Src<R>,
     fmt: &Format,
     ropts: &ReaderOptions,
     o: &Opts,
@@ -375,8 +385,8 @@ fn bam(
 }
 
 /// `bam_read1` + `sam_read1_bam` over [`Bgzf`]: `Ok(false)` at a clean EOF.
-fn next_bam_record(
-    bg: &mut Bgzf<File>,
+fn next_bam_record<R: io::Read>(
+    bg: &mut Bgzf<R>,
     n_targets: i32,
     rec: &mut Vec<u8>,
 ) -> Result<bool, Failure> {
@@ -404,7 +414,12 @@ fn next_bam_record(
     Ok(true)
 }
 
-fn sam(src: Src<File>, fmt: &Format, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
+fn sam<R: io::Read>(
+    src: Src<R>,
+    fmt: &Format,
+    o: &Opts,
+    out: &mut impl Write,
+) -> Result<(), Failure> {
     let mut text = TextIn::new(fmt, src).map_err(|_| Failure::Header)?;
     let (mut h, mut pending) =
         quickcheck::read_sam_header(fmt, &mut text).map_err(|_| Failure::Header)?;
@@ -414,28 +429,67 @@ fn sam(src: Src<File>, fmt: &Format, o: &Opts, out: &mut impl Write) -> Result<(
         h.add_fai(&fn_aux.to_string_lossy())
             .map_err(|_| Failure::Header)?;
     }
-    let (hdr_text, refs) = h.finish().map_err(|_| Failure::Header)?;
+    let (hdr_text, refs, names) = h.finish_with_names().map_err(|_| Failure::Header)?;
     let wr = |r: io::Result<()>| r.map_err(|_| Failure::Records);
     wr(out.write_all(header_part(&hdr_text, o.all_headers, o.nheaders)))?;
     if o.nrecords == 0 {
         return Ok(());
     }
-    let mut parser = samrec::Parser::new(&refs).ok_or(Failure::Records)?;
+    let mut parser = samrec::Parser::new(&refs, names);
     let mut line = Vec::new();
+    let mut l = Vec::new();
     for _ in 0..o.nrecords {
-        let l = match pending.take() {
-            Some(l) => l,
-            None => match text.getline() {
-                Ok(Some(l)) => l,
-                Ok(None) => break,
+        match pending.take() {
+            Some(p) => l = p,
+            None => match text.getline_into(&mut l) {
+                Ok(true) => {}
+                Ok(false) => break,
                 Err(()) => return Err(Failure::Records),
             },
-        };
+        }
+        // Most lines print as they are (and have no NUL for `puts` to stop at).
+        if parser.verbatim(&l) {
+            wr(out.write_all(&l))?;
+            wr(out.write_all(b"\n"))?;
+            continue;
+        }
         line.clear();
         parser.format(&l, &mut line).map_err(|_| Failure::Records)?;
         wr(put_record(out, &line))?;
     }
     Ok(())
+}
+
+/// Fuzzing entry points (see `fuzz/fuzz_targets/head_input.rs`).
+pub mod fuzzing {
+    use std::io::Cursor;
+
+    use super::{Global, Opts, head_input};
+
+    /// head on in-memory file bytes: the first byte picks the name (its extension steers format
+    /// detection), the next two the header and record counts (0xff: all headers); the rest is
+    /// the file. Must never panic. The body's lines also go through the SAM record fast path,
+    /// which must agree with the parsing path.
+    pub fn fuzz_head(data: &[u8]) {
+        const NAMES: [&str; 4] = ["x", "x.bam", "x.sam.gz", "x.cram"];
+        let [sel, h, n, body @ ..] = data else {
+            return;
+        };
+        let ga = Global {
+            threads_given: true,
+            ..Global::default()
+        };
+        let o = Opts {
+            all_headers: *h == 0xff,
+            nheaders: u64::from(*h),
+            nrecords: u64::from(*n),
+            ga,
+        };
+        let name = NAMES[usize::from(*sel) % NAMES.len()];
+        let mut out = Vec::new();
+        let _ = head_input(name, Some(Cursor::new(body.to_vec())), &o, &mut out);
+        super::samrec::fuzz_verbatim(body);
+    }
 }
 
 #[cfg(test)]

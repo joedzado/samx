@@ -101,6 +101,15 @@ fn cstr(b: &[u8]) -> &[u8] {
 /// htslib fails (`@SQ` without SN or a positive LN, conflicting LNs, a repeated SN; `@RG` or
 /// `@PG` without ID).
 pub fn update_hashes(lines: &[Line]) -> Result<Refs, ()> {
+    hashes(lines).map(|(refs, _)| refs)
+}
+
+/// Reference ids by name (`SN`, and `AN` alternatives that don't shadow a name), as `bam_name2id`
+/// looks them up.
+pub type Names = HashMap<Vec<u8>, usize>;
+
+/// [`update_hashes`] with the name lookup.
+pub fn hashes(lines: &[Line]) -> Result<(Refs, Names), ()> {
     let mut refs: Vec<(Vec<u8>, i64)> = Vec::new();
     let mut hash: HashMap<Vec<u8>, usize> = HashMap::new();
     for l in lines {
@@ -148,7 +157,7 @@ pub fn update_hashes(lines: &[Line]) -> Result<Refs, ()> {
             _ => {}
         }
     }
-    Ok(refs)
+    Ok((refs, hash))
 }
 
 /// `valid_sam_header_type` (SAM files only accept the five standard line types).
@@ -176,20 +185,17 @@ impl SamFileHeader {
         if line.len() < 3 || !line[1].is_ascii_alphabetic() || !line[2].is_ascii_alphabetic() {
             return Err(());
         }
-        let mut l = line.to_vec();
         // An untabbed `@CO` is accepted as an empty comment.
-        if l == b"@CO" {
-            l.push(b'\t');
-        }
-        if !valid_type(&l) {
+        let l: &[u8] = if line == b"@CO" { b"@CO\t" } else { line };
+        if !valid_type(l) {
             return Err(());
         }
-        let (rec, _) = parse_single_line(&l).ok_or(())?;
+        let (rec, _) = parse_single_line(l).ok_or(())?;
         if rec.typ == *b"SQ" {
             self.sq_count += 1;
         }
         self.lines.push(rec);
-        self.text.extend_from_slice(&l);
+        self.text.extend_from_slice(l);
         self.text.push(b'\n');
         Ok(())
     }
@@ -236,6 +242,12 @@ impl SamFileHeader {
     pub fn finish(self) -> Result<(Vec<u8>, Refs), ()> {
         let refs = update_hashes(&self.lines)?;
         Ok((self.text, refs))
+    }
+
+    /// [`SamFileHeader::finish`] with the reference name lookup.
+    pub fn finish_with_names(self) -> Result<(Vec<u8>, Refs, Names), ()> {
+        let (refs, names) = hashes(&self.lines)?;
+        Ok((self.text, refs, names))
     }
 }
 
