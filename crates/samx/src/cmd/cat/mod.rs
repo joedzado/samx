@@ -480,8 +480,9 @@ fn cat_bam(
     // The header: `-h FILE`'s or the first input's with the other inputs' @RG lines.
     let verbatim = infns.len() == 1 && pg.is_none() && header_arg.is_none();
     let header_bytes = if verbatim {
-        // Nothing is edited, so htslib writes the header text as it read it.
-        raw_header
+        // Nothing is edited, so htslib writes the header text as it read it, after
+        // `sam_hdr_read`'s `sam_hdr_sanitise`.
+        sanitise_raw_header(raw_header)
     } else {
         let had_h = header_arg.is_some();
         let mut new_h = header_arg.unwrap_or_else(|| headers[0].clone());
@@ -588,5 +589,56 @@ pub fn fuzz(data: &[u8]) {
     if let Ok(h) = Header::from_text(data.to_vec()) {
         let mut a = h.clone();
         let _ = merge_rg(&mut a, &h);
+    }
+}
+
+/// `sam_hdr_sanitise` on a decompressed BAM header (`BAM\1`, `l_text`, text, references): a
+/// text whose last line has no `\n` gets one, written over the first NUL (or appended), and
+/// `l_text` grows to cover it. Anything malformed is left alone (it was refused earlier).
+fn sanitise_raw_header(mut raw: Vec<u8>) -> Vec<u8> {
+    let Some(l_text) = raw
+        .get(4..8)
+        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+    else {
+        return raw;
+    };
+    if l_text == 0 || raw.len() < 8 + l_text {
+        return raw;
+    }
+    let text = &raw[8..8 + l_text];
+    let i = text.iter().position(|&b| b == 0).unwrap_or(l_text);
+    let last = if i == 0 { b'\n' } else { text[i - 1] };
+    if last == b'\n' {
+        return raw;
+    }
+    eprintln!("[W::sam_hdr_sanitise] Missing trailing newline on SAM header. Possibly truncated");
+    if i < l_text {
+        raw[8 + i] = b'\n';
+    } else {
+        raw.insert(8 + l_text, b'\n');
+        let n = (l_text + 1) as u32;
+        raw[4..8].copy_from_slice(&n.to_le_bytes());
+    }
+    raw
+}
+
+#[cfg(test)]
+mod sanitise_tests {
+    use super::sanitise_raw_header;
+
+    fn hdr(text: &[u8]) -> Vec<u8> {
+        let mut v = b"BAM\x01".to_vec();
+        v.extend_from_slice(&(text.len() as u32).to_le_bytes());
+        v.extend_from_slice(text);
+        v.extend_from_slice(&0u32.to_le_bytes());
+        v
+    }
+
+    #[test]
+    fn adds_missing_newline() {
+        assert_eq!(sanitise_raw_header(hdr(b"@HD\tVN:1.6")), hdr(b"@HD\tVN:1.6\n"));
+        assert_eq!(sanitise_raw_header(hdr(b"@HD\tVN:1.6\0\0")), hdr(b"@HD\tVN:1.6\n\0"));
+        assert_eq!(sanitise_raw_header(hdr(b"@HD\tVN:1.6\n\0")), hdr(b"@HD\tVN:1.6\n\0"));
+        assert_eq!(sanitise_raw_header(hdr(b"")), hdr(b""));
     }
 }

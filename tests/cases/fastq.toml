@@ -1076,3 +1076,11 @@ stdout = "text"
 id = "sc-to-file"
 args = ["--no-sc", "-o", "{out:o.fq}", "{in:fastq/softclip.sam}"]
 stdout = "text"
+
+# -D with an empty value file: samtools only creates the value set on the first value, so the
+# filter just needs the tag (found by review; fixtures from its probe).
+[[case]]
+id = "tag-file-empty"
+args = ["-D", "RG:{in:fastq/empty_tags.txt}", "{in:fastq/rg_partial.sam}"]
+stdout = "text"
+flags = ["-D"]

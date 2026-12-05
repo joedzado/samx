@@ -1139,3 +1139,17 @@ id = "q-then-no-pg"
 args = ["-q", "--no-PG", "{in:cat/multi.cram}"]
 stdout = "none"
 flags = ["-q"]
+
+# One input, --no-PG: the header is copied, but after sam_hdr_sanitise (a missing final newline
+# is added; NUL padding is kept).
+[[case]]
+id = "single-nopg-header-no-newline"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:cat/nonl_hdr.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "single-nopg-header-nul-padded"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:cat/nulpad_hdr.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]

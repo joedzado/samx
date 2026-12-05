@@ -342,7 +342,10 @@ impl<'h> Bins<'h> {
                     format!("samx collate: Error writing to output: {}", errno_text(&e))
                 })?;
             }
-            Ok(())
+            // Threaded SAM formatting reports a bad record late: settle each bucket before the
+            // next one is taken, so the files left behind do not depend on the threads.
+            out.sync()
+                .map_err(|e| format!("samx collate: Error writing to output: {}", errno_text(&e)))
         };
         if self.workers == 0 {
             let mut it = buckets.into_iter();

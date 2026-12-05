@@ -7,6 +7,14 @@
    "cat_records": 30.0
   }
  },
+ "collate": {
+  "crashes": 0,
+  "last": "2026-12-06T00:08+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "collate_records": 30.0
+  }
+ },
  "coverage": {
   "crashes": 0,
   "last": "2026-12-05T16:35+05:30",

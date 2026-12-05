@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
 use samx_core::header::Header;
@@ -41,6 +41,8 @@ struct Pool {
     writer: Option<JoinHandle<io::Result<()>>>,
     /// Set by the writer thread at the first formatting or write error.
     failed: Arc<Mutex<Option<(io::ErrorKind, String)>>>,
+    /// Jobs the writer thread has handled (written, or skipped after an error).
+    progress: Arc<(Mutex<u64>, Condvar)>,
 }
 
 fn name_refs(names: &[Vec<u8>]) -> Vec<&[u8]> {
@@ -89,8 +91,10 @@ impl Pool {
             .collect();
         drop(dtx);
         let failed = Arc::new(Mutex::new(None));
+        let progress = Arc::new((Mutex::new(0u64), Condvar::new()));
         let f = Arc::clone(&failed);
-        let writer = std::thread::spawn(move || write_in_order(out, drx, &f));
+        let pr = Arc::clone(&progress);
+        let writer = std::thread::spawn(move || write_in_order(out, drx, &f, &pr));
         Self {
             batch: Vec::with_capacity(BATCH_BYTES + (1 << 16)),
             seq: 0,
@@ -98,7 +102,26 @@ impl Pool {
             workers,
             writer: Some(writer),
             failed,
+            progress,
         }
+    }
+
+    /// Send what is batched and wait until the writer thread has handled every job, then report
+    /// its first error. Called at the end of each bucket, so a failing record stops the merge
+    /// loop in the same bucket as `sam_write1` would without threads.
+    fn sync(&mut self) -> io::Result<()> {
+        self.send()?;
+        let (lock, cv) = &*self.progress;
+        let mut done = lock
+            .lock()
+            .map_err(|_| io::Error::other("SAM writer failed"))?;
+        while *done < self.seq {
+            done = cv
+                .wait(done)
+                .map_err(|_| io::Error::other("SAM writer failed"))?;
+        }
+        drop(done);
+        self.check()
     }
 
     fn check(&self) -> io::Result<()> {
@@ -144,6 +167,7 @@ fn write_in_order(
     mut out: Output,
     rx: Receiver<Done>,
     failed: &Mutex<Option<(io::ErrorKind, String)>>,
+    progress: &(Mutex<u64>, Condvar),
 ) -> io::Result<()> {
     let mut next = 0u64;
     let mut held: BTreeMap<u64, (Vec<u8>, Option<io::Error>)> = BTreeMap::new();
@@ -166,6 +190,10 @@ fn write_in_order(
                 *g = Some((e.kind(), e.to_string()));
             }
         }
+        if let Ok(mut d) = progress.0.lock() {
+            *d = next;
+        }
+        progress.1.notify_all();
     }
     let flushed = out.flush();
     match err {
@@ -230,6 +258,15 @@ impl<'h> Out<'h> {
                 samx_core::raw::sam::format_record(&s.refs, rec, &mut s.line)?;
                 w.write_all(&s.line)
             }
+        }
+    }
+
+    /// Wait until every record written so far is formatted and written, and report the first
+    /// error (a no-op without formatting threads).
+    pub fn sync(&mut self) -> io::Result<()> {
+        match self {
+            Out::Sam(SamOut { pool: Some(p), .. }) => p.sync(),
+            _ => Ok(()),
         }
     }
 

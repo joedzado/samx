@@ -471,9 +471,14 @@ pub fn parse_opts(command: &str, args: &[String], fuzzing: bool) -> Parsed {
                     print_error("fastq", "Different tag type specified to before");
                     return Parsed::Exit(1);
                 }
-                let vals = o.filter_vals.get_or_insert_with(HashSet::new);
-                if !fuzzing && !read_tag_file(&optarg[3..], vals) {
+                // samtools creates the value set on the first value (`add_tag_value`): an empty
+                // file leaves a filter that only needs the tag to be present.
+                let mut vals = HashSet::new();
+                if !fuzzing && !read_tag_file(&optarg[3..], &mut vals) {
                     return Parsed::Exit(1);
+                }
+                if !vals.is_empty() {
+                    o.filter_vals.get_or_insert_with(HashSet::new).extend(vals);
                 }
                 o.filter_tag = Some(tag);
             }

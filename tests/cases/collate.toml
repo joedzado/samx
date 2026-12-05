@@ -890,3 +890,15 @@ stdout = "none"
 id = "err-cram-no-ref"
 args = ["-O", "--reference", "{in:collate/nope.fa}", "{in:collate/pairs.cram}"]
 stdout = "none"
+
+# Read names with NULs before their terminator (l_read_name 4 for "ab\0\0"): SAM prints the
+# stored name without its last byte, as sam_format1 does.
+[[case]]
+id = "nul-in-name-sam"
+args = ["--no-PG", "--output-fmt=sam", "-O", "{in:collate/nulname.bam}"]
+stdout = "text"
+
+[[case]]
+id = "nul-in-name-sam-t0"
+args = ["--no-PG", "-@", "0", "--output-fmt=sam", "-O", "{in:collate/nulname.bam}"]
+stdout = "text"
