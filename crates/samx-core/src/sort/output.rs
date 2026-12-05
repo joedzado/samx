@@ -105,6 +105,7 @@ impl RecordWriter {
             line: Vec::new(),
             framed: Vec::new(),
             rb: RecordBuf::default(),
+            names: None,
         }
     }
 
@@ -131,7 +132,7 @@ impl RecordWriter {
 
     /// `sam_hdr_write`.
     pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
-        if self.kind != OutKind::Bam && self.names.is_none() {
+        if matches!(self.kind, OutKind::Sam | OutKind::SamGz) && self.names.is_none() {
             let names: Vec<Box<[u8]>> = header
                 .parsed()
                 .reference_sequences()
@@ -248,6 +249,7 @@ impl RecordWriter {
                         w.flush_try(self.line.len())?;
                         w.write(&self.line)?;
                     }
+                    Sink::Cram { .. } => unreachable!("SAM output has no CRAM sink"),
                 }
             }
             OutKind::Sam | OutKind::SamGz => {

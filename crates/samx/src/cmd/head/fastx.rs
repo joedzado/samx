@@ -177,7 +177,7 @@ mod tests {
             match r.next(&mut t, &mut rec) {
                 Ok(true) => {
                     let mut line = Vec::new();
-                    samx_core::raw::sam::format_record(&[], &rec, &mut line).unwrap();
+                    samx_core::raw::sam::format_record::<&[u8]>(&[], &rec, &mut line).unwrap();
                     out.push(String::from_utf8(line).unwrap());
                 }
                 Ok(false) => break Ok(out),

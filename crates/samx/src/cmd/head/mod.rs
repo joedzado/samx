@@ -321,7 +321,11 @@ fn head_input<R: io::Read + 'static>(
                         break;
                     }
                     line.clear();
-                    wr(samx_core::raw::sam::format_record(&[], &rec, &mut line))?;
+                    wr(samx_core::raw::sam::format_record::<&[u8]>(
+                        &[],
+                        &rec,
+                        &mut line,
+                    ))?;
                     wr(put_record(out, &line))?;
                 }
                 Ok(())
