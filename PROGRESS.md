@@ -61,9 +61,9 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-Close the scope 5-6 gate misses (flagstat/idxstats SAM and CRAM input, coverage CRAM region) and
-any single-thread misses the new `verify perf` run finds; then PR `view` -> main once Ravi approves.
-Windows stays deferred.
+Close the scope 5-6 gate misses (side branches), merge them, full suite + perf rerun, then PR
+`view` -> main once Ravi approves. In parallel: full parity (SCOPE.md item 7), wave A first, one
+side branch per group of commands. Windows stays deferred.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -79,6 +79,9 @@ Windows stays deferred.
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions
+- 2026-12-05 (Ravi): full samtools 1.25 parity, tview included (SCOPE.md item 7, waves A-C).
+  Output identity as in SCOPE.md: text byte for byte; BAM/BGZF/CRAM decode-identical and
+  cross-readable; internals free to differ wherever faster. samtools quirks stay (they are the spec).
 - 2026-12-05 (Ravi): without `-@`, samx uses a few threads (`min(4, cores)` in total); `-@ N` as in
   samtools. Default threads may change speed and CPU use only: output, index offsets, `-m` memory
   and temp files stay as single-threaded samtools (`samx_core::threads`).
