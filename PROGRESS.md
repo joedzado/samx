@@ -2,45 +2,58 @@
 
 Times are IST.
 
-## Current step (2026-12-05 04:20)
-Scope items 2-4 (`view`, `index`, `faidx`, `sort`) on branch `view`; scaffold PR 1 merged. Linux:
-**1121/1121 cases pass** (view 207 with 43/43 in-scope flags, view_core 209, view_expr 154,
-view_review 53, index 102 with 11/11 flags, index_xread 5, faidx 224 with 22/22 flags, sort 158
-with 19/19 flags, sort_xread 9). Cross-read passes on every suite that writes BAM (samtools decodes
-samx's output identically; index_xread and sort_xread cover samtools<->samx both ways).
+## Current step (2026-12-05 17:25)
+All scope items 2-6 are on branch `view` (scaffold PR 1 merged). The four scope 5-6 side branches
+(`claude/flagstat-idxstats-dc5b57`, `claude/depth-coverage-7ea9f6`, `claude/merge-8406cf`,
+`claude/fixmate-markdup-dadaeb`) were merged into `view` on Ravi's word (174cad1). Linux:
+**2194/2194 cases pass across 19 suites**, every in-scope flag covered: view 207 (43/43 flags),
+view_core 209, view_expr 154, view_review 56, index 102 (11/11), index_xread 5, faidx 224 (22/22),
+sort 158 (19/19), sort_xread 9, flagstat 199 (7/7), idxstats 189 (6/6), depth 154 (26/26),
+coverage 114 (34/34), merge 212 (28/28), merge_xread 14, fixmate 77 (17/17), fixmate_xread 6,
+markdup 94 (34/34), markdup_xread 11. Cross-read passes on every suite that writes BAM.
 
 Gate status:
 - Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
   which waits on helium's admin. Smoke check (Ravi approved): GitHub Actions `windows-smoke`
-  (manual dispatch only) passed 925/925 on windows-latest/MSVC (run 47414358632).
-- Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): parse_region 30, view_expr 30,
-  read_alignment 90 (+30 running for minimal CRAM decoding), faidx 30, index_build 30,
-  sort_records 30. Earlier runs found 8 parse_region overflows, a CRAM allocation blow-up and a
-  sort MC-clip overflow, all fixed and kept as regressions.
-- Perf (<=1x samtools on every bench, Ravi 2026-12-05; benches with `check = "stdout"` must also be md5-identical): see
-  `metrics/perf.json`.
+  (manual dispatch only) passed 925/925 on windows-latest/MSVC (run 47414358632), before scope 5-6.
+- Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): view 216 min (parse_region 30,
+  view_expr 60, read_alignment 150 incl. reruns, cram_raw 60), faidx 30, index_build 60,
+  sort_records 30, stats 30 (flagstat/idxstats), depth_records 65, sam_records 30, coverage_records 30,
+  merge_records 30, fixmate_records 91.5, markdup_records 30. Crashes found along the way are fixed and kept as
+  regressions (`fuzz/regressions/`).
+- Perf (<=1x samtools on every bench at the same thread count, Ravi 2026-12-05; benches with
+  `check = "stdout"` must also be md5-identical): `metrics/perf.json`. Single-thread worst ratios:
+  **view 0.97, index 0.95, sort 0.96** (all below 1x). With the default threads (no `-@`) samx is
+  0.2-0.5x samtools on the large view/index/sort benches.
+  Scope 5-6, single-threaded (`-@ 0`; coverage, which has no `-@`, pinned to one CPU): merge 0.81,
+  fixmate 0.89, markdup 0.83, depth BAM/SAM <=0.98, coverage BAM/SAM <=0.82, flagstat/idxstats BAM
+  <=0.96. With default threads: merge 0.25x, fixmate 0.19x, markdup 0.18-0.24x on the large benches.
+  **Gate misses (single-threaded):** flagstat SAM 1.44x / CRAM 1.55x, idxstats SAM 1.42x / CRAM
+  1.23x, depth CRAM 1.16-1.18x, coverage CRAM 1.78x (2M) / 2.35x (NA12878 region). Being fixed on
+  the flagstat-idxstats and depth-coverage side branches (flagstat/idxstats need a core-only CRAM
+  decode mode, approved as noodles patch 23).
 - Not implemented in view (exit 1 "not implemented yet"): `-B`, `-z`, `-P`; CRAM output (non-goal).
   Not implemented: `index` for CRAM (`.crai` writing), `faidx --fastq`/`fqidx`; faidx ignores `-@`.
 
-CRAM `view -c` (Ravi: "Optimise the decoder"): samx now decodes only the fields counting needs,
-like htslib's `CRAM_OPT_REQUIRED_FIELDS` (noodles-cram patch 8; enabled under the same option rules
-as samtools' `count_rf`). NA12878 chr20 1 Mb region count 6.0x -> 1.63x samtools (0.189 s vs
-0.116 s); chr20_2M whole-file count 1.36x; fixed costs now equal samtools'. 28 count combinations
-on the large CRAMs match samtools; 27 small-tier cases cover CRAM 3.0/3.1/archive/fast/embedded/
-no-ref layouts.
-
-Known gap found on the way: without `-T`, htslib finds the reference through `REF_CACHE`/`REF_PATH`
-(by M5) or a local `@SQ UR:` path; samx only uses `-T`, so full CRAM decodes without `-T` fail
-where samtools succeeds when the header's `UR` names a local FASTA.
+Perf work on `view` since 04:20 (all output-identical; parity scripts compare `-@0`, `-@3` and the
+default on the large files):
+- CRAM records go straight to raw BAM bytes and SAM text (no noodles `RecordBuf`), containers decode
+  on worker threads when threads are on, slices are consumed record by record (fewer cache misses),
+  tag/feature lists are sized from the previous slice, rANS/name/integer decoding fast paths
+  (`vendor/noodles-cram/SAMX_PATCH.md` 7-21), libdeflate for CRAM gzip blocks, a one-pass `.crai`
+  parser, glibc malloc tuned for many small allocations.
+- CRAM without `-T` finds the reference like htslib (`REF_CACHE`, `REF_PATH`, local `@SQ UR:`).
+- BGZF: an htslib-style read-ahead thread feeds the inflate workers (index and sort use it); BAM
+  and BGZF SAM region queries inflate on worker threads; BAM records are copied out of the
+  current block in one step.
+- index parses BAM records in place; sort reads its input with read-ahead.
+- Default threads: without `-@`, every command uses `min(4, cores)` threads in total.
+- With threads, BGZF output bytes can differ from single-threaded samtools' block layout only where
+  samtools' own `-@` output differs too; decoded content is always identical.
 
 Found by the large tier (2026-12-05): samx added `MD:Z:0 NM:i:0` to unmapped reads placed at
 their mate when decoding CRAM; htslib generates MD/NM only for mapped reads. Fixed, with a small
 regression case.
-
-Other perf work: BAM/SAM.gz input goes through samx's htslib-semantics libdeflate BGZF reader
-(also gives `view -@` threaded inflate); rANS Nx16 symbol lookup tables in the vendored
-noodles-cram (CRAM 3.1 decode 11.3 s -> 6.4 s on 2.3M reads; samtools 4.05 s); faster MD/NM
-generation.
 
 Sort review (independent reviewer, then the sort worker): every correctness finding was probed
 against samtools; 8 confirmed and fixed with 20 samtools-generated cases (template-coordinate tid
@@ -48,8 +61,9 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-PR `view` -> main (view, index, faidx, sort); then scope item 5 (flagstat, idxstats, depth,
-coverage).
+Close the scope 5-6 gate misses (flagstat/idxstats SAM and CRAM input, coverage CRAM region) and
+any single-thread misses the new `verify perf` run finds; then PR `view` -> main once Ravi approves.
+Windows stays deferred.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
