@@ -1,0 +1,377 @@
+# This file was produced by samtools stats (1.25+htslib-1.25) and can be plotted using plot-bamstats
+# This file contains statistics only for reads with tag: RG=grpA
+# The command line was:  stats -S RG -P /out/rich-reg-S/files/o /data/small/stats/gen/rich.bam chrA:1-3000
+# CHK, Checksum	[2]Read Names	[3]Sequences	[4]Qualities
+# CHK, CRC32 of reads which passed filtering followed by addition (32bit overflow)
+CHK	f450f97c	cdc11047	2e665b7c
+# Summary Numbers. Use `grep ^SN | cut -f 2-` to extract this part.
+SN	raw total sequences:	1	# excluding supplementary and secondary reads
+SN	filtered sequences:	0
+SN	sequences:	1
+SN	is sorted:	1	# sorted by coordinate
+SN	1st fragments:	1
+SN	last fragments:	0
+SN	reads mapped:	1
+SN	reads mapped and paired:	1	# paired-end technology bit set + both mates mapped
+SN	reads unmapped:	0
+SN	reads properly paired:	1	# proper-pair bit set
+SN	reads paired:	1	# paired-end technology bit set
+SN	reads duplicated:	0	# PCR or optical duplicate bit set
+SN	reads MQ0:	0	# mapped and MQ=0
+SN	reads QC failed:	0
+SN	non-primary alignments:	0
+SN	supplementary alignments:	0
+SN	total length:	75	# ignores clipping
+SN	total first fragment length:	75	# ignores clipping
+SN	total last fragment length:	0	# ignores clipping
+SN	bases mapped:	75	# ignores clipping
+SN	bases mapped (cigar):	75	# more accurate
+SN	bases trimmed:	0
+SN	bases duplicated:	0
+SN	mismatches:	352	# from NM fields
+SN	error rate:	4.693333e+00	# mismatches / bases mapped (cigar)
+SN	average length:	75
+SN	average first fragment length:	75
+SN	average last fragment length:	0
+SN	maximum length:	75
+SN	maximum first fragment length:	75
+SN	maximum last fragment length:	0
+SN	average quality:	24.4
+SN	insert size average:	0.0
+SN	insert size standard deviation:	0.0
+SN	inward oriented pairs:	0
+SN	outward oriented pairs:	0
+SN	pairs with other orientation:	0
+SN	pairs on different chromosomes:	0
+SN	percentage of properly paired reads (%):	100.0
+# First Fragment Qualities. Use `grep ^FFQ | cut -f 2-` to extract this part.
+# Columns correspond to qualities and rows to cycles. First column is the cycle number.
+FFQ	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	2	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0
+FFQ	3	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	4	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0
+FFQ	5	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0
+FFQ	6	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	7	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	8	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0
+FFQ	9	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	10	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	11	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0
+FFQ	12	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	13	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0
+FFQ	14	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	15	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	16	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	17	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	18	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0
+FFQ	19	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	20	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0
+FFQ	21	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	22	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	23	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	24	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0
+FFQ	25	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	26	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	27	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	28	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	29	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	30	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	31	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	32	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0
+FFQ	33	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0
+FFQ	34	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0
+FFQ	35	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	36	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	37	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0
+FFQ	38	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0
+FFQ	39	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	40	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	41	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0
+FFQ	42	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	43	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	44	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	45	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0
+FFQ	46	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	47	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	48	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	49	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0
+FFQ	50	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	51	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	52	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	53	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0
+FFQ	54	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	55	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0
+FFQ	56	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	57	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	58	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	59	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0
+FFQ	60	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0
+FFQ	61	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0
+FFQ	62	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0
+FFQ	63	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	64	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	65	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	66	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	67	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0
+FFQ	68	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	69	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	70	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	71	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	72	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	73	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+FFQ	74	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	1	0	0	0	0	0	0
+FFQ	75	0	0	0	0	1	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+# Last Fragment Qualities. Use `grep ^LFQ | cut -f 2-` to extract this part.
+# Columns correspond to qualities and rows to cycles. First column is the cycle number.
+# GC Content of first fragments. Use `grep ^GCF | cut -f 2-` to extract this part.
+GCF	9.80	0
+GCF	20.35	1
+# GC Content of last fragments. Use `grep ^GCL | cut -f 2-` to extract this part.
+# ACGT content per cycle. Use `grep ^GCC | cut -f 2-` to extract this part. The columns are: cycle; A,C,G,T base counts as a percentage of all A/C/G/T bases [%]; and N and O counts as a percentage of all A/C/G/T bases [%]
+GCC	1	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	2	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	3	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	4	0.00	100.00	0.00	0.00	0.00	0.00
+GCC	5	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	6	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	7	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	8	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	9	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	10	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	11	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	12	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	13	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	14	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	15	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	16	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	17	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	18	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	19	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	20	0.00	100.00	0.00	0.00	0.00	0.00
+GCC	21	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	22	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	23	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	24	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	25	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	26	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	27	0.00	100.00	0.00	0.00	0.00	0.00
+GCC	28	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	29	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	30	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	31	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	32	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	33	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	34	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	35	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	36	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	37	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	38	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	39	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	40	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	41	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	42	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	43	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	44	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	45	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	46	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	47	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	48	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	49	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	50	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	51	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	52	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	53	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	54	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	55	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	56	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	57	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	58	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	59	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	60	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	61	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	62	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	63	0.00	100.00	0.00	0.00	0.00	0.00
+GCC	64	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	65	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	66	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	67	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	68	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	69	0.00	0.00	0.00	100.00	0.00	0.00
+GCC	70	0.00	0.00	100.00	0.00	0.00	0.00
+GCC	71	0.00	100.00	0.00	0.00	0.00	0.00
+GCC	72	0.00	100.00	0.00	0.00	0.00	0.00
+GCC	73	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	74	100.00	0.00	0.00	0.00	0.00	0.00
+GCC	75	0.00	0.00	0.00	100.00	0.00	0.00
+# ACGT content per cycle, read oriented. Use `grep ^GCT | cut -f 2-` to extract this part. The columns are: cycle; A,C,G,T base counts as a percentage of all A/C/G/T bases [%]
+GCT	1	0.00	0.00	100.00	0.00
+GCT	2	100.00	0.00	0.00	0.00
+GCT	3	100.00	0.00	0.00	0.00
+GCT	4	0.00	100.00	0.00	0.00
+GCT	5	100.00	0.00	0.00	0.00
+GCT	6	0.00	0.00	100.00	0.00
+GCT	7	0.00	0.00	0.00	100.00
+GCT	8	0.00	0.00	100.00	0.00
+GCT	9	0.00	0.00	0.00	100.00
+GCT	10	0.00	0.00	100.00	0.00
+GCT	11	100.00	0.00	0.00	0.00
+GCT	12	0.00	0.00	0.00	100.00
+GCT	13	0.00	0.00	100.00	0.00
+GCT	14	0.00	0.00	100.00	0.00
+GCT	15	100.00	0.00	0.00	0.00
+GCT	16	0.00	0.00	0.00	100.00
+GCT	17	100.00	0.00	0.00	0.00
+GCT	18	0.00	0.00	0.00	100.00
+GCT	19	0.00	0.00	0.00	100.00
+GCT	20	0.00	100.00	0.00	0.00
+GCT	21	0.00	0.00	0.00	100.00
+GCT	22	100.00	0.00	0.00	0.00
+GCT	23	100.00	0.00	0.00	0.00
+GCT	24	0.00	0.00	0.00	100.00
+GCT	25	0.00	0.00	0.00	100.00
+GCT	26	0.00	0.00	0.00	100.00
+GCT	27	0.00	100.00	0.00	0.00
+GCT	28	100.00	0.00	0.00	0.00
+GCT	29	0.00	0.00	0.00	100.00
+GCT	30	0.00	0.00	0.00	100.00
+GCT	31	0.00	0.00	0.00	100.00
+GCT	32	100.00	0.00	0.00	0.00
+GCT	33	100.00	0.00	0.00	0.00
+GCT	34	0.00	0.00	0.00	100.00
+GCT	35	100.00	0.00	0.00	0.00
+GCT	36	0.00	0.00	0.00	100.00
+GCT	37	0.00	0.00	0.00	100.00
+GCT	38	0.00	0.00	0.00	100.00
+GCT	39	0.00	0.00	0.00	100.00
+GCT	40	100.00	0.00	0.00	0.00
+GCT	41	0.00	0.00	0.00	100.00
+GCT	42	100.00	0.00	0.00	0.00
+GCT	43	100.00	0.00	0.00	0.00
+GCT	44	100.00	0.00	0.00	0.00
+GCT	45	100.00	0.00	0.00	0.00
+GCT	46	100.00	0.00	0.00	0.00
+GCT	47	100.00	0.00	0.00	0.00
+GCT	48	100.00	0.00	0.00	0.00
+GCT	49	0.00	0.00	100.00	0.00
+GCT	50	100.00	0.00	0.00	0.00
+GCT	51	100.00	0.00	0.00	0.00
+GCT	52	0.00	0.00	0.00	100.00
+GCT	53	0.00	0.00	0.00	100.00
+GCT	54	0.00	0.00	0.00	100.00
+GCT	55	0.00	0.00	0.00	100.00
+GCT	56	100.00	0.00	0.00	0.00
+GCT	57	100.00	0.00	0.00	0.00
+GCT	58	0.00	0.00	0.00	100.00
+GCT	59	100.00	0.00	0.00	0.00
+GCT	60	0.00	0.00	0.00	100.00
+GCT	61	0.00	0.00	100.00	0.00
+GCT	62	100.00	0.00	0.00	0.00
+GCT	63	0.00	100.00	0.00	0.00
+GCT	64	0.00	0.00	0.00	100.00
+GCT	65	0.00	0.00	0.00	100.00
+GCT	66	0.00	0.00	0.00	100.00
+GCT	67	0.00	0.00	0.00	100.00
+GCT	68	0.00	0.00	0.00	100.00
+GCT	69	0.00	0.00	0.00	100.00
+GCT	70	0.00	0.00	100.00	0.00
+GCT	71	0.00	100.00	0.00	0.00
+GCT	72	0.00	100.00	0.00	0.00
+GCT	73	100.00	0.00	0.00	0.00
+GCT	74	100.00	0.00	0.00	0.00
+GCT	75	0.00	0.00	0.00	100.00
+# ACGT content per cycle for first fragments. Use `grep ^FBC | cut -f 2-` to extract this part. The columns are: cycle; A,C,G,T base counts as a percentage of all A/C/G/T bases [%]; and N and O counts as a percentage of all A/C/G/T bases [%]
+FBC	1	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	2	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	3	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	4	0.00	100.00	0.00	0.00	0.00	0.00
+FBC	5	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	6	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	7	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	8	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	9	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	10	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	11	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	12	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	13	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	14	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	15	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	16	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	17	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	18	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	19	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	20	0.00	100.00	0.00	0.00	0.00	0.00
+FBC	21	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	22	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	23	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	24	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	25	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	26	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	27	0.00	100.00	0.00	0.00	0.00	0.00
+FBC	28	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	29	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	30	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	31	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	32	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	33	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	34	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	35	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	36	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	37	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	38	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	39	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	40	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	41	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	42	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	43	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	44	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	45	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	46	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	47	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	48	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	49	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	50	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	51	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	52	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	53	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	54	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	55	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	56	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	57	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	58	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	59	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	60	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	61	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	62	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	63	0.00	100.00	0.00	0.00	0.00	0.00
+FBC	64	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	65	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	66	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	67	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	68	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	69	0.00	0.00	0.00	100.00	0.00	0.00
+FBC	70	0.00	0.00	100.00	0.00	0.00	0.00
+FBC	71	0.00	100.00	0.00	0.00	0.00	0.00
+FBC	72	0.00	100.00	0.00	0.00	0.00	0.00
+FBC	73	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	74	100.00	0.00	0.00	0.00	0.00	0.00
+FBC	75	0.00	0.00	0.00	100.00	0.00	0.00
+# ACGT raw counters for first fragments. Use `grep ^FTC | cut -f 2-` to extract this part. The columns are: A,C,G,T,N base counters
+FTC	28	6	9	32	0
+# ACGT content per cycle for last fragments. Use `grep ^LBC | cut -f 2-` to extract this part. The columns are: cycle; A,C,G,T base counts as a percentage of all A/C/G/T bases [%]; and N and O counts as a percentage of all A/C/G/T bases [%]
+# ACGT raw counters for last fragments. Use `grep ^LTC | cut -f 2-` to extract this part. The columns are: A,C,G,T,N base counters
+LTC	0	0	0	0	0
+# Insert sizes. Use `grep ^IS | cut -f 2-` to extract this part. The columns are: insert size, pairs total, inward oriented pairs, outward oriented pairs, other pairs
+# Read lengths. Use `grep ^RL | cut -f 2-` to extract this part. The columns are: read length, count
+RL	75	1
+# Read lengths - first fragments. Use `grep ^FRL | cut -f 2-` to extract this part. The columns are: read length, count
+FRL	75	1
+# Read lengths - last fragments. Use `grep ^LRL | cut -f 2-` to extract this part. The columns are: read length, count
+# Mapping qualities for reads !(UNMAP|SECOND|SUPPL|QCFAIL|DUP). Use `grep ^MAPQ | cut -f 2-` to extract this part. The columns are: mapq, count
+MAPQ	37	1
+# Indel distribution. Use `grep ^ID | cut -f 2-` to extract this part. The columns are: length, number of insertions, number of deletions
+# Indels per cycle. Use `grep ^IC | cut -f 2-` to extract this part. The columns are: cycle, number of insertions (fwd), .. (rev) , number of deletions (fwd), .. (rev)
+IC	30	0	0	1	0
+# Coverage distribution. Use `grep ^COV | cut -f 2-` to extract this part.
+COV	[1-1]	1	75
+# GC-depth. Use `grep ^GCD | cut -f 2-` to extract this part. The columns are: GC%, unique sequence percentiles, 10th, 25th, 50th, 75th and 90th depth percentile
+GCD	0.0	100.000	0.000	0.000	0.000	0.000	0.000

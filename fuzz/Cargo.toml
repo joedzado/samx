@@ -131,3 +131,24 @@ path = "fuzz_targets/bedcov_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "stats_records"
+path = "fuzz_targets/stats_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "quickcheck_input"
+path = "fuzz_targets/quickcheck_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "head_input"
+path = "fuzz_targets/head_input.rs"
+test = false
+doc = false
+bench = false

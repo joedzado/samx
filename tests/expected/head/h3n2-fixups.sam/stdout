@@ -1,0 +1,4 @@
+@SQ	SN:c1	LN:400
+@SQ	SN:c2	LN:300
+unknown_ref	4	*	10	30	4M	*	0	0	ACGT	!(/6
+unknown_mate	1	c1	10	30	4M	*	20	0	ACGT	!(/6

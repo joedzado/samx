@@ -1,0 +1,14 @@
+@SQ	SN:c1	LN:400
+@SQ	SN:c2	LN:300
+unknown_ref	0	cX	10	30	4M	*	0	0	ACGT	!(/6
+unknown_mate	1	c1	10	30	4M	cY	20	0	ACGT	!(/6
+pos0	0	c1	0	30	4M	*	0	0	ACGT	!(/6
+nocigar	0	c1	10	30	*	*	0	0	ACGT	!(/6
+mate_pos0	1	c1	10	30	4M	c2	0	0	ACGT	!(/6
+hiflag	4100	*	0	0	*	*	0	0	ACGT	!(/6
+hiflag_mapped	32768	c1	12	30	4M	=	30	0	ACGT	!(/6
+eq_star	1	*	0	0	*	=	0	0	ACGT	!(/6
+lower	0	c1	20	30	6M	*	0	0	acgtnu	!(/6=D
+iupac	0	c1	30	30	8M	*	0	0	MRWSYKVH	!(/6=D")
+noqual	0	c1	40	30	4M	*	0	0	ACGT	*
+tags	0	c1	50	30	4M	*	0	0	ACGT	!(/6	Xf:f:3.14159265	Xg:f:1e20	Xh:f:-0.000001	Xz:Z:hello world	Xb:B:C,1,2,255	Xc:B:i,-2147483648,2147483647	Xd:B:I,0,4294967295	Xi:i:4294967295	Xj:i:-2147483648

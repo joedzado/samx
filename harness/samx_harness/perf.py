@@ -45,10 +45,19 @@ GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 DEFAULT_THREADED = {
     "view", "index", "sort", "flagstat", "idxstats", "depth", "coverage", "merge", "fixmate", "markdup",
     "mpileup", "bedcov",
+    "stats",
+}
+# Output lines that legitimately differ between the timed commands (`-@ 0` added for samx).
+STDOUT_FILTER = {
+    # `samtools stats` prints its own argv.
+    "stats": "grep -v '^# The command line was:'",
 }
 # Subcommands without `-@` (samtools rejects it): the single-thread samx run is pinned to one CPU
 # instead, so `available_parallelism` is 1 and samx_core::threads::default_extra() is 0.
 NO_THREAD_OPTION = {"coverage", "mpileup", "bedcov"}
+DEFAULT_THREADED |= {"head"}
+DEFAULT_THREADED |= {"flags", "quickcheck"}
+NO_THREAD_OPTION |= {"flags", "quickcheck"}
 
 
 def _render(a: str) -> str:
@@ -125,8 +134,8 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
                 note += f"  (default threads {dflt:.3f}s, ratio {dflt / st:.2f})"
             if check:
                 if "md5" not in cached:
-                    cached["md5"] = _md5s(docker, [st_cmd])[0]
-                sums = _md5s(docker, sx_cmds)
+                    cached["md5"] = _md5s(docker, [st_cmd], STDOUT_FILTER.get(sub))[0]
+                sums = _md5s(docker, sx_cmds, STDOUT_FILTER.get(sub))
                 same = None not in sums and set(sums) == {cached["md5"]}
                 entry["stdout_match"] = same
                 note += "  stdout identical" if same else "  STDOUT DIFFERS"
@@ -147,11 +156,13 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
     return 0 if ok else 1
 
 
-def _md5s(docker_prefix: list[str], cmds: list[str]) -> list[str | None]:
-    """Run each command once in the container; the md5 of each one's stdout (None if it failed)."""
+def _md5s(docker_prefix: list[str], cmds: list[str], filt: str | None = None) -> list[str | None]:
+    """Run each command once in the container; the md5 of each one's stdout, after `filt` (a
+    shell filter) when given (None if it failed)."""
+    pipe = f" | {filt}" if filt else ""
     out: list[str | None] = []
     for c in cmds:
-        r = subprocess.run([*docker_prefix, "bash", "-c", f"set -o pipefail; {c} | md5sum"],
+        r = subprocess.run([*docker_prefix, "bash", "-c", f"set -o pipefail; {c}{pipe} | md5sum"],
                            capture_output=True, text=True)
         out.append(r.stdout.split()[0] if r.returncode == 0 and r.stdout.strip() else None)
     return out
