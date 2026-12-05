@@ -21,12 +21,21 @@ static NT16_PAIRS: [[u8; 2]; 256] = {
     t
 };
 
-#[inline]
-pub(crate) fn push_u64(out: &mut Vec<u8>, mut v: u64) {
+/// One- and two-digit values (most tag values, MAPQ, CIGAR lengths) inline; longer ones call
+/// [`push_u64_long`].
+#[inline(always)]
+pub(crate) fn push_u64(out: &mut Vec<u8>, v: u64) {
     if v < 10 {
         out.push(b'0' + v as u8);
-        return;
+    } else if v < 100 {
+        out.extend_from_slice(&DIGIT_PAIRS[v as usize]);
+    } else {
+        push_u64_long(out, v);
     }
+}
+
+#[inline(never)]
+fn push_u64_long(out: &mut Vec<u8>, mut v: u64) {
     // Digits are written straight into the spare capacity, last pair first (no temporary
     // buffer, no `memcpy` call per number).
     let n = v.ilog10() as usize + 1;
