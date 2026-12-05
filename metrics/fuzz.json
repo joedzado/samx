@@ -80,6 +80,14 @@
    "sort_records": 30.0
   }
  },
+ "stats": {
+  "crashes": 1,
+  "last": "2026-12-05T23:38+05:30",
+  "minutes": 11.6,
+  "targets": {
+   "stats_records": 11.6
+  }
+ },
  "view": {
   "crashes": 13,
   "last": "2026-12-05T14:29+05:30",
