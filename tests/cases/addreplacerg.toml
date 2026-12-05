@@ -2,8 +2,9 @@ subcommand = "addreplacerg"
 # samtools addreplacerg. Fixtures: tests/data/small/addreplacerg (gen.py + make.sh): reads with
 # RG tags for either of two header read groups, for a group the header lacks, of a non-string
 # type and without RG; the same reads without read groups; a header without @HD first; a header
-# @RG line without ID.
-# Index cases run with --no-PG: the @PG line changes the header size and so every offset.
+# @RG line without ID; a header with two @RG lines of the same ID.
+# Index cases run with --no-PG: the @PG line changes the header size and so every offset. So do
+# the -r cases with a newline: samtools copies it into the @PG CL text, next to the input path.
 # Not covered: CRAM output (commented out, marked blocked-on-cram-write); an -r line with an
 # unknown escape (samtools crashes: basic_unescape returns NULL and get_rg_id dereferences it).
 in_scope_flags = ["-r", "-R", "-m", "-o", "-O", "--output-fmt", "-u", "-w", "-h", "--no-PG", "--input-fmt", "--input-fmt-option", "--output-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
@@ -57,6 +58,54 @@ args = ["-w", "-r", "@RG\tID:fresh\tSM:other", "{in:addreplacerg/reads.sam}"]
 id = "add-line-bad-field"
 args = ["-r", "@RG\tID:x\tbad", "{in:addreplacerg/norg.sam}"]
 stdout = "none"
+
+[[case]]
+id = "add-line-digit-key"
+args = ["-r", "ID:new", "-r", "1A:y", "{in:addreplacerg/norg.sam}"]
+
+[[case]]
+id = "add-line-sq-no-sn"
+args = ["-r", "@SQ\tID:x", "{in:addreplacerg/reads.sam}"]
+stdout = "none"
+
+[[case]]
+id = "add-line-sq"
+args = ["-r", "@SQ\tSN:chrN\tLN:50\tID:x", "{in:addreplacerg/reads.sam}"]
+
+[[case]]
+id = "add-line-sq-existing-name"
+args = ["-r", "@SQ\tSN:chr1\tLN:50\tID:x", "{in:addreplacerg/reads.sam}"]
+stdout = "none"
+
+[[case]]
+id = "add-line-sq-two-ln"
+args = ["-r", "@SQ\tSN:chrN\tLN:50\tLN:60\tID:x", "{in:addreplacerg/reads.sam}"]
+stdout = "none"
+
+[[case]]
+id = "add-line-pg"
+args = ["-r", "@PG\tPN:p\tID:x", "-m", "orphan_only", "{in:addreplacerg/reads.sam}"]
+
+[[case]]
+id = "add-line-two-lines"
+args = ["--no-PG", "-r", "ID:x\tSM:y\n@CO\tafter", "{in:addreplacerg/reads.sam}"]
+
+[[case]]
+id = "add-line-trailing-newline"
+args = ["--no-PG", "-r", "ID:x\tSM:y\n", "{in:addreplacerg/reads.sam}"]
+
+[[case]]
+id = "add-line-trailing-tab"
+args = ["-r", "ID:x\t", "{in:addreplacerg/reads.sam}"]
+stdout = "none"
+
+[[case]]
+id = "overwrite-duplicate-id"
+args = ["-w", "-r", "@RG\tID:grpA\tSM:new", "{in:addreplacerg/dup_rg.sam}"]
+
+[[case]]
+id = "overwrite-duplicate-id-orphan"
+args = ["-w", "-m", "orphan_only", "-r", "@RG\tID:grpA\tSM:new", "{in:addreplacerg/dup_rg.sam}"]
 
 [[case]]
 id = "existing-id"

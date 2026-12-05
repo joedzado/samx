@@ -7,7 +7,7 @@ use std::io;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::io::Write as _;
 use samx_core::header::Header;
-use samx_core::sort::record::RawRecord;
+use samx_core::sort::record::{RawRecord, real_cigar};
 
 use crate::cmd::rawbam::{self as rb, cigar_type, or_flag};
 
@@ -33,9 +33,47 @@ pub fn from_raw(raw: &[u8]) -> io::Result<RecordBuf> {
     Ok(rec)
 }
 
+/// The CIGAR samtools holds in memory: the inline one, or the real one of a long CIGAR (inline
+/// placeholder plus `CG:B,I`, which `bam_read1` moves back). With the `CG` tag's bytes when it
+/// is the real one.
+fn mem_cigar(rec: &[u8]) -> (Vec<u32>, Option<std::ops::Range<usize>>) {
+    let co = rb::cigar_off(rec);
+    let inline: Vec<u32> = rec[co..(co + 4 * rec.n_cigar()).min(rec.len())]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| u32::from_le_bytes(*c))
+        .collect();
+    let real: Vec<u32> = real_cigar(rec).ops().collect();
+    if real == inline {
+        return (inline, None);
+    }
+    let tag = rb::find(rec, b"CG").and_then(|s| Some(s - 2..rb::skip_aux(rec, s)?));
+    match tag {
+        Some(t) => (real, Some(t)),
+        None => (inline, None),
+    }
+}
+
+/// `bam_write1` for a CIGAR over 65535 operations: the `<l_qseq>S<rlen>N` placeholder inline
+/// and the real CIGAR in a `CG:B,I` tag at the end.
+fn put_long_cigar(cigar: &[u32], l_qseq: usize, inline: &mut Vec<u8>, tag: &mut Vec<u8>) {
+    let rlen = cigar
+        .iter()
+        .filter(|&&c| cigar_type(c & 0xf) & 2 != 0)
+        .fold(0u32, |a, &c| a.wrapping_add(c >> 4));
+    inline.extend_from_slice(&((l_qseq as u32) << 4 | 4).to_le_bytes());
+    inline.extend_from_slice(&(rlen << 4 | 3).to_le_bytes());
+    tag.extend_from_slice(b"CGBI");
+    tag.extend_from_slice(&(cigar.len() as u32).to_le_bytes());
+    for c in cigar {
+        tag.extend_from_slice(&c.to_le_bytes());
+    }
+}
+
 /// `bam_remove_B`: fold backward (`B`) CIGAR operations into the alignment, building a
 /// consensus of the overlapping bases. Returns -1 (and sets UNMAP) when the `B` cannot be
-/// removed. Works on the inline CIGAR (a long CIGAR kept in `CG` is left as is).
+/// removed. A long CIGAR (kept in `CG`) is folded too, and written back as `bam_write1` would.
 pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
     if rec.flag() & BAM_FUNMAP != 0 {
         return 0;
@@ -45,18 +83,23 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
     if rec.len() < co + 4 * n {
         return 0;
     }
-    let cigar: Vec<u32> = rec[co..co + 4 * n]
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|c| u32::from_le_bytes(*c))
-        .collect();
+    let (cigar, cg) = mem_cigar(rec);
     if !cigar.iter().any(|&c| c & 0xf == BAM_CBACK) {
         return 0;
     }
     if cigar[0] & 0xf == BAM_CBACK {
         or_flag(rec, BAM_FUNMAP);
         return -1;
+    }
+    // No SEQ (`*`): samtools works past the record's data here (undefined behaviour; bam_read1
+    // only checks the CIGAR against a sequence that is present). Left as it is.
+    if rec.l_seq() == 0 {
+        return 0;
+    }
+    // From here the record is rebuilt: a `CG` tag leaves the aux data (it is written again,
+    // last, when the CIGAR is still long).
+    if let Some(t) = &cg {
+        rec.drain(t.clone());
     }
     let so = co + 4 * n;
     let l_seq = rec.l_seq();
@@ -88,7 +131,7 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
         let op = c & 0xf;
         let len = (c >> 4) as usize;
         if op == BAM_CBACK {
-            if k == n - 1 {
+            if k == cigar.len() - 1 {
                 break;
             }
             if len > j {
@@ -148,6 +191,11 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
         // samtools has already rewritten the bases and qualities in place.
         write_back_seq_qual(rec, so, qo, ao, &seq, &qual);
         or_flag(rec, BAM_FUNMAP);
+        if cg.is_some() {
+            let (mut inline, mut tag) = (Vec::new(), Vec::new());
+            put_long_cigar(&cigar, l_seq, &mut inline, &mut tag);
+            rec.extend_from_slice(&tag);
+        }
         return -1;
     }
     if no_qual {
@@ -163,15 +211,23 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
 
     let mut out = Vec::with_capacity(rec.len());
     out.extend_from_slice(&rec[..co]);
-    for c in &newc {
-        out.extend_from_slice(&c.to_le_bytes());
-    }
+    let mut tag = Vec::new();
+    let n_inline = if newc.len() > 0xffff {
+        put_long_cigar(&newc, j, &mut out, &mut tag);
+        2
+    } else {
+        for c in &newc {
+            out.extend_from_slice(&c.to_le_bytes());
+        }
+        newc.len()
+    };
     for p in 0..j.div_ceil(2) {
         out.push(seq[2 * p] << 4 | seq[2 * p + 1]);
     }
     out.extend_from_slice(&qual[..j]);
     out.extend_from_slice(&rec[ao..]);
-    out[12..14].copy_from_slice(&(newc.len() as u16).to_le_bytes());
+    out.extend_from_slice(&tag);
+    out[12..14].copy_from_slice(&(n_inline as u16).to_le_bytes());
     out[16..20].copy_from_slice(&(j as u32).to_le_bytes());
     *rec = out;
     0
@@ -288,9 +344,64 @@ mod tests {
     }
 
     #[test]
+    fn no_seq_is_left_alone() {
+        let mut r = rec(&[(3, 0), (2, 9), (3, 0)], b"", &[]);
+        let before = r.clone();
+        assert_eq!(remove_b(&mut r), 0);
+        assert_eq!(r, before);
+    }
+
+    #[test]
     fn trailing_b_is_ignored() {
         let mut r = rec(&[(3, 0), (2, 9)], b"ACG", &[1, 2, 3]);
         assert_eq!(remove_b(&mut r), 0);
         assert_eq!(rb::cigar_ops(&r), vec![3 << 4]);
+    }
+
+    /// The long-CIGAR reads of the view_bzp fixture (samtools-written BAM: placeholder + CG).
+    fn fixture_long(name: &str) -> Vec<u8> {
+        use std::io::Read as _;
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/data/small/view_bzp/backs.bam"
+        );
+        let mut d = Vec::new();
+        flate2::read::MultiGzDecoder::new(std::fs::File::open(path).unwrap())
+            .read_to_end(&mut d)
+            .unwrap();
+        let le = |a: usize| i32::from_le_bytes(d[a..a + 4].try_into().unwrap()) as usize;
+        let mut at = 8 + le(4);
+        let nref = le(at);
+        at += 4;
+        for _ in 0..nref {
+            at += 8 + le(at);
+        }
+        while at < d.len() {
+            let n = le(at);
+            let r = d[at + 4..at + 4 + n].to_vec();
+            at += 4 + n;
+            if r.qname() == name.as_bytes() {
+                return r;
+            }
+        }
+        panic!("{name} not in the fixture");
+    }
+
+    #[test]
+    fn folds_b_in_a_long_cigar() {
+        // Still over 65535 operations: placeholder inline, the folded CIGAR in CG, last.
+        let mut r = fixture_long("lb_long");
+        assert_eq!(remove_b(&mut r), 0);
+        assert_eq!(r.n_cigar(), 2);
+        assert_eq!(r.l_seq(), 66007);
+        let real: Vec<u32> = real_cigar(&r).ops().collect();
+        assert_eq!(real.len(), 65997);
+        assert_eq!(*real.last().unwrap(), 11 << 4);
+        assert_eq!(r.windows(4).filter(|w| w == b"CGBI").count(), 1);
+        // Down to 65535 operations: inline, and no CG left.
+        let mut r = fixture_long("lb_short");
+        assert_eq!(remove_b(&mut r), 0);
+        assert_eq!(r.n_cigar(), 65535);
+        assert!(rb::find(&r, b"CG").is_none());
     }
 }

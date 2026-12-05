@@ -22,6 +22,10 @@ docker run --rm --network=none -v "$PWD:/o" samx-reference:1.25 sh -c '
       -o in$(echo $v | tr -d .).cram in.sam
   done
   head -c 20000 in.bam > in_trunc.bam
+  # A CRAM cut inside its last data block, and one with junk after the EOF container.
+  n=$(stat -c %s in30.cram)
+  head -c $((n - 100)) in30.cram > in30_trunc.cram
+  { cat in30.cram; printf "trailing junk, not a container"; } > in30_junk.cram
   rm in.sam
 '
 rm -rf "$T"

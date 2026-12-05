@@ -2,9 +2,10 @@ subcommand = "reheader"
 # samtools reheader. Fixtures: tests/data/small/reheader (gen.py + make.sh): a BAM of ~1200 reads
 # (several BGZF blocks), the same reads as CRAM 3.0, 3.1 and 2.1 (no_ref, so output decodes
 # without a reference), and header sources (changed, short, large, without @SQ, CRLF, not SAM).
-# BAM and CRAM output is compared decoded: the rewritten header is compressed by a different
-# deflate implementation, the rest is copied byte for byte. In-place cases copy the CRAM into the
-# case directory first (`copy`). Output that cannot be decoded (no @SQ lines left for mapped
+# BAM and CRAM output is compared decoded, and byte for byte with -P (no @PG line, whose CL text
+# holds the case's paths): the new header is compressed with libdeflate as htslib does, CRAM
+# containers are re-encoded block by block (cram_reheader), BAM blocks after the first are copied.
+# In-place cases copy the CRAM into the case directory first (`copy`). Output that cannot be decoded (no @SQ lines left for mapped
 # reads) is checked by exit code only, and so is CRAM 2.1 output: samx does not read CRAM 2.1
 # (the CRAM reader), so its 2.1 output was checked by decoding it with samtools instead
 # (see the calmd-reheader hand-over notes).
@@ -112,6 +113,41 @@ args = ["{in:reheader/hdr.sam}", "{in:reheader/in21.cram}"]
 stdout = "none"
 
 [[case]]
+id = "bam-no-pg-bytes"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bam-big-header-bytes"
+args = ["-P", "{in:reheader/hdr_big.sam}", "{in:reheader/in.bam}"]
+stdout = "text"
+
+[[case]]
+id = "cram30-no-pg-bytes"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram31-big-header-bytes"
+args = ["-P", "{in:reheader/hdr_big.sam}", "{in:reheader/in31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram21-no-pg-bytes"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-truncated"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in30_trunc.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-trailing-junk"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in30_junk.cram}"]
+stdout = "text"
+
+[[case]]
 id = "cram30-no-pg"
 args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in30.cram}"]
 stdout = "bam"
@@ -152,6 +188,20 @@ copy = [{ from = "reheader/in31.cram", to = "in.cram" }]
 stdout = "text"
 files = [{ name = "in.cram", compare = "bam" }]
 flags = ["--in-place"]
+
+[[case]]
+id = "cram31-in-place-bytes"
+args = ["-i", "-P", "{in:reheader/hdr.sam}", "in.cram"]
+copy = [{ from = "reheader/in31.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "text" }]
+
+[[case]]
+id = "cram21-in-place-bytes"
+args = ["-i", "-P", "{in:reheader/hdr.sam}", "in.cram"]
+copy = [{ from = "reheader/in21.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "text" }]
 
 [[case]]
 id = "cram21-in-place"

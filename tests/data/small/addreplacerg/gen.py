@@ -53,3 +53,7 @@ plain = [r.split("\t")[:11] for r in reads]
                                          *["\t".join(r) for r in plain[:20]]]) + "\n")
 (out / "empty_rg.sam").write_text("\n".join(["@HD\tVN:1.6", *SQ, "@RG\tSM:noid",
                                              *["\t".join(r) for r in plain[:5]]]) + "\n")
+# Two @RG lines with the same ID (htslib's ID hash holds the first; -w removes only that one).
+(out / "dup_rg.sam").write_text("\n".join(["@HD\tVN:1.6", *SQ, "@RG\tID:grpA\tSM:first",
+                                           "@RG\tID:grpA\tSM:second", "@RG\tID:grpB\tSM:b",
+                                           *["\t".join(r) for r in plain[:5]]]) + "\n")

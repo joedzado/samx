@@ -78,15 +78,20 @@ args = ["-c", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{larg
 check = "stdout"
 
 # -B / -z / -P (calmd-reheader session). chr20_2M.bam has no B operators, so -B times the check.
+# BAM output is not byte-compared: samx view packs BGZF blocks differently from samtools (the
+# records and header decode the same), as for 2m-bam-to-bam.
+[[bench]]
+id = "2m-remove-b-to-sam"
+args = ["--no-PG", "-B", "{large:chr20_2M.bam}"]
+check = "stdout"
+
 [[bench]]
 id = "2m-remove-b-to-bam"
 args = ["--no-PG", "-B", "-b", "{large:chr20_2M.bam}"]
-check = "stdout"
 
 [[bench]]
 id = "2m-sanitize-to-bam"
 args = ["--no-PG", "-z", "all", "-b", "{large:chr20_2M.bam}"]
-check = "stdout"
 
 [[bench]]
 id = "2m-sanitize-sam-to-sam"
@@ -101,4 +106,3 @@ check = "stdout"
 [[bench]]
 id = "large-fetch-pairs-bed-to-bam"
 args = ["--no-PG", "-P", "-b", "-L", "{in:view_bzp/chr20.bed}", "{large:HG002.GRCh38.300x_chr20.bam}"]
-check = "stdout"

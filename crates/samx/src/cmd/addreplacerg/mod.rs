@@ -141,32 +141,96 @@ fn find_rg(text: &[u8], id: &[u8]) -> Option<usize> {
         .position(|l| is_rg(l) && line_tag(l, b"ID") == Some(id))
 }
 
-/// The header-line checks of `sam_hrecs_parse_lines` for one added line.
-fn valid_line(l: &[u8]) -> bool {
-    if l.len() < 3 || l[0] != b'@' {
-        return false;
+/// `sam_hdr_add_lines(h, text)` without the hashes' side effects: the header lines `text` adds,
+/// or `None` where htslib fails. `sam_hrecs_parse_lines` (each line `@` + two letters, then
+/// tab-separated `XX:value` fields, or a comment) and `sam_hrecs_update_hashes` (`@SQ` needs SN,
+/// a positive LN given once and a name not already in the header; `@RG` and `@PG` need ID).
+/// Like htslib, a fragment of three bytes or fewer after the last line is dropped.
+fn parse_added<'a>(text: &'a [u8], header: &[u8]) -> Option<Vec<&'a [u8]>> {
+    let len = text.len();
+    if len < 3 {
+        return (len == 0).then(Vec::new);
     }
-    let ty = &l[1..3];
-    if !(ty[0].is_ascii_alphabetic() && ty[1].is_ascii_alphabetic()) {
-        return false;
-    }
-    if l.len() > 3 && l[3] != b'\t' {
-        return false;
-    }
-    if ty == b"CO" {
-        return true;
-    }
-    let fields = l[3..].split(|&b| b == b'\t').skip(1);
-    for f in fields {
-        if f.len() < 3
-            || !f[0].is_ascii_alphabetic()
-            || !f[1].is_ascii_alphanumeric()
-            || f[2] != b':'
+    let mut sq_names: Vec<&[u8]> = lines(header)
+        .into_iter()
+        .filter(|l| l.starts_with(b"@SQ\t"))
+        .filter_map(|l| line_tag(l, b"SN"))
+        .collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < len - 3 {
+        let h = &text[i..];
+        if h[0] != b'@'
+            || !h[1].is_ascii_alphabetic()
+            || !h[2].is_ascii_alphabetic()
+            || h[3] == b'\n'
         {
-            return false;
+            return None;
         }
+        let ty = &h[1..3];
+        let end = h.iter().position(|&b| b == b'\n').unwrap_or(h.len());
+        let line = &h[..end];
+        let body = &line[3..];
+        let fields: Vec<&[u8]> = if ty == b"CO" {
+            if body.first() != Some(&b'\t') {
+                return None;
+            }
+            Vec::new()
+        } else {
+            if body.first() != Some(&b'\t') {
+                return None;
+            }
+            let fields: Vec<&[u8]> = body[1..].split(|&b| b == b'\t').collect();
+            if fields.iter().any(|f| f.len() < 3 || f[2] != b':') {
+                return None;
+            }
+            fields
+        };
+        let tag = |k: &[u8]| fields.iter().find(|f| &f[..2] == k).map(|f| &f[3..]);
+        match ty {
+            b"SQ" => {
+                let name = fields
+                    .iter()
+                    .rev()
+                    .find(|f| f.starts_with(b"SN"))
+                    .map(|f| &f[3..])?;
+                let mut ln: Option<i64> = None;
+                for f in fields.iter().filter(|f| f.starts_with(b"LN")) {
+                    let v = strtoll(&f[3..]);
+                    if ln.is_some_and(|x| x != v) {
+                        return None;
+                    }
+                    ln = Some(v);
+                }
+                if ln.is_none_or(|v| v <= 0) || sq_names.contains(&name) {
+                    return None;
+                }
+                sq_names.push(name);
+            }
+            b"RG" | b"PG" => {
+                tag(b"ID")?;
+            }
+            _ => {}
+        }
+        out.push(line);
+        i += end + 1;
     }
-    !(ty == b"RG" && line_tag(l, b"ID").is_none())
+    Some(out)
+}
+
+/// C `strtoll(s, NULL, 10)`: optional blanks and sign, then digits (saturating).
+fn strtoll(s: &[u8]) -> i64 {
+    let s = s.trim_ascii_start();
+    let (neg, d) = match s.first() {
+        Some(b'-') => (true, &s[1..]),
+        Some(b'+') => (false, &s[1..]),
+        _ => (false, s),
+    };
+    let mut v: i64 = 0;
+    for &c in d.iter().take_while(|c| c.is_ascii_digit()) {
+        v = v.saturating_mul(10).saturating_add(i64::from(c - b'0'));
+    }
+    if neg { -v } else { v }
 }
 
 fn set_lines(h: &mut Header, ls: &[&[u8]]) -> std::io::Result<()> {
@@ -477,29 +541,39 @@ fn edit_header(
                 return None;
             }
         }
-        if !valid_line(line) {
+        let kept: Vec<u8> = ls
+            .iter()
+            .flat_map(|l| l.iter().chain(b"\n"))
+            .copied()
+            .collect();
+        let Some(added) = parse_added(line, &kept) else {
             eprintln!(
                 "[init] Error adding RG line with ID:{} to the output header.",
                 String::from_utf8_lossy(&rid)
             );
             return None;
-        }
+        };
         // sam_hdr_add_lines appends at the end (unlike sam_hdr_add_line, which goes after the
-        // last line of the same type).
-        ls.push(line);
+        // last line of the same type). The read group htslib's ID hash then holds is the added
+        // line: an older line with the ID was removed above (-w) or stopped the run; a second
+        // older one (a duplicate ID) never made it into the hash.
+        let first_new = ls.len();
+        let keep = added
+            .iter()
+            .position(|l| is_rg(l) && line_tag(l, b"ID") == Some(&rid[..]))
+            .map(|k| first_new + k);
+        ls.extend(added);
+        if mode == Mode::OverwriteAll {
+            // sam_hdr_remove_except: every other @RG line (all of them without a match).
+            let mut i = 0;
+            ls.retain(|l| {
+                let k = i;
+                i += 1;
+                !is_rg(l) || Some(k) == keep
+            });
+        }
         if set_lines(header, &ls).is_err() {
             return None;
-        }
-        if mode == Mode::OverwriteAll {
-            let text = header.text().to_vec();
-            let keep = find_rg(&text, &rid);
-            let ls: Vec<&[u8]> = lines(&text)
-                .into_iter()
-                .enumerate()
-                .filter(|(i, l)| !is_rg(l) || Some(*i) == keep)
-                .map(|(_, l)| l)
-                .collect();
-            let _ = set_lines(header, &ls);
         }
         id = rid;
     } else if let Some(rid) = rg_id {

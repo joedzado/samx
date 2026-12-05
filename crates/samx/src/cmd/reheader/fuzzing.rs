@@ -1,6 +1,6 @@
 //! Entry point for the `reheader_input` fuzz target (not a public API).
 
-use std::io::{self, Cursor, Read};
+use std::io::{Cursor, Read};
 
 use samx_core::header::Header;
 
@@ -10,9 +10,9 @@ const NEW: &[u8] = b"@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:a\tLN:1000\n@CO\tnew he
 
 /// Input layout: one option byte, then a file. The file is detected as `reheader` does; a BAM
 /// has its header read and the remaining BGZF blocks walked; a CRAM has its file definition and
-/// header container read, the header decoded, and the in-place rewrite and the new file head
-/// built for a short and a long header. The file is also tried as a SAM header source. Must
-/// never panic.
+/// header container read, the header decoded, the in-place rewrite and the new file head built
+/// for a short and a long header, and its containers walked block by block. The file is also
+/// tried as a SAM header source. Must never panic.
 pub fn fuzz_input(data: &[u8]) {
     let (bits, file) = match data {
         [b, rest @ ..] => (*b, rest),
@@ -48,7 +48,15 @@ pub fn fuzz_input(data: &[u8]) {
                 let _ = cram::new_head(head.major, head.minor, &new);
                 let _ = cram::eof_container(head.major);
             }
-            let _ = io::copy(&mut r, &mut io::sink());
+            // cram_reheader's container walk.
+            while let Ok(Some((c, _))) = cram::read_container(&mut r, head.major) {
+                let _ = c.store(head.major);
+                for _ in 0..c.num_blocks.min(1 << 16) {
+                    if cram::copy_block(&mut r, head.major).is_err() {
+                        return;
+                    }
+                }
+            }
         }
         Input::Other => {}
     }

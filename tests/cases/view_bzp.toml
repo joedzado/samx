@@ -64,6 +64,15 @@ id = "B-region"
 args = ["-B", "{in:view_bzp/pairs.bam}", "chr1:1000-1500"]
 
 [[case]]
+id = "B-long-cigar"
+args = ["-B", "-e", "qname =~ \"^lb_\"", "{in:view_bzp/backs.bam}"]
+
+[[case]]
+id = "B-long-cigar-bam"
+args = ["-B", "-b", "{in:view_bzp/backs.bam}"]
+stdout = "bam"
+
+[[case]]
 id = "B-threads"
 args = ["-B", "-@", "2", "{in:view_bzp/backs.bam}"]
 
@@ -198,6 +207,22 @@ args = ["-P", "{in:view_bzp/pairs.bam}", "chr1:1000-2000", "chr1:1500-2500", "ch
 [[case]]
 id = "P-whole-ref"
 args = ["-P", "{in:view_bzp/pairs.bam}", "chr2"]
+
+[[case]]
+id = "P-dot"
+args = ["-P", "{in:view_bzp/pairs.bam}", "."]
+
+[[case]]
+id = "P-star"
+args = ["-P", "{in:view_bzp/pairs.bam}", "*"]
+
+[[case]]
+id = "P-dot-and-region"
+args = ["-P", "{in:view_bzp/pairs.bam}", ".", "chr1:1000-1100"]
+
+[[case]]
+id = "P-star-and-region"
+args = ["-P", "{in:view_bzp/pairs.bam}", "chr2:1-400", "*"]
 
 [[case]]
 id = "P-start-only"

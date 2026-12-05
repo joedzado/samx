@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")"
 T=$(mktemp -d "${TMPDIR:-/tmp}/samx-argen.XXXXXX")
 python3 gen.py "$T"
-for s in reads norg nohd empty_rg; do cp "$T/$s.sam" .; done
+for s in reads norg nohd empty_rg dup_rg; do cp "$T/$s.sam" .; done
 docker run --rm --network=none -v "$PWD:/o" samx-reference:1.25 sh -c '
   set -eu
   cd /o

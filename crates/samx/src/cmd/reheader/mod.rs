@@ -96,6 +96,10 @@ fn read_bgzf_block<R: Read>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
     let mut body = vec![0u8; rest];
     r.read_exact(&mut body)?;
     let isize = u32::from_le_bytes(body[rest - 4..].try_into().expect("4 bytes")) as usize;
+    // bgzf_read_block inflates into a 64 KiB buffer.
+    if isize > 1 << 16 {
+        return Err(bad());
+    }
     let mut out = Vec::with_capacity(isize);
     flate2::read::DeflateDecoder::new(&body[..rest - 8]).read_to_end(&mut out)?;
     if out.len() != isize {
@@ -107,19 +111,11 @@ fn read_bgzf_block<R: Read>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
 /// BGZF blocks of `data` (htslib `bgzf_write` + `bgzf_flush`: 0xff00-byte blocks).
 fn bgzf_blocks(data: &[u8], out: &mut Vec<u8>) {
     for chunk in data.chunks(0xff00) {
-        let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::new(6));
-        let _ = e.write_all(chunk);
-        let z = e.finish().unwrap_or_default();
-        let bsize = 18 + z.len() + 8;
-        out.extend_from_slice(&[
-            0x1f, 0x8b, 8, 4, 0, 0, 0, 0, 0, 0xff, 6, 0, b'B', b'C', 2, 0,
-        ]);
-        out.extend_from_slice(&((bsize - 1) as u16).to_le_bytes());
-        out.extend_from_slice(&z);
-        let mut crc = flate2::Crc::new();
-        crc.update(chunk);
-        out.extend_from_slice(&crc.sum().to_le_bytes());
-        out.extend_from_slice(&(chunk.len() as u32).to_le_bytes());
+        // bgzf_fdopen(fd, "w"): the default level, libdeflate 7 (zlib-style level 6).
+        match samx_core::faidx::bgzf::compress_block(chunk, 6) {
+            Ok(b) => out.extend_from_slice(&b),
+            Err(_) => return,
+        }
     }
 }
 
@@ -260,7 +256,7 @@ fn cram_header_text(head: &cram::Head) -> io::Result<Header> {
         match b.method {
             0 => b.data.to_vec(),
             1 => {
-                let mut v = Vec::with_capacity(b.uncomp);
+                let mut v = Vec::with_capacity(b.uncomp.min(1 << 20));
                 flate2::read::MultiGzDecoder::new(b.data).read_to_end(&mut v)?;
                 v
             }
@@ -637,17 +633,30 @@ fn cram_reheader(
     {
         ret = -1;
     }
-    let mut buf = vec![0u8; 1 << 16];
-    while ret == 0 {
-        match r.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => {
-                if out.write_all(&buf[..n]).is_err() {
+    // Container by container: a container header that does not read ends the copy (exit 0, as
+    // htslib's loop does); a block that does not read is an error. Either way the EOF container
+    // is written.
+    'containers: while ret == 0 {
+        let Ok(Some((c, _))) = cram::read_container(r, head.major) else {
+            break;
+        };
+        if out.write_all(&c.store(head.major)).is_err() {
+            ret = -1;
+            break;
+        }
+        for _ in 0..c.num_blocks {
+            match cram::copy_block(r, head.major) {
+                Ok(b) => {
+                    if out.write_all(&b).is_err() {
+                        ret = -1;
+                        break 'containers;
+                    }
+                }
+                Err(_) => {
                     ret = -1;
+                    break 'containers;
                 }
             }
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-            Err(_) => ret = -1,
         }
     }
     if out

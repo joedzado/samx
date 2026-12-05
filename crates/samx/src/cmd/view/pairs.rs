@@ -284,6 +284,9 @@ pub(super) fn run(
     }
 
     // Pass 2: the regions again plus the mates' positions (and the unplaced reads).
+    // `_reglist_dup` looks each region's name up with sam_hdr_name2tid: "." and "*" give -1, and
+    // the iterator skips them, so whole-file and unplaced regions are not read again.
+    list.retain(|r| matches!(r, Region::Ref { .. }));
     list.extend(mates);
     if nunmap {
         list.push(Region::Unmapped);

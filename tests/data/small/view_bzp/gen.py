@@ -4,7 +4,7 @@ the reference samtools). Deterministic: a fixed LCG, no `random` module.
 backs.sam: reads with backward (B) CIGAR operations of every shape bam_remove_B handles: one or
 several B, over matches, insertions, deletions and soft clips, overlaps with matching and
 mismatching bases, leading, trailing, zero-length and too-long B, unmapped reads, reads without
-QUAL. (No read without SEQ: samtools reads past the record there and prints garbage.) (samx parses SAM with noodles, which has no B operator: the cases read backs.bam.)
+QUAL, and B inside CIGARs too long for BAM (kept in CG). (No read without SEQ: samtools reads past the record there and prints garbage.) (samx parses SAM with noodles, which has no B operator: the cases read backs.bam.)
 pairs.sam: coordinate-sorted pairs on chr1/chr2 with mates inside and outside the test regions,
 mates on the other reference, pairs with an unplaced unmapped mate, single-end reads and
 secondary alignments; for -P (pairs.bam/.cram/.sam.gz, all indexed)."""
@@ -86,6 +86,14 @@ backs.append(rec("b_noqual", 0, "chr1", pos + 30, 60, "6M3B5M", ql="*"))
 backs.append(rec("b_unmapped", 4, "chr1", pos + 50, 0, "6M3B5M"))
 backs.append(rec("b_odd", 0, "chr1", pos + 60, 60, "5M2B4M"))
 backs.append(rec("u0", 4, "*", 0, 0, "*"))
+# Long CIGARs (over 65535 operations, so BAM keeps them in a CG tag): B folded inside the long
+# CIGAR, staying long ("lb_long") or dropping to 65535 operations ("lb_short").
+# Fixed bases and qualities: drawing them from the LCG would change pairs.sam below.
+for name, p, cig in [("lb_long", pos + 70, "1M1I" * 33000 + "3B10M"),
+                     ("lb_short", pos + 80, "1M1D" * 32768 + "1B5M")]:
+    n = qlen(cig)
+    backs.append(rec(name, 0, "chr1", p, 60, cig, sq=("ACGTTGCA" * n)[:n],
+                     ql=("".join(chr(33 + 2 + i % 39) for i in range(n)))))
 backs.sort(key=lambda l: (0 if l.split("\t")[2] == "chr1" else 9, int(l.split("\t")[3])))
 (out / "backs.sam").write_text("\n".join([HD, *SQ, *backs]) + "\n")
 

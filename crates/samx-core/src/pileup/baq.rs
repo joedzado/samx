@@ -555,20 +555,26 @@ impl Baq {
         }
         // xb, xe, ... are `int` in htslib.
         let (mut xb, mut xe, yb, ye) = (xb as i32, xe as i32, yb as i32, ye as i32);
+        // C `int` arithmetic: a corrupt CIGAR can overflow it, which wraps (as the release
+        // build always did; spelled out so overflow-checked builds agree).
         let lq = l_qseq as i32;
         let mut bw = 7;
-        if ((xe - xb) - (ye - yb)).abs() > bw {
-            bw = ((xe - xb) - (ye - yb)).abs() + 3;
+        let diff = xe
+            .wrapping_sub(xb)
+            .wrapping_sub(ye.wrapping_sub(yb))
+            .wrapping_abs();
+        if diff > bw {
+            bw = diff.wrapping_add(3);
         }
         conf.bw = bw;
-        xb -= yb + bw / 2;
+        xb = xb.wrapping_sub(yb.wrapping_add(bw / 2));
         if xb < 0 {
             xb = 0;
         }
-        xe += lq - ye + bw / 2;
-        if xe - xb - lq > bw {
-            xb += (xe - xb - lq - bw) / 2;
-            xe -= (xe - xb - lq - bw) / 2;
+        xe = xe.wrapping_add(lq.wrapping_sub(ye).wrapping_add(bw / 2));
+        if xe.wrapping_sub(xb).wrapping_sub(lq) > bw {
+            xb = xb.wrapping_add(xe.wrapping_sub(xb).wrapping_sub(lq).wrapping_sub(bw) / 2);
+            xe = xe.wrapping_sub(xe.wrapping_sub(xb).wrapping_sub(lq).wrapping_sub(bw) / 2);
         }
         // glocal
         self.bq.clear();
@@ -590,7 +596,10 @@ impl Baq {
             self.tref.push(ref_code()[rf[i as usize] as usize]);
             i += 1;
         }
-        if xe - xb < 0 {
+        // `xe - xb < 0` in C `int` (wrapping). A span that only looks non-negative after
+        // wrapping, longer than the reference read, makes htslib read past its buffer: -4 here.
+        let span = xe.wrapping_sub(xb);
+        if span < 0 || span as usize > self.tref.len() {
             return -4;
         }
         let tref = std::mem::take(&mut self.tref);
@@ -598,7 +607,7 @@ impl Baq {
         let mut qual = std::mem::take(&mut self.qbuf);
         qual.clear();
         qual.extend_from_slice(b.qual());
-        let r = self.glocal(&tref[..(xe - xb) as usize], &tseq, &qual, &conf);
+        let r = self.glocal(&tref[..span as usize], &tseq, &qual, &conf);
         self.tref = tref;
         self.tseq = tseq;
         // htslib checks for INT_MIN, which a NaN likelihood also gives.
