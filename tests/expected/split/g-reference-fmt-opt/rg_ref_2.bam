@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000	M5:60e7a2780697e99deb67e1f8e88d2d54	UR:/o/ref.fa
+@SQ	SN:chr2	LN:2000	M5:4d30016e990659733ecca7d9e6804c5a	UR:/o/ref.fa
+@SQ	SN:chr3	LN:500	M5:9a4bc9e9e9847f71149fe08c78b3c3cb	UR:/o/ref.fa
+@RG	ID:rgC
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa r.fq
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools split --input-fmt-option reference=/data/small/split/ref.fa /data/small/split/rg_ref.cram
+@CO	split test data

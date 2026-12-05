@@ -1,0 +1,10 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000
+@SQ	SN:chr2	LN:2000
+@SQ	SN:chr3	LN:500
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa r.fq
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools split -d RG /data/small/split/norg_hdr.sam
+@CO	split test data
+@RG	ID:rgB
+r001	0	chr1	21	60	30M	*	0	0	CTCCGCCCGCTTGCATACCTGTGTCGGAGC	&'()*+,-./0123456789:;<=>?@ABC	RG:Z:rgB	XI:i:-3	XS:Z:beta	XC:A:y	XF:f:1.5
+r004	0	chr1	81	60	30M	*	0	0	CCAATGTCTATACGCTTGTAGTGGTACTCA	/0123456789:;<=>?@ABCDEFGH#$%&	RG:Z:rgB	XI:i:70000	XS:Z:delta	XC:A:x	XF:f:1.5	XH:H:FF

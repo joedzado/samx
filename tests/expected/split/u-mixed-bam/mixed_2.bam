@@ -1,0 +1,9 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000
+@SQ	SN:chr2	LN:2000
+@SQ	SN:chr3	LN:500
+@RG	ID:5	SM:five
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa r.fq
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools split -u un.bam /data/small/split/mixed.bam
+@CO	split test data
+r003	0	chr1	61	60	30M	*	0	0	ACGGGAGTCAAGAAGACAATCCAATGTCTA	,-./0123456789:;<=>?@ABCDEFGH#	RG:i:5	XS:Z:gamma
