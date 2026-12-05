@@ -1,0 +1,86 @@
+subcommand = "sort"
+# CRAM output of samx sort (decoded comparison; .crai checked by cram_xread).
+in_scope_flags = []
+
+[[case]]
+id = "O-cram"
+args = ["--no-PG", "-O", "cram", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-ext-write-index"
+args = ["--no-PG", "--write-index", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "write-index-idxname"
+args = ["--no-PG", "-O", "cram", "--write-index", "-o", "{out:o.cram}##idx##{out:o.idx}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.idx", compare = "none" }]
+
+[[case]]
+id = "n-cram"
+args = ["--no-PG", "-n", "-O", "cram", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "n-write-index-ignored"
+args = ["--no-PG", "-n", "-O", "cram", "--write-index", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "t-RG-cram"
+args = ["--no-PG", "-t", "RG", "-O", "cram", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "reference-embed1"
+args = ["--no-PG", "-O", "cram,embed_ref=1,remove_ur=1", "--reference", "{in:sort/ref.fa}", "--write-index", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "threads2"
+args = ["--no-PG", "-@", "2", "-O", "cram", "--write-index", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "spill-threads"
+args = ["--no-PG", "-@", "3", "-m", "1M", "-O", "cram", "--write-index", "-o", "{out:o.cram}", "{in:sort/spill.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "output-fmt-v30"
+args = ["--no-PG", "--output-fmt", "cram,version=3.0,seqs_per_slice=50", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "l0-cram"
+args = ["--no-PG", "-l", "0", "-O", "cram", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "stdout-cram"
+args = ["--no-PG", "-O", "cram", "{in:sort/mixed.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "lossy-cram-input"
+args = ["--no-PG", "-O", "sam", "-o", "{out:o.sam}", "{in:cramr/lossy.cram}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "text" }]
+
+[[case]]
+id = "lossy-cram-input-n"
+args = ["--no-PG", "-n", "-O", "sam", "-o", "{out:o.sam}", "{in:cramr/lossy-small.cram}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "text" }]

@@ -1,0 +1,38 @@
+subcommand = "merge"
+# CRAM output of samx merge (decoded comparison).
+in_scope_flags = []
+
+[[case]]
+id = "O-cram"
+args = ["--no-PG", "-O", "cram", "-o", "{out:o.cram}", "{in:merge/a.bam}", "{in:merge/c.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-ext-write-index"
+args = ["--no-PG", "--write-index", "-o", "{out:o.cram}", "{in:merge/a.bam}", "{in:merge/c.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "three-threads"
+args = ["--no-PG", "-@", "3", "-O", "cram", "--write-index", "-o", "{out:o.cram}", "{in:merge/a.bam}", "{in:merge/c.bam}", "{in:merge/e.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "output-fmt-option"
+args = ["--no-PG", "-O", "cram", "--output-fmt-option", "no_ref", "--output-fmt-option", "seqs_per_slice=7", "-o", "{out:o.cram}", "{in:merge/a.bam}", "{in:merge/c.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "r-cram"
+args = ["--no-PG", "-r", "-O", "cram", "-o", "{out:o.cram}", "{in:merge/a.bam}", "{in:merge/c.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "stdout-cram"
+args = ["--no-PG", "-O", "cram", "-o", "-", "{in:merge/a.bam}", "{in:merge/c.bam}"]
+stdout = "bam"

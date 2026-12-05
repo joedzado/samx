@@ -14,6 +14,7 @@ use anyhow::Result;
 use noodles::bgzf;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
+use samx_core::cram_write::CramOptions;
 use samx_core::header::{Header, line_tag};
 use samx_core::io::{
     AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, WriterOptions,
@@ -39,9 +40,55 @@ impl Write for BgzfOut {
     }
 }
 
-fn make_writer(path: Option<&str>, spec: OutSpec, threads: i32) -> Result<AlignmentWriter, Exit> {
+/// htslib's CRAM settings for a view output: the mode's level digit, `--output-fmt-option`s
+/// (with `-T`'s `reference=`), then `hts_set_fai_filename` and `--remove-UR`.
+fn cram_options(s: &Settings) -> Result<CramOptions, Exit> {
+    let mut o = CramOptions::new((s.compress_level >= 0).then_some(s.compress_level.min(9)));
+    let mut opts = s.ga.out_opts.clone();
+    if let Some(r) = &s.ga.reference {
+        opts.push(("reference".into(), r.clone()));
+    }
+    if let Err(m) = o.apply(&opts) {
+        eprintln!("{m}");
+        return Err(Exit(1));
+    }
+    if let Some(f) = &s.fn_fai {
+        o.set_reference(f);
+    }
+    o.remove_ur |= s.remove_ur;
+    Ok(o)
+}
+
+/// `auto_index`: where `--write-index` puts the `.crai` (`None`: standard output, no index).
+fn crai_path(path: Option<&str>) -> Option<PathBuf> {
+    let name = path.filter(|p| !p.is_empty() && *p != "-")?;
+    Some(match name.split_once("##idx##") {
+        Some((_, idx)) => PathBuf::from(idx),
+        None => PathBuf::from(format!("{name}.crai")),
+    })
+}
+
+fn make_writer(
+    path: Option<&str>,
+    spec: OutSpec,
+    threads: i32,
+    s: &Settings,
+) -> Result<AlignmentWriter, Exit> {
     let name = path.unwrap_or("-");
-    let out = open_output(name).map_err(|e| {
+    let cram = if spec.kind == OutKind::Cram {
+        Some(cram_options(s)?)
+    } else {
+        None
+    };
+    // Standard output gets no index: `run` stops after the header.
+    let crai = if spec.kind == OutKind::Cram && s.ga.write_index {
+        crai_path(path)
+    } else {
+        None
+    };
+    // `hts_open` opens the name before `##idx##`.
+    let file_name = name.split_once("##idx##").map_or(name, |(f, _)| f);
+    let out = open_output(file_name).map_err(|e| {
         let shown = path.unwrap_or("standard output");
         let msg = errno_text(&e);
         if msg.starts_with("failed to open") {
@@ -65,8 +112,15 @@ fn make_writer(path: Option<&str>, spec: OutSpec, threads: i32) -> Result<Alignm
             (Box::new(BgzfOut(b.build_from_writer(out))), OutFormat::Sam)
         }
         OutKind::Cram => {
-            error("CRAM output is not supported by samx");
-            return Err(Exit(1));
+            let opts = cram.expect("set for CRAM");
+            // Encoding worker threads: `-@ N` (0: encode on the main thread).
+            return Ok(AlignmentWriter::cram(
+                out,
+                file_name,
+                opts,
+                threads.max(0) as usize,
+                crai,
+            ));
         }
     };
     AlignmentWriter::new(
@@ -339,7 +393,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         {
             eprintln!("[view] Warning option -u ignored due to filename suffix");
         }
-        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.threads())?;
+        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.threads(), &s)?;
         if !s.no_pg {
             header.add_pg(&samx_core::pg::command_line()).map_err(|_| {
                 error("failed to add PG line to the header");
@@ -352,10 +406,18 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
                 Exit(1)
             })?;
         }
+        if spec.kind == OutKind::Cram
+            && s.ga.write_index
+            && crai_path(s.fn_out.as_deref()).is_none()
+        {
+            // `auto_index` fails quietly for standard output; the output is closed.
+            let _ = w.finish();
+            return Err(Exit(1));
+        }
         out = Some(w);
         if let Some(un) = s.fn_un_out.clone() {
             let uspec = s.out_spec(Some(&un));
-            let mut w = make_writer(Some(&un), uspec, s.ga.threads())?;
+            let mut w = make_writer(Some(&un), uspec, s.ga.threads(), &s)?;
             if uspec.header {
                 w.write_header(&header).map_err(|_| Exit(1))?;
             }
@@ -428,9 +490,20 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
             ret = 1;
         }
     }
-    for w in [out, un_out].into_iter().flatten() {
-        if w.finish().is_err() {
-            error("error closing output");
+    // `check_sam_close`: htslib's close fails with -1.
+    let names = [
+        s.fn_out
+            .as_deref()
+            .map_or("standard output".to_string(), |f| format!("\"{f}\"")),
+        s.fn_un_out
+            .as_deref()
+            .map_or("file".to_string(), |f| format!("\"{f}\"")),
+    ];
+    for (w, name) in [out, un_out].into_iter().zip(names) {
+        if let Some(w) = w
+            && w.finish().is_err()
+        {
+            error(format!("error closing {name}: -1"));
             ret = 1;
         }
     }

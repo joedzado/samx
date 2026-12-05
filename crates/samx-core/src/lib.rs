@@ -4,6 +4,7 @@
 pub mod bamscan;
 pub mod cram_md;
 mod cram_ref;
+pub mod cram_write;
 pub mod faidx;
 pub mod format;
 pub mod header;

@@ -10,6 +10,9 @@ pub struct Header {
     pub(crate) embedded_reference_bases_block_content_id: Option<block::ContentId>,
     pub(crate) reference_md5: Option<[u8; 16]>,
     pub(crate) optional_tags: Vec<u8>,
+    // samx patch: the alignment start as stored, whatever the reference context (htslib's
+    // `ref_seq_start`, the base of alignment-start deltas in every slice).
+    pub(crate) stored_alignment_start: usize,
 }
 
 impl Header {

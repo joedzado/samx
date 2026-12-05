@@ -76,3 +76,23 @@ check = "stdout"
 id = "na12878-cram-region-count"
 args = ["-c", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:NA12878.final.cram}", "chr20:30000000-31000000"]
 check = "stdout"
+
+# CRAM output (samx-core cram_write). Output bytes differ from samtools' (decode-identical), so
+# no stdout check.
+[[bench]]
+id = "2m-bam-to-cram"
+args = ["-C", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "2m-bam-to-cram-4t"
+args = ["-C", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.bam}"]
+threads = 4
+
+[[bench]]
+id = "large-bam-region-to-cram"
+args = ["-C", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30300000"]
+
+[[bench]]
+id = "large-bam-region-to-cram-4t"
+args = ["-C", "-T", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-30300000"]
+threads = 4

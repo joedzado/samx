@@ -523,7 +523,8 @@ enum Kind {
     Cram {
         reader: cram::io::Reader<File>,
         index: cram::crai::Index,
-        reference: Option<noodles::fasta::Repository>,
+        /// htslib's name prefix for records stored without a name.
+        prefix: Vec<u8>,
     },
 }
 
@@ -610,7 +611,6 @@ impl IndexedReader {
                 let ip = index_path(".crai")?;
                 let index = read_crai(&ip)?;
                 let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
-                let reference = (!opts.minimal).then(|| repo.clone());
                 let mut reader = cram::io::reader::Builder::default()
                     .set_reference_sequence_repository(repo)
                     .build_from_path(path)?;
@@ -628,7 +628,7 @@ impl IndexedReader {
                 Kind::Cram {
                     reader,
                     index,
-                    reference,
+                    prefix: crate::raw::cram::name_prefix(path),
                 }
             }
             Format::Sam => return Err(no_random_access()),
@@ -794,14 +794,14 @@ impl IndexedReader {
         if let Kind::Cram {
             reader,
             index,
-            reference,
+            prefix,
         } = &mut self.kind
         {
             if self.opts.threads > 0 {
                 return cram_spans_raw_threaded(
                     reader,
                     index,
-                    reference.as_ref(),
+                    prefix,
                     self.opts.minimal,
                     self.opts.threads,
                     header,
@@ -809,15 +809,7 @@ impl IndexedReader {
                     f,
                 );
             }
-            return cram_spans_raw(
-                reader,
-                index,
-                reference.as_ref(),
-                self.opts.minimal,
-                header,
-                spans,
-                f,
-            );
+            return cram_spans_raw(reader, index, prefix, self.opts.minimal, header, spans, f);
         }
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let (reader, index) = self.bam_parts();
@@ -966,8 +958,11 @@ impl IndexedReader {
             Kind::Cram {
                 reader,
                 index,
-                reference,
+                prefix,
             } => {
+                let mut conv =
+                    crate::raw::cram::CramRaw::new(header.parsed(), self.opts.minimal, prefix);
+                let mut record = RecordBuf::default();
                 // Per reference: one query over [min beg, max end), filtered to the spans.
                 let mut i = 0;
                 while i < spans.len() {
@@ -989,20 +984,20 @@ impl IndexedReader {
                         .ok_or_else(|| io::Error::other("bad reference id"))?;
                     let region = noodles::core::Region::new(name.to_vec(), interval(beg, end)?);
                     let query = reader.query(header.parsed(), index, &region)?;
-                    let mut cache = crate::io::RefCache::default();
-                    for result in query.records() {
-                        let mut record = result?;
-                        crate::io::fill_cram_md(
-                            &mut record,
-                            header.parsed(),
-                            reference.as_ref(),
-                            &mut cache,
-                        )?;
+                    // The raw records (htslib's decode fix-ups applied), decoded.
+                    let mut stopped = false;
+                    query.for_each_record(|rec| {
+                        crate::raw::cram::decode_buf(conv.encode(rec)?, &mut record)?;
                         if group.iter().any(|s| overlaps(&record, s.tid, s.beg, s.end))
                             && !f(&record)?
                         {
+                            stopped = true;
                             return Ok(false);
                         }
+                        Ok(true)
+                    })?;
+                    if stopped {
+                        return Ok(false);
                     }
                     i = j;
                 }
@@ -1069,7 +1064,7 @@ impl IndexedReader {
 fn cram_spans_raw<F>(
     reader: &mut cram::io::Reader<File>,
     index: &cram::crai::Index,
-    reference: Option<&noodles::fasta::Repository>,
+    prefix: &[u8],
     minimal: bool,
     header: &Header,
     spans: &[Span],
@@ -1079,7 +1074,7 @@ where
     F: FnMut(&[u8]) -> io::Result<bool>,
 {
     let parsed = header.parsed();
-    let mut conv = crate::raw::cram::CramRaw::new(parsed, reference, minimal);
+    let mut conv = crate::raw::cram::CramRaw::new(parsed, minimal, prefix);
     let mut i = 0;
     while i < spans.len() {
         let tid = spans[i].tid;
@@ -1140,7 +1135,7 @@ struct CramGroup {
 fn cram_spans_raw_threaded<F>(
     reader: &mut cram::io::Reader<File>,
     index: &cram::crai::Index,
-    reference: Option<&noodles::fasta::Repository>,
+    prefix: &[u8],
     minimal: bool,
     threads: usize,
     header: &Header,
@@ -1154,9 +1149,9 @@ where
     let decode_repo = reader.reference_sequence_repository().clone();
     let t = crate::raw::cram::Threads {
         header: parsed,
-        repo: reference,
         decode_repo: &decode_repo,
         minimal,
+        prefix,
         workers: threads,
     };
     // The group being read and the next index record to look at in it.

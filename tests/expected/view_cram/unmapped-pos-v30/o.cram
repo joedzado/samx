@@ -1,0 +1,6 @@
+@SQ	SN:chr1	LN:5000
+m	0	chr1	20	30	4M	*	0	0	ACGT	IIII
+a	4	*	48	0	*	*	0	0	AC	II
+b	2076	*	48	0	*	*	0	0	*	*
+c	4	*	815	0	*	*	0	0	ACGT	*
+d	4	*	0	0	*	*	0	0	AC	II

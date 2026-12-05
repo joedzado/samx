@@ -23,6 +23,9 @@ fn read_header_inner(src: &mut &[u8]) -> io::Result<Header> {
     let alignment_start = read_itf8(src)?;
     let alignment_span = read_itf8(src)?;
 
+    // samx patch: htslib rejects a negative start; a slice without a reference keeps it too.
+    let stored_alignment_start = usize::try_from(alignment_start).unwrap_or(0);
+
     let reference_sequence_context = ReferenceSequenceContext::try_from((
         reference_sequence_id,
         alignment_start,
@@ -48,6 +51,7 @@ fn read_header_inner(src: &mut &[u8]) -> io::Result<Header> {
         embedded_reference_bases_block_content_id,
         reference_md5,
         optional_tags,
+        stored_alignment_start,
     })
 }
 
@@ -128,6 +132,7 @@ mod tests {
                 0x7e, 0xf7,
             ]),
             optional_tags: Vec::new(),
+            stored_alignment_start: 3,
         };
 
         assert_eq!(actual, expected);

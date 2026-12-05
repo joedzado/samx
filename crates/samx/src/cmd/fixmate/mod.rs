@@ -14,7 +14,7 @@ use std::io::{BufWriter, Write};
 use anyhow::Result;
 use samx_core::header::Header;
 use samx_core::sort::record::{RawRecord, ReadError};
-use samx_core::sort::{Input, OpenError, RecordWriter, errno_text};
+use samx_core::sort::{Input, OpenError, OutKind, RecordWriter, errno_text};
 
 use super::htsopts::{self, Ev, Global};
 use super::rawbam::{self as rb, *};
@@ -175,7 +175,15 @@ pub fn run(args: &[String]) -> Result<u8> {
             }
         }
     };
-    let mut w = RecordWriter::new(out, kind, level, threads);
+    let cram = if kind == OutKind::Cram {
+        match ga.cram_options(digit) {
+            Some(o) => Some(o),
+            None => return Ok(1),
+        }
+    } else {
+        None
+    };
+    let mut w = RecordWriter::open(out, kind, level, threads, cram.as_ref(), out_fn);
     let pg = (!no_pg).then(samx_core::pg::command_line);
     let res = mating_core(&mut input, &mut header, &mut w, &opts, pg.as_deref());
     let closed = w.finish();

@@ -73,6 +73,68 @@ fn write_index(path: &str, bytes: &[u8]) -> std::io::Result<()> {
     }
 }
 
+/// `cram_index_build` for `samx index` on a CRAM file: the `.crai` (gzip text, htslib's lines)
+/// at `fn_idx` or `<input>.crai`. `false` after printing samtools' messages.
+fn index_cram(input: &str, fn_idx: Option<&str>) -> bool {
+    use samx_core::cram_write::{CraiError, build_crai, write_crai_to};
+    let out = fn_idx.map_or_else(|| format!("{input}.crai"), str::to_string);
+    let write_fail = || match fn_idx {
+        Some(f) => error(format!("failed to create or write index \"{f}\"")),
+        None => error("failed to create or write index"),
+    };
+    // htslib opens the index first (`perror` on failure); `-` is standard output.
+    let file: Box<dyn Write> = match if out == "-" {
+        Ok(Box::new(std::io::stdout().lock()) as Box<dyn Write>)
+    } else {
+        File::create(&out).map(|f| Box::new(f) as Box<dyn Write>)
+    } {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("{out}: {}", errno_text(&e));
+            write_fail();
+            return false;
+        }
+    };
+    let built = if input == "-" {
+        build_crai(std::io::BufReader::new(std::io::stdin().lock()))
+    } else {
+        match File::open(input) {
+            Ok(f) => build_crai(std::io::BufReader::with_capacity(1 << 16, f)),
+            Err(e) => {
+                error(format!("failed to open \"{input}\": {}", errno_text(&e)));
+                return false;
+            }
+        }
+    };
+    // samtools' message carries `errno`, which htslib's CRAM open leaves at ERANGE.
+    const ERANGE: &str = "Numerical result out of range";
+    match built {
+        Ok(b) => {
+            for l in &b.log {
+                eprintln!("{l}");
+            }
+            if write_crai_to(file, &b.entries).is_err() {
+                write_fail();
+                return false;
+            }
+            true
+        }
+        Err((entries, e)) => {
+            // What was indexed so far stays in the file, as htslib closes it.
+            let _ = write_crai_to(file, &entries);
+            let (lines, msg) = match e {
+                CraiError::Unsorted(lines) => (lines, "failed to open"),
+                CraiError::Failed(lines) => (lines, "failed to create index for"),
+            };
+            for l in lines {
+                eprintln!("{l}");
+            }
+            error(format!("{msg} \"{input}\": {ERANGE}"));
+            false
+        }
+    }
+}
+
 pub fn run(args: &[String]) -> Result<u8> {
     let parsed = getopt::parse(args);
     let mut csi = false;
@@ -168,10 +230,9 @@ pub fn run(args: &[String]) -> Result<u8> {
                 return Ok(1);
             }
             Err(BuildError::Cram) => {
-                error(format!(
-                    "\"{input}\": CRAM indexing (.crai) is not implemented yet in samx"
-                ));
-                return Ok(1);
+                if !index_cram(input, fn_idx.as_deref()) {
+                    return Ok(1);
+                }
             }
             Err(BuildError::Failed(msgs)) => {
                 for m in msgs {

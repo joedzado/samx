@@ -1,0 +1,10 @@
+@SQ	SN:chr1	LN:5000
+@RG	ID:rg1
+@RG	ID:rg2
+A	4	*	0	0	*	*	0	0	ACGT	*	RG:Z:rg1
+B	4	*	0	0	*	*	0	0	ACGT	*	RG:Z:nope	RG:Z:rg1
+C	4	*	0	0	*	*	0	0	ACGT	*	RG:Z:nope
+D	4	*	0	0	*	*	0	0	ACGT	*	RG:Z:rg2
+E	4	*	0	0	*	*	0	0	ACGT	*	XX:i:1	YY:i:2	RG:Z:rg1
+F	4	*	0	0	*	*	0	0	ACGT	*	RG:Z:nope	RG:Z:nope
+G	0	chr1	10	30	4M	*	0	0	ACGT	IIII	RG:Z:x

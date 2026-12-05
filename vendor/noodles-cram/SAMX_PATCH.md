@@ -98,3 +98,50 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     renormalizes without a branch: the next two bytes are read either way and kept only when the
     state is below 2^15 (`select_unpredictable`); same states, same bytes consumed (performance
     only: the data-dependent branch mispredicted often; 2M-read CRAM 3.1 to SAM ~15% faster).
+30. `src/codecs.rs`: `codecs::samx` exposes the block encoders (rANS 4x8, rANS Nx16, adaptive
+    arithmetic coding, tok3, fqzcomp, bzip2, xz) as functions over byte slices, for samx's own
+    CRAM writer (`samx-core/src/cram_write`), which builds containers from raw BAM records,
+    plus `rans_nx16_decode` for that writer's tests (API only; the codecs are unchanged).
+31. `src/record.rs`, `src/record/bam.rs`, `src/io/reader/container/slice.rs`: a record's slice
+    reference is public (`Record::slice_reference`: the embedded reference from the slice's
+    stored start, or the external one), for samx's htslib-style MD/NM generation; a slice uses
+    its embedded reference whenever it has one and the external one only otherwise (htslib's
+    order; was external first whenever the compression header requires it).
+32. `src/container/reference_sequence_context.rs`, `src/io/reader/container/slice/reader.rs`,
+    `src/io/reader/container/slice.rs`: a container or slice alignment start of 0 and a span of 0
+    are read, as htslib writes them for unmapped reads placed at POS 0 (was "number would be zero
+    for non-zero type"); the stored start is kept for alignment-start deltas and the embedded
+    reference offset, and an external reference is not fetched for such a slice (htslib fails
+    to).
+33. `src/io/reader/container/slice/reader.rs`, `src/io/reader/container/slice/reader/codec/byte.rs`:
+    an unmapped read without bases reads no BA series, and reading zero bytes from a block the
+    slice does not have succeeds, as in htslib (samtools writes neither for such reads; was
+    "missing data series encoding: Bases" / "missing external block").
+34. `src/io/reader/container/slice.rs`, `.../slice/records/record.rs`, `src/record.rs`,
+    `src/record/bam.rs`: records stored without a name get htslib's names (`cram_to_bam`): the
+    stored name of the record's mate line, else `<prefix>:<record_counter + n + 1>` (`n` the
+    record's index, or for the last record of a mate chain its first's); the prefix (htslib's
+    file name) is `BamScratch::name_prefix`. Was the bare `record_counter + index`, copied along
+    the chain.
+35. `src/record/bam.rs`: CIGAR ops from read features as htslib's `cram_decode_seq` builds them:
+    adjacent features of one op merge, and an op of length 0 (an empty insertion) is dropped
+    without merging its neighbours (`10M 0I 10M` decodes as `10M10M`; was `10M0I10M`).
+36. `src/io/reader/container/slice.rs`, `.../slice/records/record.rs`, `src/record.rs`,
+    `Cargo.toml` (adds `memchr`): when a slice sets up its reference, it finds the runs of `N`
+    in the slice's window of it (the embedded reference, or the external one over the slice's
+    alignment span) once, and each record carries the `N`-free stretch around its alignment
+    start (`Record::slice_reference_n_free`), so samx's MD/NM generation (which counts a
+    reference `N` as a mismatch, as htslib does) need not scan each read's span. Skipped for
+    slices whose span is long for their record count.
+37. `src/record/bam.rs`, `src/record.rs`: `encode_bam` writes the stored tags as stored and the
+    read group from the RG data series after them, as htslib's decoder does (a stored `RG:Z` is
+    one the header lacks: htslib keeps it as a tag); was the series read group replacing a
+    stored `RG` in place, which lost it. `Record::series_read_group` tells samx's MD/NM
+    placement which tag came from the series.
+38. `src/container/slice/header.rs`, `src/io/reader/container/slice/header.rs`,
+    `src/io/reader/container/slice.rs`, `.../slice/reader.rs`, `src/io/writer/container/slice.rs`:
+    a slice header keeps its stored alignment start whatever its reference id, and alignment-start
+    deltas count from it in unmapped (-1) and multi-reference (-2) slices too, as htslib's
+    decoder does (`last_apos = ref_seq_start`). samtools writes a CRAM 3.0 slice of unmapped
+    reads placed at a position with that position as its start and every delta 0; was read from
+    0, which put the reads at POS 0.

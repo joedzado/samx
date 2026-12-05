@@ -1,0 +1,344 @@
+subcommand = "view"
+# CRAM output (samx-core cram_write): every --output-fmt-option htslib accepts for CRAM, written
+# by samtools and by samx and compared decoded (`bam`: each tool decodes its own output).
+# Reference-based output is checked with embed_ref=1 here (a UR path would differ between the
+# container and the host); external-reference files are covered by cram_xread.
+in_scope_flags = []
+
+[[case]]
+id = "C-auto-embed"
+args = ["--no-PG", "-C", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "C-unsorted-multiref"
+args = ["--no-PG", "-C", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "C-stdout"
+args = ["--no-PG", "-C", "{in:sort/mixed.samtools.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "O-cram-ext"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:htslib/ce#1000.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "O-cram-hdr-only"
+args = ["--no-PG", "-H", "-O", "cram", "-o", "{out:o.cram}", "{in:htslib/ce#1000.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "T-ref-embed1"
+args = ["--no-PG", "-C", "-T", "{in:sort/ref.fa}", "--output-fmt-option", "embed_ref=1", "--output-fmt-option", "remove_ur=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "T-ref-embed1-remove_ur"
+args = ["--no-PG", "-C", "-T", "{in:htslib/ce.fa}", "-O", "cram,embed_ref=1,remove_ur=1", "-o", "{out:o.cram}", "{in:htslib/ce#5b.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "reference-opt-embed1"
+args = ["--no-PG", "-C", "--output-fmt-option", "reference={in:sort/ref.fa}", "--output-fmt-option", "embed_ref=1", "--output-fmt-option", "remove_ur=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "T-store_md_nm"
+args = ["--no-PG", "-C", "-T", "{in:sort/ref.fa}", "-O", "cram,embed_ref=1,remove_ur=1,store_md=1,store_nm=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "no_ref"
+args = ["--no-PG", "-C", "--output-fmt-option", "no_ref=1", "-o", "{out:o.cram}", "{in:htslib/ce#1000.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "T-no_ref"
+args = ["--no-PG", "-C", "-T", "{in:htslib/ce.fa}", "-O", "cram,no_ref,remove_ur=1", "-o", "{out:o.cram}", "{in:htslib/ce#1000.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "embed_ref2"
+args = ["--no-PG", "-C", "--output-fmt-option", "embed_ref=2", "-o", "{out:o.cram}", "{in:fixmate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "T-embed_ref2"
+args = ["--no-PG", "-C", "-T", "{in:sort/ref.fa}", "-O", "cram,embed_ref=2,remove_ur=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-3.0"
+args = ["--no-PG", "-C", "--output-fmt-option", "version=3.0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-3.1"
+args = ["--no-PG", "-O", "cram,version=3.1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "v30-unsorted"
+args = ["--no-PG", "-C", "--output-fmt-option", "version=3.0", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "profile-fast"
+args = ["--no-PG", "-C", "--output-fmt-option", "fast", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "profile-normal"
+args = ["--no-PG", "-C", "--output-fmt-option", "normal", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "profile-small"
+args = ["--no-PG", "-C", "--output-fmt-option", "small", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "profile-archive"
+args = ["--no-PG", "-C", "--output-fmt-option", "archive", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "archive-level9"
+args = ["--no-PG", "-C", "--output-fmt-option", "archive", "--output-fmt-option", "level=9", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "seqs_per_slice"
+args = ["--no-PG", "-C", "--output-fmt-option", "seqs_per_slice=50", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "bases_per_slice"
+args = ["--no-PG", "-C", "--output-fmt-option", "bases_per_slice=3000", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "slices_per_container-no_ref"
+args = ["--no-PG", "-C", "--output-fmt-option", "no_ref", "--output-fmt-option", "seqs_per_slice=40", "--output-fmt-option", "slices_per_container=3", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "slices_per_container-embed1"
+args = ["--no-PG", "-C", "-T", "{in:sort/ref.fa}", "-O", "cram,embed_ref=1,remove_ur=1,seqs_per_slice=40,slices_per_container=2", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "multi_seq_per_slice"
+args = ["--no-PG", "-C", "--output-fmt-option", "multi_seq_per_slice=1", "--output-fmt-option", "seqs_per_slice=60", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "multi_seq_off-unsorted"
+args = ["--no-PG", "-C", "--output-fmt-option", "multi_seq_per_slice=0", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "use_bzip2"
+args = ["--no-PG", "-C", "--output-fmt-option", "use_bzip2=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "use_lzma"
+args = ["--no-PG", "-C", "--output-fmt-option", "use_lzma=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "use_arith"
+args = ["--no-PG", "-C", "--output-fmt-option", "use_arith=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "use_fqz"
+args = ["--no-PG", "-C", "--output-fmt-option", "use_fqz=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "use_rans0-use_tok0"
+args = ["--no-PG", "-C", "--output-fmt-option", "use_rans=0", "--output-fmt-option", "use_tok=0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "v30-use_rans0"
+args = ["--no-PG", "-C", "--output-fmt-option", "version=3.0", "--output-fmt-option", "use_rans=0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "level0"
+args = ["--no-PG", "-C", "--output-fmt-option", "level=0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "level9"
+args = ["--no-PG", "-C", "--output-fmt-option", "level=9", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "l1"
+args = ["--no-PG", "-C", "-l", "1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "lossy_names"
+args = ["--no-PG", "-C", "--output-fmt-option", "lossy_names=1", "-o", "{out:o.cram}", "{in:fixmate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "lossy_names-T"
+args = ["--no-PG", "-C", "-T", "{in:fixmate/ref.fa}", "-O", "cram,lossy_names=1,embed_ref=1,remove_ur=1", "-o", "{out:o.cram}", "{in:fixmate/pairs_coord.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "pos_delta0"
+args = ["--no-PG", "-C", "--output-fmt-option", "pos_delta=0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "ignore_md5"
+args = ["--no-PG", "-C", "--output-fmt-option", "ignore_md5=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "threads2"
+args = ["--no-PG", "-C", "-@", "2", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "threads4-small-slices"
+args = ["--no-PG", "-C", "-@", "4", "--output-fmt-option", "seqs_per_slice=20", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "write-index"
+args = ["--no-PG", "-C", "--write-index", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "write-index-idxname"
+args = ["--no-PG", "-C", "--write-index", "-o", "{out:o.cram}##idx##{out:o.idx}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.idx", compare = "none" }]
+
+[[case]]
+id = "write-index-unsorted-fails"
+args = ["--no-PG", "-C", "--write-index", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-stdout-fails"
+args = ["--no-PG", "-C", "--write-index", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+
+[[case]]
+id = "region-to-cram"
+args = ["--no-PG", "-C", "-o", "{out:o.cram}", "{in:depth/a.bam}", "chr1:100-300"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-to-cram"
+args = ["--no-PG", "-C", "-T", "{in:sort/ref.fa}", "-O", "cram,embed_ref=1,remove_ur=1", "-o", "{out:o.cram}", "{in:sort/mixed.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "filter-unoutput"
+args = ["--no-PG", "-C", "-f", "2", "-U", "{out:u.cram}", "-o", "{out:o.cram}", "{in:fixmate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "u.cram", compare = "bam" }]
+
+[[case]]
+id = "bad-version"
+args = ["--no-PG", "-C", "--output-fmt-option", "version=x", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+
+[[case]]
+id = "T-missing"
+args = ["--no-PG", "-C", "-T", "{in:htslib/nonexistent.fa}", "-o", "{out:o.cram}", "{in:htslib/ce#1000.sam}"]
+stdout = "none"
+
+# Several RG:Z tags: each sets the read group and the last wins; one missing from the header
+# stays a tag and resets it, so a header read group before it is lost (htslib cram_encode_aux).
+[[case]]
+id = "rg-multi-tags"
+args = ["--no-PG", "-C", "--output-fmt-option", "no_ref=1", "-o", "{out:o.cram}", "{in:cramw/rg-multi.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+# Unmapped reads without a reference keep their POS: AP deltas count from the slice header's
+# start, 0 for a CRAM 3.1 unmapped slice.
+[[case]]
+id = "unmapped-pos-v31"
+args = ["--no-PG", "-C", "--output-fmt-option", "no_ref=1", "-o", "{out:o.cram}", "{in:cramw/unmapped-pos.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "unmapped-pos-v30"
+args = ["--no-PG", "-O", "cram,version=3.0,no_ref=1", "-o", "{out:o.cram}", "{in:cramw/unmapped-pos.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+# ... except when every read of each slice has the same POS: htslib then picks a zero-bit AP
+# code (from deltas it counts from the first read) and they all decode at the slice start, 0 in
+# CRAM 3.1.
+[[case]]
+id = "unmapped-samepos-v31"
+args = ["--no-PG", "-C", "--output-fmt-option", "no_ref=1", "-o", "{out:o.cram}", "{in:cramw/unmapped-samepos.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "unmapped-samepos-v30"
+args = ["--no-PG", "-O", "cram,version=3.0,no_ref=1", "-o", "{out:o.cram}", "{in:cramw/unmapped-samepos.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
