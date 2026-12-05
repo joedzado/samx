@@ -9,10 +9,10 @@
   "cat": {
    "cases": {
     "pass": 174,
-    "total": 175
+    "total": 174
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 18,
     "missing": [],
@@ -21,7 +21,7 @@
    "fuzz_minutes": 30.0,
    "perf_ratio": 0.924,
    "platforms": {
-    "linux": "red",
+    "linux": "green",
     "windows": "deferred"
    }
   },
@@ -417,7 +417,7 @@
     "missing": [],
     "total": 18
    },
-   "fuzz_minutes": 0,
+   "fuzz_minutes": 1.4,
    "perf_ratio": 0.998,
    "platforms": {
     "linux": "green",

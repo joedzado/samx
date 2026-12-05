@@ -104,6 +104,14 @@
    "sort_records": 30.0
   }
  },
+ "split": {
+  "crashes": 1,
+  "last": "2026-12-06T00:20+05:30",
+  "minutes": 1.4,
+  "targets": {
+   "split_records": 1.4
+  }
+ },
  "view": {
   "crashes": 13,
   "last": "2026-12-05T14:29+05:30",

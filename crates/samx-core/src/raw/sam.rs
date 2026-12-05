@@ -109,7 +109,11 @@ fn bad_aux(rec: &[u8]) -> io::Error {
 
 /// Append one SAM line (with `\n`) for the raw record `rec` (the bytes after `block_size`, as
 /// `from_bam_block` leaves them). `names` are the reference names by id.
-pub fn format_record(names: &[&[u8]], rec: &[u8], out: &mut Vec<u8>) -> io::Result<()> {
+pub fn format_record<N: AsRef<[u8]>>(
+    names: &[N],
+    rec: &[u8],
+    out: &mut Vec<u8>,
+) -> io::Result<()> {
     let l_read_name = rec.l_read_name();
     // `l_qname - 1 - l_extranul` bytes: htslib's `l_extranul` is only its own alignment
     // padding, so this is the stored name without its last byte (NULs before it are printed).
@@ -121,7 +125,7 @@ pub fn format_record(names: &[&[u8]], rec: &[u8], out: &mut Vec<u8>) -> io::Resu
     let ref_name = |id: i32| -> io::Result<&[u8]> {
         names
             .get(id as usize)
-            .copied()
+            .map(AsRef::as_ref)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "reference id out of range"))
     };
     if tid >= 0 {
