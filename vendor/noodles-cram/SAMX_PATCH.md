@@ -47,3 +47,14 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 10. `src/codecs/gzip.rs`: gzip blocks are inflated with libdeflate 1.14 (`libdeflate-sys`
     =0.11.0, the version samx already links), falling back to flate2 on any failure, so accepted
     inputs and errors are unchanged (performance only: zlib-rs was ~8% of CRAM region decoding).
+11. `src/codecs/rans_nx16/decode/{fast,order_0,order_1}.rs`: htslib-style decode tables. One
+    entry per (context, frequency slot) holds the symbol, its frequency and the slot's offset
+    from the cumulative frequency, so each symbol is one table lookup (the 256x256 frequency
+    arrays were cache-unfriendly). Tables are built only when every entry fits (u16 frequency and
+    offset, slot >= cumulative frequency); otherwise decoding takes the previous code path. The
+    state arithmetic equals the original modulo 2^32 (performance only). Order 1 parses each
+    context's frequencies straight into these tables and decodes with the state count fixed at
+    compile time for 4 and 32 states. `rle.rs` decodes by index over slices instead of
+    `io::Read`, with the same end-of-input error.
+12. `src/codecs/name_tokenizer/decode.rs`: name digits are written without `write!` (performance
+    only; a unit test checks the output against `format!`).

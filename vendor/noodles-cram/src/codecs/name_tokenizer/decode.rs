@@ -370,13 +370,36 @@ where
         match token {
             Token::Char(c) => write_u8(writer, *c)?,
             Token::String(s) => writer.write_all(s)?,
-            Token::Digits(d) => write!(writer, "{d}")?,
-            Token::PaddedDigits(d, l) => write!(writer, "{:0width$}", d, width = usize::from(*l))?,
+            Token::Digits(d) => write_digits(writer, *d, 0)?,
+            Token::PaddedDigits(d, l) => write_digits(writer, *d, usize::from(*l))?,
             Token::Nop => {}
         }
     }
 
     Ok(())
+}
+
+/// samx patch: `write!(writer, "{:0width$}", n)` without the formatting machinery (it was ~5% of
+/// CRAM 3.1 decoding).
+fn write_digits<W>(writer: &mut W, mut n: u32, width: usize) -> io::Result<()>
+where
+    W: Write,
+{
+    let mut buf = [0u8; 10];
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    let digits = &buf[i..];
+    for _ in digits.len()..width {
+        writer.write_all(b"0")?;
+    }
+    writer.write_all(digits)
 }
 
 fn split_off<'a>(src: &mut &'a [u8], len: usize) -> io::Result<&'a [u8]> {
@@ -529,6 +552,16 @@ I17_08765:2:124:45613:16161#9\0\
             Err(e) if e.kind() == io::ErrorKind::InvalidData
         ));
 
+        Ok(())
+    }
+
+    #[test]
+    fn test_write_digits() -> io::Result<()> {
+        for (n, width) in [(0, 0), (7, 0), (42, 5), (123456, 3), (u32::MAX, 12), (0, 3)] {
+            let mut buf = Vec::new();
+            write_digits(&mut buf, n, width)?;
+            assert_eq!(buf, format!("{n:0width$}").into_bytes());
+        }
         Ok(())
     }
 }

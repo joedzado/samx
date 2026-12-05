@@ -142,11 +142,22 @@ fn fill_md(
                 // Fast path: the whole op matches the reference (the common case).
                 if let (Some(q), Some(r)) =
                     (seq.get(qpos..qpos + len), reference.get(rpos..rpos + len))
-                    && q.eq_ignore_ascii_case(r)
+                    && (q == r || q.eq_ignore_ascii_case(r))
                 {
                     dist += len as u32;
                 } else {
-                    for k in 0..len {
+                    let mut k = 0;
+                    while k < len {
+                        // Identical bytes match; skip them a word at a time.
+                        let q = seq.get(qpos + k..).unwrap_or_default();
+                        let r = reference.get(rpos + k..).unwrap_or_default();
+                        let n = (len - k).min(q.len()).min(r.len());
+                        let same = common_prefix(&q[..n], &r[..n]);
+                        dist += same as u32;
+                        k += same;
+                        if k >= len {
+                            break;
+                        }
                         let q = seq.get(qpos + k).map(|b| b.to_ascii_uppercase());
                         match (q, rbase(rpos + k)) {
                             (Some(q), Some(r)) if q == r => dist += 1,
@@ -158,6 +169,7 @@ fn fill_md(
                             }
                             (_, None) => dist += 1,
                         }
+                        k += 1;
                     }
                 }
                 qpos += len;
@@ -231,18 +243,45 @@ fn fill_md(
     rec.extend_from_slice(&tail[..cg_len]);
 }
 
+/// The length of the common prefix of `a` and `b` (equal lengths), compared 8 bytes at a time.
+fn common_prefix(a: &[u8], b: &[u8]) -> usize {
+    let n = a.len().min(b.len());
+    let (wa, _) = a[..n].as_chunks::<8>();
+    let (wb, _) = b[..n].as_chunks::<8>();
+    let mut i = 0;
+    for (x, y) in wa.iter().zip(wb) {
+        let d = u64::from_le_bytes(*x) ^ u64::from_le_bytes(*y);
+        if d != 0 {
+            return i + (d.trailing_zeros() / 8) as usize;
+        }
+        i += 8;
+    }
+    while i < n && a[i] == b[i] {
+        i += 1;
+    }
+    i
+}
+
 /// Append the decimal digits of `n`.
 fn push_u32(out: &mut Vec<u8>, n: u32) {
-    let mut buf = [0u8; 10];
-    let mut i = buf.len();
-    let mut n = n;
-    loop {
-        i -= 1;
-        buf[i] = b'0' + (n % 10) as u8;
-        n /= 10;
-        if n == 0 {
-            break;
+    super::sam::push_u64(out, u64::from(n));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::common_prefix;
+
+    #[test]
+    fn common_prefix_matches_bytewise() {
+        let a = b"ACGTACGTACGTACGTACGTAC";
+        for i in 0..=a.len() {
+            for j in 0..a.len() {
+                let mut b = a.to_vec();
+                b[j] ^= 0x20;
+                let n = i.min(b.len());
+                let want = (0..n).find(|&k| a[k] != b[k]).unwrap_or(n);
+                assert_eq!(common_prefix(&a[..n], &b[..n]), want, "{i} {j}");
+            }
         }
     }
-    out.extend_from_slice(&buf[i..]);
 }

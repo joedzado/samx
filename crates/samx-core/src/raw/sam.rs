@@ -23,18 +23,38 @@ static NT16_PAIRS: [[u8; 2]; 256] = {
 
 #[inline]
 pub(crate) fn push_u64(out: &mut Vec<u8>, mut v: u64) {
+    if v < 10 {
+        out.push(b'0' + v as u8);
+        return;
+    }
     let mut buf = [0u8; 20];
     let mut i = buf.len();
-    loop {
+    while v >= 100 {
+        let d = (v % 100) as usize;
+        v /= 100;
+        i -= 2;
+        buf[i..i + 2].copy_from_slice(&DIGIT_PAIRS[d]);
+    }
+    if v >= 10 {
+        i -= 2;
+        buf[i..i + 2].copy_from_slice(&DIGIT_PAIRS[v as usize]);
+    } else {
         i -= 1;
-        buf[i] = b'0' + (v % 10) as u8;
-        v /= 10;
-        if v == 0 {
-            break;
-        }
+        buf[i] = b'0' + v as u8;
     }
     out.extend_from_slice(&buf[i..]);
 }
+
+/// "00" to "99".
+static DIGIT_PAIRS: [[u8; 2]; 100] = {
+    let mut t = [[0u8; 2]; 100];
+    let mut i = 0;
+    while i < 100 {
+        t[i] = [b'0' + (i / 10) as u8, b'0' + (i % 10) as u8];
+        i += 1;
+    }
+    t
+};
 
 #[inline]
 pub(crate) fn push_i64(out: &mut Vec<u8>, v: i64) {
@@ -272,4 +292,22 @@ fn format_aux1(aux: &[u8], s: usize, out: &mut Vec<u8>) -> Option<usize> {
         _ => return None,
     }
     Some(p)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn push_u64_matches_display() {
+        let mut values: Vec<u64> = (0..100_000).collect();
+        for p in 0..20 {
+            let x = 10u64.pow(p);
+            values.extend([x - 1, x, x + 1, x.saturating_mul(9).saturating_add(99)]);
+        }
+        values.extend([u64::MAX, u64::MAX - 1, u64::from(u32::MAX)]);
+        for v in values {
+            let mut out = b"x".to_vec();
+            super::push_u64(&mut out, v);
+            assert_eq!(&out[1..], v.to_string().as_bytes(), "{v}");
+        }
+    }
 }

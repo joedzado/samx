@@ -1,4 +1,5 @@
 pub mod bit_pack;
+mod fast;
 mod order_0;
 mod order_1;
 mod rle;

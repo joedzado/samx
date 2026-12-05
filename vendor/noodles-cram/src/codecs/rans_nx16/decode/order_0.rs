@@ -15,6 +15,23 @@ pub fn decode(src: &mut &[u8], dst: &mut [u8], state_count: usize) -> io::Result
 
     let mut states = read_states(src, state_count)?;
 
+    // samx patch: packed decode table (see `fast`).
+    let mut entries = Vec::new();
+    if super::fast::push_entries(&frequencies, &cumulative_frequencies, &symbols, &mut entries) {
+        let buf = *src;
+        let mut pos = 0;
+        let mask = (1u32 << NORMALIZATION_BITS) - 1;
+        for chunk in dst.chunks_mut(states.len()) {
+            for (d, state) in chunk.iter_mut().zip(states.iter_mut()) {
+                let e = entries[(*state & mask) as usize];
+                *d = e.sym;
+                *state = super::fast::step(*state, e, NORMALIZATION_BITS, buf, &mut pos)?;
+            }
+        }
+        *src = &buf[pos..];
+        return Ok(());
+    }
+
     for chunk in dst.chunks_mut(states.len()) {
         for (d, state) in chunk.iter_mut().zip(states.iter_mut()) {
             let f = state_cumulative_frequency(*state, NORMALIZATION_BITS);

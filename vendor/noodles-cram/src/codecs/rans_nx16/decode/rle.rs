@@ -14,19 +14,28 @@ pub fn decode(mut src: &[u8], ctx: &Context<'_>) -> io::Result<Vec<u8>> {
     let rle_alphabet = read_rle_alphabet(&mut context_src)?;
 
     let mut dst = vec![0; ctx.len];
-    let mut iter = dst.iter_mut();
 
-    while let Some(d) = iter.next() {
-        let sym = read_u8(&mut src)?;
+    // samx patch: index the input and fill runs instead of reading one byte at a time through
+    // `io::Read` (same output and errors).
+    let mut i = 0;
+    let mut o = 0;
 
-        *d = sym;
+    while o < dst.len() {
+        let Some(&sym) = src.get(i) else {
+            src = &src[src.len()..];
+            read_u8(&mut src)?;
+            unreachable!("reading past the end fails");
+        };
+        i += 1;
+
+        dst[o] = sym;
+        o += 1;
 
         if rle_alphabet[usize::from(sym)] {
-            let len = read_uint7_as(&mut context_src)?;
-
-            for e in iter.by_ref().take(len) {
-                *e = sym;
-            }
+            let len: usize = read_uint7_as(&mut context_src)?;
+            let end = o.saturating_add(len).min(dst.len());
+            dst[o..end].fill(sym);
+            o = end;
         }
     }
 
