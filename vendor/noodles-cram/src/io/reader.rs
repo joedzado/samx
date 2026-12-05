@@ -15,7 +15,14 @@ use noodles_core::Region;
 use noodles_fasta as fasta;
 use noodles_sam as sam;
 
-pub use self::{builder::Builder, container::Container, query::Query, records::Records};
+pub use self::{
+    builder::Builder,
+    container::Container,
+    query::Query,
+    query::{index_record_intersects, intersects as record_intersects},
+    records::Records,
+    records::visit_container_with,
+};
 use self::{container::read_container, header::read_header};
 use crate::{FileDefinition, crai};
 
@@ -119,7 +126,8 @@ where
         self.minimal = minimal;
     }
 
-    pub(crate) fn reference_sequence_repository(&self) -> &fasta::Repository {
+    /// samx patch: public, for [`visit_container_with`].
+    pub fn reference_sequence_repository(&self) -> &fasta::Repository {
         &self.reference_sequence_repository
     }
 

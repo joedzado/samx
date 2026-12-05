@@ -238,7 +238,8 @@ where
     }
 }
 
-pub(crate) fn intersects(
+/// samx patch: public (re-exported as `record_intersects`), for threaded queries.
+pub fn intersects(
     record: &Record<'_>,
     reference_sequence_id: usize,
     region_interval: Interval,
@@ -264,7 +265,8 @@ pub(crate) fn intersects(
     }
 }
 
-pub(crate) fn index_record_intersects(
+/// samx patch: public, for threaded queries.
+pub fn index_record_intersects(
     record: &crai::Record,
     reference_sequence_id: usize,
     region_interval: Interval,

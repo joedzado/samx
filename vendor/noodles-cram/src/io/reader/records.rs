@@ -3,6 +3,7 @@ use std::{
     io::{self, Read},
 };
 
+use noodles_fasta as fasta;
 use noodles_sam as sam;
 
 use super::{Container, Reader};
@@ -91,7 +92,29 @@ pub(crate) fn visit_container<R, F>(
 where
     F: FnMut(&crate::Record<'_>) -> io::Result<bool>,
 {
-    if reader.minimal {
+    visit_container_with(
+        header,
+        container,
+        &reader.reference_sequence_repository,
+        reader.minimal,
+        f,
+    )
+}
+
+/// samx patch: [`visit_container`] without a reader (the reference repository and minimal
+/// decoding given), so containers read by [`Reader::read_container`] can be decoded on other
+/// threads.
+pub fn visit_container_with<F>(
+    header: &sam::Header,
+    container: &Container,
+    reference_sequence_repository: &fasta::Repository,
+    minimal: bool,
+    f: &mut F,
+) -> io::Result<bool>
+where
+    F: FnMut(&crate::Record<'_>) -> io::Result<bool>,
+{
+    if minimal {
         return super::minimal::for_each_record(header, container, f);
     }
 
@@ -103,7 +126,7 @@ where
         let (core_data_src, external_data_srcs) = slice.decode_blocks()?;
 
         let records = slice.records(
-            reader.reference_sequence_repository.clone(),
+            reference_sequence_repository.clone(),
             header,
             &compression_header,
             &core_data_src,

@@ -61,3 +61,8 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 13. `src/codecs/rans_nx16/decode.rs`: `read_alphabet` returns `InvalidData` when a symbol run
     goes past 255 (htslib `decode_alphabet` fails there) instead of overflowing `u8` (a panic with
     overflow checks; found by the `cram_raw` fuzz target).
+14. `src/io/reader.rs`, `src/io/reader/{records,query}.rs`: `visit_container_with` (decode one
+    container's records given the reference repository and minimal flag, without a reader),
+    `Reader::reference_sequence_repository`, `index_record_intersects` and `record_intersects`
+    (query's `intersects`) are public, so samx can read containers in order and decode them on
+    worker threads with the same filters (API only; decoding is unchanged).

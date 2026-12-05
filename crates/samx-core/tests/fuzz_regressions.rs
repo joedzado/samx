@@ -86,25 +86,59 @@ fn sort_records_regressions() {
 
 /// The raw CRAM path (`for_each_raw_cram`, full and minimal decoding) and the decoded path, as
 /// the `cram_raw` fuzz target runs them; none may panic.
+/// Every `.cram` under `tests/data/small`.
+fn small_crams() -> Vec<Vec<u8>> {
+    fn walk(dir: &Path, out: &mut Vec<Vec<u8>>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let path = e.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|x| x == "cram") {
+                out.push(std::fs::read(&path).unwrap());
+            }
+        }
+    }
+    let mut v = Vec::new();
+    walk(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/small"),
+        &mut v,
+    );
+    v
+}
+
 #[test]
 fn cram_raw_regressions() {
     let all = inputs("cram_raw");
     assert!(!all.is_empty());
-    for data in all {
+    let small = small_crams();
+    assert!(small.len() > 5);
+    for data in all.into_iter().chain(small) {
         for minimal in [false, true] {
-            let input: Box<dyn std::io::BufRead> = Box::new(std::io::Cursor::new(data.clone()));
-            let opts = ReaderOptions {
-                minimal,
-                ..Default::default()
+            let run = |threads| {
+                let input: Box<dyn std::io::BufRead> = Box::new(std::io::Cursor::new(data.clone()));
+                let opts = ReaderOptions {
+                    minimal,
+                    threads,
+                    ..Default::default()
+                };
+                let mut recs = Vec::new();
+                let mut err = None;
+                if let Ok(mut r) = AlignmentReader::from_reader(input, &opts)
+                    && let Ok(h) = r.read_header()
+                {
+                    let result = r.for_each_raw_cram(h.parsed(), |rec| {
+                        let _ = samx_core::raw::endpos(rec);
+                        recs.push(rec.to_vec());
+                        Ok(true)
+                    });
+                    err = result.err().map(|e| e.to_string());
+                }
+                (recs, err)
             };
-            if let Ok(mut r) = AlignmentReader::from_reader(input, &opts)
-                && let Ok(h) = r.read_header()
-            {
-                let _ = r.for_each_raw_cram(h.parsed(), |rec| {
-                    let _ = samx_core::raw::endpos(rec);
-                    Ok(true)
-                });
-            }
+            assert!(run(0) == run(2), "threaded CRAM decoding differs");
         }
         read_alignment(&data);
     }

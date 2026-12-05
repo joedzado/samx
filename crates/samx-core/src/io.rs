@@ -61,6 +61,9 @@ pub struct AlignmentReader {
     fai_list: Option<PathBuf>,
     /// CRAM minimal decoding ([`ReaderOptions::minimal`]).
     minimal: bool,
+    /// Extra threads ([`ReaderOptions::threads`]): CRAM containers are decoded on this many
+    /// worker threads.
+    threads: usize,
 }
 
 fn open_input(path: &str) -> io::Result<Input> {
@@ -123,6 +126,7 @@ impl AlignmentReader {
             header_refs,
             fai_list: opts.fai_list.clone(),
             minimal: opts.minimal,
+            threads: opts.threads,
         })
     }
 
@@ -196,6 +200,17 @@ impl AlignmentReader {
         let Inner::Cram(r) = &mut self.inner else {
             return Ok(None);
         };
+        if self.threads > 0 {
+            return crate::raw::cram::for_each_threaded(
+                r,
+                header,
+                self.reference.as_ref(),
+                self.minimal,
+                self.threads,
+                f,
+            )
+            .map(Some);
+        }
         let mut conv =
             crate::raw::cram::CramRaw::new(header, self.reference.as_ref(), self.minimal);
         let mut done = true;

@@ -672,6 +672,18 @@ impl IndexedReader {
             reference,
         } = &mut self.kind
         {
+            if self.opts.threads > 0 {
+                return cram_spans_raw_threaded(
+                    reader,
+                    index,
+                    reference.as_ref(),
+                    self.opts.minimal,
+                    self.opts.threads,
+                    header,
+                    spans,
+                    f,
+                );
+            }
             return cram_spans_raw(
                 reader,
                 index,
@@ -985,6 +997,110 @@ where
         i = j;
     }
     Ok(true)
+}
+
+/// The spans of one reference in [`cram_spans_raw_threaded`]: `spans[lo..hi]` on `tid`, queried
+/// as `interval`.
+#[derive(Clone, Copy)]
+struct CramGroup {
+    tid: usize,
+    interval: noodles::core::region::Interval,
+    lo: usize,
+    hi: usize,
+}
+
+/// [`cram_spans_raw`] with the containers decoded on `threads` worker threads: the same
+/// containers in the same order, the same record filters, the same errors at the same point.
+#[allow(clippy::too_many_arguments)]
+fn cram_spans_raw_threaded<F>(
+    reader: &mut cram::io::Reader<File>,
+    index: &cram::crai::Index,
+    reference: Option<&noodles::fasta::Repository>,
+    minimal: bool,
+    threads: usize,
+    header: &Header,
+    spans: &[Span],
+    f: &mut F,
+) -> io::Result<bool>
+where
+    F: FnMut(&[u8]) -> io::Result<bool>,
+{
+    let parsed = header.parsed();
+    let decode_repo = reader.reference_sequence_repository().clone();
+    let t = crate::raw::cram::Threads {
+        header: parsed,
+        repo: reference,
+        decode_repo: &decode_repo,
+        minimal,
+        workers: threads,
+    };
+    // The group being read and the next index record to look at in it.
+    let mut group: Option<CramGroup> = None;
+    let mut next_span = 0;
+    let mut k = 0;
+    let next = |c: &mut cram::io::reader::Container| -> io::Result<Option<CramGroup>> {
+        loop {
+            let g = match group {
+                Some(g) => g,
+                None => {
+                    if next_span >= spans.len() {
+                        return Ok(None);
+                    }
+                    let (lo, tid) = (next_span, spans[next_span].tid);
+                    let mut hi = lo;
+                    while hi < spans.len() && spans[hi].tid == tid {
+                        hi += 1;
+                    }
+                    next_span = hi;
+                    let group_spans = &spans[lo..hi];
+                    let (beg, end) = (
+                        group_spans[0].beg,
+                        group_spans.iter().map(|s| s.end).max().unwrap_or(POS_MAX),
+                    );
+                    parsed
+                        .reference_sequences()
+                        .get_index(tid)
+                        .ok_or_else(|| io::Error::other("bad reference id"))?;
+                    let g = CramGroup {
+                        tid,
+                        interval: interval(beg, end)?,
+                        lo,
+                        hi,
+                    };
+                    group = Some(g);
+                    k = 0;
+                    g
+                }
+            };
+            while let Some(index_record) = index.get(k) {
+                k += 1;
+                if !cram::io::reader::index_record_intersects(index_record, g.tid, g.interval) {
+                    continue;
+                }
+                reader.seek(io::SeekFrom::Start(index_record.offset()))?;
+                if reader.read_container(c)? == 0 {
+                    break;
+                }
+                return Ok(Some(g));
+            }
+            // This group's query is done (end of the index or an empty container).
+            group = None;
+        }
+    };
+    let pre = |g: &CramGroup, record: &cram::Record<'_>| {
+        cram::io::reader::record_intersects(record, g.tid, g.interval)
+    };
+    let post = |g: &CramGroup, rec: &[u8]| {
+        let (rtid, pos) = (rec.tid(), rec.pos());
+        if rtid < 0 || pos < 0 {
+            return false;
+        }
+        let (beg0, end0) = (pos as u64, crate::raw::endpos(rec) as u64);
+        spans[g.lo..g.hi]
+            .iter()
+            .any(|s| s.tid as i64 == i64::from(rtid) && beg0 < s.end && end0 > s.beg)
+    };
+    crate::raw::cram::for_each_threaded_with(&t, next, &pre, &post, f)
 }
 
 /// Sort and merge spans (`-M`): overlapping spans on one reference become one.

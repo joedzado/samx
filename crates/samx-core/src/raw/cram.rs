@@ -3,7 +3,10 @@
 //! result is what [`crate::io::fill_cram_md`] gives on a converted `RecordBuf`, without building
 //! one.
 
-use std::io;
+use std::collections::BTreeMap;
+use std::io::{self, Read};
+use std::panic::{self, AssertUnwindSafe};
+use std::sync::{Mutex, mpsc};
 
 use noodles::cram;
 use noodles::cram::record::bam::BamScratch;
@@ -263,6 +266,196 @@ fn common_prefix(a: &[u8], b: &[u8]) -> usize {
 }
 
 /// Append the decimal digits of `n`.
+/// One container's records as raw BAM records (concatenated; `ends[i]` is where record `i`
+/// ends), and the error that stopped decoding it, if any.
+#[derive(Default)]
+struct Batch {
+    recs: Vec<u8>,
+    ends: Vec<usize>,
+    err: Option<io::Error>,
+}
+
+/// What the decode threads need: the header, the reference for MD/NM (`repo`) and for slice
+/// decoding (`decode_repo`), minimal decoding, and how many threads.
+pub(crate) struct Threads<'a> {
+    pub header: &'a sam::Header,
+    pub repo: Option<&'a fasta::Repository>,
+    pub decode_repo: &'a fasta::Repository,
+    pub minimal: bool,
+    pub workers: usize,
+}
+
+/// [`crate::io::AlignmentReader::for_each_raw_cram`] with containers decoded on worker
+/// threads.
+pub(crate) fn for_each_threaded<R, F>(
+    reader: &mut cram::io::Reader<R>,
+    header: &sam::Header,
+    repo: Option<&fasta::Repository>,
+    minimal: bool,
+    workers: usize,
+    f: F,
+) -> io::Result<bool>
+where
+    R: Read,
+    F: FnMut(&[u8]) -> io::Result<bool>,
+{
+    let decode_repo = reader.reference_sequence_repository().clone();
+    let t = Threads {
+        header,
+        repo,
+        decode_repo: &decode_repo,
+        minimal,
+        workers,
+    };
+    for_each_threaded_with(
+        &t,
+        |c| reader.read_container(c).map(|n| (n != 0).then_some(())),
+        &|_, _| true,
+        &|_, _| true,
+        f,
+    )
+}
+
+/// The threaded loop. `next` reads the next container (in the order a sequential loop would
+/// visit them) with a value `Q` that goes with it, or `None` at the end. A worker encodes the
+/// records `pre` keeps and passes on the raw records `post` keeps. This thread passes them to
+/// `f` in container order, so what `f` sees and the error returned are those of the sequential
+/// loop: a container's decode error comes after its records decoded before it, and a read error
+/// after every container before it. Reading runs a few containers ahead of `f`.
+pub(crate) fn for_each_threaded_with<Q, N, P, K, F>(
+    t: &Threads<'_>,
+    next: N,
+    pre: &P,
+    post: &K,
+    f: F,
+) -> io::Result<bool>
+where
+    Q: Send,
+    N: FnMut(&mut cram::io::reader::Container) -> io::Result<Option<Q>>,
+    P: Fn(&Q, &cram::Record<'_>) -> bool + Sync,
+    K: Fn(&Q, &[u8]) -> bool + Sync,
+    F: FnMut(&[u8]) -> io::Result<bool>,
+{
+    let (job_tx, job_rx) = mpsc::channel::<(usize, cram::io::reader::Container, Q)>();
+    let (done_tx, done_rx) = mpsc::channel();
+    let job_rx = Mutex::new(job_rx);
+
+    std::thread::scope(|s| {
+        for _ in 0..t.workers.max(1) {
+            let done_tx = done_tx.clone();
+            let job_rx = &job_rx;
+            s.spawn(move || {
+                let mut conv = CramRaw::new(t.header, t.repo, t.minimal);
+                loop {
+                    let job = job_rx.lock().expect("unpoisoned").recv();
+                    let Ok((i, container, q)) = job else { break };
+                    let mut batch = Batch::default();
+                    let result = panic::catch_unwind(AssertUnwindSafe(|| {
+                        cram::io::reader::visit_container_with(
+                            t.header,
+                            &container,
+                            t.decode_repo,
+                            t.minimal,
+                            &mut |rec| {
+                                if pre(&q, rec) {
+                                    let raw = conv.encode(rec)?;
+                                    if post(&q, raw) {
+                                        batch.recs.extend_from_slice(raw);
+                                        batch.ends.push(batch.recs.len());
+                                    }
+                                }
+                                Ok(true)
+                            },
+                        )
+                    }));
+                    match result {
+                        Ok(r) => batch.err = r.err(),
+                        Err(p) => {
+                            // Unblock the reading thread (it stops on this error), then let the
+                            // scope re-raise the panic, as the sequential loop would panic.
+                            let failed = Batch {
+                                err: Some(io::Error::other("CRAM decode thread panicked")),
+                                ..Batch::default()
+                            };
+                            let _ = done_tx.send((i, container, failed));
+                            panic::resume_unwind(p);
+                        }
+                    }
+                    if done_tx.send((i, container, batch)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(done_tx);
+        // `job_tx` is dropped when this returns, which ends the workers.
+        run_in_order(next, job_tx, &done_rx, 2 * t.workers.max(1), f)
+    })
+}
+
+type Job<Q> = (usize, cram::io::reader::Container, Q);
+
+/// The reading and in-order side of [`for_each_threaded_with`]: at most `ahead` containers are
+/// being decoded at once.
+fn run_in_order<Q, N, F>(
+    mut next_container: N,
+    job_tx: mpsc::Sender<Job<Q>>,
+    done_rx: &mpsc::Receiver<(usize, cram::io::reader::Container, Batch)>,
+    ahead: usize,
+    mut f: F,
+) -> io::Result<bool>
+where
+    N: FnMut(&mut cram::io::reader::Container) -> io::Result<Option<Q>>,
+    F: FnMut(&[u8]) -> io::Result<bool>,
+{
+    let mut spare: Vec<cram::io::reader::Container> = Vec::new();
+    let mut ready = BTreeMap::new();
+    let (mut sent, mut next) = (0, 0);
+    let mut read_err = None;
+    let mut eof = false;
+    loop {
+        while !eof && read_err.is_none() && sent - next < ahead {
+            let mut container = spare.pop().unwrap_or_default();
+            match next_container(&mut container) {
+                Ok(None) => eof = true,
+                Ok(Some(q)) => {
+                    if job_tx.send((sent, container, q)).is_err() {
+                        return Err(io::Error::other("CRAM decode thread failed"));
+                    }
+                    sent += 1;
+                }
+                Err(e) => read_err = Some(e),
+            }
+        }
+        if next == sent {
+            break;
+        }
+        let batch = loop {
+            if let Some(b) = ready.remove(&next) {
+                break b;
+            }
+            let Ok((i, container, b)) = done_rx.recv() else {
+                return Err(io::Error::other("CRAM decode thread failed"));
+            };
+            spare.push(container);
+            ready.insert(i, b);
+        };
+        next += 1;
+        let Batch { recs, ends, err } = batch;
+        let mut start = 0;
+        for end in ends {
+            if !f(&recs[start..end])? {
+                return Ok(false);
+            }
+            start = end;
+        }
+        if let Some(e) = err {
+            return Err(e);
+        }
+    }
+    read_err.map_or(Ok(true), Err)
+}
+
 fn push_u32(out: &mut Vec<u8>, n: u32) {
     super::sam::push_u64(out, u64::from(n));
 }
