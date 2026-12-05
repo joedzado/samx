@@ -172,6 +172,14 @@ impl AlignmentReader {
         self.format
     }
 
+    /// htslib `CRAM_OPT_DECODE_MD` off: CRAM records come without generated `MD`/`NM` tags
+    /// (`samtools mpileup` sets this). Other formats are unaffected.
+    pub fn set_decode_md(&mut self, on: bool) {
+        if !on {
+            self.reference = None;
+        }
+    }
+
     /// The BGZF stream of a BAM input, positioned after the header once it has been read (for
     /// reading raw records with [`crate::raw::next_record`]). `None` for other formats.
     pub fn bam_stream(&mut self) -> Option<&mut BgzfReader<Input>> {

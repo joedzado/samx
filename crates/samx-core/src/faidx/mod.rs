@@ -316,6 +316,16 @@ impl Faidx {
         self.retrieve(&r.entry, r.entry.qual_offset, r.beg, r.end)
     }
 
+    /// `faidx_fetch_seq64(fai, name, 0, HTS_POS_MAX)`: the whole sequence called exactly `name`
+    /// (no region parsing), or `None` when there is none or it cannot be read.
+    pub fn fetch_seq_whole(&mut self, name: &[u8]) -> Option<Vec<u8>> {
+        let entry = self.index.entries[self.index.id(name)?].clone();
+        if entry.len == 0 {
+            return Some(Vec::new());
+        }
+        self.retrieve(&entry, entry.seq_offset, 0, entry.len as i64).ok()
+    }
+
     /// `fai_retrieve`.
     fn retrieve(
         &mut self,
