@@ -7,6 +7,22 @@
    "faidx": 30.0
   }
  },
+ "flagstat": {
+  "crashes": 0,
+  "last": "2026-12-05T05:37+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "stats": 30.0
+  }
+ },
+ "idxstats": {
+  "crashes": 0,
+  "last": "2026-12-05T05:38+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "stats": 30.0
+  }
+ },
  "index": {
   "crashes": 0,
   "last": "2026-12-05T02:32+05:30",
