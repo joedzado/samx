@@ -27,6 +27,17 @@ pub fn remove_soft_clips(prg: &str, r: &mut Rec, backup: Option<[u8; 2]>) -> Res
     if ops.is_empty() || !ops.iter().any(|&c| c & 0xf == BAM_CSOFT_CLIP) {
         return Ok(());
     }
+    // htslib accepts a CIGAR whose query length differs from SEQ for unmapped reads and for a
+    // missing SEQ; samtools then reads and writes past the record's bases (undefined). Such a
+    // record is left as it is.
+    let qlen: u64 = ops
+        .iter()
+        .filter(|&&c| cigar_type(c) & 1 != 0)
+        .map(|&c| u64::from(c >> 4))
+        .sum();
+    if qlen != r.l_seq() as u64 {
+        return Ok(());
+    }
     let rev = r.flag() & BAM_FREVERSE != 0;
 
     // An existing backup tag is removed first.
