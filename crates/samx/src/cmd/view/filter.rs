@@ -82,12 +82,8 @@ pub struct Filters<'a> {
 }
 
 impl Filters<'_> {
-    /// `process_aln`: `Ok(true)` rejects the record.
-    pub fn rejects(&self, header: &Header, b: &RecordBuf) -> Result<bool, FilterError> {
-        Ok(self.rejects_expr(header, b)? || self.rejects_fields(header, b))
-    }
-
-    /// The `-e` expression part of [`Self::rejects`] (samtools runs `-B` after it).
+    /// The `-e` expression part of `process_aln`; `Ok(true)` rejects the record (samtools runs
+    /// `-B` after it, then [`Self::rejects_fields`]).
     pub fn rejects_expr(&self, header: &Header, b: &RecordBuf) -> Result<bool, FilterError> {
         if let Some(f) = &self.s.filter {
             match f.passes(header, b) {
@@ -99,7 +95,7 @@ impl Filters<'_> {
         Ok(false)
     }
 
-    /// [`Self::rejects`] after the expression.
+    /// `process_aln` after the expression.
     pub fn rejects_fields(&self, header: &Header, b: &RecordBuf) -> bool {
         let s = self.s;
         let flag = i32::from(b.flags().bits());

@@ -544,10 +544,7 @@ fn run_records(
     let filters = Filters {
         s,
         libraries: filter::read_group_libraries(header),
-        bed_post_filter: s.multi_region
-            && !s.fetch_pairs
-            && s.bed.is_some()
-            && !regions.is_empty(),
+        bed_post_filter: s.multi_region && !s.fetch_pairs && s.bed.is_some() && !regions.is_empty(),
     };
     let raw = raw_path(s, reader.format(), unmap);
     let n_targets = header.parsed().reference_sequences().len() as i32;

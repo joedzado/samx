@@ -1,5 +1,5 @@
-pub mod bedcov;
 pub mod addreplacerg;
+pub mod bedcov;
 pub mod calmd;
 pub mod coverage;
 pub mod depth;

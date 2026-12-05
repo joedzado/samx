@@ -12,6 +12,8 @@ File format:
     files = [{ name = "o.bam", compare = "bam" }]   # extra output files, referenced as {out:o.bam}
     flags = ["-h"]                         # in-scope flags this case covers
     stdin = "htslib/ce#1.sam"              # optional: feed this data file on stdin
+    copy = [{ from = "reheader/a.bam", to = "a.bam" }]  # optional: copy data files into the
+                                           # case's output dir first (for in-place edits)
 
 Placeholders: {in:REL} -> tests/data/small/REL (or /data/small/REL in the reference container),
 {out:NAME} -> per-case output file.
@@ -45,6 +47,7 @@ class Case:
     files: list[OutFile] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
     stdin: str | None = None
+    copy: list[tuple[str, str]] = field(default_factory=list)
 
     def render(self, data_root: str, out_dir: str, sep: str = "/") -> list[str]:
         def sub(m: re.Match[str]) -> str:
@@ -85,6 +88,7 @@ def load(name: str) -> Suite:
             files=[OutFile(f["name"], f.get("compare", "sam")) for f in c.get("files", [])],
             flags=list(c.get("flags", [])),
             stdin=c.get("stdin"),
+            copy=[(f["from"], f["to"]) for f in c.get("copy", [])],
         )
         for kind in [case.stdout, *(f.compare for f in case.files)]:
             if kind not in COMPARE_KINDS:

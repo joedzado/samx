@@ -11,7 +11,7 @@ use samx_core::sort::{OutKind, RecordWriter};
 
 pub enum RecOut {
     Sam { w: Output, line: Vec<u8> },
-    Rec(RecordWriter),
+    Rec(Box<RecordWriter>),
 }
 
 impl RecOut {
@@ -21,7 +21,7 @@ impl RecOut {
                 w: out,
                 line: Vec::with_capacity(1024),
             },
-            _ => RecOut::Rec(RecordWriter::new(out, kind, level, threads)),
+            _ => RecOut::Rec(Box::new(RecordWriter::new(out, kind, level, threads))),
         }
     }
 
@@ -39,11 +39,11 @@ impl RecOut {
         }
     }
 
-    /// `sam_idx_init`; plain SAM cannot be indexed.
-    pub fn start_index(&mut self, header: &Header, min_shift: i32) -> Result<(), ()> {
+    /// `sam_idx_init`; `false` when it fails (plain SAM cannot be indexed).
+    pub fn start_index(&mut self, header: &Header, min_shift: i32) -> bool {
         match self {
-            RecOut::Sam { .. } => Err(()),
-            RecOut::Rec(w) => w.start_index(header, min_shift),
+            RecOut::Sam { .. } => false,
+            RecOut::Rec(w) => w.start_index(header, min_shift).is_ok(),
         }
     }
 

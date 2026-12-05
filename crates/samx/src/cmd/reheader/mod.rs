@@ -16,11 +16,12 @@ use samx_core::io::{AlignmentReader, ReaderOptions};
 
 use super::htsopts::{self, Ev};
 
+/// samtools' text, byte for byte (`-h` prints it on stdout).
 const USAGE: &str = "\
-Usage: samx reheader [-P] in.header.sam in.bam > out.bam
-   or  samx reheader [-P] -i in.header.sam file.cram
-   or  samx reheader -c CMD in.bam
-   or  samx reheader -c CMD in.cram
+Usage: samtools reheader [-P] in.header.sam in.bam > out.bam
+   or  samtools reheader [-P] -i in.header.sam file.cram
+   or  samtools reheader -c CMD in.bam
+   or  samtools reheader -c CMD in.cram
 
 Options:
     -P, --no-PG         Do not generate a @PG header line.
@@ -109,7 +110,9 @@ fn bgzf_blocks(data: &[u8], out: &mut Vec<u8>) {
         let _ = e.write_all(chunk);
         let z = e.finish().unwrap_or_default();
         let bsize = 18 + z.len() + 8;
-        out.extend_from_slice(&[0x1f, 0x8b, 8, 4, 0, 0, 0, 0, 0, 0xff, 6, 0, b'B', b'C', 2, 0]);
+        out.extend_from_slice(&[
+            0x1f, 0x8b, 8, 4, 0, 0, 0, 0, 0, 0xff, 6, 0, b'B', b'C', 2, 0,
+        ]);
         out.extend_from_slice(&((bsize - 1) as u16).to_le_bytes());
         out.extend_from_slice(&z);
         let mut crc = flate2::Crc::new();
@@ -186,7 +189,8 @@ impl<R: Read> BamIn<R> {
         while header_text.last() == Some(&0) {
             header_text.pop();
         }
-        let has_sq = header_text.starts_with(b"@SQ\t") || header_text.windows(5).any(|w| w == b"\n@SQ\t");
+        let has_sq =
+            header_text.starts_with(b"@SQ\t") || header_text.windows(5).any(|w| w == b"\n@SQ\t");
         if !has_sq && !refs.is_empty() {
             if !header_text.is_empty() && !header_text.ends_with(b"\n") {
                 header_text.push(b'\n');
@@ -278,13 +282,16 @@ fn cram_header_text(head: &cram::Head) -> io::Result<Header> {
 
 /// htslib's SAM format detection on a header stream: header lines, or an alignment line.
 fn looks_like_sam(s: &[u8]) -> bool {
-    if s.len() >= 3 && s[0] == b'@' && s[1].is_ascii_alphabetic() && s[2].is_ascii_alphabetic() {
-        return true;
+    // htslib's hts_detect_format: a header line, or a line of tab-separated SAM columns.
+    for p in [b"@HD\t", b"@SQ\t", b"@RG\t", b"@PG\t", b"@CO\t"] {
+        if s.starts_with(p) {
+            return true;
+        }
     }
     let line = s.split(|&b| b == b'\n').next().unwrap_or(s);
     let cols: Vec<&[u8]> = line.split(|&b| b == b'\t').collect();
     let num = |c: &[u8]| !c.is_empty() && c.iter().all(u8::is_ascii_digit);
-    cols.len() >= 11 && num(cols[1]) && num(cols[3]) && num(cols[4])
+    cols.len() >= 9 && num(cols[1]) && num(cols[3]) && num(cols[4])
 }
 
 /// `external_reheader`: write `ih` as SAM to a temporary file, run `( CMD ) < tmp` and read the
@@ -348,7 +355,9 @@ fn external_reheader(ih: &Header, cmd: &str) -> Option<Header> {
     let h = if out.status.success() {
         h
     } else {
-        error(format!("Non-zero exit code returned by command '{command}'"));
+        error(format!(
+            "Non-zero exit code returned by command '{command}'"
+        ));
         None
     };
     cleanup(&path);
@@ -444,9 +453,10 @@ pub fn run(args: &[String]) -> Result<u8> {
             Input::Cram(r) => cram::read_head(r).and_then(|head| {
                 let hd = cram_header_text(&head);
                 // Keep what was read: the in-place and copy paths start again from the head.
-                *r = BufReader::new(Box::new(io::Cursor::new(head.bytes).chain(
-                    std::mem::replace(r, BufReader::new(Box::new(io::empty()))),
-                )) as Box<dyn Read>);
+                *r = BufReader::new(Box::new(
+                    io::Cursor::new(head.bytes)
+                        .chain(std::mem::replace(r, BufReader::new(Box::new(io::empty())))),
+                ) as Box<dyn Read>);
                 hd
             }),
             Input::Other => Err(io::ErrorKind::InvalidData.into()),
@@ -481,7 +491,21 @@ pub fn run(args: &[String]) -> Result<u8> {
             r.format(),
             samx_core::io::Format::Sam | samx_core::io::Format::SamGz
         );
-        h = match r.read_header() {
+        // Plain text that htslib does not detect as SAM has no header to read.
+        let not_sam = r.format() == samx_core::io::Format::Sam
+            && hdr_name != "-"
+            && std::fs::File::open(hdr_name)
+                .and_then(|f| {
+                    let mut head = Vec::with_capacity(1024);
+                    f.take(1024).read_to_end(&mut head).map(|_| head)
+                })
+                .is_ok_and(|head| !head.is_empty() && !looks_like_sam(&head));
+        let header = if not_sam {
+            Err(())
+        } else {
+            r.read_header().map_err(|_| ())
+        };
+        h = match header {
             Ok(h) => h,
             Err(_) => {
                 eprintln!("[main_reheader] failed to read the header for '{hdr_name}'.");
@@ -647,7 +671,10 @@ fn cram_inplace(
         Err(_) => return -1,
     };
     if !matches!(head.major, 2 | 3) {
-        eprintln!("[cram_reheader_inplace] unsupported CRAM version {}", head.major);
+        eprintln!(
+            "[cram_reheader_inplace] unsupported CRAM version {}",
+            head.major
+        );
         return -1;
     }
     if finish_header(h, true, pg).is_err() {

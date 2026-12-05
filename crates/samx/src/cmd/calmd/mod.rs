@@ -21,7 +21,7 @@ use super::rawbam as rb;
 use out::RecOut;
 
 const USAGE: &str = "\
-Usage: samx calmd [-eubrAESQ] <aln.bam> <ref.fasta>
+Usage: samtools calmd [-eubrAESQ] <aln.bam> <ref.fasta>
 Options:
   -e       change identical bases to '='
   -u       uncompressed BAM output (for piping)
@@ -129,9 +129,9 @@ fn take_cg(rec: &mut Vec<u8>) -> Option<Vec<u8>> {
     let inline = rec.n_cigar();
     let long = real.ops().len() != inline || {
         let off = rb::cigar_off(rec);
-        real.ops()
-            .enumerate()
-            .any(|(i, op)| u32::from_le_bytes(rec[off + 4 * i..off + 4 * i + 4].try_into().expect("4")) != op)
+        real.ops().enumerate().any(|(i, op)| {
+            u32::from_le_bytes(rec[off + 4 * i..off + 4 * i + 4].try_into().expect("4")) != op
+        })
     };
     if !long {
         return None;
@@ -146,7 +146,9 @@ fn drop_other(rec: &mut Vec<u8>) {
     let off = rb::aux_off(rec);
     match rb::find(rec, b"RG") {
         Some(s) => {
-            let Some(e) = rb::skip_aux(rec, s) else { return };
+            let Some(e) = rb::skip_aux(rec, s) else {
+                return;
+            };
             let tag: Vec<u8> = rec[s - 2..e].to_vec();
             rec.truncate(off);
             rec.extend_from_slice(&tag);
@@ -339,12 +341,7 @@ pub fn fillmd1_core(
                 let old_z = rec[s] == b'Z';
                 let old = &rec[s + 1..];
                 let old_str = &old[..old.iter().position(|&b| b == 0).unwrap_or(old.len())];
-                let same = old_z
-                    && old_str.len() == md.len()
-                    && old_str
-                        .iter()
-                        .zip(md.iter())
-                        .all(|(a, b)| a.to_ascii_uppercase() == b.to_ascii_uppercase());
+                let same = old_z && old_str.eq_ignore_ascii_case(md);
                 if !same {
                     if !o.quiet {
                         let _ = std::io::stdout().flush();
@@ -491,9 +488,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
         Err(OpenError::Header) => {
             let _ = std::io::stdout().flush();
-            eprintln!(
-                "[bam_fillmd] warning: input SAM does not have header, performing a no-op."
-            );
+            eprintln!("[bam_fillmd] warning: input SAM does not have header, performing a no-op.");
             // samtools then fails to add the @PG line (or to write the NULL header).
             if no_pg {
                 print_error("Failed to write sam header");
@@ -514,11 +509,9 @@ pub fn run(args: &[String]) -> Result<u8> {
     if !ga.threads_given {
         w.set_pool(false);
     }
-    if !no_pg {
-        if header.add_pg(&samx_core::pg::command_line()).is_err() {
-            print_error("failed to add PG line to header");
-            return Ok(1);
-        }
+    if !no_pg && header.add_pg(&samx_core::pg::command_line()).is_err() {
+        print_error("failed to add PG line to header");
+        return Ok(1);
     }
     if (!no_pg || sam_text) && htsopts::hd_to_top(&mut header).is_err() {
         return Ok(1);
@@ -528,8 +521,17 @@ pub fn run(args: &[String]) -> Result<u8> {
         return Ok(1);
     }
 
-    let ref_file = pos.get(1).cloned().or_else(|| ga.reference.clone()).unwrap_or_default();
-    let mut fai = match Faidx::load3(&ref_file, None, None, samx_core::faidx::Format::Fasta) {
+    let ref_file = pos
+        .get(1)
+        .cloned()
+        .or_else(|| ga.reference.clone())
+        .unwrap_or_default();
+    let mut fai = match Faidx::load3(
+        &ref_file,
+        None,
+        None,
+        samx_core::faidx::index::Format::Fasta,
+    ) {
         Ok(f) => f,
         Err(()) => {
             print_error(&format!(
@@ -595,7 +597,11 @@ pub fn run(args: &[String]) -> Result<u8> {
                         fetched
                     }
                 };
-                cache.last_tid = tid;
+                // htslib's get_ref leaves last_tid alone when the sequence is missing, so the
+                // reads that follow on the previous reference are not filled either.
+                if got.is_some() {
+                    cache.last_tid = tid;
+                }
                 cur = got;
                 if cur.is_none() {
                     let _ = std::io::stdout().flush();
@@ -618,7 +624,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 return Err(Stop::Fail);
             }
             if cap_q > 10 {
-                let q = baq::cap_mapq(rec, rf, cap_q);
+                let q = baq.cap_mapq(rec, rf, cap_q);
                 if i32::from(rec[9]) > q {
                     rec[9] = q as u8;
                 }
@@ -636,7 +642,10 @@ pub fn run(args: &[String]) -> Result<u8> {
         Ok(()) => {}
         Err(Ok(Stop::Fail)) => code = 1,
         Err(Ok(Stop::Write(e))) => {
-            print_error(&format!("failed to write to output file: {}", errno_text(&e)));
+            print_error(&format!(
+                "failed to write to output file: {}",
+                errno_text(&e)
+            ));
             code = 1;
         }
         Err(Err(ReadError(m))) => {

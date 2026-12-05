@@ -1,0 +1,21 @@
+b_simple	0	chr1	100	60	5M	*	0	0	GAGCA	=4@A1	XB:i:0
+b_long	16	chr1	130	60	30M	*	0	0	CTGTATCCAATGTTCAGACCACGGTACCAG	C<-+(3*=0<<$ID&HG./5<'=GH#&(3=	XB:i:1
+b_two	0	chr1	160	60	25M	*	0	0	AGGAGACGAATCGTGGCTGTGGTAG	%I)I)G/80,ED4;=6?:#13;9H3	XB:i:2
+b_ins	16	chr1	190	60	5M1I6M	*	0	0	CGCTAAAGACTC	5<.>@?C2*3)G	XB:i:3
+b_ins_all	0	chr1	220	60	10M	*	0	0	ATGAAAGATG	DB2'5F=F/'	XB:i:4
+b_del	16	chr1	250	60	9M	*	0	0	GGGGCGGGG	@,39$<1F7	XB:i:5
+b_clip	0	chr1	280	60	4S11M2S	*	0	0	TAGCGGGTTTAGATCCA	=A$@II.C'*&,I*A?$	XB:i:6
+b_hard	16	chr1	310	60	3H11M	*	0	0	GAAATCTGAGG	FD<F@&1+#5>	XB:i:7
+b_zero	0	chr1	340	60	10M	*	0	0	TCCTAACATA	9-<D7C=#/(	XB:i:8
+b_trail	0	chr1	400	60	8M	*	0	0	GACGCTAC	*4D$&DG(	XB:i:10
+b_exact	0	chr1	460	60	6M	*	0	0	GGCGCA	(1#F?%	XB:i:12
+b_merge	16	chr1	490	60	5M3I	*	0	0	CTACGCTA	$F?')+':	XB:i:13
+b_eqx	0	chr1	520	60	8=	*	0	0	AAGCGTTG	*5,2.2I3	XB:i:14
+b_pad	16	chr1	550	60	6M	*	0	0	TGAGTC	-A>)IB	XB:i:15
+b_skip	0	chr1	580	60	10M	*	0	0	CAAGGATTGC	E(9&"6AI',	XB:i:16
+b_none	16	chr1	610	60	12M	*	0	0	AGCGCAGTTCGC	<**-*'2$*5HA	XB:i:17
+b_same	0	chr1	640	60	6M	*	0	0	ACGTCA	#+I?+#
+b_diff	0	chr1	650	60	6M	*	0	0	ACCTTT	#+5++#
+b_diff2	0	chr1	660	60	6M	*	0	0	ACGTTT	#+5++#
+b_noqual	0	chr1	670	60	8M	*	0	0	AAACCTAT	*
+b_odd	0	chr1	700	60	7M	*	0	0	GGGTGTA	FG04#2>

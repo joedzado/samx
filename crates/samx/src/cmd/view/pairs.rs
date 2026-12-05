@@ -70,7 +70,11 @@ impl RegHash {
         if !self.map.contains_key(name) {
             self.order.push(name.to_vec());
         }
-        self.map.entry(name.to_vec()).or_default().a.push((beg, end));
+        self.map
+            .entry(name.to_vec())
+            .or_default()
+            .a
+            .push((beg, end));
     }
 
     /// `multi_region_init`'s hash: the regions alone, the BED file alone, or the BED file
@@ -179,7 +183,13 @@ impl RegHash {
 }
 
 /// Visit raw records of `regions` (multi-region iterator semantics).
-fn visit<F>(ctx: &Ctx, ir: &mut IndexedReader, raw: bool, regions: &[Region], mut f: F) -> io::Result<()>
+fn visit<F>(
+    ctx: &Ctx,
+    ir: &mut IndexedReader,
+    raw: bool,
+    regions: &[Region],
+    mut f: F,
+) -> io::Result<()>
 where
     F: FnMut(&[u8]) -> io::Result<bool>,
 {
@@ -189,7 +199,11 @@ where
     let mut buf = Vec::new();
     ir.query_multi(ctx.header, regions, |rec| {
         let norm;
-        let rec = match ctx.sam_input.then(|| super::normalize_sam_record(rec)).flatten() {
+        let rec = match ctx
+            .sam_input
+            .then(|| super::normalize_sam_record(rec))
+            .flatten()
+        {
             Some(n) => {
                 norm = n;
                 &norm
@@ -240,7 +254,10 @@ pub(super) fn run(
             }
             let mtid = rec.mtid();
             let mpos = i64::from(rec.mpos());
-            let mname = usize::try_from(mtid).ok().and_then(|t| c.names.get(t)).copied();
+            let mname = usize::try_from(mtid)
+                .ok()
+                .and_then(|t| c.names.get(t))
+                .copied();
             if mtid >= 0 && hash.overlaps(mname.unwrap_or(b""), mpos, mpos) {
                 return Ok(true);
             }
@@ -297,12 +314,8 @@ pub(super) fn run(
             if c.rejects_raw_mut(&mut scratch)? {
                 return Ok(true);
             }
-            if edits::adjust_tags(
-                c.s.keep_tag.as_ref(),
-                c.s.remove_tag.as_ref(),
-                &mut scratch,
-            )
-            .is_err()
+            if edits::adjust_tags(c.s.keep_tag.as_ref(), c.s.remove_tag.as_ref(), &mut scratch)
+                .is_err()
             {
                 return Err(io::Error::other(""));
             }
@@ -340,7 +353,10 @@ mod tests {
         assert_eq!(parse_reg("chr1:100-200"), (b"chr1".to_vec(), 99, 200));
         assert_eq!(parse_reg("chr1:1,000-2,000"), (b"chr1".to_vec(), 999, 2000));
         assert_eq!(parse_reg("chr1:abc"), (b"chr1:abc".to_vec(), 0, INT_MAX));
-        assert_eq!(parse_reg("chr1:200-100"), (b"chr1:200-100".to_vec(), 0, INT_MAX));
+        assert_eq!(
+            parse_reg("chr1:200-100"),
+            (b"chr1:200-100".to_vec(), 0, INT_MAX)
+        );
         assert_eq!(parse_reg("c:d:5-6"), (b"c:d".to_vec(), 4, 6));
     }
 

@@ -1,0 +1,297 @@
+subcommand = "addreplacerg"
+# samtools addreplacerg. Fixtures: tests/data/small/addreplacerg (gen.py + make.sh): reads with
+# RG tags for either of two header read groups, for a group the header lacks, of a non-string
+# type and without RG; the same reads without read groups; a header without @HD first; a header
+# @RG line without ID.
+# Index cases run with --no-PG: the @PG line changes the header size and so every offset.
+# Not covered: CRAM output (commented out, marked blocked-on-cram-write); an -r line with an
+# unknown escape (samtools crashes: basic_unescape returns NULL and get_rg_id dereferences it).
+in_scope_flags = ["-r", "-R", "-m", "-o", "-O", "--output-fmt", "-u", "-w", "-h", "--no-PG", "--input-fmt", "--input-fmt-option", "--output-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
+
+[[case]]
+id = "add-line"
+args = ["-r", "@RG\tID:new\tSM:x", "{in:addreplacerg/reads.bam}"]
+flags = ["-r"]
+
+[[case]]
+id = "add-line-no-prefix"
+args = ["-r", "ID:new\tSM:x", "{in:addreplacerg/norg.bam}"]
+
+[[case]]
+id = "add-line-pieces"
+args = ["-r", "ID:new", "-r", "SM:x", "-r", "LB:y", "{in:addreplacerg/norg.bam}"]
+
+[[case]]
+id = "add-line-escaped"
+args = ["-r", "@RG\\tID:esc\\tSM:a\\\\b", "{in:addreplacerg/norg.sam}"]
+
+[[case]]
+id = "add-line-rg-prefix-quirk"
+args = ["-r", "@XX\tID:q\tSM:s", "{in:addreplacerg/norg.sam}"]
+
+[[case]]
+id = "add-line-short"
+args = ["-r", "ID", "{in:addreplacerg/norg.sam}"]
+stdout = "none"
+
+[[case]]
+id = "add-line-no-id"
+args = ["-r", "@RG\tSM:x", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+
+[[case]]
+id = "add-line-existing-id"
+args = ["-r", "@RG\tID:grpA\tSM:other", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+
+[[case]]
+id = "add-line-existing-id-overwrite"
+args = ["-w", "-r", "@RG\tID:grpA\tSM:other", "{in:addreplacerg/reads.bam}"]
+flags = ["-w"]
+
+[[case]]
+id = "overwrite-new-id"
+args = ["-w", "-r", "@RG\tID:fresh\tSM:other", "{in:addreplacerg/reads.sam}"]
+
+[[case]]
+id = "add-line-bad-field"
+args = ["-r", "@RG\tID:x\tbad", "{in:addreplacerg/norg.sam}"]
+stdout = "none"
+
+[[case]]
+id = "existing-id"
+args = ["-R", "grpB", "{in:addreplacerg/reads.bam}"]
+flags = ["-R"]
+
+[[case]]
+id = "existing-id-missing"
+args = ["-R", "nope", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+
+[[case]]
+id = "default-first-rg"
+args = ["{in:addreplacerg/reads.bam}"]
+
+[[case]]
+id = "default-no-rg"
+args = ["{in:addreplacerg/norg.bam}"]
+stdout = "none"
+
+[[case]]
+id = "default-rg-without-id"
+args = ["{in:addreplacerg/empty_rg.sam}"]
+stdout = "none"
+
+[[case]]
+id = "orphan-only"
+args = ["-m", "orphan_only", "-R", "grpB", "{in:addreplacerg/reads.bam}"]
+flags = ["-m"]
+
+[[case]]
+id = "orphan-only-new-line"
+args = ["-m", "orphan_only", "-r", "ID:new", "{in:addreplacerg/reads.sam}"]
+
+[[case]]
+id = "overwrite-all"
+args = ["-m", "overwrite_all", "-R", "grpA", "{in:addreplacerg/reads.sam}"]
+
+[[case]]
+id = "bad-mode"
+args = ["-m", "sometimes", "{in:addreplacerg/reads.sam}"]
+stdout = "none"
+
+[[case]]
+id = "exclusive-r-R"
+args = ["-r", "ID:x", "-R", "grpA", "{in:addreplacerg/reads.sam}"]
+stdout = "none"
+
+[[case]]
+id = "sam-in"
+args = ["-R", "grpA", "{in:addreplacerg/reads.sam}"]
+
+[[case]]
+id = "samgz-in"
+args = ["-R", "grpA", "{in:addreplacerg/reads.sam.gz}"]
+
+[[case]]
+id = "cram-in"
+args = ["-R", "grpA", "{in:addreplacerg/reads.cram}"]
+
+[[case]]
+id = "nohd"
+args = ["-r", "ID:n1", "{in:addreplacerg/nohd.sam}"]
+
+[[case]]
+id = "no-pg"
+args = ["--no-PG", "-r", "ID:n1", "{in:addreplacerg/nohd.sam}"]
+flags = ["--no-PG"]
+
+[[case]]
+id = "out-bam"
+args = ["-R", "grpB", "-o", "{out:o.bam}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-o"]
+
+[[case]]
+id = "out-bam-bytes"
+args = ["--no-PG", "-R", "grpB", "-o", "{out:o.bam}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "out-sam-ext"
+args = ["-R", "grpB", "-o", "{out:o.sam}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "out-samgz-ext"
+args = ["--no-PG", "-R", "grpB", "-o", "{out:o.sam.gz}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "out-fmt-bam"
+args = ["-O", "bam", "-r", "ID:z", "{in:addreplacerg/norg.sam}"]
+stdout = "bam"
+flags = ["-O"]
+
+[[case]]
+id = "out-fmt-long"
+args = ["--output-fmt", "sam", "-o", "{out:o.bam}", "-r", "ID:z", "{in:addreplacerg/norg.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "sam" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "out-fmt-level"
+args = ["--no-PG", "-O", "bam,level=1", "-r", "ID:z", "{in:addreplacerg/norg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "out-fmt-option"
+args = ["--no-PG", "-O", "bam", "--output-fmt-option", "level=9", "-r", "ID:z", "{in:addreplacerg/norg.bam}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "uncompressed"
+args = ["-u", "-R", "grpA", "{in:addreplacerg/reads.bam}"]
+stdout = "bam"
+flags = ["-u"]
+
+[[case]]
+id = "uncompressed-bytes"
+args = ["--no-PG", "-u", "-R", "grpA", "-o", "{out:o.bam}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "uncompressed-sam"
+args = ["-u", "-O", "sam", "-R", "grpA", "{in:addreplacerg/reads.bam}"]
+
+[[case]]
+id = "threads"
+args = ["-@", "3", "-R", "grpA", "-o", "{out:o.bam}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-@"]
+
+[[case]]
+id = "threads-long-bytes"
+args = ["--no-PG", "--threads", "2", "-R", "grpA", "-O", "bam", "{in:addreplacerg/reads.sam}"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "write-index-bai"
+args = ["--no-PG", "--write-index", "-R", "grpA", "-o", "{out:o.bam##idx##o.bam.bai}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.bai", compare = "text" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "write-index-csi"
+args = ["--no-PG", "--write-index", "-R", "grpA", "-o", "{out:o.bam}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-stdout"
+args = ["--write-index", "-R", "grpA", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-sam"
+args = ["--write-index", "-R", "grpA", "-o", "{out:o.sam}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+
+[[case]]
+id = "input-fmt"
+args = ["--input-fmt", "sam", "-R", "grpA", "{in:addreplacerg/reads.sam}"]
+flags = ["--input-fmt"]
+
+[[case]]
+id = "input-fmt-bad"
+args = ["--input-fmt", "nonsense", "-R", "grpA", "{in:addreplacerg/reads.sam}"]
+stdout = "none"
+
+[[case]]
+id = "input-fmt-option"
+args = ["--input-fmt-option", "decode_md=0", "-R", "grpA", "{in:addreplacerg/reads.cram}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "reference"
+args = ["--reference", "missing.fa", "-R", "grpA", "{in:addreplacerg/reads.cram}"]
+flags = ["--reference"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "2", "-R", "grpA", "{in:addreplacerg/reads.bam}"]
+flags = ["--verbosity"]
+
+[[case]]
+id = "stdin"
+args = ["-R", "grpB", "-"]
+stdin = "addreplacerg/reads.bam"
+
+[[case]]
+id = "help"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "err-no-input"
+args = ["-R", "grpA"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-input"
+args = ["-R", "grpA", "missing.bam"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-option"
+args = ["-Z", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-out-dir"
+args = ["-R", "grpA", "-o", "{out:nodir/o.bam}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+
+# blocked-on-cram-write: enable (and `verify gen addreplacerg --case cram-out`) once samx writes
+# CRAM.
+# [[case]]
+# id = "cram-out"
+# args = ["-O", "cram", "-R", "grpA", "-o", "{out:o.cram}", "{in:addreplacerg/reads.bam}"]
+# stdout = "none"
+# files = [{ name = "o.cram", compare = "bam" }]

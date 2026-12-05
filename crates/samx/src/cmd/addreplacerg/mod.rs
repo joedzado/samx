@@ -18,7 +18,7 @@ use super::htsopts::{self, Ev, Global};
 use super::rawbam as rb;
 
 const USAGE: &str = "\
-Usage: samx addreplacerg [options] [-r <@RG line> | -R <existing id>] [-m orphan_only|overwrite_all] [-o <output.bam>] <input.bam>
+Usage: samtools addreplacerg [options] [-r <@RG line> | -R <existing id>] [-m orphan_only|overwrite_all] [-o <output.bam>] <input.bam>
 
 Options:
   -m MODE   Set the mode of operation from one of overwrite_all, orphan_only [overwrite_all]
@@ -149,15 +149,15 @@ fn valid_line(l: &[u8]) -> bool {
     }
     let fields = l[3..].split(|&b| b == b'\t').skip(1);
     for f in fields {
-        if f.len() < 3 || !f[0].is_ascii_alphabetic() || !f[1].is_ascii_alphanumeric() || f[2] != b':'
+        if f.len() < 3
+            || !f[0].is_ascii_alphabetic()
+            || !f[1].is_ascii_alphanumeric()
+            || f[2] != b':'
         {
             return false;
         }
     }
-    if ty == b"RG" && line_tag(l, b"ID").is_none() {
-        return false;
-    }
-    true
+    !(ty == b"RG" && line_tag(l, b"ID").is_none())
 }
 
 fn set_lines(h: &mut Header, ls: &[&[u8]]) -> std::io::Result<()> {
@@ -171,12 +171,19 @@ fn set_lines(h: &mut Header, ls: &[&[u8]]) -> std::io::Result<()> {
 
 pub fn run(args: &[String]) -> Result<u8> {
     if args.is_empty() {
+        // samtools prints the usage on stdout but still fails: cleanup_state(NULL) is false.
         print!("{USAGE}");
-        return Ok(0);
+        return Ok(1);
     }
     let long: Vec<(&str, bool, u32)> = htsopts::GLOBAL_LONG
         .iter()
-        .map(|&(n, a, c)| if n == "input-fmt" { (n, a, INPUT_FMT) } else { (n, a, c) })
+        .map(|&(n, a, c)| {
+            if n == "input-fmt" {
+                (n, a, INPUT_FMT)
+            } else {
+                (n, a, c)
+            }
+        })
         .chain([("no-PG", false, NO_PG)])
         .collect();
     let parsed = htsopts::getopt(args, "r:R:m:o:O:h@:uw", &long);
@@ -231,7 +238,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 'o' => out_name = Some(optarg),
                 'h' => {
                     print!("{USAGE}");
-                    return Ok(0);
+                    return Ok(1);
                 }
                 'u' => uncompressed = true,
                 'w' => overwrite_hdr_rg = true,
@@ -311,7 +318,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         ga.io_threads(kind).1
     };
     let shown = out_name.clone().unwrap_or_else(|| "-".into());
-    let path = shown.split_once("##idx##").map_or(shown.as_str(), |(f, _)| f);
+    let path = shown
+        .split_once("##idx##")
+        .map_or(shown.as_str(), |(f, _)| f);
     let out: samx_core::io::Output = if path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, std::io::stdout()))
     } else {
@@ -358,8 +367,10 @@ pub fn run(args: &[String]) -> Result<u8> {
             let _ = w.finish();
             return Ok(1);
         }
-        let _ = set_lines(&mut header, &ls);
-        if header.add_line(line).is_err() {
+        // sam_hdr_add_lines appends at the end (unlike sam_hdr_add_line, which goes after the
+        // last line of the same type).
+        ls.push(&line[..]);
+        if set_lines(&mut header, &ls).is_err() {
             let _ = w.finish();
             return Ok(1);
         }
@@ -399,11 +410,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
     }
     // Every path above looked the header up by record, so htslib rebuilds its text.
-    if !no_pg {
-        if header.add_pg(&samx_core::pg::command_line()).is_err() {
-            let _ = w.finish();
-            return Ok(1);
-        }
+    if !no_pg && header.add_pg(&samx_core::pg::command_line()).is_err() {
+        let _ = w.finish();
+        return Ok(1);
     }
     if htsopts::hd_to_top(&mut header).is_err() {
         let _ = w.finish();
@@ -485,11 +494,20 @@ fn readgroupise(
             return Err(());
         }
         let (name, min_shift) = match fname.split_once("##idx##") {
-            Some((_, i)) => (i.to_string(), if i.len() >= 4 && i.ends_with(".bai") { 0 } else { 14 }),
+            Some((_, i)) => (
+                i.to_string(),
+                if i.len() >= 4 && i.ends_with(".bai") {
+                    0
+                } else {
+                    14
+                },
+            ),
             None => (format!("{fname}.csi"), 14),
         };
-        if w.start_index(header, min_shift).is_err() {
-            print_error(&format!("auto_index: failed to open index \"{name}\" for writing"));
+        if !w.start_index(header, min_shift) {
+            print_error(&format!(
+                "auto_index: failed to open index \"{name}\" for writing"
+            ));
             return Err(());
         }
         index_name = Some(name);

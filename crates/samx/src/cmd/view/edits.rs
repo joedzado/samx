@@ -16,6 +16,7 @@ const BAM_CBACK: u32 = 9;
 
 /// Encode `rec` as a raw BAM record (no `block_size`), as `sam_parse1` would build it.
 pub fn to_raw(header: &Header, rec: &RecordBuf, out: &mut Vec<u8>) -> io::Result<()> {
+    out.clear();
     let mut w = noodles::bam::io::Writer::from(std::mem::take(out));
     w.write_alignment_record(header.parsed(), rec)?;
     *out = w.into_inner();
@@ -45,8 +46,10 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
         return 0;
     }
     let cigar: Vec<u32> = rec[co..co + 4 * n]
-        .chunks_exact(4)
-        .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| u32::from_le_bytes(*c))
         .collect();
     if !cigar.iter().any(|&c| c & 0xf == BAM_CBACK) {
         return 0;
@@ -256,7 +259,11 @@ mod tests {
     #[test]
     fn folds_backward_op() {
         // 4M2B3M: the last two of the first four bases overlap the first two of the next 3.
-        let mut r = rec(&[(4, 0), (2, 9), (3, 0)], b"ACGTGTA", &[30, 30, 30, 10, 40, 20, 30]);
+        let mut r = rec(
+            &[(4, 0), (2, 9), (3, 0)],
+            b"ACGTGTA",
+            &[30, 30, 30, 10, 40, 20, 30],
+        );
         assert_eq!(remove_b(&mut r), 0);
         assert_eq!(r.n_cigar(), 1);
         assert_eq!(rb::cigar_ops(&r), vec![5 << 4]);

@@ -7,7 +7,6 @@
 
 use std::io::{self, Read, Write};
 
-
 fn crc32(data: &[u8]) -> u32 {
     let mut c = flate2::Crc::new();
     c.update(data);
@@ -107,8 +106,16 @@ pub fn put_ltf8(out: &mut Vec<u8>, v: i64) {
         })
         .unwrap_or(8);
     let mut bytes = Vec::with_capacity(9);
-    let prefix: u8 = if extra == 0 { 0 } else { !(0xffu16 >> extra) as u8 };
-    let first_payload = if extra >= 7 { 0 } else { (u >> (8 * extra)) as u8 };
+    let prefix: u8 = if extra == 0 {
+        0
+    } else {
+        !(0xffu16 >> extra) as u8
+    };
+    let first_payload = if extra >= 7 {
+        0
+    } else {
+        (u >> (8 * extra)) as u8
+    };
     bytes.push(prefix | first_payload);
     for i in (0..extra).rev() {
         bytes.push((u >> (8 * i)) as u8);
@@ -337,7 +344,8 @@ impl Head {
     /// The size of the file definition plus the header container, and the parsed container.
     pub fn container(&self) -> io::Result<(Container, usize, usize)> {
         let (c, hlen) = Container::parse(&self.bytes[FILE_DEF_LEN..], self.major)?;
-        Ok((c, hlen, FILE_DEF_LEN + hlen + c.length.max(0) as usize))
+        let total = FILE_DEF_LEN + hlen + c.length.max(0) as usize;
+        Ok((c, hlen, total))
     }
 }
 
@@ -361,7 +369,7 @@ pub fn new_head(major: u8, minor: u8, text: &[u8]) -> Vec<u8> {
         }
         let b1 = store_block(major, method, FILE_HEADER, &z, payload.len());
         let len1 = b1.len() as i32;
-        let pad = ((len1 as f64 * 0.5) as i32).min(10_000).max(0) as usize;
+        let pad = ((len1 as f64 * 0.5) as i32).clamp(0, 10_000) as usize;
         let b2 = store_block(major, RAW, FILE_HEADER, &vec![0u8; pad], pad);
         let c = Container {
             length: len1 + b2.len() as i32,
@@ -396,7 +404,7 @@ pub fn eof_container(major: u8) -> Vec<u8> {
         ref_seq_id: -1,
         start: 0x454f46,
         num_blocks: 1,
-        landmarks: vec![0],
+        landmarks: Vec::new(),
         ..Default::default()
     };
     let mut out = c.store(major);
@@ -487,14 +495,42 @@ mod tests {
 
     #[test]
     fn itf8_ltf8_roundtrip() {
-        for v in [0, 1, 127, 128, 0x3fff, 0x4000, 0x1f_ffff, 0x20_0000, 0x0fff_ffff, 0x1000_0000, -1, i32::MAX, i32::MIN] {
+        for v in [
+            0,
+            1,
+            127,
+            128,
+            0x3fff,
+            0x4000,
+            0x1f_ffff,
+            0x20_0000,
+            0x0fff_ffff,
+            0x1000_0000,
+            -1,
+            i32::MAX,
+            i32::MIN,
+        ] {
             let mut b = Vec::new();
             put_itf8(&mut b, v);
             let mut at = 0;
             assert_eq!(get_itf8(&b, &mut at).unwrap(), v, "{v}");
             assert_eq!(at, b.len());
         }
-        for v in [0i64, 1, 127, 128, 0x3fff, 0x4000, 1 << 20, 1 << 40, 1 << 55, (1 << 56) - 1, 1 << 56, i64::MAX, -1] {
+        for v in [
+            0i64,
+            1,
+            127,
+            128,
+            0x3fff,
+            0x4000,
+            1 << 20,
+            1 << 40,
+            1 << 55,
+            (1 << 56) - 1,
+            1 << 56,
+            i64::MAX,
+            -1,
+        ] {
             let mut b = Vec::new();
             put_ltf8(&mut b, v);
             let mut at = 0;
