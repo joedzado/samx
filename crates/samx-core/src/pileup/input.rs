@@ -342,11 +342,7 @@ fn index_refs(index: &dyn BinningIndex, n: usize) -> Vec<bool> {
 /// covers.
 type Opened = (Src, Header, Format, Option<Vec<bool>>);
 
-fn open_idx(
-    path: &str,
-    index: Option<&str>,
-    opts: &InputOpts,
-) -> Result<Opened, OpenError> {
+fn open_idx(path: &str, index: Option<&str>, opts: &InputOpts) -> Result<Opened, OpenError> {
     let (path, index) = match path.split_once("##idx##") {
         Some((p, i)) => (p.to_string(), Some(i.to_string())),
         None => (path.to_string(), index.map(str::to_string)),
@@ -386,7 +382,8 @@ fn open_idx(
         threads: opts.threads,
         minimal: false,
     };
-    let mut r = IndexedReader::open(&path, index.as_deref(), &ropts).map_err(|_| OpenError::Index)?;
+    let mut r =
+        IndexedReader::open(&path, index.as_deref(), &ropts).map_err(|_| OpenError::Index)?;
     r.set_decode_md(opts.decode_md);
     let header = r.read_header().map_err(|_| OpenError::Header)?;
     let refs = if fmt == Format::SamGz {
@@ -872,16 +869,32 @@ impl Input {
         let itr = match region {
             Region::All => {
                 if cram {
-                    Itr { tid: -3, beg: 0, end: 0 }
+                    Itr {
+                        tid: -3,
+                        beg: 0,
+                        end: 0,
+                    }
                 } else {
-                    Itr { tid: 0, beg: 0, end: 0 }
+                    Itr {
+                        tid: 0,
+                        beg: 0,
+                        end: 0,
+                    }
                 }
             }
             Region::Unmapped => {
                 if cram {
-                    Itr { tid: -2, beg: 0, end: 0 }
+                    Itr {
+                        tid: -2,
+                        beg: 0,
+                        end: 0,
+                    }
                 } else {
-                    Itr { tid: 0, beg: 0, end: 0 }
+                    Itr {
+                        tid: 0,
+                        beg: 0,
+                        end: 0,
+                    }
                 }
             }
             Region::Ref { name, start, end } => {
@@ -900,7 +913,11 @@ impl Input {
                         .as_ref()
                         .is_some_and(|v| v.get(tid as usize).copied().unwrap_or(false));
                     if !has {
-                        Itr { tid: 0, beg: 0, end: 0 }
+                        Itr {
+                            tid: 0,
+                            beg: 0,
+                            end: 0,
+                        }
                     } else {
                         let beg = beg.max(0);
                         if end < beg {

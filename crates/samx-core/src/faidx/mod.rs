@@ -359,7 +359,8 @@ impl Faidx {
         if entry.len == 0 {
             return Some(Vec::new());
         }
-        self.retrieve(&entry, entry.seq_offset, 0, entry.len as i64).ok()
+        self.retrieve(&entry, entry.seq_offset, 0, entry.len as i64)
+            .ok()
     }
 
     /// `fai_retrieve`.

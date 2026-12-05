@@ -199,7 +199,15 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
         }
     };
     let tids = name_map(&inputs[0].header);
-    Ok(bedcov(&o, &mut inputs, names, &tids, print_header, reader, out))
+    Ok(bedcov(
+        &o,
+        &mut inputs,
+        names,
+        &tids,
+        print_header,
+        reader,
+        out,
+    ))
 }
 
 /// `gzopen(fn, "rb")`: plain, gzip or BGZF.

@@ -18,6 +18,6 @@ pub mod mpileup;
 pub mod quickcheck;
 pub mod rawbam;
 pub mod sort;
-pub mod stats;
 pub mod split;
+pub mod stats;
 pub mod view;

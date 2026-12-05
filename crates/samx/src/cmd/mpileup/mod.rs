@@ -24,9 +24,7 @@ use super::view::bed::Bed;
 use samx_core::faidx::Faidx;
 use samx_core::faidx::index::Format as FaFormat;
 use samx_core::header::Header;
-use samx_core::pileup::bam::{
-    BAM_FPAIRED, BAM_FPROPER_PAIR, BAM_FUNMAP, Bam, SEQ_NT16_TABLE,
-};
+use samx_core::pileup::bam::{BAM_FPAIRED, BAM_FPROPER_PAIR, BAM_FUNMAP, Bam, SEQ_NT16_TABLE};
 use samx_core::pileup::baq::{self, Baq};
 use samx_core::pileup::input::{Input, InputOpts, Itr, OpenError};
 use samx_core::pileup::mods::{BaseMod, ModState, format_mods};
@@ -239,9 +237,7 @@ fn build_auxlist(conf: &mut Conf, s: &str) {
         if let Some(&(_, Some(f))) = COLS.iter().find(|(n, _)| *n == tag) {
             conf.flag |= f;
         } else if tag.len() != 2 {
-            eprintln!(
-                "[build_auxlist] tag '{tag}' has more than two characters or not supported"
-            );
+            eprintln!("[build_auxlist] tag '{tag}' has more than two characters or not supported");
         } else {
             let b = tag.as_bytes();
             list.push([b[0], b[1]]);
@@ -767,7 +763,11 @@ fn pileup_seq(
         cd.mods = Some(m);
         r?;
     }
-    let mut m = if want_mods { cd.mods.as_deref_mut() } else { None };
+    let mut m = if want_mods {
+        cd.mods.as_deref_mut()
+    } else {
+        None
+    };
     let rev = b.is_rev();
     if !conf.no_ends && e.is_head {
         seq.push(b'^');
@@ -1062,7 +1062,14 @@ fn mpileup(
                             continue;
                         }
                         let rf = refs.get(Some(name));
-                        print_empty(&mut out.buf, &conf, name, last_pos, n, rf.as_deref().map(|v| &v[..]));
+                        print_empty(
+                            &mut out.buf,
+                            &conf,
+                            name,
+                            last_pos,
+                            n,
+                            rf.as_deref().map(|v| &v[..]),
+                        );
                         if out.buf.len() >= 1 << 16 && !flush(&mut out) {
                             return write_fail();
                         }
@@ -1095,7 +1102,14 @@ fn mpileup(
                 {
                     continue;
                 }
-                print_empty(&mut out.buf, &conf, name, last_pos, n, cur_ref.as_deref().map(|v| &v[..]));
+                print_empty(
+                    &mut out.buf,
+                    &conf,
+                    name,
+                    last_pos,
+                    n,
+                    cur_ref.as_deref().map(|v| &v[..]),
+                );
                 if out.buf.len() >= 1 << 16 && !flush(&mut out) {
                     return write_fail();
                 }
@@ -1152,7 +1166,11 @@ fn mpileup(
                     if x == rb {
                         x = 0;
                     }
-                    out.seq.push(if b.is_rev() { LC[x as usize] } else { UC[x as usize] });
+                    out.seq.push(if b.is_rev() {
+                        LC[x as usize]
+                    } else {
+                        UC[x as usize]
+                    });
                 } else {
                     let (b, cd) = plp.bam_data_mut(e.node);
                     if pileup_seq(
@@ -1175,7 +1193,8 @@ fn mpileup(
                         return Ok(1);
                     }
                 }
-                out.qual.push(if c + 33 < 126 { (c + 33) as u8 } else { 126 });
+                out.qual
+                    .push(if c + 33 < 126 { (c + 33) as u8 } else { 126 });
                 out.keep.push(j as u32);
                 cnt += 1;
             }
@@ -1263,11 +1282,11 @@ fn mpileup(
             }
             if let Some(tags) = &conf.aux {
                 for tag in tags {
-                    field_col(buf, keep, entries, plp, Some(conf.sep), |_, b, buf| {
-                        match b.aux_get(tag) {
-                            Some(v) => put_aux(v, buf),
-                            None => buf.push(conf.empty),
-                        }
+                    field_col(buf, keep, entries, plp, Some(conf.sep), |_, b, buf| match b
+                        .aux_get(tag)
+                    {
+                        Some(v) => put_aux(v, buf),
+                        None => buf.push(conf.empty),
                     });
                 }
             }
@@ -1299,7 +1318,14 @@ fn mpileup(
                 {
                     continue;
                 }
-                print_empty(&mut out.buf, &conf, name, last_pos, n, rf.as_deref().map(|v| &v[..]));
+                print_empty(
+                    &mut out.buf,
+                    &conf,
+                    name,
+                    last_pos,
+                    n,
+                    rf.as_deref().map(|v| &v[..]),
+                );
                 if out.buf.len() >= 1 << 16 && !flush(&mut out) {
                     return write_fail();
                 }

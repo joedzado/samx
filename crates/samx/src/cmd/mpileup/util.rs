@@ -123,7 +123,6 @@ pub fn bam_str2flag(s: &str) -> i32 {
     flag
 }
 
-
 /// "00".."99", two digits per entry.
 const DIGITS2: &[u8; 200] = b"0001020304050607080910111213141516171819\
 2021222324252627282930313233343536373839\
@@ -256,7 +255,17 @@ mod tests {
 
     #[test]
     fn kputw_matches_display() {
-        let mut vals = vec![i64::MIN, i64::MIN + 1, i64::MAX, -1, -9, -10, -99, -100, -101];
+        let mut vals = vec![
+            i64::MIN,
+            i64::MIN + 1,
+            i64::MAX,
+            -1,
+            -9,
+            -10,
+            -99,
+            -100,
+            -101,
+        ];
         let mut p = 1i64;
         while p <= 1_000_000_000_000_000_000 {
             vals.extend([p - 1, p, p + 1]);

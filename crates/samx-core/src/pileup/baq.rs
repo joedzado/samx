@@ -139,7 +139,11 @@ impl BackRow<'_> {
                 let b1 = *bi1.get_unchecked(yi + 1);
                 let v1 = ee * m[3] + e4 * b1;
                 let v0 = ee * m[0] + e1 * b1 + m[2] * xi_5;
-                let v2 = if Y { ee * m[6] + m[8] * xi_5 } else { (ee * m[6] + m[8] * xi_5) * 0.0 };
+                let v2 = if Y {
+                    ee * m[6] + m[8] * xi_5
+                } else {
+                    (ee * m[6] + m[8] * xi_5) * 0.0
+                };
                 xi_5 = v2;
                 *bi.get_unchecked_mut(xi + 1) = v1 * n;
                 *bi.get_unchecked_mut(xi) = v0 * n;
@@ -153,14 +157,17 @@ impl BackRow<'_> {
             }
             loop {
                 let r = *rf.get_unchecked(k);
-                let ee = *self
-                    .ev
-                    .get_unchecked((usize::from((r | self.qyi1) > 3) << 1) | usize::from(r == self.qyi1))
-                    * *bi1.get_unchecked(yi + 3);
+                let ee = *self.ev.get_unchecked(
+                    (usize::from((r | self.qyi1) > 3) << 1) | usize::from(r == self.qyi1),
+                ) * *bi1.get_unchecked(yi + 3);
                 let b1 = *bi1.get_unchecked(yi + 1);
                 let v1 = ee * m[3] + e4 * b1;
                 let v0 = ee * m[0] + e1 * b1 + m[2] * xi_5;
-                let v2 = if Y { ee * m[6] + m[8] * xi_5 } else { (ee * m[6] + m[8] * xi_5) * 0.0 };
+                let v2 = if Y {
+                    ee * m[6] + m[8] * xi_5
+                } else {
+                    (ee * m[6] + m[8] * xi_5) * 0.0
+                };
                 xi_5 = v2;
                 *bi.get_unchecked_mut(xi + 1) = v1 * n;
                 *bi.get_unchecked_mut(xi) = v0 * n;
@@ -281,14 +288,22 @@ impl Baq {
             let qyi = query[(i - 1) as usize];
             let ev = [qli * EM, 1.0 - qli, 1.0, 1.0];
             let mm = 1.0 / s[(i - 1) as usize];
-            let xm = [mm * m[0], mm * m[3], mm * m[6], EI * mm * m[1], EI * mm * m[4]];
+            let xm = [
+                mm * m[0],
+                mm * m[3],
+                mm * m[6],
+                EI * mm * m[1],
+                EI * mm * m[4],
+            ];
             let mut xi = set_u(bw, i, beg);
             let mut yi = set_u(bw, i - 1, beg - 1);
             let mut sum = 0.0f64;
             zero_edges(fi, bw, i, end, i == l_query);
             if beg <= end {
                 // Every cell this row touches, checked once (the band always fits a row).
-                assert!(set_u(bw, i, end) + 2 < fi.len() && set_u(bw, i - 1, end - 1) + 4 < fi1.len());
+                assert!(
+                    set_u(bw, i, end) + 2 < fi.len() && set_u(bw, i - 1, end - 1) + 4 < fi1.len()
+                );
                 assert!(end as usize <= rf.len() && beg >= 1);
                 // SAFETY: indices are within the bounds asserted above: xi and yi grow by 3 per
                 // step up to their values at `k = end`, and `k - 1` stays in `0..end`.
@@ -430,7 +445,11 @@ impl Baq {
                         // Branch-free `if zm > max { max = zm; max_k = ... }` (max is never NaN).
                         let gt = zm > max;
                         max = if gt { zm } else { max };
-                        max_k = if gt { ((k - 1) << 2) | i32::from(which) } else { max_k };
+                        max_k = if gt {
+                            ((k - 1) << 2) | i32::from(which)
+                        } else {
+                            max_k
+                        };
                         sum += z1 + z2;
                         u += 3;
                     }
@@ -679,8 +698,11 @@ impl Baq {
                         let base = x - xb64;
                         let bqs = &mut bq[y..y + l];
                         let left = &mut left[..l];
-                        for (j, ((o, &st), &qv)) in
-                            bqs.iter_mut().zip(&state[y..y + l]).zip(&q[y..y + l]).enumerate()
+                        for (j, ((o, &st), &qv)) in bqs
+                            .iter_mut()
+                            .zip(&state[y..y + l])
+                            .zip(&q[y..y + l])
+                            .enumerate()
                         {
                             *o = if (st & 3) != 0 || i64::from(st >> 2) != base + j as i64 {
                                 0

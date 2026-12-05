@@ -220,7 +220,11 @@ impl ModState {
                         i32::from(m[ms] as i8)
                     };
                     let (mm_at, mm_end, mlo) = if rev {
-                        (me + 1, cp_end, has_ml.then_some(mlp + n + (ndelta - 1) * stride))
+                        (
+                            me + 1,
+                            cp_end,
+                            has_ml.then_some(mlp + n + (ndelta - 1) * stride),
+                        )
                     } else {
                         (cp_end.unwrap_or(cp), None, has_ml.then_some(mlp + n))
                     };

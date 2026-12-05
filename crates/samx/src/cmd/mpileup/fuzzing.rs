@@ -136,7 +136,10 @@ pub fn fuzz_mpileup(data: &[u8]) {
         push(&["--output-QNAME"]);
     }
     if bit(o1, 8) {
-        push(&["--output-extra", "FLAG,POS,MAPQ,RNEXT,PNEXT,RLEN,ENDPOS,CIGAR,RG,NM,MD,XA"]);
+        push(&[
+            "--output-extra",
+            "FLAG,POS,MAPQ,RNEXT,PNEXT,RLEN,ENDPOS,CIGAR,RG,NM,MD,XA",
+        ]);
     }
     if bit(o1, 16) {
         push(&["-M"]);

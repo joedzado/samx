@@ -14,8 +14,8 @@
 //! Records are owned [`Bam`]s; pushing one swaps it into the buffer, so buffers are recycled
 //! instead of copied (`bam_copy1`).
 
-pub mod baq;
 pub mod bam;
+pub mod baq;
 pub mod input;
 pub mod mods;
 
@@ -23,7 +23,10 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
 pub use bam::Bam;
-use bam::{BAM_CDEL, BAM_CINS, BAM_CPAD, BAM_CREF_SKIP, BAM_FMUNMAP, BAM_FPAIRED, BAM_FPROPER_PAIR, BAM_FUNMAP, cigar_type};
+use bam::{
+    BAM_CDEL, BAM_CINS, BAM_CPAD, BAM_CREF_SKIP, BAM_FMUNMAP, BAM_FPAIRED, BAM_FPROPER_PAIR,
+    BAM_FUNMAP, cigar_type,
+};
 
 const MEX: u32 = (1 << 0) | (1 << 7) | (1 << 8);
 const MEXDN: u32 = MEX | (1 << 2) | (1 << 3);
@@ -119,7 +122,11 @@ impl Hasher for NameHasher {
         self.0
     }
     fn write(&mut self, bytes: &[u8]) {
-        let mut h = if self.0 == 0 { 0xcbf2_9ce4_8422_2325 } else { self.0 };
+        let mut h = if self.0 == 0 {
+            0xcbf2_9ce4_8422_2325
+        } else {
+            self.0
+        };
         for &b in bytes {
             h ^= u64::from(b);
             h = h.wrapping_mul(0x100_0000_01b3);
@@ -519,7 +526,11 @@ impl<D: Default> Plp<D> {
             } else {
                 self.pos += 1;
             }
-            if if ENTRIES { !self.plp.is_empty() } else { n_cov > 0 } {
+            if if ENTRIES {
+                !self.plp.is_empty()
+            } else {
+                n_cov > 0
+            } {
                 self.n_cov = n_cov;
                 self.n_dn = n_dn;
                 return Ok(Some((tid, pos)));
@@ -721,7 +732,13 @@ fn resolve_cigar2_slow(s: &mut Hot, cigar: &[u32], pos: i64) -> Option<Entry> {
 }
 
 /// `cigar_iref2iseq_set`. Returns (ret, cigar index, icig, iseq, iref).
-fn iref2iseq_set(cigar: &[u32], ci: &mut usize, icig: &mut i64, iseq: &mut i64, iref: &mut i64) -> i32 {
+fn iref2iseq_set(
+    cigar: &[u32],
+    ci: &mut usize,
+    icig: &mut i64,
+    iseq: &mut i64,
+    iref: &mut i64,
+) -> i32 {
     let mut pos = *iref;
     if pos < 0 {
         return -1;
@@ -777,7 +794,13 @@ fn iref2iseq_set(cigar: &[u32], ci: &mut usize, icig: &mut i64, iseq: &mut i64, 
 }
 
 /// `cigar_iref2iseq_next`
-fn iref2iseq_next(cigar: &[u32], ci: &mut usize, icig: &mut i64, iseq: &mut i64, iref: &mut i64) -> i32 {
+fn iref2iseq_next(
+    cigar: &[u32],
+    ci: &mut usize,
+    icig: &mut i64,
+    iseq: &mut i64,
+    iref: &mut i64,
+) -> i32 {
     while *ci < cigar.len() {
         let cig = cigar[*ci] & 0xf;
         let ncig = i64::from(cigar[*ci] >> 4);
@@ -841,18 +864,32 @@ fn tweak_inner(a: &mut Bam, b: &mut Bam, ac: &[u32], bc: &[u32]) -> Result<(), P
     let mut b_iref = iref - b_pos;
     let mut a_ret = iref2iseq_set(ac, &mut a_ci, &mut a_icig, &mut a_iseq, &mut a_iref);
     if a_ret < 0 {
-        return if a_ret < -1 { Err(PlpError::Overlap) } else { Ok(()) };
+        return if a_ret < -1 {
+            Err(PlpError::Overlap)
+        } else {
+            Ok(())
+        };
     }
     let mut b_ret = iref2iseq_set(bc, &mut b_ci, &mut b_icig, &mut b_iseq, &mut b_iref);
     if b_ret < 0 {
-        return if b_ret < -1 { Err(PlpError::Overlap) } else { Ok(()) };
+        return if b_ret < -1 {
+            Err(PlpError::Overlap)
+        } else {
+            Ok(())
+        };
     }
     let (amul, bmul): (u8, u8) = if wang_hash(x31_hash(a.qname())) & 1 != 0 {
         (1, 0)
     } else {
         (0, 1)
     };
-    let fail = |r: i32| if r < -1 { Err(PlpError::Overlap) } else { Ok(()) };
+    let fail = |r: i32| {
+        if r < -1 {
+            Err(PlpError::Overlap)
+        } else {
+            Ok(())
+        }
+    };
     loop {
         while a_ret >= 0 && a_iref >= 0 && a_iref < iref - a_pos {
             a_ret = iref2iseq_next(ac, &mut a_ci, &mut a_icig, &mut a_iseq, &mut a_iref);
@@ -935,7 +972,13 @@ pub fn insertion(e: &Entry, b: &Bam, ins: &mut Vec<u8>, del_len: &mut i32) -> Op
 
 /// [`insertion`] with a hook that may append text after each inserted base (`mods(qpos,
 /// ins)`), for `bam_plp_insertion_mod`'s base modification markup.
-pub fn insertion_with<M>(e: &Entry, b: &Bam, ins: &mut Vec<u8>, del_len: &mut i32, mut mods: M) -> Option<i32>
+pub fn insertion_with<M>(
+    e: &Entry,
+    b: &Bam,
+    ins: &mut Vec<u8>,
+    del_len: &mut i32,
+    mut mods: M,
+) -> Option<i32>
 where
     M: FnMut(usize, &mut Vec<u8>),
 {
