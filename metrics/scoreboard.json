@@ -101,6 +101,44 @@
     "windows": "deferred"
    }
   },
+  "fasta": {
+   "cases": {
+    "pass": 35,
+    "total": 35
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 43,
+    "missing": [],
+    "total": 43
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": 1.052,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
+  "fastq": {
+   "cases": {
+    "pass": 189,
+    "total": 189
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 43,
+    "missing": [],
+    "total": 43
+   },
+   "fuzz_minutes": 30.0,
+   "perf_ratio": 1.027,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
   "fixmate": {
    "cases": {
     "pass": 77,

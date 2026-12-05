@@ -24,7 +24,7 @@ use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 pub use bgzf_out::BgzfWriter;
-pub use input::{Input, OpenError};
+pub use input::{Input, OpenError, normalize_sam_record};
 pub use merge::{MergeConfig, merge};
 pub use order::strnum_cmp;
 pub use output::{IndexPushError, OutKind, RecordWriter};

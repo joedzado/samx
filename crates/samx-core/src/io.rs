@@ -168,6 +168,12 @@ impl AlignmentReader {
         })
     }
 
+    /// Do not generate MD/NM on CRAM decoding (htslib `CRAM_OPT_DECODE_MD = 0`, as `samtools
+    /// fastq` sets). Call before reading records.
+    pub fn disable_cram_md(&mut self) {
+        self.reference = None;
+    }
+
     pub fn format(&self) -> Format {
         self.format
     }
