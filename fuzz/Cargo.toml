@@ -117,3 +117,10 @@ path = "fuzz_targets/markdup_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "stats_records"
+path = "fuzz_targets/stats_records.rs"
+test = false
+doc = false
+bench = false

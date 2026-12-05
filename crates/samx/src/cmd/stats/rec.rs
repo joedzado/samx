@@ -115,6 +115,30 @@ impl<'a> Rec<'a> {
         self.pos + if rlen == 0 { 1 } else { rlen }
     }
 
+    /// `bam_aux_get` of each of `tags` in one pass over the aux data: the value bytes starting
+    /// at the type byte of each tag's first occurrence. A corrupt field ends the pass, so (as
+    /// with `bam_aux_get`) only tags before it are found.
+    pub fn aux_scan<const N: usize>(&self, tags: &[[u8; 2]; N]) -> [Option<&'a [u8]>; N] {
+        let aux = self.aux;
+        let mut out = [None; N];
+        let mut left = N;
+        let mut s = 0usize;
+        while left > 0 && aux.len().saturating_sub(s) >= 3 {
+            let t = [aux[s], aux[s + 1]];
+            for (k, want) in tags.iter().enumerate() {
+                if *want == t && out[k].is_none() {
+                    out[k] = Some(&aux[s + 2..]);
+                    left -= 1;
+                }
+            }
+            match samx_core::sort::record::skip_aux(aux, s + 2) {
+                Some(n) => s = n,
+                None => break,
+            }
+        }
+        out
+    }
+
     /// `bam_aux_get`, the value bytes starting at the type byte (corrupt aux reads as absent).
     pub fn aux_get(&self, tag: [u8; 2]) -> Option<&'a [u8]> {
         let aux = self.aux;

@@ -3,14 +3,16 @@
 //! `acc` collects (`collect_stats`), `output` prints (`output_stats`), `split` reproduces the
 //! `-S` hash, `opts` parses the command line; this file drives them (`main_stats`) and reads
 //! the input as raw BAM records (BAM directly, CRAM through samx-core's raw CRAM encoder, SAM
-//! through noodles, then encoded to BAM).
+//! lines through `samfast`, or noodles and the BAM encoder for lines it leaves).
 
 mod acc;
 mod cfmt;
+pub mod fuzzing;
 mod isize;
 mod opts;
 mod output;
 mod rec;
+mod samfast;
 mod split;
 
 use std::io::{self, IsTerminal, Write};
@@ -38,6 +40,17 @@ impl RefFetch for Faidx {
     }
 }
 
+/// The reference as `collect` takes it.
+fn fai_mut(f: &mut Option<Box<dyn RefFetch>>) -> Option<&mut dyn RefFetch> {
+    match f {
+        Some(b) => {
+            let r: &mut dyn RefFetch = &mut **b;
+            Some(r)
+        }
+        None => None,
+    }
+}
+
 /// How the run ends early.
 enum Exit {
     /// `error(fmt, …)`: the message on stderr, exit 1.
@@ -60,7 +73,7 @@ struct Run {
     hash: split::SplitHash,
     data: split::DataBuf,
     pairs: Pairs,
-    fai: Option<Faidx>,
+    fai: Option<Box<dyn RefFetch>>,
     targets: Option<String>,
 }
 
@@ -109,10 +122,10 @@ impl Run {
                     idx
                 }
             };
-            let fai = self.fai.as_mut().map(|f| f as &mut dyn RefFetch);
+            let fai = fai_mut(&mut self.fai);
             self.splits[idx].collect(&r, &self.info, fai, &mut self.pairs)?;
         }
-        let fai = self.fai.as_mut().map(|f| f as &mut dyn RefFetch);
+        let fai = fai_mut(&mut self.fai);
         self.all.collect(&r, &self.info, fai, &mut self.pairs)
     }
 }
@@ -182,7 +195,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
     let mut has_index_file = false;
     let mut threads: Option<i32> = None;
     let mut reference: Option<String> = None;
-    let mut fai: Option<Faidx> = None;
+    let mut fai: Option<Box<dyn RefFetch>> = None;
     for (c, v) in p.opts {
         let v = v.unwrap_or_default();
         let unknown = || Exit::Fatal(format!("Unknown argument: {v}\n"));
@@ -203,7 +216,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
             c if c == 'X' as u32 => has_index_file = true,
             c if c == 's' as u32 => {}
             c if c == 'r' as u32 => match Faidx::load3(&v, None, None, FaiFormat::Fasta) {
-                Ok(f) => fai = Some(f),
+                Ok(f) => fai = Some(Box::new(f)),
                 Err(()) => return Err(Exit::Fatal(format!("Could not load faidx: {v}\n"))),
             },
             opts::GC_DEPTH => info.gcd_bin_size = cfmt::double_to_int(cfmt::atof(&v)),
@@ -404,7 +417,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
     }
 
     if run.info.ref_stats {
-        collect_refstats(&mut run.all, &run.info, run.fai.as_mut())?;
+        collect_refstats(&mut run.all, &run.info, fai_mut(&mut run.fai))?;
     }
     run.all.round_buffer_flush(-1, &run.info)?;
     let mut o = Vec::with_capacity(1 << 16);
@@ -541,6 +554,65 @@ impl Encoder {
     }
 }
 
+/// SAM record lines to raw BAM records: `samfast` where it can, otherwise exactly as
+/// `AlignmentReader::for_each_record` reads a line (noodles, `normalize_sam_sequence`), then the
+/// [`Encoder`], with htslib's 16-bit FLAG from the text.
+struct SamLines {
+    fast: samfast::SamFast,
+    enc: Encoder,
+    rb: RecordBuf,
+}
+
+impl SamLines {
+    fn new(header: &Header) -> Self {
+        let refs = header.parsed().reference_sequences();
+        SamLines {
+            fast: samfast::SamFast::new(refs.keys().map(|n| &n[..])),
+            enc: Encoder::new(header),
+            rb: RecordBuf::default(),
+        }
+    }
+
+    /// `line` (with its `\n`, if any) into `raw`; `Ok(None)` at the end of the records, else the
+    /// real positions when they do not fit BAM's fields.
+    fn encode(
+        &mut self,
+        header: &Header,
+        line: &[u8],
+        raw: &mut Vec<u8>,
+    ) -> io::Result<Option<Option<(i64, i64)>>> {
+        let text = line.strip_suffix(b"\n").unwrap_or(line);
+        if self.fast.encode(text, raw) {
+            return Ok(Some(None));
+        }
+        self.encode_slow(header, line, raw)
+    }
+
+    /// The noodles path alone (the fuzz target compares the two).
+    fn encode_slow(
+        &mut self,
+        header: &Header,
+        line: &[u8],
+        raw: &mut Vec<u8>,
+    ) -> io::Result<Option<Option<(i64, i64)>>> {
+        let text = line.strip_suffix(b"\n").unwrap_or(line);
+        let mut r = noodles::sam::io::Reader::new(line);
+        if r.read_record_buf(header.parsed(), &mut self.rb)? == 0 {
+            return Ok(None);
+        }
+        samfast::normalize_sequence(&mut self.rb);
+        let (rec, pos) = self.enc.encode(header, &self.rb, true)?;
+        raw.clear();
+        raw.extend_from_slice(rec);
+        // noodles keeps only the 12 defined FLAG bits; htslib keeps all 16.
+        if let Some(f) = samx_core::samline::text_flag(text) {
+            let cur = u16::from_le_bytes([raw[14], raw[15]]);
+            raw[14..16].copy_from_slice(&(cur | f).to_le_bytes());
+        }
+        Ok(Some(pos))
+    }
+}
+
 /// htslib's SAM parser repairs (as `samx sort` applies them): unknown or zero positions make the
 /// read unmapped, a mapped read without CIGAR is unmapped, a mate without position has no
 /// reference.
@@ -601,23 +673,35 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
             }
         }
         Format::Sam | Format::SamGz => {
-            let mut enc = Encoder::new(header);
-            let parsed = header.parsed().clone();
-            let res = reader.for_each_record(&parsed, |rb| {
-                let (raw, pos) = enc.encode(header, rb, true)?;
-                match run.record_at(raw, pos) {
-                    Ok(()) => Ok(true),
-                    Err(f) => {
-                        fatal = Some(f);
-                        Ok(false)
-                    }
+            let mut lines = SamLines::new(header);
+            let body = reader.sam_body().expect("SAM input");
+            let mut line = Vec::with_capacity(1024);
+            let mut raw = Vec::with_capacity(1024);
+            let failed = || read_failure("Failure while decoding file");
+            loop {
+                // Lines that lie whole in the reader's buffer are parsed in place; the rest
+                // (and the last line without `\n`) are copied out first.
+                let buf = body.fill_buf().map_err(|_| failed())?;
+                if buf.is_empty() {
+                    break;
                 }
-            });
-            if let Some(f) = fatal {
-                return Err(f.into());
-            }
-            if res.is_err() {
-                return Err(read_failure("Failure while decoding file"));
+                let res = match memchr::memchr(b'\n', buf) {
+                    Some(i) => {
+                        let res = lines.encode(header, &buf[..=i], &mut raw);
+                        body.consume(i + 1);
+                        res
+                    }
+                    None => {
+                        line.clear();
+                        body.read_until(b'\n', &mut line).map_err(|_| failed())?;
+                        lines.encode(header, &line, &mut raw)
+                    }
+                };
+                match res {
+                    Ok(Some(pos)) => run.record_at(&raw, pos)?,
+                    Ok(None) => break,
+                    Err(_) => return Err(failed()),
+                }
             }
         }
     }
@@ -901,7 +985,11 @@ fn replicate_regions(s: &mut Stats, regs: &[Region], info: &Info) {
 }
 
 /// `collect_refstats`
-fn collect_refstats(s: &mut Stats, info: &Info, mut fai: Option<&mut Faidx>) -> Result<(), Fatal> {
+fn collect_refstats(
+    s: &mut Stats,
+    info: &Info,
+    mut fai: Option<&mut dyn RefFetch>,
+) -> Result<(), Fatal> {
     let nref = info.targets.len();
     let mut rs = RefStats {
         refseq_total_count: nref as i32,
@@ -978,7 +1066,7 @@ fn collect_refstats(s: &mut Stats, info: &Info, mut fai: Option<&mut Faidx>) -> 
                 } else {
                     rem
                 };
-                let tmp = match fai.fetch_seq64(name, start, start + tmpend - 1) {
+                let tmp = match fai.fetch(name, start, start + tmpend - 1) {
                     Ok(buf) => {
                         let mut bc = [0i64; 256];
                         for &c in &buf {
@@ -995,7 +1083,7 @@ fn collect_refstats(s: &mut Stats, info: &Info, mut fai: Option<&mut Faidx>) -> 
                         cnt_n += bc[b'N' as usize] + bc[b'n' as usize];
                         buf.len() as i64
                     }
-                    Err(e) if e.code() == -2 => {
+                    Err(-2) => {
                         if !warned {
                             eprintln!(
                                 "Warning: Some sequences not present in the reference, e.g. \"{}\".                             This message is printed only once.",

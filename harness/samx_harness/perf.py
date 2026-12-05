@@ -37,6 +37,12 @@ GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # give samx `-@ 0` there, so the gate compares equal thread counts; samx's default is timed too.
 DEFAULT_THREADED = {
     "view", "index", "sort", "flagstat", "idxstats", "depth", "coverage", "merge", "fixmate", "markdup",
+    "stats",
+}
+# Output lines that legitimately differ between the timed commands (`-@ 0` added for samx).
+STDOUT_FILTER = {
+    # `samtools stats` prints its own argv.
+    "stats": "grep -v '^# The command line was:'",
 }
 # Subcommands without `-@` (samtools rejects it): the single-thread samx run is pinned to one CPU
 # instead, so `available_parallelism` is 1 and samx_core::threads::default_extra() is 0.
@@ -97,7 +103,8 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
                 entry["default_threads_ratio"] = round(dflt / st, 3)
                 note = f"  (default threads {dflt:.3f}s, ratio {dflt / st:.2f})"
             if b.get("check") == "stdout":
-                same = _same_stdout(argv[: argv.index(REFERENCE_IMAGE) + 1], cmds)
+                same = _same_stdout(argv[: argv.index(REFERENCE_IMAGE) + 1], cmds,
+                                    STDOUT_FILTER.get(sub))
                 entry["stdout_match"] = same
                 note += "  stdout identical" if same else "  STDOUT DIFFERS"
             results[b["id"]] = entry
@@ -116,9 +123,11 @@ def run(sub: str, bin_: Path, runs: int = 5) -> int:
     return 0 if ok else 1
 
 
-def _same_stdout(docker_prefix: list[str], cmds: list[str]) -> bool:
-    """Run each command once in the container; True if all their stdouts have the same md5."""
-    script = " ; ".join(f"{c} | md5sum" for c in cmds)
+def _same_stdout(docker_prefix: list[str], cmds: list[str], filt: str | None = None) -> bool:
+    """Run each command once in the container; True if all their stdouts have the same md5
+    (after `filt`, a shell filter, when given)."""
+    pipe = f" | {filt}" if filt else ""
+    script = " ; ".join(f"{c}{pipe} | md5sum" for c in cmds)
     r = subprocess.run([*docker_prefix, "sh", "-c", script], capture_output=True, text=True)
     sums = [line.split()[0] for line in r.stdout.splitlines() if line.strip()]
     return r.returncode == 0 and len(sums) == len(cmds) and len(set(sums)) == 1

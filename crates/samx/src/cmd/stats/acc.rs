@@ -191,6 +191,24 @@ pub struct Acgtno {
     pub other: u64,
 }
 
+/// The barcode tags samtools collects (`bc_tags`): sequence tag, quality tag.
+const BARCODE_TAGS: [([u8; 2], [u8; 2]); 4] = [
+    (*b"BC", *b"QT"),
+    (*b"CR", *b"CY"),
+    (*b"OX", *b"BZ"),
+    (*b"RX", *b"QX"),
+];
+
+/// The aux tags `collect` reads, found in one pass (`Rec::aux_scan`).
+const AUX_TAGS: [[u8; 2]; 10] = [
+    *b"RG", *b"NM", *b"BC", *b"QT", *b"CR", *b"CY", *b"OX", *b"BZ", *b"RX", *b"QX",
+];
+const AUX_RG: usize = 0;
+const AUX_NM: usize = 1;
+/// `BARCODE_TAGS[i]` are at `AUX_BARCODE + 2 * i` and `+ 1`.
+const AUX_BARCODE: usize = 2;
+type AuxTags<'a> = [Option<&'a [u8]>; 10];
+
 /// `barcode_info_t` with its counters.
 pub struct Barcode {
     pub tag_name: [u8; 2],
@@ -453,23 +471,18 @@ impl Stats {
             target_count: 0,
             last_pair_tid: (-2i32) as u32,
             last_read_flush: 0,
-            barcodes: [
-                (*b"BC", *b"QT"),
-                (*b"CR", *b"CY"),
-                (*b"OX", *b"BZ"),
-                (*b"RX", *b"QX"),
-            ]
-            .into_iter()
-            .map(|(t, q)| Barcode {
-                tag_name: t,
-                qual_name: q,
-                nbases: 0,
-                tag_sep: -1,
-                max_qual: -1,
-                acgtno: Vec::new(),
-                quals: Vec::new(),
-            })
-            .collect(),
+            barcodes: BARCODE_TAGS
+                .into_iter()
+                .map(|(t, q)| Barcode {
+                    tag_name: t,
+                    qual_name: q,
+                    nbases: 0,
+                    tag_sep: -1,
+                    max_qual: -1,
+                    acgtno: Vec::new(),
+                    quals: Vec::new(),
+                })
+                .collect(),
             error_number: 0,
             rstat: None,
         })
@@ -571,10 +584,12 @@ impl Stats {
     }
 
     /// `collect_barcode_stats`
-    fn collect_barcode_stats(&mut self, r: &Rec<'_>) {
+    fn collect_barcode_stats(&mut self, r: &Rec<'_>, aux: &AuxTags<'_>) {
         for tag in 0..self.barcodes.len() {
             let (tname, qname) = (self.barcodes[tag].tag_name, self.barcodes[tag].qual_name);
-            let Some(bc) = r.aux_get(tname) else { continue };
+            let Some(bc) = aux[AUX_BARCODE + 2 * tag] else {
+                continue;
+            };
             let Some(barcode) = samx_core::sort::record::aux2z(bc) else {
                 continue;
             };
@@ -631,7 +646,9 @@ impl Stats {
             if error_flag {
                 continue;
             }
-            let Some(qt) = r.aux_get(qname) else { continue };
+            let Some(qt) = aux[AUX_BARCODE + 2 * tag + 1] else {
+                continue;
+            };
             let Some(barqual) = samx_core::sort::record::aux2z(qt) else {
                 continue;
             };
@@ -662,7 +679,7 @@ impl Stats {
     }
 
     /// `collect_orig_read_stats`; returns the GC count.
-    fn collect_orig_read_stats(&mut self, r: &Rec<'_>, info: &Info) -> u32 {
+    fn collect_orig_read_stats(&mut self, r: &Rec<'_>, info: &Info, aux: &AuxTags<'_>) -> u32 {
         let seq_len = r.l_qseq;
         self.total_len += seq_len as u64;
         if r.flag & BAM_FQCFAIL != 0 {
@@ -716,23 +733,22 @@ impl Stats {
                 self.max_qual = i32::from(mx);
             }
             let n = self.nbases as usize;
-            let q = &mut self.quals[w];
-            let mut sum = 0u64;
+            // A slice, not the Vec: its pointer and length stay in registers across the stores.
+            let q: &mut [u64] = &mut self.quals[w];
             if reverse {
                 for (i, &qual) in r.quals.iter().rev().enumerate() {
                     q[qual as usize * n + i] += 1;
-                    sum += u64::from(qual);
                 }
             } else {
                 for (i, &qual) in r.quals.iter().enumerate() {
                     q[qual as usize * n + i] += 1;
-                    sum += u64::from(qual);
                 }
             }
-            self.sum_qual += sum;
+            // Separately, so that it vectorizes.
+            self.sum_qual += r.quals.iter().map(|&q| u32::from(q)).sum::<u32>() as u64;
         }
         if order == READ_ORDER_FIRST {
-            self.collect_barcode_stats(r);
+            self.collect_barcode_stats(r, aux);
         }
         if r.flag & BAM_FUNMAP != 0 {
             self.nreads_unmapped += 1;
@@ -1182,8 +1198,9 @@ impl Stats {
         if !self.is_in_regions(r)? {
             return Ok(());
         }
+        let aux: AuxTags<'_> = r.aux_scan(&AUX_TAGS);
         if let Some(rg_hash) = &self.rg_hash {
-            match r.aux_get(*b"RG") {
+            match aux[AUX_RG] {
                 Some(v) if v[0] == b'Z' => {
                     let s = samx_core::sort::record::aux2z(v).unwrap_or(b"");
                     if !rg_hash.contains(s) {
@@ -1254,7 +1271,7 @@ impl Stats {
             if order == READ_ORDER_LAST {
                 self.read_lengths_2nd[rl] += 1;
             }
-            gc_count = self.collect_orig_read_stats(r, info);
+            gc_count = self.collect_orig_read_stats(r, info, &aux);
         }
         if r.flag & BAM_FUNMAP != 0 {
             return Ok(());
@@ -1284,7 +1301,7 @@ impl Stats {
             }
         }
 
-        if let Some(nm) = r.aux_get(*b"NM") {
+        if let Some(nm) = aux[AUX_NM] {
             self.nmismatches = self
                 .nmismatches
                 .wrapping_add(samx_core::sort::record::aux2i(nm) as u64);
@@ -1455,38 +1472,57 @@ impl Stats {
     }
 }
 
+/// G+C bases among the two 4-bit codes of a packed byte (C = 2, G = 4).
+const GC_PAIR: [u8; 256] = {
+    let mut t = [0u8; 256];
+    let mut b = 0;
+    while b < 256 {
+        t[b] = (((0x14u32 >> (b >> 4)) & 1) + ((0x14u32 >> (b & 15)) & 1)) as u8;
+        b += 1;
+    }
+    t
+};
+
 /// Count the bases of one read into `[cycle * 16 + code]`; returns the G+C count.
 #[inline]
 fn count_bases(cnt: &mut [u64], seq: &[u8], len: usize, reverse: bool) -> u32 {
-    let mut gc = 0u32;
-    let cnt = &mut cnt[..len * 16];
-    // 0b10110 has bits 2 (C) and 4 (G).
-    let is_gc = |c: u8| (0x14u32 >> c) & 1;
     let pairs = len / 2;
+    let mut gc = 0u32;
     if reverse {
-        for (j, &b) in seq[..pairs].iter().enumerate() {
-            let (hi, lo) = (b >> 4, b & 0xf);
-            let c0 = len - 1 - 2 * j;
-            cnt[c0 * 16 + hi as usize] += 1;
-            cnt[(c0 - 1) * 16 + lo as usize] += 1;
-            gc += is_gc(hi) + is_gc(lo);
+        // Packed byte j holds cycles len-1-2j (high nibble) and len-2-2j (low nibble): one
+        // 32-entry row pair, walked from the end.
+        let rows = &mut cnt[(len & 1) * 16..len * 16];
+        for (row, &b) in rows
+            .as_chunks_mut::<32>()
+            .0
+            .iter_mut()
+            .rev()
+            .zip(&seq[..pairs])
+        {
+            row[16 + (b >> 4) as usize] += 1;
+            row[(b & 15) as usize] += 1;
+            gc += u32::from(GC_PAIR[b as usize]);
         }
         if len & 1 == 1 {
             let hi = seq[pairs] >> 4;
             cnt[hi as usize] += 1;
-            gc += is_gc(hi);
+            gc += (0x14u32 >> hi) & 1;
         }
     } else {
-        for (j, &b) in seq[..pairs].iter().enumerate() {
-            let (hi, lo) = (b >> 4, b & 0xf);
-            cnt[2 * j * 16 + hi as usize] += 1;
-            cnt[(2 * j + 1) * 16 + lo as usize] += 1;
-            gc += is_gc(hi) + is_gc(lo);
+        for (row, &b) in cnt[..pairs * 32]
+            .as_chunks_mut::<32>()
+            .0
+            .iter_mut()
+            .zip(&seq[..pairs])
+        {
+            row[(b >> 4) as usize] += 1;
+            row[16 + (b & 15) as usize] += 1;
+            gc += u32::from(GC_PAIR[b as usize]);
         }
         if len & 1 == 1 {
             let hi = seq[pairs] >> 4;
             cnt[(len - 1) * 16 + hi as usize] += 1;
-            gc += is_gc(hi);
+            gc += (0x14u32 >> hi) & 1;
         }
     }
     gc
@@ -1548,8 +1584,52 @@ fn is_properly_paired(flag: u16) -> bool {
 }
 
 /// `hts_crc32` (zlib CRC-32)
+#[inline]
 pub fn crc32(b: &[u8]) -> u32 {
-    let mut c = flate2::Crc::new();
-    c.update(b);
-    c.sum()
+    samx_core::index::crc32(b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aux_tags_match_barcodes() {
+        for (i, (t, q)) in BARCODE_TAGS.iter().enumerate() {
+            assert_eq!(AUX_TAGS[AUX_BARCODE + 2 * i], *t);
+            assert_eq!(AUX_TAGS[AUX_BARCODE + 2 * i + 1], *q);
+        }
+        assert_eq!(AUX_TAGS[AUX_RG], *b"RG");
+        assert_eq!(AUX_TAGS[AUX_NM], *b"NM");
+    }
+
+    /// `count_bases` against the per-base definition (`bam_seqi` at each cycle).
+    #[test]
+    fn count_bases_matches_naive() {
+        let mut x = 0x9e37_79b9u32;
+        for len in 0..40usize {
+            for reverse in [false, true] {
+                let seq: Vec<u8> = (0..len.div_ceil(2))
+                    .map(|_| {
+                        x ^= x << 13;
+                        x ^= x >> 17;
+                        x ^= x << 5;
+                        x as u8
+                    })
+                    .collect();
+                let base = |i: usize| (seq[i >> 1] >> ((!i & 1) << 2)) & 0xf;
+                let mut want = vec![0u64; 40 * 16];
+                let mut want_gc = 0;
+                for i in 0..len {
+                    let b = base(i);
+                    let cycle = if reverse { len - 1 - i } else { i };
+                    want[cycle * 16 + b as usize] += 1;
+                    want_gc += u32::from(b == 2 || b == 4);
+                }
+                let mut got = vec![0u64; 40 * 16];
+                let gc = count_bases(&mut got, &seq, len, reverse);
+                assert_eq!((got, gc), (want, want_gc), "len {len} reverse {reverse}");
+            }
+        }
+    }
 }
