@@ -102,55 +102,75 @@ fn read_selector_table(src: &mut &[u8]) -> io::Result<Vec<u8>> {
     read_array(src, SELECTOR_TABLE_SIZE)
 }
 
+/// samx patch: htslib's `read_array`. The first run never reads a copy count (htslib's and this
+/// crate's encoder start from `last = -1`; this decoder started from 0), the run table is bounded
+/// (1024 entries) and a malformed table is an error instead of an out-of-bounds panic.
 pub fn read_array(src: &mut &[u8], n: usize) -> io::Result<Vec<u8>> {
-    let (mut j, mut z) = (0, 0);
-    let mut last = 0;
+    const MAX_RUNS: usize = 1024;
 
-    let mut runs = vec![0; n];
-
-    while z < n {
-        let run = read_u8(src)?;
-
-        runs[j] = run;
-        j += 1;
-        z += usize::from(run);
-
-        if run == last {
-            let copy = read_u8(src)?;
-
-            for _ in 0..copy {
-                runs[j] = run;
-                j += 1;
-            }
-
-            z += usize::from(run) * usize::from(copy);
-        }
-
-        last = run;
+    fn invalid() -> io::Error {
+        io::Error::new(io::ErrorKind::InvalidData, "invalid fqzcomp array")
     }
 
-    let mut a = vec![0; n];
+    let size = n.min(MAX_RUNS);
 
-    let mut i = 0;
-    j = 0;
-    z = 0;
+    // Remove the first level of run-length encoding.
+    let mut runs = Vec::with_capacity(MAX_RUNS);
+    let mut z = 0;
+    let mut last = None;
 
-    while z < n {
-        let mut run_len = 0;
+    while z < size {
+        let run = read_u8(src)?;
+        runs.push(run);
+        z += usize::from(run);
 
-        loop {
-            let part = runs[j];
-            j += 1;
-            run_len += usize::from(part);
+        if last == Some(run) {
+            let mut copy = read_u8(src)?;
+            z += usize::from(run) * usize::from(copy);
 
-            if part != 255 {
-                break;
+            while copy > 0 && z <= size && runs.len() < MAX_RUNS {
+                runs.push(run);
+                copy -= 1;
             }
         }
 
-        for _ in 0..run_len {
-            a[z] = i;
+        if runs.len() >= MAX_RUNS {
+            return Err(invalid());
+        }
+
+        last = Some(run);
+    }
+
+    // Expand the inner level.
+    let mut a = vec![0; n];
+    let (mut i, mut j, mut z) = (0usize, 0, 0);
+
+    while j < size {
+        if z >= runs.len() {
+            return Err(invalid());
+        }
+
+        let mut run_len = 0;
+
+        let part = loop {
+            let part = runs[z];
             z += 1;
+            run_len += usize::from(part);
+
+            if part != 255 || z >= runs.len() {
+                break part;
+            }
+        };
+
+        if part == 255 {
+            return Err(invalid());
+        }
+
+        while run_len > 0 && j < size {
+            run_len -= 1;
+            // htslib stores `unsigned int`s; only malformed tables have values past 255.
+            a[j] = i as u8;
+            j += 1;
         }
 
         i += 1;
