@@ -20,5 +20,14 @@ fuzz_target!(|data: &[u8]| {
     };
     let min_shift = if mode & 2 == 2 { 14 } else { 0 };
     let threads = i32::from(mode & 4 == 4);
-    let _ = build(&input[..], BuildOptions { min_shift, threads });
+    // Bit 3: threads as samx's default (no `-@`) instead of an explicit `-@`.
+    let threads_given = mode & 8 == 0;
+    let _ = build(
+        &input[..],
+        BuildOptions {
+            min_shift,
+            threads,
+            threads_given,
+        },
+    );
 });

@@ -94,3 +94,7 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     without a stored name keep none instead of getting a generated one (nothing reads it; minimal
     records carry no name). `src/record/bam.rs`: `encode_bam` writes the 32 fixed-size BAM bytes
     in one step (performance only).
+22. `src/codecs/rans_nx16/decode/fast.rs`: `step_unchecked` (the order-0/1 fast loops)
+    renormalizes without a branch: the next two bytes are read either way and kept only when the
+    state is below 2^15 (`select_unpredictable`); same states, same bytes consumed (performance
+    only: the data-dependent branch mispredicted often; 2M-read CRAM 3.1 to SAM ~15% faster).
