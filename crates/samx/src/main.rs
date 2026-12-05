@@ -15,7 +15,29 @@ Commands:
   sort           sort alignment file
 ";
 
+/// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
+/// 32 MiB from the heap. With its defaults the multi-megabyte buffers CRAM decoding allocates
+/// per block were unmapped and faulted back in each time (a third of the time of `view` on a
+/// CRAM with `-@3` was spent in the kernel). Speed only; no output depends on it.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn tune_malloc() {
+    const M_TRIM_THRESHOLD: i32 = -1;
+    const M_MMAP_THRESHOLD: i32 = -3;
+    unsafe extern "C" {
+        fn mallopt(param: i32, value: i32) -> i32;
+    }
+    // SAFETY: `mallopt` only changes allocator parameters; called before any thread starts.
+    unsafe {
+        mallopt(M_MMAP_THRESHOLD, 32 << 20);
+        mallopt(M_TRIM_THRESHOLD, 256 << 20);
+    }
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn tune_malloc() {}
+
 fn main() -> ExitCode {
+    tune_malloc();
     // std::env::args() panics on arguments that are not valid Unicode; report them instead.
     let Some(args) = std::env::args_os()
         .map(|a| a.into_string().ok())
