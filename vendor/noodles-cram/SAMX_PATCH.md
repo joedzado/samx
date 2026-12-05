@@ -104,5 +104,6 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     feature series (FN, FC, FP, DL, RS, PD, HC, IN, SC) and the tag set ids (TL) are left unread
     too, under the same safety rule (no core-block bits, no external block shared with a series
     still read); their blocks stay compressed. Records carry flags, reference ids, MAPQ and mate
-    fields only (no CIGAR, alignment span 0). For callers that count records by flag, reference
+    fields only (no CIGAR; the alignment span is the read length). The features are left unread only
+    when the bases and quality score series they also read (BA, BS, BB, QS, QQ) are unread too. For callers that count records by flag, reference
     and MAPQ (`samtools flagstat`/`idxstats`). Every other caller decodes exactly as before.

@@ -422,7 +422,7 @@ impl<'c> Reader<'c> {
         let features_start = features.len();
 
         if self.skip.features {
-            // Core-only decoding: no CIGAR, so no feature and no alignment span.
+            // Core-only decoding: no features (the alignment span stays the read length).
             let mapping_quality = self.read_mapping_quality()?;
             let quality_scores = if cram_flags.quality_scores_are_stored_as_array() {
                 self.read_quality_scores(read_length)?

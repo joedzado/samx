@@ -28,8 +28,8 @@ pub struct Skip {
     pub quality_scores: bool,
     /// every tag value (TL is still read, unless `tag_sets`)
     pub tags: bool,
-    /// core-only decoding: the features (FN, FC, FP, DL, RS, PD, HC, IN, SC), so no CIGAR and
-    /// no alignment span
+    /// core-only decoding: the features (FN, FC, FP, DL, RS, PD, HC, IN, SC), so no CIGAR (and
+    /// the alignment span is the read length)
     pub features: bool,
     /// core-only decoding with the tag values skipped: TL is not read either
     pub tag_sets: bool,
@@ -198,6 +198,12 @@ pub fn minimal(
                 .filter(|(sg, _)| *sg == g)
                 .all(|(_, u)| !u.core && u.blocks.iter().all(|b| !needed.contains(b)))
         });
+        // The features also read BA, BS, BB (bases) and QS, QQ (quality scores): leaving the
+        // features unread is only safe if those series are all unread too, or the streams they
+        // share with the series still read would fall out of step.
+        if !(skipped.contains(&Group::Bases) && skipped.contains(&Group::QualityScores)) {
+            skipped.retain(|&g| g != Group::Features);
+        }
         if skipped.len() == before {
             break;
         }
