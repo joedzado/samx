@@ -18,8 +18,8 @@
     "missing": [],
     "total": 34
    },
-   "fuzz_minutes": 30.0,
-   "perf_ratio": null,
+   "fuzz_minutes": 60.0,
+   "perf_ratio": 0.826,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -38,7 +38,7 @@
     "total": 26
    },
    "fuzz_minutes": 65.0,
-   "perf_ratio": null,
+   "perf_ratio": 0.98,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -57,7 +57,7 @@
     "total": 22
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.539,
+   "perf_ratio": 0.472,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -76,7 +76,7 @@
     "total": 17
    },
    "fuzz_minutes": 91.5,
-   "perf_ratio": null,
+   "perf_ratio": 0.915,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -103,8 +103,8 @@
   },
   "flagstat": {
    "cases": {
-    "pass": 199,
-    "total": 199
+    "pass": 214,
+    "total": 214
    },
    "ci": {},
    "cross_read": "not-run",
@@ -113,8 +113,8 @@
     "missing": [],
     "total": 7
    },
-   "fuzz_minutes": 30.0,
-   "perf_ratio": null,
+   "fuzz_minutes": 90.0,
+   "perf_ratio": 0.904,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -122,8 +122,8 @@
   },
   "idxstats": {
    "cases": {
-    "pass": 189,
-    "total": 189
+    "pass": 204,
+    "total": 204
    },
    "ci": {},
    "cross_read": "not-run",
@@ -132,8 +132,8 @@
     "missing": [],
     "total": 6
    },
-   "fuzz_minutes": 30.0,
-   "perf_ratio": null,
+   "fuzz_minutes": 90.0,
+   "perf_ratio": 0.92,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -152,7 +152,7 @@
     "total": 11
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.953,
+   "perf_ratio": 0.943,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -190,7 +190,7 @@
     "total": 34
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": null,
+   "perf_ratio": 0.863,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -228,7 +228,7 @@
     "total": 28
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": null,
+   "perf_ratio": 0.841,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -266,7 +266,7 @@
     "total": 19
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.964,
+   "perf_ratio": 0.977,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -303,8 +303,8 @@
     "missing": [],
     "total": 43
    },
-   "fuzz_minutes": 216.0,
-   "perf_ratio": 0.971,
+   "fuzz_minutes": 246.0,
+   "perf_ratio": 0.976,
    "platforms": {
     "linux": "green",
     "windows": "deferred"

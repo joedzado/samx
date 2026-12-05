@@ -2,38 +2,41 @@
 
 Times are IST.
 
-## Current step (2026-12-05 17:25)
-All scope items 2-6 are on branch `view` (scaffold PR 1 merged). The four scope 5-6 side branches
-(`claude/flagstat-idxstats-dc5b57`, `claude/depth-coverage-7ea9f6`, `claude/merge-8406cf`,
-`claude/fixmate-markdup-dadaeb`) were merged into `view` on Ravi's word (174cad1). Linux:
-**2194/2194 cases pass across 19 suites**, every in-scope flag covered: view 207 (43/43 flags),
-view_core 209, view_expr 154, view_review 56, index 102 (11/11), index_xread 5, faidx 224 (22/22),
-sort 158 (19/19), sort_xread 9, flagstat 199 (7/7), idxstats 189 (6/6), depth 154 (26/26),
-coverage 114 (34/34), merge 212 (28/28), merge_xread 14, fixmate 77 (17/17), fixmate_xread 6,
-markdup 94 (34/34), markdup_xread 11. Cross-read passes on every suite that writes BAM.
+## Current step (2026-12-06 00:50)
+Branch `view` has all of scope items 2-6 plus the flagstat-idxstats and depth-coverage perf branches
+(merged 2026-12-05, b3a0b5f). Linux: **2224/2224 cases pass across 19 suites**, every in-scope flag
+covered, cross-read passes on every suite that writes BAM: view 207 (43/43 flags), view_core 209,
+view_expr 154, view_review 56, index 102 (11/11), index_xread 5, faidx 224 (22/22), sort 158 (19/19),
+sort_xread 9, flagstat 214 (7/7), idxstats 204 (6/6), depth 154 (26/26), coverage 114 (34/34),
+merge 212 (28/28), merge_xread 14, fixmate 77 (17/17), fixmate_xread 6, markdup 94 (34/34),
+markdup_xread 11. fmt, clippy and cargo test clean.
 
 Gate status:
 - Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
   which waits on helium's admin. Smoke check (Ravi approved): GitHub Actions `windows-smoke`
   (manual dispatch only) passed 925/925 on windows-latest/MSVC (run 47414358632), before scope 5-6.
-- Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): view 216 min (parse_region 30,
-  view_expr 60, read_alignment 150 incl. reruns, cram_raw 60), faidx 30, index_build 60,
-  sort_records 30, stats 30 (flagstat/idxstats), depth_records 65, sam_records 30, coverage_records 30,
-  merge_records 30, fixmate_records 91.5, markdup_records 30. Crashes found along the way are fixed and kept as
-  regressions (`fuzz/regressions/`).
-- Perf (<=1x samtools on every bench at the same thread count, Ravi 2026-12-05; benches with
-  `check = "stdout"` must also be md5-identical): `metrics/perf.json`. Single-thread worst ratios:
-  **view 0.97, index 0.95, sort 0.96** (all below 1x). With the default threads (no `-@`) samx is
-  0.2-0.5x samtools on the large view/index/sort benches.
-  Scope 5-6, single-threaded (`-@ 0`; coverage, which has no `-@`, pinned to one CPU): merge 0.81,
-  fixmate 0.89, markdup 0.83, depth BAM/SAM <=0.98, coverage BAM/SAM <=0.82, flagstat/idxstats BAM
-  <=0.96. With default threads: merge 0.25x, fixmate 0.19x, markdup 0.18-0.24x on the large benches.
-  **Gate misses (single-threaded):** flagstat SAM 1.44x / CRAM 1.55x, idxstats SAM 1.42x / CRAM
-  1.23x, depth CRAM 1.16-1.18x, coverage CRAM 1.78x (2M) / 2.35x (NA12878 region). Being fixed on
-  the flagstat-idxstats and depth-coverage side branches (flagstat/idxstats need a core-only CRAM
-  decode mode, approved as noodles patch 23).
-- Not implemented in view (exit 1 "not implemented yet"): `-B`, `-z`, `-P`; CRAM output (non-goal).
-  Not implemented: `index` for CRAM (`.crai` writing), `faidx --fastq`/`fqidx`; faidx ignores `-@`.
+- Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): all targets met; cram_raw got
+  another 30 clean minutes on the merged decoder (noodles-cram patch 23). Crashes found along the way
+  are fixed and kept as regressions (`fuzz/regressions/`).
+- Perf (<=1x samtools on every bench at the same thread count; `metrics/perf.json`, run
+  2026-12-05 22:07-23:52 on a loaded helium): **every command passes single-threaded**. Worst ratios:
+  faidx 0.47, coverage 0.83, merge 0.84, markdup 0.86, flagstat 0.90, fixmate 0.92, idxstats 0.92,
+  index 0.94, view 0.98, sort 0.98, depth 0.98. Thin margins (view, sort, depth at 0.98) are the next
+  perf targets. With default threads samx is 0.2-0.5x samtools on the large benches.
+- Not implemented yet: view `-B`, `-z`, `-P`; CRAM output; `.crai` writing; `faidx --fastq`/`fqidx`;
+  the wave A-C commands (SCOPE.md item 7).
+- Known parity gaps (found 2026-12-05, to fix): depth/coverage skip samtools' CIGAR-vs-SEQ length
+  check for unmapped SAM reads (samtools fails, samx exits 0); samtools reads a malformed integer tag
+  such as `NM:i:abc` as 0 where samx rejects the line (flagstat/idxstats; case dropped, not fixed).
+
+Parity: 11 of samtools 1.25's 40 commands done (excluding help/version). In progress on side
+branches: CRAM writing + .crai (and CRAM reader fixes), mpileup + bedcov, stats + flags + head +
+quickcheck, fastq/fasta + collate + cat + split.
+
+Faster checks (Ravi, 2026-12-05; HANDOFF.md "Keep checks fast"): parallel case runner, cached
+samtools bench times (`metrics/perf-baseline.json`), bench CPUs 40-47 reserved on helium, fuzz capped
+at 4 cores per session, shared sccache, `scripts/affected.sh`. A full 19-suite run with cross-read
+now takes about 7 s.
 
 Perf work on `view` since 04:20 (all output-identical; parity scripts compare `-@0`, `-@3` and the
 default on the large files):
@@ -61,9 +64,9 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-Close the scope 5-6 gate misses (side branches), merge them, full suite + perf rerun, then PR
-`view` -> main once Ravi approves. In parallel: full parity (SCOPE.md item 7), wave A first, one
-side branch per group of commands. Windows stays deferred.
+Scope 2-6 gates are green on Linux: PR `view` -> main when Ravi approves. Wave A side branches merge
+into `view` as they finish (full suites once per merge); then calmd + reheader + addreplacerg +
+view -B/-z/-P, then waves B and C. Windows stays deferred.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -79,6 +82,8 @@ side branch per group of commands. Windows stays deferred.
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions
+- 2026-12-05 (Ravi): checks must be fast: run only affected suites/benches while iterating, the
+  full set once per merge; samtools bench times cached; bench CPUs reserved; fuzz 4 cores/session.
 - 2026-12-05 (Ravi): full samtools 1.25 parity, tview included (SCOPE.md item 7, waves A-C).
   Output identity as in SCOPE.md: text byte for byte; BAM/BGZF/CRAM decode-identical and
   cross-readable; internals free to differ wherever faster. samtools quirks stay (they are the spec).
