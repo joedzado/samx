@@ -58,6 +58,8 @@ pub struct Bam {
     pub data: Vec<u8>,
     pub cigar: Vec<u32>,
     l_qname: usize,
+    /// Length of the read name up to its first NUL (what `bam_get_qname` prints).
+    qname_len: usize,
     seq_off: usize,
     qual_off: usize,
     aux_off: usize,
@@ -122,6 +124,8 @@ impl Bam {
         if self.aux_off > self.data.len() {
             return Err(bad());
         }
+        let q = &self.data[32..32 + l_qname];
+        self.qname_len = q.iter().position(|&b| b == 0).unwrap_or(q.len());
         Ok(())
     }
 
@@ -168,11 +172,7 @@ impl Bam {
     /// `bam_get_qname` up to its NUL.
     #[inline]
     pub fn qname(&self) -> &[u8] {
-        let q = &self.data[32..32 + self.l_qname];
-        match q.iter().position(|&b| b == 0) {
-            Some(i) => &q[..i],
-            None => q,
-        }
+        &self.data[32..32 + self.qname_len]
     }
     /// `bam_seqi`. Like htslib, an index past the sequence reads whatever bytes follow
     /// (qualities, tags); past the record it gives 0.

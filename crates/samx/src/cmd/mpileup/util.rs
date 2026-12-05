@@ -124,21 +124,38 @@ pub fn bam_str2flag(s: &str) -> i32 {
 }
 
 
+/// "00".."99", two digits per entry.
+const DIGITS2: &[u8; 200] = b"0001020304050607080910111213141516171819\
+2021222324252627282930313233343536373839\
+4041424344454647484950515253545556575859\
+6061626364656667686970717273747576777879\
+8081828384858687888990919293949596979899";
+
 /// `kputw` / `kputll`: a decimal integer.
+#[inline]
 pub fn kputw(v: i64, out: &mut Vec<u8>) {
+    if (0..10).contains(&v) {
+        out.push(b'0' + v as u8);
+        return;
+    }
     let mut buf = [0u8; 20];
     let mut i = buf.len();
-    let neg = v < 0;
     let mut u = v.unsigned_abs();
-    loop {
-        i -= 1;
-        buf[i] = b'0' + (u % 10) as u8;
-        u /= 10;
-        if u == 0 {
-            break;
-        }
+    while u >= 100 {
+        let d = (u % 100) as usize * 2;
+        u /= 100;
+        i -= 2;
+        buf[i..i + 2].copy_from_slice(&DIGITS2[d..d + 2]);
     }
-    if neg {
+    if u >= 10 {
+        let d = u as usize * 2;
+        i -= 2;
+        buf[i..i + 2].copy_from_slice(&DIGITS2[d..d + 2]);
+    } else {
+        i -= 1;
+        buf[i] = b'0' + u as u8;
+    }
+    if v < 0 {
         out.push(b'-');
     }
     out.extend_from_slice(&buf[i..]);
@@ -236,6 +253,22 @@ pub fn kputd(d: f64, out: &mut Vec<u8>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kputw_matches_display() {
+        let mut vals = vec![i64::MIN, i64::MIN + 1, i64::MAX, -1, -9, -10, -99, -100, -101];
+        let mut p = 1i64;
+        while p <= 1_000_000_000_000_000_000 {
+            vals.extend([p - 1, p, p + 1]);
+            p *= 10;
+        }
+        vals.extend(0..1000);
+        for v in vals {
+            let mut o = b"x".to_vec();
+            kputw(v, &mut o);
+            assert_eq!(String::from_utf8(o).unwrap(), format!("x{v}"));
+        }
+    }
 
     fn d(v: f64) -> String {
         let mut o = Vec::new();
