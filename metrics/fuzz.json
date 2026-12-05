@@ -40,6 +40,14 @@
    "stats": 90.0
   }
  },
+ "head": {
+  "crashes": 0,
+  "last": "2026-12-06T00:09+05:30",
+  "minutes": 60.0,
+  "targets": {
+   "head_input": 60.0
+  }
+ },
  "idxstats": {
   "crashes": 1,
   "last": "2026-12-05T20:16+05:30",
@@ -70,6 +78,14 @@
   "minutes": 30.0,
   "targets": {
    "merge_records": 30.0
+  }
+ },
+ "quickcheck": {
+  "crashes": 0,
+  "last": "2026-12-06T00:08+05:30",
+  "minutes": 60.0,
+  "targets": {
+   "quickcheck_input": 60.0
   }
  },
  "sort": {

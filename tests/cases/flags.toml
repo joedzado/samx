@@ -1,0 +1,284 @@
+subcommand = "flags"
+# samtools flags: no options; every argument is a flag value (strtol base 0) or comma-separated
+# names. stdout is compared byte-for-byte, also on errors (the values printed before a bad
+# argument). Expected outputs come only from the reference image (`verify gen flags`).
+in_scope_flags = []
+
+[[case]]
+id = "usage-no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "value-zero"
+args = ["0"]
+stdout = "text"
+
+[[case]]
+id = "value-four"
+args = ["4"]
+stdout = "text"
+
+[[case]]
+id = "value-hex"
+args = ["0x10"]
+stdout = "text"
+
+[[case]]
+id = "value-HEX-upper"
+args = ["0X1F"]
+stdout = "text"
+
+[[case]]
+id = "value-octal"
+args = ["010"]
+stdout = "text"
+
+[[case]]
+id = "value-octal-bad-digit"
+args = ["08"]
+stdout = "text"
+
+[[case]]
+id = "value-pair1"
+args = ["99"]
+stdout = "text"
+
+[[case]]
+id = "value-pair2"
+args = ["147"]
+stdout = "text"
+
+[[case]]
+id = "value-supp"
+args = ["0x900"]
+stdout = "text"
+
+[[case]]
+id = "value-all12"
+args = ["4095"]
+stdout = "text"
+
+[[case]]
+id = "value-bits16"
+args = ["65535"]
+stdout = "text"
+
+[[case]]
+id = "value-bit16"
+args = ["65536"]
+stdout = "text"
+
+[[case]]
+id = "value-int-max"
+args = ["2147483647"]
+stdout = "text"
+
+[[case]]
+id = "value-int-wrap"
+args = ["4294967296"]
+stdout = "text"
+
+[[case]]
+id = "value-int-wrap-plus1"
+args = ["4294967300"]
+stdout = "text"
+
+[[case]]
+id = "value-long-overflow"
+args = ["99999999999999999999"]
+stdout = "text"
+
+[[case]]
+id = "value-space-lead"
+args = [" 12"]
+stdout = "text"
+
+[[case]]
+id = "value-tab-lead"
+args = ["\t3"]
+stdout = "text"
+
+[[case]]
+id = "value-plus"
+args = ["+5"]
+stdout = "text"
+
+[[case]]
+id = "value-trailing-junk"
+args = ["12abc"]
+stdout = "text"
+
+[[case]]
+id = "value-hex-prefix-only"
+args = ["0x"]
+stdout = "text"
+
+[[case]]
+id = "value-hex-junk"
+args = ["0xg"]
+stdout = "text"
+
+[[case]]
+id = "value-minus-zero"
+args = ["-0"]
+stdout = "text"
+
+[[case]]
+id = "value-empty"
+args = [""]
+stdout = "text"
+
+[[case]]
+id = "value-name-paired"
+args = ["PAIRED"]
+stdout = "text"
+
+[[case]]
+id = "value-names-two"
+args = ["PAIRED,UNMAP"]
+stdout = "text"
+
+[[case]]
+id = "value-names-all"
+args = ["PAIRED,PROPER_PAIR,UNMAP,MUNMAP,REVERSE,MREVERSE,READ1,READ2,SECONDARY,QCFAIL,DUP,SUPPLEMENTARY"]
+stdout = "text"
+
+[[case]]
+id = "value-names-lower"
+args = ["paired,read1"]
+stdout = "text"
+
+[[case]]
+id = "value-names-mixed-case"
+args = ["Dup,qcFail"]
+stdout = "text"
+
+[[case]]
+id = "value-names-repeat"
+args = ["DUP,DUP"]
+stdout = "text"
+
+[[case]]
+id = "value-names-order"
+args = ["SUPPLEMENTARY,PAIRED"]
+stdout = "text"
+
+[[case]]
+id = "multiple-args"
+args = ["0", "4", "PAIRED", "0x800", "READ2,REVERSE"]
+stdout = "text"
+
+[[case]]
+id = "error-neg"
+args = ["-1"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-neg-big"
+args = ["-2147483648"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-int-min-wrap"
+args = ["2147483648"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-hex-ffffffff"
+args = ["0xffffffff"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-unknown-name"
+args = ["BOGUS"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-prefix-name"
+args = ["PAIR"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-longer-name"
+args = ["PAIREDX"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-trailing-comma"
+args = ["PAIRED,"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-leading-comma"
+args = [",PAIRED"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-double-comma"
+args = ["PAIRED,,UNMAP"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-space-name"
+args = ["PAIRED, UNMAP"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-minus-only"
+args = ["-"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-name-with-number"
+args = ["1,PAIRED"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-unicode"
+args = ["PAIRÉD"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-after-good"
+args = ["4", "0x10", "BOGUS", "8"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-first-of-many"
+args = ["nope", "4"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-option-like"
+args = ["--help"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "error-dash-h"
+args = ["-h"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "stdin-ignored"
+args = ["4"]
+stdout = "text"
+stdin = "head/ok.sam"

@@ -1,0 +1,1160 @@
+subcommand = "quickcheck"
+# samtools quickcheck: the exit status is the OR of every file's failures (open 2, not sequence
+# data 4, header 8, EOF block 16, close 32); -v lists failing files on stdout, which is compared
+# on errors too. Not covered: CRAM 2.1 (quickcheck/ok_v21.cram, noeof_v21.cram; samx-core's CRAM
+# reader does not read it yet) and htsget redirection to valid URLs. Expected outputs come only from the reference image (`verify gen quickcheck`).
+in_scope_flags = ["-v", "-q", "-u"]
+
+[[case]]
+id = "v-bad_at_only.sam"
+args = ["-v", "{in:quickcheck/bad_at_only.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_pg_noid.sam"
+args = ["-v", "{in:quickcheck/bad_pg_noid.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_rg_noid.sam"
+args = ["-v", "{in:quickcheck/bad_rg_noid.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_sq_dup.sam"
+args = ["-v", "{in:quickcheck/bad_sq_dup.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_sq_duplen.sam"
+args = ["-v", "{in:quickcheck/bad_sq_duplen.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_sq_ln0.sam"
+args = ["-v", "{in:quickcheck/bad_sq_ln0.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_sq_noln.sam"
+args = ["-v", "{in:quickcheck/bad_sq_noln.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_sq_nosn.sam"
+args = ["-v", "{in:quickcheck/bad_sq_nosn.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_tag_notab.sam"
+args = ["-v", "{in:quickcheck/bad_tag_notab.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_tag_short.sam"
+args = ["-v", "{in:quickcheck/bad_tag_short.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_type.sam"
+args = ["-v", "{in:quickcheck/bad_type.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bad_type_digit.sam"
+args = ["-v", "{in:quickcheck/bad_type_digit.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-badcrc.bam"
+args = ["-v", "{in:quickcheck/badcrc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-badmagic.bam"
+args = ["-v", "{in:quickcheck/badmagic.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-badnamelen.bam"
+args = ["-v", "{in:quickcheck/badnamelen.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-badtext.bam"
+args = ["-v", "{in:quickcheck/badtext.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bcf_raw.bcf"
+args = ["-v", "{in:quickcheck/bcf_raw.bcf}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bgzf_tiny.gz"
+args = ["-v", "{in:quickcheck/bgzf_tiny.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bz2.sam.bz2"
+args = ["-v", "{in:quickcheck/bz2.sam.bz2}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-bz2_empty.bz2"
+args = ["-v", "{in:quickcheck/bz2_empty.bz2}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-corrupt_block.bam"
+args = ["-v", "{in:quickcheck/corrupt_block.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-cram_defonly.cram"
+args = ["-v", "{in:quickcheck/cram_defonly.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-cram_short.cram"
+args = ["-v", "{in:quickcheck/cram_short.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-empty.sam"
+args = ["-v", "{in:quickcheck/empty.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-eofonly.bam"
+args = ["-v", "{in:quickcheck/eofonly.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-garbage.bin"
+args = ["-v", "{in:quickcheck/garbage.bin}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-gzip_trunc.sam.gz"
+args = ["-v", "{in:quickcheck/gzip_trunc.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-hdonly.sam"
+args = ["-v", "{in:quickcheck/hdonly.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-hdrtrunc.bam"
+args = ["-v", "{in:quickcheck/hdrtrunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-headerless.sam"
+args = ["-v", "{in:quickcheck/headerless.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-headerless_mapped.sam"
+args = ["-v", "{in:quickcheck/headerless_mapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-htsget.json"
+args = ["-v", "{in:quickcheck/htsget.json}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-negnref.bam"
+args = ["-v", "{in:quickcheck/negnref.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-noeof.bam"
+args = ["-v", "{in:quickcheck/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-noeof.cram"
+args = ["-v", "{in:quickcheck/noeof.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-noeof.sam.gz"
+args = ["-v", "{in:quickcheck/noeof.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-noeof.vcf.gz"
+args = ["-v", "{in:quickcheck/noeof.vcf.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-norefs.bam"
+args = ["-v", "{in:quickcheck/norefs.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-nosq.bam"
+args = ["-v", "{in:quickcheck/nosq.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-nosq.cram"
+args = ["-v", "{in:quickcheck/nosq.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-nosq.sam"
+args = ["-v", "{in:quickcheck/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-nosq.sam.gz"
+args = ["-v", "{in:quickcheck/nosq.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-notext.bam"
+args = ["-v", "{in:quickcheck/notext.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-nultext.bam"
+args = ["-v", "{in:quickcheck/nultext.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok.bam"
+args = ["-v", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok.bam.bai"
+args = ["-v", "{in:quickcheck/ok.bam.bai}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok.bam.csi"
+args = ["-v", "{in:quickcheck/ok.bam.csi}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok.cram"
+args = ["-v", "{in:quickcheck/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok.cram.crai"
+args = ["-v", "{in:quickcheck/ok.cram.crai}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok.sam"
+args = ["-v", "{in:quickcheck/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok.sam.gz"
+args = ["-v", "{in:quickcheck/ok.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok.sam.gz.gzi"
+args = ["-v", "{in:quickcheck/ok.sam.gz.gzi}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_co_bare.sam"
+args = ["-v", "{in:quickcheck/ok_co_bare.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_crlf.sam"
+args = ["-v", "{in:quickcheck/ok_crlf.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_gzip.bam"
+args = ["-v", "{in:quickcheck/ok_gzip.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_gzip.sam.gz"
+args = ["-v", "{in:quickcheck/ok_gzip.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_hd_late.sam"
+args = ["-v", "{in:quickcheck/ok_hd_late.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_idx.sam.gz"
+args = ["-v", "{in:quickcheck/ok_idx.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_raw.bam"
+args = ["-v", "{in:quickcheck/ok_raw.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_sq_big.sam"
+args = ["-v", "{in:quickcheck/ok_sq_big.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_sq_lnjunk.sam"
+args = ["-v", "{in:quickcheck/ok_sq_lnjunk.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_sq_negln.sam"
+args = ["-v", "{in:quickcheck/ok_sq_negln.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ok_v31.cram"
+args = ["-v", "{in:quickcheck/ok_v31.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-razf.gz"
+args = ["-v", "{in:quickcheck/razf.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ref.fa"
+args = ["-v", "{in:quickcheck/ref.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-ref.fa.fai"
+args = ["-v", "{in:quickcheck/ref.fa.fai}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.bcf"
+args = ["-v", "{in:quickcheck/s.bcf}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.bed"
+args = ["-v", "{in:quickcheck/s.bed}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.fa"
+args = ["-v", "{in:quickcheck/s.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.fa.gz"
+args = ["-v", "{in:quickcheck/s.fa.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.fq"
+args = ["-v", "{in:quickcheck/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.fq.gz"
+args = ["-v", "{in:quickcheck/s.fq.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.vcf"
+args = ["-v", "{in:quickcheck/s.vcf}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.vcf.gz"
+args = ["-v", "{in:quickcheck/s.vcf.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-s.vcf.gz.tbi"
+args = ["-v", "{in:quickcheck/s.vcf.gz.tbi}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-sqonly.sam"
+args = ["-v", "{in:quickcheck/sqonly.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-text.txt"
+args = ["-v", "{in:quickcheck/text.txt}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-text.txt.gz"
+args = ["-v", "{in:quickcheck/text.txt.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-trunc.bam"
+args = ["-v", "{in:quickcheck/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-trunc.cram"
+args = ["-v", "{in:quickcheck/trunc.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-trunc20.bam"
+args = ["-v", "{in:quickcheck/trunc20.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-x.crypt4gh"
+args = ["-v", "{in:quickcheck/x.crypt4gh}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-x.d4"
+args = ["-v", "{in:quickcheck/x.d4}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-xz.sam.xz"
+args = ["-v", "{in:quickcheck/xz.sam.xz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-xz.vcf.xz"
+args = ["-v", "{in:quickcheck/xz.vcf.xz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-zstd.sam.zst"
+args = ["-v", "{in:quickcheck/zstd.sam.zst}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "default-ok.bam"
+args = ["{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-ok.bam"
+args = ["-vvv", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-ok.bam"
+args = ["-q", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-ok.bam"
+args = ["-qv", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-ok.sam"
+args = ["{in:quickcheck/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-ok.sam"
+args = ["-vvv", "{in:quickcheck/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-ok.sam"
+args = ["-q", "{in:quickcheck/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-ok.sam"
+args = ["-qv", "{in:quickcheck/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-ok.cram"
+args = ["{in:quickcheck/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-ok.cram"
+args = ["-vvv", "{in:quickcheck/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-ok.cram"
+args = ["-q", "{in:quickcheck/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-ok.cram"
+args = ["-qv", "{in:quickcheck/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-noeof.bam"
+args = ["{in:quickcheck/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-noeof.bam"
+args = ["-vvv", "{in:quickcheck/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-noeof.bam"
+args = ["-q", "{in:quickcheck/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-noeof.bam"
+args = ["-qv", "{in:quickcheck/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-trunc.bam"
+args = ["{in:quickcheck/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-trunc.bam"
+args = ["-vvv", "{in:quickcheck/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-trunc.bam"
+args = ["-q", "{in:quickcheck/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-trunc.bam"
+args = ["-qv", "{in:quickcheck/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-nosq.sam"
+args = ["{in:quickcheck/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-nosq.sam"
+args = ["-vvv", "{in:quickcheck/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-nosq.sam"
+args = ["-q", "{in:quickcheck/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-nosq.sam"
+args = ["-qv", "{in:quickcheck/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-s.vcf"
+args = ["{in:quickcheck/s.vcf}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-s.vcf"
+args = ["-vvv", "{in:quickcheck/s.vcf}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-s.vcf"
+args = ["-q", "{in:quickcheck/s.vcf}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-s.vcf"
+args = ["-qv", "{in:quickcheck/s.vcf}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-garbage.bin"
+args = ["{in:quickcheck/garbage.bin}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-garbage.bin"
+args = ["-vvv", "{in:quickcheck/garbage.bin}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-garbage.bin"
+args = ["-q", "{in:quickcheck/garbage.bin}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-garbage.bin"
+args = ["-qv", "{in:quickcheck/garbage.bin}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-bad_type.sam"
+args = ["{in:quickcheck/bad_type.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-bad_type.sam"
+args = ["-vvv", "{in:quickcheck/bad_type.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-bad_type.sam"
+args = ["-q", "{in:quickcheck/bad_type.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-bad_type.sam"
+args = ["-qv", "{in:quickcheck/bad_type.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "default-corrupt_block.bam"
+args = ["{in:quickcheck/corrupt_block.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "vvv-corrupt_block.bam"
+args = ["-vvv", "{in:quickcheck/corrupt_block.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "q-corrupt_block.bam"
+args = ["-q", "{in:quickcheck/corrupt_block.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "qv-corrupt_block.bam"
+args = ["-qv", "{in:quickcheck/corrupt_block.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q", "-v"]
+
+[[case]]
+id = "u-nosq.sam"
+args = ["-u", "-v", "{in:quickcheck/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-nosq.bam"
+args = ["-u", "-v", "{in:quickcheck/nosq.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-nosq.cram"
+args = ["-u", "-v", "{in:quickcheck/nosq.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-nosq.sam.gz"
+args = ["-u", "-v", "{in:quickcheck/nosq.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-s.fa"
+args = ["-u", "-v", "{in:quickcheck/s.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-s.fq"
+args = ["-u", "-v", "{in:quickcheck/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-s.fa.gz"
+args = ["-u", "-v", "{in:quickcheck/s.fa.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-hdonly.sam"
+args = ["-u", "-v", "{in:quickcheck/hdonly.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-headerless.sam"
+args = ["-u", "-v", "{in:quickcheck/headerless.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-norefs.bam"
+args = ["-u", "-v", "{in:quickcheck/norefs.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-notext.bam"
+args = ["-u", "-v", "{in:quickcheck/notext.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-s.vcf"
+args = ["-u", "-v", "{in:quickcheck/s.vcf}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-ok.bam"
+args = ["-u", "-v", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-empty.sam"
+args = ["-u", "-v", "{in:quickcheck/empty.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-eofonly.bam"
+args = ["-u", "-v", "{in:quickcheck/eofonly.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "u-bad_sq_noln.sam"
+args = ["-u", "-v", "{in:quickcheck/bad_sq_noln.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "vv-mixed"
+args = ["-vv", "{in:quickcheck/ok.bam}", "{in:quickcheck/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "multi-all-ok"
+args = ["-v", "{in:quickcheck/ok.bam}", "{in:quickcheck/ok.sam}", "{in:quickcheck/ok.cram}", "{in:quickcheck/ok.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "multi-or"
+args = ["-v", "{in:quickcheck/nosq.sam}", "{in:quickcheck/noeof.bam}", "{in:quickcheck/s.vcf}", "{in:quickcheck/missing.bam}", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "multi-or-quiet"
+args = ["{in:quickcheck/nosq.sam}", "{in:quickcheck/noeof.bam}", "{in:quickcheck/s.vcf}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "multi-same-twice"
+args = ["-v", "{in:quickcheck/trunc.bam}", "{in:quickcheck/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "options-after-files"
+args = ["{in:quickcheck/nosq.sam}", "-u", "-v"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-u", "-v"]
+
+[[case]]
+id = "double-dash"
+args = ["-v", "--", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "missing-file"
+args = ["-v", "{in:quickcheck/missing.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "missing-file-quiet"
+args = ["-q", "{in:quickcheck/missing.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-q"]
+
+[[case]]
+id = "directory"
+args = ["-v", "{in:quickcheck}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "idx-suffix"
+args = ["-v", "{in:quickcheck/ok.bam}##idx##{in:quickcheck/ok.bam.bai}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "idx-suffix-missing-index"
+args = ["-v", "{in:quickcheck/ok.bam}##idx##nothere.bai"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "stdin-bam"
+args = ["-v", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+stdin = "quickcheck/ok.bam"
+
+[[case]]
+id = "stdin-noeof-bam"
+args = ["-v", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+stdin = "quickcheck/noeof.bam"
+
+[[case]]
+id = "stdin-cram"
+args = ["-v", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+stdin = "quickcheck/ok.cram"
+
+[[case]]
+id = "stdin-noeof-cram"
+args = ["-v", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+stdin = "quickcheck/noeof.cram"
+
+[[case]]
+id = "stdin-sam"
+args = ["-v", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+stdin = "quickcheck/ok.sam"
+
+[[case]]
+id = "stdin-nosq"
+args = ["-v", "-u", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v", "-u"]
+stdin = "quickcheck/nosq.sam"
+
+[[case]]
+id = "stdin-empty"
+args = ["-v", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "no-files"
+args = []
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "no-files-with-v"
+args = ["-v"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "bad-option"
+args = ["-x", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "long-option"
+args = ["--verbose", "{in:quickcheck/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "verbosity-many"
+args = ["-vvvvv", "{in:quickcheck/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]

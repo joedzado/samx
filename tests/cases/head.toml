@@ -1,0 +1,1375 @@
+subcommand = "head"
+# samtools head: header text (or its first -h lines), then the first -n records as SAM. stdout is
+# compared byte-for-byte, also on errors (what was printed before a truncated record). FASTA and
+# FASTQ input makes samtools 1.25 crash (exit 139) unless -h 0.
+# Disabled global options (--input-fmt, --output-fmt, --output-fmt-option) end in the usage error.
+# Not covered: CRAM 2.1 (head/ok_v21.cram; samx-core's CRAM reader does not read it yet) and
+# `-@` on a damaged BGZF file (htslib's threaded reader then fails at a point that depends on
+# thread timing). Expected outputs come only from the reference image (`verify gen head`).
+in_scope_flags = ["-h", "-n", "--headers", "--records", "-T", "--reference", "-@", "--threads",
+                  "--input-fmt-option", "--verbosity", "--write-index"]
+
+[[case]]
+id = "default-ok.sam"
+args = ["{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-ok.sam"
+args = ["-n", "5", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-ok.sam"
+args = ["-h", "0", "-n", "100000", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-ok.sam"
+args = ["-h", "3", "-n", "2", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-ok_crlf.sam"
+args = ["{in:head/ok_crlf.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-ok_crlf.sam"
+args = ["-n", "5", "{in:head/ok_crlf.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-ok_crlf.sam"
+args = ["-h", "0", "-n", "100000", "{in:head/ok_crlf.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-ok_crlf.sam"
+args = ["-h", "3", "-n", "2", "{in:head/ok_crlf.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-ok_nonl.sam"
+args = ["{in:head/ok_nonl.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-ok_nonl.sam"
+args = ["-n", "5", "{in:head/ok_nonl.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-ok_nonl.sam"
+args = ["-h", "0", "-n", "100000", "{in:head/ok_nonl.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-ok_nonl.sam"
+args = ["-h", "3", "-n", "2", "{in:head/ok_nonl.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-hdr_odd.sam"
+args = ["{in:head/hdr_odd.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-hdr_odd.sam"
+args = ["-n", "5", "{in:head/hdr_odd.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-hdr_odd.sam"
+args = ["-h", "0", "-n", "100000", "{in:head/hdr_odd.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-hdr_odd.sam"
+args = ["-h", "3", "-n", "2", "{in:head/hdr_odd.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-ok.bam"
+args = ["{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-ok.bam"
+args = ["-n", "5", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-ok.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-ok.bam"
+args = ["-h", "3", "-n", "2", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-hdr_odd.bam"
+args = ["{in:head/hdr_odd.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-hdr_odd.bam"
+args = ["-n", "5", "{in:head/hdr_odd.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-hdr_odd.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/hdr_odd.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-hdr_odd.bam"
+args = ["-h", "3", "-n", "2", "{in:head/hdr_odd.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-ok.sam.gz"
+args = ["{in:head/ok.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-ok.sam.gz"
+args = ["-n", "5", "{in:head/ok.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-ok.sam.gz"
+args = ["-h", "0", "-n", "100000", "{in:head/ok.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-ok.sam.gz"
+args = ["-h", "3", "-n", "2", "{in:head/ok.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-gzip.sam.gz"
+args = ["{in:head/gzip.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-gzip.sam.gz"
+args = ["-n", "5", "{in:head/gzip.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-gzip.sam.gz"
+args = ["-h", "0", "-n", "100000", "{in:head/gzip.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-gzip.sam.gz"
+args = ["-h", "3", "-n", "2", "{in:head/gzip.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-ok_raw.bam"
+args = ["{in:head/ok_raw.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-ok_raw.bam"
+args = ["-n", "5", "{in:head/ok_raw.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-ok_raw.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/ok_raw.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-ok_raw.bam"
+args = ["-h", "3", "-n", "2", "{in:head/ok_raw.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-ok_gzip.bam"
+args = ["{in:head/ok_gzip.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-ok_gzip.bam"
+args = ["-n", "5", "{in:head/ok_gzip.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-ok_gzip.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/ok_gzip.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-ok_gzip.bam"
+args = ["-h", "3", "-n", "2", "{in:head/ok_gzip.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-nonl_text.bam"
+args = ["{in:head/nonl_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-nonl_text.bam"
+args = ["-n", "5", "{in:head/nonl_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-nonl_text.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/nonl_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-nonl_text.bam"
+args = ["-h", "3", "-n", "2", "{in:head/nonl_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-nul_text.bam"
+args = ["{in:head/nul_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-nul_text.bam"
+args = ["-n", "5", "{in:head/nul_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-nul_text.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/nul_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-nul_text.bam"
+args = ["-h", "3", "-n", "2", "{in:head/nul_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-notext.bam"
+args = ["{in:head/notext.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-notext.bam"
+args = ["-n", "5", "{in:head/notext.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-notext.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/notext.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-notext.bam"
+args = ["-h", "3", "-n", "2", "{in:head/notext.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-crlf_text.bam"
+args = ["{in:head/crlf_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-crlf_text.bam"
+args = ["-n", "5", "{in:head/crlf_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-crlf_text.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/crlf_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-crlf_text.bam"
+args = ["-h", "3", "-n", "2", "{in:head/crlf_text.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-noeof.bam"
+args = ["{in:head/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-noeof.bam"
+args = ["-n", "5", "{in:head/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-noeof.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-noeof.bam"
+args = ["-h", "3", "-n", "2", "{in:head/noeof.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-fixups.sam"
+args = ["{in:head/fixups.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-fixups.sam"
+args = ["-n", "5", "{in:head/fixups.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-fixups.sam"
+args = ["-h", "0", "-n", "100000", "{in:head/fixups.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-fixups.sam"
+args = ["-h", "3", "-n", "2", "{in:head/fixups.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-fixups.bam"
+args = ["{in:head/fixups.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-fixups.bam"
+args = ["-n", "5", "{in:head/fixups.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-fixups.bam"
+args = ["-h", "0", "-n", "100000", "{in:head/fixups.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-fixups.bam"
+args = ["-h", "3", "-n", "2", "{in:head/fixups.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-nosq_unmapped.sam"
+args = ["{in:head/nosq_unmapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-nosq_unmapped.sam"
+args = ["-n", "5", "{in:head/nosq_unmapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-nosq_unmapped.sam"
+args = ["-h", "0", "-n", "100000", "{in:head/nosq_unmapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-nosq_unmapped.sam"
+args = ["-h", "3", "-n", "2", "{in:head/nosq_unmapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-headerless.sam"
+args = ["{in:head/headerless.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "n5-headerless.sam"
+args = ["-n", "5", "{in:head/headerless.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "all-headerless.sam"
+args = ["-h", "0", "-n", "100000", "{in:head/headerless.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "h3n2-headerless.sam"
+args = ["-h", "3", "-n", "2", "{in:head/headerless.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "default-ok.cram"
+args = ["-T", "{in:head/ref.fa}", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "n5-ok.cram"
+args = ["-T", "{in:head/ref.fa}", "-n", "5", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "all-ok.cram"
+args = ["--reference", "{in:head/ref.fa}", "-h", "0", "-n", "100000", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--reference", "-h", "-n"]
+
+[[case]]
+id = "h2n3-ok.cram"
+args = ["-T", "{in:head/ref.fa}", "-h", "2", "-n", "3", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-h", "-n"]
+
+[[case]]
+id = "default-ok_v31.cram"
+args = ["-T", "{in:head/ref.fa}", "{in:head/ok_v31.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "n5-ok_v31.cram"
+args = ["-T", "{in:head/ref.fa}", "-n", "5", "{in:head/ok_v31.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "all-ok_v31.cram"
+args = ["--reference", "{in:head/ref.fa}", "-h", "0", "-n", "100000", "{in:head/ok_v31.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--reference", "-h", "-n"]
+
+[[case]]
+id = "h2n3-ok_v31.cram"
+args = ["-T", "{in:head/ref.fa}", "-h", "2", "-n", "3", "{in:head/ok_v31.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-h", "-n"]
+
+[[case]]
+id = "default-multi.cram"
+args = ["-T", "{in:head/ref.fa}", "{in:head/multi.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "n5-multi.cram"
+args = ["-T", "{in:head/ref.fa}", "-n", "5", "{in:head/multi.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "all-multi.cram"
+args = ["--reference", "{in:head/ref.fa}", "-h", "0", "-n", "100000", "{in:head/multi.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--reference", "-h", "-n"]
+
+[[case]]
+id = "h2n3-multi.cram"
+args = ["-T", "{in:head/ref.fa}", "-h", "2", "-n", "3", "{in:head/multi.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-h", "-n"]
+
+[[case]]
+id = "default-hdr_odd.cram"
+args = ["-T", "{in:head/ref.fa}", "{in:head/hdr_odd.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "n5-hdr_odd.cram"
+args = ["-T", "{in:head/ref.fa}", "-n", "5", "{in:head/hdr_odd.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "all-hdr_odd.cram"
+args = ["--reference", "{in:head/ref.fa}", "-h", "0", "-n", "100000", "{in:head/hdr_odd.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--reference", "-h", "-n"]
+
+[[case]]
+id = "h2n3-hdr_odd.cram"
+args = ["-T", "{in:head/ref.fa}", "-h", "2", "-n", "3", "{in:head/hdr_odd.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-h", "-n"]
+
+[[case]]
+id = "default-fixups.cram"
+args = ["-T", "{in:head/ref.fa}", "{in:head/fixups.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "n5-fixups.cram"
+args = ["-T", "{in:head/ref.fa}", "-n", "5", "{in:head/fixups.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "all-fixups.cram"
+args = ["--reference", "{in:head/ref.fa}", "-h", "0", "-n", "100000", "{in:head/fixups.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--reference", "-h", "-n"]
+
+[[case]]
+id = "h2n3-fixups.cram"
+args = ["-T", "{in:head/ref.fa}", "-h", "2", "-n", "3", "{in:head/fixups.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-h", "-n"]
+
+[[case]]
+id = "cram-ifo-reference"
+args = ["--input-fmt-option", "reference={in:head/ref.fa}", "-n", "4", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--input-fmt-option", "-n"]
+
+[[case]]
+id = "cram-threads"
+args = ["-T", "{in:head/ref.fa}", "-@", "3", "-n", "50", "{in:head/multi.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-@", "-n"]
+
+[[case]]
+id = "cram-threads-all"
+args = ["-T", "{in:head/ref.fa}", "--threads", "2", "-n", "1000", "{in:head/multi.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "--threads", "-n"]
+
+[[case]]
+id = "cram-header-only-no-ref"
+args = ["{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "err-trunc.bam"
+args = ["-n", "100000", "{in:head/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-trunc.cram"
+args = ["-T", "{in:head/ref.fa}", "-n", "100000", "{in:head/trunc.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-badtid.bam"
+args = ["-n", "100000", "{in:head/badtid.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-hdrtrunc.bam"
+args = ["-n", "100000", "{in:head/hdrtrunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-badrec.sam"
+args = ["-n", "100000", "{in:head/badrec.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-badcigar.sam"
+args = ["-n", "100000", "{in:head/badcigar.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-blankline.sam"
+args = ["-n", "100000", "{in:head/blankline.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-badhdr.sam"
+args = ["-n", "100000", "{in:head/badhdr.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-gzip_trunc.sam.gz"
+args = ["-n", "100000", "{in:head/gzip_trunc.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-nosq.sam"
+args = ["-n", "100000", "{in:head/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-headerless_mapped.sam"
+args = ["-n", "100000", "{in:head/headerless_mapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-empty.sam"
+args = ["-n", "100000", "{in:head/empty.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-s.vcf"
+args = ["-n", "100000", "{in:head/s.vcf}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-text.txt"
+args = ["-n", "100000", "{in:head/text.txt}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-trunc-bam-header-only"
+args = ["{in:head/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "err-trunc-bam-few"
+args = ["-n", "3", "{in:head/trunc.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-badrec-before"
+args = ["-n", "2", "{in:head/badrec.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "err-missing-file"
+args = ["{in:head/missing.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "err-directory"
+args = ["{in:head}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "err-two-files"
+args = ["{in:head/ok.sam}", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "fastx-h0-s.fa"
+args = ["-h", "0", "-n", "100", "{in:head/s.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-h0-s.fq"
+args = ["-h", "0", "-n", "100", "{in:head/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-h0-s.fa.gz"
+args = ["-h", "0", "-n", "100", "{in:head/s.fa.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-h0-s.fq.gz"
+args = ["-h", "0", "-n", "100", "{in:head/s.fq.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-h0-crlf.fa"
+args = ["-h", "0", "-n", "100", "{in:head/crlf.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-h0-bad.fq"
+args = ["-h", "0", "-n", "100", "{in:head/bad.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-h0-bad_prefix.fq"
+args = ["-h", "0", "-n", "100", "{in:head/bad_prefix.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-h0-noplus.fq"
+args = ["-h", "0", "-n", "100", "{in:head/noplus.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-default-s.fa"
+args = ["{in:head/s.fa}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "fastx-h1-s.fa"
+args = ["-h", "1", "{in:head/s.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "fastx-h0n0-s.fa"
+args = ["-h", "0", "{in:head/s.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "fastx-h0n2-s.fa"
+args = ["-h", "0", "-n", "2", "{in:head/s.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "fastx-default-s.fq"
+args = ["{in:head/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "fastx-h1-s.fq"
+args = ["-h", "1", "{in:head/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "fastx-h0n0-s.fq"
+args = ["-h", "0", "{in:head/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "fastx-h0n2-s.fq"
+args = ["-h", "0", "-n", "2", "{in:head/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-hex"
+args = ["-h", "0x2", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-hex"
+args = ["-h", "0", "-n", "0x2", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-octal"
+args = ["-h", "010", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-octal"
+args = ["-h", "0", "-n", "010", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-space"
+args = ["-h", " 1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-space"
+args = ["-h", "0", "-n", " 1", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-neg"
+args = ["-h", "-1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-neg"
+args = ["-h", "0", "-n", "-1", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-huge"
+args = ["-h", "99999999999999999999999", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-huge"
+args = ["-h", "0", "-n", "99999999999999999999999", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-junk"
+args = ["-h", "1x", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-junk"
+args = ["-h", "0", "-n", "1x", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-abc"
+args = ["-h", "abc", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-abc"
+args = ["-h", "0", "-n", "abc", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-zero"
+args = ["-h", "0", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-zero"
+args = ["-h", "0", "-n", "0", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-plus"
+args = ["-h", "+2", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-plus"
+args = ["-h", "0", "-n", "+2", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "headers-octal-bad"
+args = ["-h", "09", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h"]
+
+[[case]]
+id = "records-octal-bad"
+args = ["-h", "0", "-n", "09", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "long-headers"
+args = ["--headers", "4", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--headers"]
+
+[[case]]
+id = "long-records"
+args = ["--records", "3", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--records"]
+
+[[case]]
+id = "long-headers-eq"
+args = ["--headers=2", "--records=1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--headers", "--records"]
+
+[[case]]
+id = "long-prefix-head"
+args = ["--head", "1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--headers"]
+
+[[case]]
+id = "long-prefix-rec"
+args = ["--rec", "1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--records"]
+
+[[case]]
+id = "long-ambiguous-re"
+args = ["--re", "1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "attached-values"
+args = ["-h2", "-n3", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "repeat-last-wins"
+args = ["-h", "1", "-h", "3", "-n", "9", "-n", "2", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+
+[[case]]
+id = "options-after-file"
+args = ["{in:head/ok.sam}", "-n", "2"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "double-dash"
+args = ["-n", "1", "--", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "ref-sam-nosq-fai"
+args = ["-T", "{in:head/ref.fa}##idx##{in:head/refnames.fai}", "{in:head/nosq_unmapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "ref-sam-nosq-fasta"
+args = ["-T", "{in:head/ref.fa}", "{in:head/nosq_unmapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "ref-sam-nosq-fai-records"
+args = ["--reference", "{in:head/ref.fa}##idx##{in:head/refnames.fai}", "-n", "5", "{in:head/nosq.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--reference", "-n"]
+
+[[case]]
+id = "ref-sam-nosq-missing"
+args = ["-T", "{in:head/missing.fa}", "{in:head/nosq_unmapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "ref-sam-with-sq-missing"
+args = ["-T", "{in:head/missing.fa}", "-n", "2", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "ref-bam-missing"
+args = ["-T", "{in:head/missing.fa}", "-n", "2", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "ref-cram-missing"
+args = ["-T", "{in:head/missing.fa}", "-n", "2", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "ref-ifo-sam-nosq"
+args = ["--input-fmt-option", "reference={in:head/ref.fa}##idx##{in:head/refnames.fai}", "{in:head/nosq_unmapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ref-headerless-fai"
+args = ["-T", "{in:head/ref.fa}##idx##{in:head/ref.fa.fai}", "-n", "3", "{in:head/headerless_mapped.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "threads-2-bam"
+args = ["-@", "2", "-n", "100000", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-@", "-n"]
+
+[[case]]
+id = "threads-0-bam"
+args = ["-@", "0", "-n", "10", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-@", "-n"]
+
+[[case]]
+id = "threads-neg-bam"
+args = ["-@", "-1", "-n", "10", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-@", "-n"]
+
+[[case]]
+id = "threads-sam"
+args = ["--threads", "2", "-n", "100000", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--threads", "-n"]
+
+[[case]]
+id = "threads-sam-gz"
+args = ["--threads", "2", "-n", "100000", "{in:head/ok.sam.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--threads", "-n"]
+
+[[case]]
+id = "threads-bad"
+args = ["-@", "x", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-@"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "3", "-n", "1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--verbosity", "-n"]
+
+[[case]]
+id = "verbosity-bad"
+args = ["--verbosity", "x", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--verbosity"]
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "-n", "1", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--write-index", "-n"]
+
+[[case]]
+id = "ifo-nthreads"
+args = ["--input-fmt-option", "nthreads=2", "-n", "7", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--input-fmt-option", "-n"]
+
+[[case]]
+id = "ifo-block-size"
+args = ["--input-fmt-option", "block_size=1000", "-n", "7", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--input-fmt-option", "-n"]
+
+[[case]]
+id = "ifo-unknown"
+args = ["--input-fmt-option", "nosuchopt=1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "ifo-bad-value"
+args = ["--input-fmt-option", "nthreads=x", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "input-fmt-disabled"
+args = ["--input-fmt", "sam", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "output-fmt-disabled"
+args = ["--output-fmt", "sam", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "output-fmt-option-disabled"
+args = ["--output-fmt-option", "level=1", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "unknown-option"
+args = ["-x", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "missing-value"
+args = ["{in:head/ok.sam}", "-n"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "stdin-bam-dash"
+args = ["-n", "3", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+stdin = "head/ok.bam"
+
+[[case]]
+id = "stdin-bam-noarg"
+args = ["-n", "3"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+stdin = "head/ok.bam"
+
+[[case]]
+id = "stdin-sam"
+args = ["-h", "2", "-n", "3"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+stdin = "head/ok.sam"
+
+[[case]]
+id = "stdin-cram"
+args = ["-T", "{in:head/ref.fa}", "-n", "3", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+stdin = "head/ok.cram"
+
+[[case]]
+id = "stdin-fasta"
+args = ["-h", "0", "-n", "3", "-"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n"]
+stdin = "head/s.fa"
+
+[[case]]
+id = "stdin-empty"
+args = []
+stdout = "text"
+stdout_on_error = true
