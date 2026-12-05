@@ -15,6 +15,7 @@ Commands:
   sort           sort alignment file
   flagstat       simple stats
   idxstats       BAM index stats
+  stats          produce stats for plot-bamstats
   depth          compute the depth
   coverage       alignment depth and percent coverage
   merge          merge sorted alignment files
@@ -65,6 +66,7 @@ fn main() -> ExitCode {
         "sort" => cmd::sort::run(rest),
         "flagstat" => cmd::flagstat::run(rest),
         "idxstats" => cmd::idxstats::run(rest),
+        "stats" => cmd::stats::run(rest),
         "depth" => cmd::depth::run(rest),
         "coverage" => cmd::coverage::run(rest),
         "merge" => cmd::merge::run(rest),

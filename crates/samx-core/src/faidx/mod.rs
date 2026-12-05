@@ -310,6 +310,42 @@ impl Faidx {
         self.retrieve(&r.entry, r.entry.seq_offset, r.beg, r.end)
     }
 
+    /// `faidx_fetch_seq64`: bases `p_beg_i..=p_end_i` (0-based) of sequence `c_name`, positions
+    /// adjusted as `faidx_adjust_position` does.
+    pub fn fetch_seq64(
+        &mut self,
+        c_name: &[u8],
+        mut p_beg_i: i64,
+        mut p_end_i: i64,
+    ) -> Result<Vec<u8>, FetchError> {
+        let Some(id) = self.index.id(c_name) else {
+            log_error(
+                "faidx_adjust_position",
+                format!(
+                    "The sequence \"{}\" was not found",
+                    String::from_utf8_lossy(c_name)
+                ),
+            );
+            return Err(FetchError::NotFound);
+        };
+        let entry = self.index.entries[id].clone();
+        let len = entry.len as i64;
+        if p_end_i < p_beg_i {
+            p_beg_i = p_end_i;
+        }
+        if p_beg_i < 0 {
+            p_beg_i = 0;
+        } else if entry.len <= p_beg_i as u64 {
+            p_beg_i = len;
+        }
+        if p_end_i < 0 {
+            p_end_i = 0;
+        } else if entry.len <= p_end_i as u64 {
+            p_end_i = len.wrapping_sub(1);
+        }
+        self.retrieve(&entry, entry.seq_offset, p_beg_i, p_end_i.wrapping_add(1))
+    }
+
     /// `fai_fetchqual64`.
     pub fn fetch_qual(&mut self, region: &[u8]) -> Result<Vec<u8>, FetchError> {
         let r = self.get_val(region)?;

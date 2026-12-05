@@ -27,8 +27,9 @@ from pathlib import Path
 from .paths import CASES
 
 PLACEHOLDER = re.compile(r"\{(in|out):([^}]+)\}")
-COMPARE_KINDS = {"sam", "text", "bam", "gz", "stats", "none"}  # gz: compare the decompressed bytes
+COMPARE_KINDS = {"sam", "text", "bam", "gz", "stats", "samstats", "none"}  # gz: compare the decompressed bytes
 # stats: markdup statistics, byte-identical except the COMMAND line (the command line itself).
+# samstats: `samtools stats` output, byte-identical except data/output directories on its command line.
 
 
 @dataclass

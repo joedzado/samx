@@ -1,0 +1,1245 @@
+subcommand = "stats"
+# samtools stats: stdout compared byte-for-byte except data/output directories on the "command line" line
+# (compare kind samstats); exit status compared on errors (stderr text is not).
+# Expected outputs come only from the reference image (`verify gen stats`).
+# Inputs: tests/data/small/stats/ (samtools test/stat), stats/gen/ (gen.py + make.sh), and other suites' fixtures.
+in_scope_flags = ["-c", "-d", "-f", "-F", "--GC-depth", "-h", "-i", "-I", "-l", "-m", "-P", "-q", "-r", "-s", "-S", "-t", "-x", "-p", "-g", "-X", "--ref-stats", "--ref-stats-chunk", "-@", "--input-fmt-option", "--reference", "--verbosity", "--write-index"]
+
+[[case]]
+id = "st1-ref"
+args = ["-r", "{in:stats/test.fa}", "{in:stats/1_map_cigar.sam}"]
+stdout = "samstats"
+flags = ["-r"]
+
+[[case]]
+id = "st1-large"
+args = ["{in:stats/1_map_cigar_large.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st2-ref"
+args = ["-r", "{in:stats/test.fa}", "{in:stats/2_equal_cigar_full_seq.sam}"]
+stdout = "samstats"
+flags = ["-r"]
+
+[[case]]
+id = "st2-large"
+args = ["{in:stats/2_equal_cigar_full_seq_large.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st3-ref"
+args = ["-r", "{in:stats/test.fa}", "{in:stats/3_map_cigar_equal_seq.sam}"]
+stdout = "samstats"
+flags = ["-r"]
+
+[[case]]
+id = "st3-large"
+args = ["{in:stats/3_map_cigar_equal_seq_large.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st4-ref"
+args = ["-r", "{in:stats/test.fa}", "{in:stats/4_X_cigar_full_seq.sam}"]
+stdout = "samstats"
+flags = ["-r"]
+
+[[case]]
+id = "st4-large"
+args = ["{in:stats/4_X_cigar_full_seq_large.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st5-ref"
+args = ["-r", "{in:stats/test.fa}", "{in:stats/5_insert_cigar.sam}"]
+stdout = "samstats"
+flags = ["-r"]
+
+[[case]]
+id = "st5-large"
+args = ["{in:stats/5_insert_cigar_large.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st7-ref"
+args = ["-r", "{in:stats/test.fa}", "{in:stats/7_supp.sam}"]
+stdout = "samstats"
+flags = ["-r"]
+
+[[case]]
+id = "st7-large"
+args = ["{in:stats/7_supp_large.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st8-ref"
+args = ["-r", "{in:stats/test.fa}", "{in:stats/8_secondary.sam}"]
+stdout = "samstats"
+flags = ["-r"]
+
+[[case]]
+id = "st8-large"
+args = ["{in:stats/8_secondary_large.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st6-i0"
+args = ["-r", "{in:stats/test.fa}", "-i", "0", "{in:stats/5_insert_cigar.sam}"]
+stdout = "samstats"
+flags = ["-r", "-i"]
+
+[[case]]
+id = "st11-targets"
+args = ["-t", "{in:stats/11.stats.targets}", "{in:stats/11_target.sam}"]
+stdout = "samstats"
+flags = ["-t"]
+
+[[case]]
+id = "st11-regions"
+args = ["{in:stats/11_target.bam}", "ref1:10-24", "ref1:30-46", "ref1:39-56"]
+stdout = "samstats"
+
+[[case]]
+id = "st11-g4-targets"
+args = ["-g", "4", "-t", "{in:stats/11.stats.targets}", "{in:stats/11_target.sam}"]
+stdout = "samstats"
+flags = ["-g"]
+
+[[case]]
+id = "st11-g4-regions"
+args = ["-g", "4", "{in:stats/11_target.bam}", "ref1:10-24", "ref1:30-46", "ref1:39-56"]
+stdout = "samstats"
+flags = ["-g"]
+
+[[case]]
+id = "st12-3reads"
+args = ["{in:stats/12_overlaps.bam}", "-t", "{in:stats/12_3reads.bed}"]
+stdout = "samstats"
+flags = ["-t"]
+
+[[case]]
+id = "st12-3reads-p"
+args = ["{in:stats/12_overlaps.bam}", "-p", "-t", "{in:stats/12_3reads.bed}"]
+stdout = "samstats"
+flags = ["-p"]
+
+[[case]]
+id = "st12-2reads"
+args = ["{in:stats/12_overlaps.bam}", "-t", "{in:stats/12_2reads.bed}"]
+stdout = "samstats"
+
+[[case]]
+id = "st12-2reads-p"
+args = ["{in:stats/12_overlaps.bam}", "-p", "-t", "{in:stats/12_2reads.bed}"]
+stdout = "samstats"
+flags = ["-p"]
+
+[[case]]
+id = "st13-bc-ok"
+args = ["{in:stats/13_barcodes_ok.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st13-ox-ok"
+args = ["{in:stats/13_barcodes_ok_ox_bz.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st13-fail-bc_length"
+args = ["{in:stats/13_barcodes_fail_bc_length.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st13-fail-hyphen"
+args = ["{in:stats/13_barcodes_fail_hyphen.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st13-fail-qt_length"
+args = ["{in:stats/13_barcodes_fail_qt_length.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st14-I-s1"
+args = ["-I", "s1", "{in:stats/11_target.bam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "st14-I-grp2"
+args = ["-I", "grp2", "{in:stats/11_target.bam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "st14-I-grp3"
+args = ["-I", "grp3", "{in:stats/11_target.bam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "st14-I-Sample"
+args = ["-I", "Sample", "{in:stats/11_target.bam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "st15-bigdel"
+args = ["-r", "{in:htslib/ce.fa}", "{in:stats/15.big_del.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st20-spliced"
+args = ["{in:stats/20_spliced.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st21-mixed"
+args = ["{in:stats/21_mixed_lengths.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st22-dupsupp"
+args = ["{in:stats/22_dup_supp.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st23-isize0"
+args = ["{in:stats/23_isize_zero.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "st24-m065"
+args = ["-m", "0.65", "{in:stats/23_isize_zero.sam}"]
+stdout = "samstats"
+flags = ["-m"]
+
+[[case]]
+id = "st16-refstats-noref"
+args = ["--ref-stats", "{in:stats/11_target.sam}"]
+stdout = "samstats"
+flags = ["--ref-stats"]
+
+[[case]]
+id = "st16-refstats-badref"
+args = ["--ref-stats", "{in:stats/11_target.sam}", "-r", "{in:stats/test.fa}"]
+stdout = "samstats"
+
+[[case]]
+id = "st17-refstats"
+args = ["--ref-stats", "{in:stats/11_target.sam}", "-r", "{in:stats/test1.fa}"]
+stdout = "samstats"
+
+[[case]]
+id = "st17-refstats-chunk"
+args = ["--ref-stats", "--ref-stats-chunk", "-1", "{in:stats/11_target.sam}", "-r", "{in:stats/test1.fa}"]
+stdout = "samstats"
+flags = ["--ref-stats-chunk"]
+
+[[case]]
+id = "st18-refstats-region"
+args = ["--ref-stats", "{in:stats/11_target.bam}", "-r", "{in:stats/test1.fa}", "alpha:10-20"]
+stdout = "samstats"
+
+[[case]]
+id = "st19-refstats-targets"
+args = ["--ref-stats", "{in:stats/11_target.sam}", "-r", "{in:stats/test1.fa}", "-t", "{in:stats/11.stats.targets}"]
+stdout = "samstats"
+
+[[case]]
+id = "st19-refstats-targets-region"
+args = ["--ref-stats", "{in:stats/11_target.bam}", "-r", "{in:stats/test1.fa}", "-t", "{in:stats/11.stats.targets}", "ref1"]
+stdout = "samstats"
+
+[[case]]
+id = "st9-split"
+args = ["-S", "RG", "-P", "{out:o}", "-r", "{in:stats/test.fa}", "{in:stats/1_map_cigar.sam}"]
+stdout = "samstats"
+flags = ["-S", "-P"]
+files = [{ name = "o_s1_a_1.bamstat", compare = "samstats" }]
+
+[[case]]
+id = "st10-split"
+args = ["-S", "RG", "-P", "{out:o}", "-r", "{in:stats/test.fa}", "{in:stats/10_map_cigar.sam}"]
+stdout = "samstats"
+flags = ["-S", "-P"]
+files = [{ name = "o_s1_a_1.bamstat", compare = "samstats" }, { name = "o_s1_b_1.bamstat", compare = "samstats" }]
+
+[[case]]
+id = "mix-bam"
+args = ["{in:flagstat/mix.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "deptha-bam"
+args = ["{in:depth/a.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "mix-sam"
+args = ["{in:flagstat/mix.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "deptha-sam"
+args = ["{in:depth/a.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "mix-sam.gz"
+args = ["{in:flagstat/mix.sam.gz}"]
+stdout = "samstats"
+
+[[case]]
+id = "deptha-sam.gz"
+args = ["{in:depth/a.sam.gz}"]
+stdout = "samstats"
+
+[[case]]
+id = "mix-cram"
+args = ["{in:flagstat/mix.cram}"]
+stdout = "samstats"
+
+[[case]]
+id = "deptha-cram"
+args = ["{in:depth/a.cram}"]
+stdout = "samstats"
+
+[[case]]
+id = "mix-ref"
+args = ["-r", "{in:flagstat/ref.fa}", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "mix-region"
+args = ["{in:flagstat/mix.bam}", "chr1:100-900", "chr2"]
+stdout = "samstats"
+
+[[case]]
+id = "mix-region-cram"
+args = ["{in:flagstat/mix.cram}", "chr1:100-900", "chr2"]
+stdout = "samstats"
+
+[[case]]
+id = "mix-dxp"
+args = ["-d", "-x", "-p", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["-d", "-x"]
+
+[[case]]
+id = "mix-cov"
+args = ["-c", "5,50,5", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "mix-require-f"
+args = ["-f", "PAIRED", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["-f"]
+
+[[case]]
+id = "mix-filter-F"
+args = ["-F", "0x10", "-F", "UNMAP", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["-F"]
+
+[[case]]
+id = "mix-l"
+args = ["-l", "100", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["-l"]
+
+[[case]]
+id = "mix-q"
+args = ["-q", "20", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["-q"]
+
+[[case]]
+id = "mix-gcd"
+args = ["--GC-depth", "1000", "-r", "{in:flagstat/ref.fa}", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["--GC-depth"]
+
+[[case]]
+id = "mix-threads"
+args = ["-@", "2", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "hdronly-bam"
+args = ["{in:flagstat/hdronly.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "hdronly-sam"
+args = ["{in:flagstat/hdronly.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "empty-sam"
+args = ["{in:flagstat/empty.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "corrupt-bam"
+args = ["{in:flagstat/corrupt.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "cigarlen-bad"
+args = ["{in:flagstat/cigarlen_bad.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "odd"
+args = ["{in:flagstat/odd.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "revisit"
+args = ["{in:flagstat/revisit.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "outoforder"
+args = ["{in:flagstat/outoforder.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "unplaced-first"
+args = ["{in:flagstat/unplaced_first.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "unknown-ref-sam"
+args = ["{in:flagstat/unknown_ref.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "nosq-sam"
+args = ["{in:flagstat/nosq.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "auxtags"
+args = ["{in:flagstat/auxtags.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-bam"
+args = ["{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-bam-ref"
+args = ["-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-sam"
+args = ["{in:stats/gen/rich.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-sam-ref"
+args = ["-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-sam.gz"
+args = ["{in:stats/gen/rich.sam.gz}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-sam.gz-ref"
+args = ["-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.sam.gz}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-cram"
+args = ["{in:stats/gen/rich.cram}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-cram-ref"
+args = ["-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.cram}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-cram-reference"
+args = ["--reference", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.cram}"]
+stdout = "samstats"
+flags = ["--reference"]
+
+[[case]]
+id = "rich-unsorted"
+args = ["{in:stats/gen/unsorted.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-unsorted-ref"
+args = ["-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/unsorted.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-unsorted-t"
+args = ["-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/unsorted.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-c0"
+args = ["-c", "1,10,1", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c1"
+args = ["-c", "1,100,7", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c2"
+args = ["-c", "1,1000,1000", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c3"
+args = ["-c", "0,0,1", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c4"
+args = ["-c", "10,5,1", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c5"
+args = ["-c", "5,50,100", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c6"
+args = ["-c", "-5,20,3", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c7"
+args = ["-c", "0,0,0", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c8"
+args = ["-c", "1,2147483647,1", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-c9"
+args = ["-c", "a,b,c", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "rich-flag0"
+args = ["-f", "0x2", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-f"]
+
+[[case]]
+id = "rich-flag1"
+args = ["-f", "READ1,PROPER_PAIR", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-f"]
+
+[[case]]
+id = "rich-flag2"
+args = ["-F", "DUP,QCFAIL", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-F"]
+
+[[case]]
+id = "rich-flag3"
+args = ["-F", "0xF00", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-F"]
+
+[[case]]
+id = "rich-flag4"
+args = ["-f", "2", "-F", "16", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-f"]
+
+[[case]]
+id = "rich-flag5"
+args = ["-f", "nosuch", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-f"]
+
+[[case]]
+id = "rich-flag6"
+args = ["-F", "PAIRED,", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-F"]
+
+[[case]]
+id = "rich-flag7"
+args = ["-f", "0", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-f"]
+
+[[case]]
+id = "rich-flag8"
+args = ["-d", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-d"]
+
+[[case]]
+id = "rich-flag9"
+args = ["-d", "-F", "0x4", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-d"]
+
+[[case]]
+id = "rich-l100"
+args = ["-l", "100", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-l"]
+
+[[case]]
+id = "rich-l0"
+args = ["-l", "0", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-l"]
+
+[[case]]
+id = "rich-l150"
+args = ["-l", "150", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-l"]
+
+[[case]]
+id = "rich-l-1"
+args = ["-l", "-1", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-l"]
+
+[[case]]
+id = "rich-lx"
+args = ["-l", "x", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-l"]
+
+[[case]]
+id = "rich-i300"
+args = ["-i", "300", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-i"]
+
+[[case]]
+id = "rich-i0"
+args = ["-i", "0", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-i"]
+
+[[case]]
+id = "rich-i-5"
+args = ["-i", "-5", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-i"]
+
+[[case]]
+id = "rich-i1"
+args = ["-i", "1", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-i"]
+
+[[case]]
+id = "rich-i100000"
+args = ["-i", "100000", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-i"]
+
+[[case]]
+id = "rich-m0.5"
+args = ["-m", "0.5", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-m"]
+
+[[case]]
+id = "rich-m1.5"
+args = ["-m", "1.5", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-m"]
+
+[[case]]
+id = "rich-m0"
+args = ["-m", "0", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-m"]
+
+[[case]]
+id = "rich-m0.999"
+args = ["-m", "0.999", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-m"]
+
+[[case]]
+id = "rich-mnan"
+args = ["-m", "nan", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-m"]
+
+[[case]]
+id = "rich-q20"
+args = ["-q", "20", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-q"]
+
+[[case]]
+id = "rich-q40"
+args = ["-q", "40", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-q"]
+
+[[case]]
+id = "rich-q100"
+args = ["-q", "100", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-q"]
+
+[[case]]
+id = "rich-x"
+args = ["-x", "-i", "0", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-x"]
+
+[[case]]
+id = "rich-p"
+args = ["-p", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-p"]
+
+[[case]]
+id = "rich-p-ref"
+args = ["-p", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-s"
+args = ["-s", "{in:stats/gen/rich.sam}"]
+stdout = "samstats"
+flags = ["-s"]
+
+[[case]]
+id = "rich-t"
+args = ["-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-t"]
+
+[[case]]
+id = "rich-t-sam"
+args = ["-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-p"
+args = ["-p", "-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-g3"
+args = ["-g", "3", "-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-g"]
+
+[[case]]
+id = "rich-t-g0"
+args = ["-g", "0", "-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-ref"
+args = ["-r", "{in:stats/gen/rich.fa}", "-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-big"
+args = ["-t", "{in:stats/gen/big.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-unordered"
+args = ["-t", "{in:stats/gen/unordered.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-bad"
+args = ["-t", "{in:stats/gen/bad.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-noname"
+args = ["-t", "{in:stats/gen/noname.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-unknown"
+args = ["-t", "{in:stats/gen/unknown.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-t-missing"
+args = ["-t", "{in:stats/gen/nosuch.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-g-neg"
+args = ["-g", "-1", "-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-g-max"
+args = ["-g", "2147483647", "-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-g-notargets"
+args = ["-g", "3", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg"
+args = ["{in:stats/gen/rich.bam}", "chrA:1000-2000", "chrB"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-sam"
+args = ["{in:stats/gen/rich.sam}", "chrA:1000-2000"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-samgz"
+args = ["{in:stats/gen/rich.sam.gz}", "chrA:1000-2000", "chrC"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-cram"
+args = ["{in:stats/gen/rich.cram}", "chrA:1000-2000", "chrB:10-20"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-adjacent"
+args = ["{in:stats/gen/rich.bam}", "chrA:1-100", "chrA:101-200", "chrA:150-180"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-overlap"
+args = ["{in:stats/gen/rich.bam}", "chrB:500-900", "chrB:100-600", "chrA:19000-"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-pos"
+args = ["{in:stats/gen/rich.bam}", "chrC:2000"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-dot"
+args = ["{in:stats/gen/rich.bam}", "."]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-star"
+args = ["{in:stats/gen/rich.bam}", "*"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-star-chrC"
+args = ["{in:stats/gen/rich.bam}", "chrC", "*"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-unknown"
+args = ["{in:stats/gen/rich.bam}", "nosuch"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-unknown-some"
+args = ["{in:stats/gen/rich.bam}", "nosuch", "chrC:1-500"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-commas"
+args = ["{in:stats/gen/rich.bam}", "chrA:1,000-2,500"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-t"
+args = ["-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}", "chrA:1000-5000"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-refstats"
+args = ["--ref-stats", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}", "chrA:1000-2000", "chrB", "chrC:100"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-p"
+args = ["-p", "{in:stats/gen/rich.bam}", "chrA:1000-6000"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-ref"
+args = ["-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}", "chrA:1000-6000", "chrB"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-X"
+args = ["-X", "{in:stats/gen/custom.bam}", "{in:stats/gen/custom_idx.bai}", "chrA:100-3000"]
+stdout = "samstats"
+flags = ["-X"]
+
+[[case]]
+id = "rich-reg-X-noindex"
+args = ["-X", "{in:stats/gen/custom.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-csi"
+args = ["{in:stats/gen/splitcsi.bam}", "chrA:100-3000"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-noindex"
+args = ["{in:stats/gen/unsorted.bam}", "chrA"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-reg-S"
+args = ["-S", "RG", "-P", "{out:o}", "{in:stats/gen/rich.bam}", "chrA:1-3000"]
+stdout = "samstats"
+files = [{ name = "o_grpA.bamstat", compare = "samstats" }, { name = "o_grpB.bamstat", compare = "samstats" }, { name = "o_grpC.bamstat", compare = "samstats" }]
+
+[[case]]
+id = "rich-I-grpA"
+args = ["-I", "grpA", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "rich-I-alpha"
+args = ["-I", "alpha", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "rich-I-beta"
+args = ["-I", "beta", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "rich-I-nosuch"
+args = ["-I", "nosuch", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "split-sam"
+args = ["-S", "XS", "-P", "{out:s}", "{in:stats/gen/split.sam}"]
+stdout = "samstats"
+flags = ["-S", "-P"]
+files = [{ name = "s_aa.bamstat", compare = "samstats" }, { name = "s_bb.bamstat", compare = "samstats" }, { name = "s_cc.bamstat", compare = "samstats" }, { name = "s_dddd.bamstat", compare = "samstats" }, { name = "s_e.bamstat", compare = "samstats" }, { name = "s_f.bamstat", compare = "samstats" }, { name = "s_gg.bamstat", compare = "samstats" }, { name = "s_hh.bamstat", compare = "samstats" }, { name = "s_ii.bamstat", compare = "samstats" }, { name = "s_jj.bamstat", compare = "samstats" }, { name = "s_kk.bamstat", compare = "samstats" }, { name = "s_AB.bamstat", compare = "samstats" }, { name = "s_ABAB.bamstat", compare = "samstats" }]
+
+[[case]]
+id = "split-bam"
+args = ["-S", "XS", "-P", "{out:s}", "{in:stats/gen/split.bam}"]
+stdout = "samstats"
+files = [{ name = "s_aa.bamstat", compare = "samstats" }, { name = "s_bb.bamstat", compare = "samstats" }, { name = "s_cc.bamstat", compare = "samstats" }, { name = "s_dddd.bamstat", compare = "samstats" }, { name = "s_e.bamstat", compare = "samstats" }, { name = "s_f.bamstat", compare = "samstats" }, { name = "s_gg.bamstat", compare = "samstats" }, { name = "s_hh.bamstat", compare = "samstats" }, { name = "s_ii.bamstat", compare = "samstats" }, { name = "s_jj.bamstat", compare = "samstats" }, { name = "s_kk.bamstat", compare = "samstats" }, { name = "s_AB.bamstat", compare = "samstats" }, { name = "s_ABAB.bamstat", compare = "samstats" }]
+
+[[case]]
+id = "split-cram"
+args = ["-S", "XS", "-P", "{out:s}", "{in:stats/gen/split.cram}"]
+stdout = "samstats"
+files = [{ name = "s_aa.bamstat", compare = "samstats" }, { name = "s_bb.bamstat", compare = "samstats" }, { name = "s_cc.bamstat", compare = "samstats" }, { name = "s_dddd.bamstat", compare = "samstats" }, { name = "s_e.bamstat", compare = "samstats" }, { name = "s_f.bamstat", compare = "samstats" }, { name = "s_gg.bamstat", compare = "samstats" }, { name = "s_hh.bamstat", compare = "samstats" }, { name = "s_ii.bamstat", compare = "samstats" }, { name = "s_jj.bamstat", compare = "samstats" }, { name = "s_kk.bamstat", compare = "samstats" }, { name = "s_AB.bamstat", compare = "samstats" }, { name = "s_ABAB.bamstat", compare = "samstats" }]
+
+[[case]]
+id = "split-rich-rg"
+args = ["-S", "RG", "-P", "{out:r}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+files = [{ name = "r_grpA.bamstat", compare = "samstats" }, { name = "r_grpB.bamstat", compare = "samstats" }, { name = "r_grpC.bamstat", compare = "samstats" }]
+
+[[case]]
+id = "split-rich-rg-t-I"
+args = ["-S", "RG", "-P", "{out:r}", "-I", "alpha", "-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+files = [{ name = "r_grpA.bamstat", compare = "samstats" }, { name = "r_grpB.bamstat", compare = "samstats" }, { name = "r_grpC.bamstat", compare = "samstats" }]
+
+[[case]]
+id = "split-notag"
+args = ["-S", "XS", "-P", "{out:s}", "{in:stats/gen/split_notag.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "split-int"
+args = ["-S", "XS", "-P", "{out:s}", "{in:stats/gen/split_int.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "split-badprefix"
+args = ["-S", "XS", "-P", "{out:nodir}/x", "{in:stats/gen/split.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-gcd0"
+args = ["--GC-depth", "100", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--GC-depth"]
+
+[[case]]
+id = "rich-gcd1"
+args = ["--GC-depth", "0", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--GC-depth"]
+
+[[case]]
+id = "rich-gcd2"
+args = ["--GC-depth", "1e12", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--GC-depth"]
+
+[[case]]
+id = "rich-gcd3"
+args = ["--GC-depth", "5e4", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--GC-depth"]
+
+[[case]]
+id = "rich-gcd4"
+args = ["--GC-depth", "-100", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--GC-depth"]
+
+[[case]]
+id = "rich-gcd-noref"
+args = ["--GC-depth", "500", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-refstats"
+args = ["--ref-stats", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--ref-stats"]
+
+[[case]]
+id = "rich-refstats-ref"
+args = ["--ref-stats", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-refstats-chunk"
+args = ["--ref-stats", "--ref-stats-chunk", "0", "-r", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--ref-stats-chunk"]
+
+[[case]]
+id = "rich-refstats-t"
+args = ["--ref-stats", "-r", "{in:stats/gen/rich.fa}", "-t", "{in:stats/gen/rich.targets}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-refstats-badref"
+args = ["--ref-stats", "-r", "{in:stats/test.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-ref-wrong"
+args = ["-r", "{in:stats/test.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-ref-missing"
+args = ["-r", "{in:stats/gen/nosuch.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-threads0"
+args = ["-@", "0", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "rich-cram-threads0"
+args = ["-@", "0", "{in:stats/gen/rich.cram}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "rich-threads1"
+args = ["-@", "1", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "rich-cram-threads1"
+args = ["-@", "1", "{in:stats/gen/rich.cram}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "rich-threads3"
+args = ["-@", "3", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "rich-cram-threads3"
+args = ["-@", "3", "{in:stats/gen/rich.cram}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "rich-threads-long"
+args = ["--threads", "2", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "rich-threads-bad"
+args = ["-@", "x", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-verbosity"
+args = ["--verbosity", "3", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--verbosity"]
+
+[[case]]
+id = "rich-verbosity-bad"
+args = ["--verbosity", "x", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-write-index"
+args = ["--write-index", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+flags = ["--write-index"]
+
+[[case]]
+id = "rich-fmt-option"
+args = ["--input-fmt-option", "decode_md=0", "{in:stats/gen/rich.cram}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "rich-fmt-option-bad"
+args = ["--input-fmt-option", "nosuch=1", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-input-fmt"
+args = ["--input-fmt", "bam", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "rich-output-fmt"
+args = ["--output-fmt", "sam", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "perm-after"
+args = ["{in:stats/gen/rich.bam}", "-d", "chrA:1-5000", "-x"]
+stdout = "samstats"
+
+[[case]]
+id = "perm-dashdash"
+args = ["-d", "--", "{in:stats/gen/rich.bam}", "chrA:1-5000"]
+stdout = "samstats"
+
+[[case]]
+id = "perm-cluster"
+args = ["-dxc1,50,2", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "perm-long-eq"
+args = ["--coverage=1,50,2", "--remove-dups", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "perm-long-prefix"
+args = ["--cov=1,50,2", "--remove-d", "--spa", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "perm-long-ambiguous"
+args = ["--ref", "{in:stats/gen/rich.fa}", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "perm-long-unknown"
+args = ["--nosuch", "{in:stats/gen/rich.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "perm-missing-arg"
+args = ["{in:stats/gen/rich.bam}", "-c"]
+stdout = "samstats"
+
+[[case]]
+id = "help"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "help-long"
+args = ["--help"]
+stdout = "text"
+
+[[case]]
+id = "qmark"
+args = ["-?"]
+stdout = "text"
+
+[[case]]
+id = "bad-opt"
+args = ["-z", "{in:stats/gen/rich.bam}"]
+stdout = "text"
+
+[[case]]
+id = "stdin"
+args = []
+stdout = "samstats"
+stdin = "stats/gen/rich.bam"
+
+[[case]]
+id = "stdin-dash"
+args = ["-"]
+stdout = "samstats"
+stdin = "stats/gen/rich.sam"
+
+[[case]]
+id = "missing-input"
+args = ["{in:stats/gen/nosuch.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "not-alignment"
+args = ["{in:stats/gen/rich.targets}"]
+stdout = "samstats"
+
+[[case]]
+id = "stdin-empty"
+args = []
+stdout = "samstats"
