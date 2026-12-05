@@ -460,10 +460,13 @@ fn read_ahead<R: Read>(
 
 impl<R> Drop for Pipeline<R> {
     fn drop(&mut self) {
-        // The read-ahead thread (if any) stops at its next send and drops its job queue handle.
         self.ordered = None;
-        if let Some(h) = self.reader.take() {
-            let _ = h.join();
+        if self.reader.take().is_some() {
+            // The read-ahead thread stops at its next send (then the workers, once it drops the
+            // job queue). It may be blocked reading a pipe, so it and the workers are detached
+            // rather than joined.
+            self.workers.clear();
+            return;
         }
         self.jobs = None; // the workers exit once the queue is empty
         self.inflight.clear();

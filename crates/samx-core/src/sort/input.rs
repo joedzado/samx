@@ -81,7 +81,7 @@ impl Input {
         let chained: Stream = io::Cursor::new(head).chain(stream);
         if is_bam {
             let workers = if threads > 1 { threads as i32 } else { 0 };
-            let mut r = BgzfReader::with_threads(chained, workers);
+            let mut r = BgzfReader::with_read_thread(chained, workers);
             let header = read_bam_header(&mut r).map_err(|_| OpenError::Header)?;
             let n_targets = header.parsed().reference_sequences().len() as i32;
             return Ok((
