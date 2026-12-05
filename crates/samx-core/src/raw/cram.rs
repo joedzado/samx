@@ -329,17 +329,21 @@ pub(crate) struct Threads<'a> {
     pub minimal: bool,
     /// Full decoding without the tags ([`crate::io::AlignmentReader::set_cram_skip_tags`]).
     pub skip_tags: bool,
+    /// Generate `MD`/`NM` (htslib `CRAM_OPT_DECODE_MD`).
+    pub md_nm: bool,
     pub prefix: &'a [u8],
     pub workers: usize,
 }
 
 /// [`crate::io::AlignmentReader::for_each_raw_cram`] with containers decoded on worker
 /// threads.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn for_each_threaded<R, F>(
     reader: &mut cram::io::Reader<R>,
     header: &sam::Header,
     minimal: bool,
     skip_tags: bool,
+    md_nm: bool,
     prefix: &[u8],
     workers: usize,
     f: F,
@@ -354,6 +358,7 @@ where
         decode_repo: &decode_repo,
         minimal,
         skip_tags,
+        md_nm,
         prefix,
         workers,
     };
@@ -401,7 +406,7 @@ where
             s.spawn(move || {
                 let mut conv = CramRaw::new(t.header, t.minimal, t.prefix);
                 let skip_tags = t.skip_tags && !t.minimal;
-                if skip_tags {
+                if skip_tags || !t.md_nm {
                     conv = conv.without_md_nm();
                 }
                 loop {

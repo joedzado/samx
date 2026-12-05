@@ -1,0 +1,43 @@
+subcommand = "view"
+# Cross-read of `samx collate` output: samtools (expected) and samx read files that samx collate
+# wrote (tests/data/small/collate/*.samx.*, made by make_samx.sh: default and fast mode, -u,
+# threads with -l 6, BGZF SAM from CRAM input, the positional-prefix form), and both read samtools
+# collate's own output (collate*.samtools.bam, made by make.sh).
+in_scope_flags = []
+
+[[case]]
+id = "xread-samx-default"
+args = ["-h", "{in:collate/collate.samx.bam}"]
+
+[[case]]
+id = "xread-samx-fast"
+args = ["-h", "{in:collate/collate_fast.samx.bam}"]
+
+[[case]]
+id = "xread-samx-uncompressed"
+args = ["-h", "{in:collate/collate_u.samx.bam}"]
+
+[[case]]
+id = "xread-samx-threads-l6"
+args = ["-h", "{in:collate/collate_t.samx.bam}"]
+
+[[case]]
+id = "xread-samx-samgz"
+args = ["-h", "{in:collate/collate.samx.sam.gz}"]
+
+[[case]]
+id = "xread-samx-prefix"
+args = ["-h", "{in:collate/collate_prefix.samx.bam}"]
+
+[[case]]
+id = "xread-samx-count"
+args = ["-c", "{in:collate/collate.samx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-samtools-default"
+args = ["-h", "{in:collate/collate.samtools.bam}"]
+
+[[case]]
+id = "xread-samtools-fast"
+args = ["-h", "{in:collate/collate_fast.samtools.bam}"]

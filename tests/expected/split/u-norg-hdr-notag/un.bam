@@ -1,0 +1,13 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000
+@SQ	SN:chr2	LN:2000
+@SQ	SN:chr3	LN:500
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa r.fq
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools split -u un.bam /data/small/split/norg_hdr_notag.sam
+@CO	split test data
+r000	0	chr1	1	60	30M	*	0	0	TACGGCTGGACCTTCGTTTACTCCGCCCGC	#$%&'()*+,-./0123456789:;<=>?@	XI:i:5	XS:Z:alpha	XC:A:x	XF:f:0	XH:H:1AE3	XB:B:c,1,2	XE:Z:
+r001	0	chr1	21	60	30M	*	0	0	CTCCGCCCGCTTGCATACCTGTGTCGGAGC	&'()*+,-./0123456789:;<=>?@ABC	XI:i:-3	XS:Z:beta	XC:A:y	XF:f:1.5
+r002	0	chr1	41	60	30M	*	0	0	GTGTCGGAGCGTGGGATGAGACGGGAGTCA	)*+,-./0123456789:;<=>?@ABCDEF	XI:i:300	XS:Z:gamma	XC:A:x	XF:f:3
+r003	0	chr1	61	60	30M	*	0	0	ACGGGAGTCAAGAAGACAATCCAATGTCTA	,-./0123456789:;<=>?@ABCDEFGH#	XS:Z:alpha	XC:A:y	XF:f:0
+r004	0	chr1	81	60	30M	*	0	0	CCAATGTCTATACGCTTGTAGTGGTACTCA	/0123456789:;<=>?@ABCDEFGH#$%&	XI:i:70000	XS:Z:delta	XC:A:x	XF:f:1.5	XH:H:FF
+r005	0	chr1	101	60	30M	*	0	0	GTGGTACTCATATATTTGAAGCAATAGGCA	23456789:;<=>?@ABCDEFGH#$%&'()	XI:i:-70000	XC:A:y	XF:f:3	XB:B:c,1,2

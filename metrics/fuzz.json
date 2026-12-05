@@ -1,4 +1,28 @@
 {
+ "bedcov": {
+  "crashes": 0,
+  "last": "2026-12-06T00:00+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "bedcov_records": 30.0
+  }
+ },
+ "cat": {
+  "crashes": 0,
+  "last": "2026-12-05T23:13+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "cat_records": 30.0
+  }
+ },
+ "collate": {
+  "crashes": 0,
+  "last": "2026-12-06T00:08+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "collate_records": 30.0
+  }
+ },
  "coverage": {
   "crashes": 0,
   "last": "2026-12-05T16:35+05:30",
@@ -10,7 +34,7 @@
  "depth": {
   "crashes": 12,
   "last": "2026-12-05T07:13+05:30",
-  "minutes": 65.0,
+  "minutes": 95.0,
   "targets": {
    "depth_records": 65.0,
    "sam_records": 30.0
@@ -22,6 +46,14 @@
   "minutes": 30.0,
   "targets": {
    "faidx": 30.0
+  }
+ },
+ "fastq": {
+  "crashes": 0,
+  "last": "2026-12-05T23:27+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "fastq_records": 30.0
   }
  },
  "fixmate": {
@@ -38,6 +70,14 @@
   "minutes": 90.0,
   "targets": {
    "stats": 90.0
+  }
+ },
+ "head": {
+  "crashes": 0,
+  "last": "2026-12-06T00:09+05:30",
+  "minutes": 60.0,
+  "targets": {
+   "head_input": 60.0
   }
  },
  "idxstats": {
@@ -72,6 +112,22 @@
    "merge_records": 30.0
   }
  },
+ "mpileup": {
+  "crashes": 0,
+  "last": "2026-12-05T23:58+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "mpileup_records": 30.0
+  }
+ },
+ "quickcheck": {
+  "crashes": 0,
+  "last": "2026-12-06T00:08+05:30",
+  "minutes": 60.0,
+  "targets": {
+   "quickcheck_input": 60.0
+  }
+ },
  "sort": {
   "crashes": 0,
   "last": "2026-12-05T03:34+05:30",
@@ -80,10 +136,26 @@
    "sort_records": 30.0
   }
  },
+ "split": {
+  "crashes": 1,
+  "last": "2026-12-06T01:41+05:30",
+  "minutes": 31.4,
+  "targets": {
+   "split_records": 31.4
+  }
+ },
+ "stats": {
+  "crashes": 1,
+  "last": "2026-12-06T00:17+05:30",
+  "minutes": 41.6,
+  "targets": {
+   "stats_records": 41.6
+  }
+ },
  "view": {
   "crashes": 33,
   "last": "2026-12-06T01:28+05:30",
-  "minutes": 371.1,
+  "minutes": 575.1,
   "targets": {
    "cram_raw": 210.0,
    "cram_write": 125.1,

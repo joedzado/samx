@@ -1,0 +1,904 @@
+subcommand = "collate"
+# samtools collate (bamshuf.c). Fixtures: tests/data/small/collate (gen.py + make.sh; the samtools
+# test inputs fast_collate.sam and test_input_1_d.sam are copied from samtools 1.25's test tree).
+# Outputs are SAM on stdout where possible (compare "sam": byte-identical, tool @PG masked);
+# --no-PG BAM outputs compare "text" (byte-identical BGZF), others "bam" (decoded, and the
+# cross-read cases under --cross-read). Files listed with compare = "none" that samtools does not
+# leave behind (temporary files, a never-written index) must not be left by samx either.
+# Error cases compare the exit code only (the harness checks files only on success).
+#
+# Not covered here:
+# - TMPDIR (the harness cannot set the environment; the default prefix is $TMPDIR/collate<pid>
+#   or <-o file>.collate<pid>, and is exercised by every case without -T or a prefix).
+# - `-o 'out.bam##idx##out.bai'` without -T or a prefix: samtools derives the temporary prefix
+#   from the whole name, hts_open strips the ##idx## part again, so every temporary name opens
+#   out.bam itself (O_EXCL, EEXIST) and samtools loops forever. samx stops with exit 1.
+# - FASTQ/FASTA output (-o x.fq / x.fa: htslib's fastq_format1 writer, not implemented in samx
+#   for any command yet; samx exits 1 "FASTQ/FASTA output is not supported").
+#
+# blocked-on-cram-write: (samx exits 1 "CRAM output is not supported yet")
+#   ["--no-PG", "-o", "{out:o.cram}", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.bam}"]
+#   ["--no-PG", "-O", "--output-fmt", "cram", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.bam}"]
+#   ["--no-PG", "--output-fmt", "cram", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.bam}", "{out:pre}"]   (writes pre.cram)
+#   ["--no-PG", "-f", "-o", "{out:o.cram}", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.cram}"]
+in_scope_flags = ["-O", "-o", "-u", "-f", "-r", "-l", "-n", "-T", "--no-PG", "--input-fmt-option", "--output-fmt", "--output-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
+
+# --- samtools test_collate
+[[case]]
+id = "st-stdout-sam"
+args = ["--output-fmt=sam", "-O", "{in:collate/test_input_1_d.sam}"]
+flags = ["--output-fmt", "-O"]
+
+[[case]]
+id = "st-o-sam"
+args = ["-o", "{out:collate1.tmp.sam}", "{in:collate/test_input_1_d.sam}"]
+stdout = "text"
+files = [{ name = "collate1.tmp.sam", compare = "sam" }]
+flags = ["-o"]
+
+[[case]]
+id = "st-o-and-prefix"
+args = ["-o", "{out:collate2.tmp.sam}", "{in:collate/test_input_1_d.sam}", "{out:collate2.tmp}"]
+stdout = "text"
+files = [{ name = "collate2.tmp.sam", compare = "sam" }, { name = "collate2.tmp.0000.bam", compare = "none" }, { name = "collate2.tmp.bam", compare = "none" }]
+flags = ["-o"]
+
+[[case]]
+id = "st-prefix-sam"
+args = ["--output-fmt=sam", "{in:collate/test_input_1_d.sam}", "{out:collate3.tmp}"]
+stdout = "text"
+files = [{ name = "collate3.tmp.sam", compare = "sam" }, { name = "collate3.tmp.0063.bam", compare = "none" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "st-fast"
+args = ["--output-fmt=sam", "-f", "{in:collate/fast_collate.sam}", "-o", "{out:1_fast_collate.sam}"]
+stdout = "text"
+files = [{ name = "1_fast_collate.sam", compare = "sam" }]
+flags = ["-f"]
+
+[[case]]
+id = "st-fast-r4"
+args = ["--output-fmt=sam", "-f", "-r", "4", "{in:collate/fast_collate.sam}", "-o", "{out:2_fast_collate_with_tmp.sam}"]
+stdout = "text"
+files = [{ name = "2_fast_collate_with_tmp.sam", compare = "sam" }]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "st-stdout-sam-t2"
+args = ["-@", "2", "--output-fmt=sam", "-O", "{in:collate/test_input_1_d.sam}"]
+flags = ["--output-fmt", "-O", "-@"]
+
+[[case]]
+id = "st-o-sam-t2"
+args = ["-@", "2", "-o", "{out:collate1.tmp.sam}", "{in:collate/test_input_1_d.sam}"]
+stdout = "text"
+files = [{ name = "collate1.tmp.sam", compare = "sam" }]
+flags = ["-o"]
+
+[[case]]
+id = "st-o-and-prefix-t2"
+args = ["-@", "2", "-o", "{out:collate2.tmp.sam}", "{in:collate/test_input_1_d.sam}", "{out:collate2.tmp}"]
+stdout = "text"
+files = [{ name = "collate2.tmp.sam", compare = "sam" }, { name = "collate2.tmp.0000.bam", compare = "none" }, { name = "collate2.tmp.bam", compare = "none" }]
+flags = ["-o"]
+
+[[case]]
+id = "st-prefix-sam-t2"
+args = ["-@", "2", "--output-fmt=sam", "{in:collate/test_input_1_d.sam}", "{out:collate3.tmp}"]
+stdout = "text"
+files = [{ name = "collate3.tmp.sam", compare = "sam" }, { name = "collate3.tmp.0063.bam", compare = "none" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "st-fast-t2"
+args = ["-@", "2", "--output-fmt=sam", "-f", "{in:collate/fast_collate.sam}", "-o", "{out:1_fast_collate.sam}"]
+stdout = "text"
+files = [{ name = "1_fast_collate.sam", compare = "sam" }]
+flags = ["-f"]
+
+[[case]]
+id = "st-fast-r4-t2"
+args = ["-@", "2", "--output-fmt=sam", "-f", "-r", "4", "{in:collate/fast_collate.sam}", "-o", "{out:2_fast_collate_with_tmp.sam}"]
+stdout = "text"
+files = [{ name = "2_fast_collate_with_tmp.sam", compare = "sam" }]
+flags = ["-f", "-r"]
+
+# --- default mode, SAM/BAM/CRAM/stdin inputs
+[[case]]
+id = "pairs-bam-in"
+args = ["-O", "--output-fmt", "sam", "{in:collate/pairs.bam}"]
+
+[[case]]
+id = "pairs-sam-in"
+args = ["-O", "--output-fmt", "sam", "{in:collate/pairs.sam}"]
+
+[[case]]
+id = "pairs-cram-in"
+args = ["-O", "--output-fmt", "sam", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.cram}"]
+flags = ["--reference"]
+
+[[case]]
+id = "pairs-cram-in-fmt-option"
+args = ["-O", "--output-fmt", "sam", "--input-fmt-option", "reference={in:collate/ref.fa}", "{in:collate/pairs.cram}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "pairs-byname-in"
+args = ["-O", "--output-fmt", "sam", "{in:collate/pairs.byname.bam}"]
+
+[[case]]
+id = "pairs-stdin-bam"
+args = ["-O", "--output-fmt", "sam", "-"]
+stdin = "collate/pairs.bam"
+
+[[case]]
+id = "pairs-stdin-sam"
+args = ["-O", "--output-fmt", "sam", "-"]
+stdin = "collate/pairs.sam"
+
+[[case]]
+id = "pairs-samtools-test-in"
+args = ["-O", "--output-fmt", "sam", "{in:collate/fast_collate.sam}"]
+
+[[case]]
+id = "pairs-input-fmt-option-bam"
+args = ["-O", "--output-fmt", "sam", "--input-fmt-option", "nthreads=2", "{in:collate/pairs.bam}"]
+flags = ["--input-fmt-option"]
+
+# --- output naming and format: -o - and -o without a known extension write SAM
+[[case]]
+id = "o-dash-is-sam"
+args = ["-o", "-", "{in:collate/pairs.bam}"]
+
+[[case]]
+id = "o-dash-nopg"
+args = ["--no-PG", "-o", "-", "{in:collate/pairs.bam}"]
+flags = ["--no-PG", "-o"]
+
+[[case]]
+id = "o-bam"
+args = ["-o", "{out:o.bam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-o"]
+
+[[case]]
+id = "o-bam-nopg-bytes"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-o", "--no-PG"]
+
+[[case]]
+id = "o-sam"
+args = ["-o", "{out:o.sam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "o-samgz"
+args = ["--no-PG", "-o", "{out:o.sam.gz}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "o-noext"
+args = ["--no-PG", "-o", "{out:o}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o", compare = "text" }]
+
+[[case]]
+id = "o-unknown-ext"
+args = ["--no-PG", "-o", "{out:o.txt}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "o-upper-bam"
+args = ["--no-PG", "-o", "{out:o.BAM}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.BAM", compare = "text" }]
+
+[[case]]
+id = "o-bam-u"
+args = ["--no-PG", "-u", "-o", "{out:o.bam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["-u"]
+
+[[case]]
+id = "o-sam-u"
+args = ["--no-PG", "-u", "-o", "{out:o.sam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "text" }]
+flags = ["-u"]
+
+[[case]]
+id = "o-bam-l9"
+args = ["--no-PG", "-l", "9", "-o", "{out:o.bam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-l"]
+
+[[case]]
+id = "o-dash-output-fmt-bam"
+args = ["--no-PG", "-o", "-", "--output-fmt", "bam", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "o-sam-output-fmt-bam"
+args = ["--no-PG", "--output-fmt", "bam", "-o", "{out:o.sam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "text" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "stdout-bam"
+args = ["-O", "{in:collate/pairs.bam}"]
+stdout = "bam"
+flags = ["-O"]
+
+[[case]]
+id = "stdout-bam-nopg-bytes"
+args = ["--no-PG", "-O", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-O", "--no-PG"]
+
+[[case]]
+id = "stdout-u"
+args = ["--no-PG", "-O", "-u", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-u"]
+
+[[case]]
+id = "stdout-u-l5"
+args = ["--no-PG", "-O", "-u", "-l", "5", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-u", "-l"]
+
+[[case]]
+id = "stdout-l0"
+args = ["--no-PG", "-O", "-l", "0", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "stdout-l1"
+args = ["--no-PG", "-O", "-l", "1", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "stdout-l6"
+args = ["--no-PG", "-O", "-l", "6", "{in:collate/pairs.bam}"]
+stdout = "bam"
+flags = ["-l"]
+
+[[case]]
+id = "stdout-l12-is-l1"
+args = ["--no-PG", "-O", "-l", "12", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "stdout-lneg-is-l1"
+args = ["--no-PG", "-O", "-l", "-1", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "stdout-lx-is-l0"
+args = ["--no-PG", "-O", "-l", "x", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "stdout-samgz"
+args = ["--no-PG", "-O", "--output-fmt", "sam.gz", "{in:collate/pairs.bam}"]
+stdout = "gz"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "stdout-bam-level-opt"
+args = ["--no-PG", "-O", "--output-fmt", "bam,level=0", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "stdout-output-fmt-option-level"
+args = ["--no-PG", "-O", "--output-fmt-option", "level=0", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "stdout-sam-level-is-samgz"
+args = ["--no-PG", "-O", "--output-fmt", "sam", "--output-fmt-option", "level=1", "{in:collate/pairs.bam}"]
+stdout = "gz"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "stdout-output-fmt-option-nthreads"
+args = ["-O", "--output-fmt-option", "nthreads=2", "--output-fmt", "SAM", "{in:collate/pairs.bam}"]
+flags = ["--output-fmt-option"]
+
+# --- positional <prefix>: output <prefix>.<fmt>, temporary files <prefix>.NNNN.bam
+[[case]]
+id = "prefix-bam"
+args = ["{in:collate/pairs.bam}", "{out:pre}"]
+stdout = "text"
+files = [{ name = "pre.bam", compare = "bam" }, { name = "pre.0000.bam", compare = "none" }]
+
+[[case]]
+id = "prefix-bam-nopg-bytes"
+args = ["--no-PG", "{in:collate/pairs.bam}", "{out:pre}"]
+stdout = "text"
+files = [{ name = "pre.bam", compare = "text" }]
+
+[[case]]
+id = "prefix-sam"
+args = ["--output-fmt", "sam", "{in:collate/pairs.bam}", "{out:pre}"]
+stdout = "text"
+files = [{ name = "pre.sam", compare = "sam" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "prefix-samgz-named-sam"
+args = ["--no-PG", "--output-fmt", "sam.gz", "{in:collate/pairs.bam}", "{out:pre}"]
+stdout = "text"
+files = [{ name = "pre.sam", compare = "gz" }, { name = "pre.sam.gz", compare = "none" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "prefix-output-fmt-bam"
+args = ["--no-PG", "--output-fmt", "BAM", "{in:collate/pairs.bam}", "{out:pre}"]
+stdout = "text"
+files = [{ name = "pre.bam", compare = "text" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "prefix-u"
+args = ["--no-PG", "-u", "{in:collate/pairs.bam}", "{out:pre}"]
+stdout = "text"
+files = [{ name = "pre.bam", compare = "text" }]
+flags = ["-u"]
+
+[[case]]
+id = "prefix-extra-args-ignored"
+args = ["--no-PG", "{in:collate/pairs.bam}", "{out:pre}", "{out:other}"]
+stdout = "text"
+files = [{ name = "pre.bam", compare = "text" }, { name = "other.bam", compare = "none" }]
+
+[[case]]
+id = "prefix-overrides-T"
+args = ["--no-PG", "-T", "{out:ta}", "{in:collate/pairs.bam}", "{out:tb}"]
+stdout = "text"
+files = [{ name = "tb.bam", compare = "text" }, { name = "ta.bam", compare = "none" }]
+flags = ["-T"]
+
+[[case]]
+id = "prefix-with-O"
+args = ["--no-PG", "-O", "{in:collate/pairs.bam}", "{out:pre}"]
+stdout = "text"
+files = [{ name = "pre.bam", compare = "none" }]
+
+# --- -T, -n
+[[case]]
+id = "T-stdout"
+args = ["-O", "--output-fmt", "sam", "-T", "{out:tmpx}", "{in:collate/pairs.bam}"]
+files = [{ name = "tmpx.0000.bam", compare = "none" }]
+flags = ["-T"]
+
+[[case]]
+id = "T-with-o"
+args = ["-T", "{out:tmpy}", "-o", "{out:o.sam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "sam" }, { name = "tmpy.0001.bam", compare = "none" }]
+flags = ["-T"]
+
+[[case]]
+id = "T-empty-string"
+args = ["-O", "--output-fmt", "sam", "-T", "", "{in:collate/pairs.bam}"]
+flags = ["-T"]
+
+[[case]]
+id = "n1"
+args = ["-O", "--output-fmt", "sam", "-n", "1", "{in:collate/pairs.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "n2"
+args = ["-O", "--output-fmt", "sam", "-n", "2", "{in:collate/pairs.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "n3"
+args = ["-O", "--output-fmt", "sam", "-n", "3", "{in:collate/pairs.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "n7"
+args = ["-O", "--output-fmt", "sam", "-n", "7", "{in:collate/pairs.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "n64"
+args = ["-O", "--output-fmt", "sam", "-n", "64", "{in:collate/pairs.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "n200"
+args = ["-O", "--output-fmt", "sam", "-n", "200", "{in:collate/pairs.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "n1000-T"
+args = ["-O", "--output-fmt", "sam", "-n", "1000", "-T", "{out:t}", "{in:collate/pairs.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "n-trailing-junk"
+args = ["-O", "--output-fmt", "sam", "-n", "5abc", "{in:collate/pairs.bam}"]
+flags = ["-n"]
+
+# --- many names, few and many buckets
+[[case]]
+id = "many-n1"
+args = ["-O", "--output-fmt", "sam", "-n", "1", "{in:collate/many.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "many-n2"
+args = ["-O", "--output-fmt", "sam", "-n", "2", "{in:collate/many.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "many-n16"
+args = ["-O", "--output-fmt", "sam", "-n", "16", "{in:collate/many.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "many-n64"
+args = ["-O", "--output-fmt", "sam", "-n", "64", "{in:collate/many.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "many-n333"
+args = ["-O", "--output-fmt", "sam", "-n", "333", "{in:collate/many.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "many-bam-bytes"
+args = ["--no-PG", "-O", "{in:collate/many.bam}"]
+stdout = "text"
+
+[[case]]
+id = "ties-n1"
+args = ["-O", "--output-fmt", "sam", "-n", "1", "{in:collate/ties.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "ties-n3"
+args = ["-O", "--output-fmt", "sam", "-n", "3", "{in:collate/ties.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "ties-n64"
+args = ["-O", "--output-fmt", "sam", "-n", "64", "{in:collate/ties.bam}"]
+flags = ["-n"]
+
+[[case]]
+id = "hiname"
+args = ["-O", "--output-fmt", "sam", "{in:collate/hiname.bam}"]
+
+[[case]]
+id = "hiname-n5"
+args = ["-O", "--output-fmt", "sam", "-n", "5", "{in:collate/hiname.bam}"]
+flags = ["-n"]
+
+# --- fast mode
+[[case]]
+id = "fast-pairs"
+args = ["-O", "--output-fmt", "sam", "-f", "{in:collate/pairs.bam}"]
+flags = ["-f"]
+
+[[case]]
+id = "fast-pairs-sam-in"
+args = ["-O", "--output-fmt", "sam", "-f", "{in:collate/pairs.sam}"]
+flags = ["-f"]
+
+[[case]]
+id = "fast-pairs-cram-in"
+args = ["-O", "--output-fmt", "sam", "-f", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.cram}"]
+flags = ["-f", "--reference"]
+
+[[case]]
+id = "fast-pairs-byname"
+args = ["-O", "--output-fmt", "sam", "-f", "{in:collate/pairs.byname.bam}"]
+flags = ["-f"]
+
+[[case]]
+id = "fast-bam-bytes"
+args = ["--no-PG", "-O", "-f", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fast-bam-pg"
+args = ["-O", "-f", "{in:collate/pairs.bam}"]
+stdout = "bam"
+flags = ["-f"]
+
+[[case]]
+id = "fast-r0"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "0", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-r1"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "1", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-r2"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "2", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-r3"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "3", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-r10"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "10", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-r-5"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "-5", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-r100000"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "100000", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-rx"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "x", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-r7-n1"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "7", "-n", "1", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r", "-n"]
+
+[[case]]
+id = "fast-r2-n3"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "2", "-n", "3", "{in:collate/pairs.bam}"]
+flags = ["-f", "-r", "-n"]
+
+[[case]]
+id = "fast-many-r10"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "10", "{in:collate/many.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-many-r100"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "100", "{in:collate/many.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-many-r1000"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "1000", "{in:collate/many.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-many-r50-n2"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "50", "-n", "2", "{in:collate/many.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-ties"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "5", "{in:collate/ties.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-hiname"
+args = ["-O", "--output-fmt", "sam", "-f", "-r", "20", "{in:collate/hiname.bam}"]
+flags = ["-f", "-r"]
+
+[[case]]
+id = "fast-samtools-test-in"
+args = ["-O", "--output-fmt", "sam", "-f", "{in:collate/test_input_1_d.sam}"]
+flags = ["-f"]
+
+[[case]]
+id = "r-without-f"
+args = ["-O", "--output-fmt", "sam", "-r", "3", "{in:collate/pairs.bam}"]
+flags = ["-r"]
+
+[[case]]
+id = "fast-o-file"
+args = ["-f", "-o", "{out:o.bam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-f", "-o"]
+
+[[case]]
+id = "fast-prefix"
+args = ["--no-PG", "-f", "{in:collate/pairs.bam}", "{out:p}"]
+stdout = "text"
+files = [{ name = "p.bam", compare = "text" }]
+flags = ["-f"]
+
+[[case]]
+id = "fast-stdin"
+args = ["-O", "--output-fmt", "sam", "-f", "-"]
+stdin = "collate/pairs.sam"
+flags = ["-f"]
+
+# --- threads, --write-index, --verbosity
+[[case]]
+id = "threads-4"
+args = ["-O", "--output-fmt", "sam", "-@", "4", "{in:collate/pairs.bam}"]
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["-O", "--output-fmt", "sam", "--threads", "3", "{in:collate/pairs.bam}"]
+flags = ["--threads"]
+
+[[case]]
+id = "threads-0"
+args = ["-O", "--output-fmt", "sam", "-@0", "{in:collate/pairs.bam}"]
+flags = ["-@"]
+
+[[case]]
+id = "threads-neg"
+args = ["-O", "--output-fmt", "sam", "-@", "-1", "{in:collate/pairs.bam}"]
+flags = ["-@"]
+
+[[case]]
+id = "threads-bam-bytes"
+args = ["--no-PG", "-O", "-@", "2", "{in:collate/pairs.bam}"]
+stdout = "bam"
+flags = ["-@"]
+
+[[case]]
+id = "threads-fast"
+args = ["-O", "--output-fmt", "sam", "-f", "-@", "4", "-r", "9", "{in:collate/pairs.bam}"]
+flags = ["-@", "-f"]
+
+[[case]]
+id = "threads-o-file"
+args = ["-@", "3", "-o", "{out:o.bam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-@"]
+
+[[case]]
+id = "threads-cram-in"
+args = ["-O", "--output-fmt", "sam", "-@", "2", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.cram}"]
+flags = ["-@", "--reference"]
+
+[[case]]
+id = "write-index-ignored"
+args = ["--write-index", "-o", "{out:o.bam}", "{in:collate/pairs.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "none" }, { name = "o.bam.bai", compare = "none" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "verbosity"
+args = ["-O", "--output-fmt", "sam", "--verbosity", "0", "{in:collate/pairs.bam}"]
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-high"
+args = ["-O", "--output-fmt", "sam", "--verbosity", "9", "-f", "{in:collate/pairs.bam}"]
+flags = ["--verbosity"]
+
+[[case]]
+id = "long-abbrev"
+args = ["--no", "-O", "--output-fmt", "sam", "--thr", "2", "--verb", "1", "{in:collate/pairs.bam}"]
+
+[[case]]
+id = "permuted-args"
+args = ["{in:collate/pairs.bam}", "-O", "--output-fmt", "sam", "-n", "4"]
+
+[[case]]
+id = "double-dash"
+args = ["-O", "--output-fmt", "sam", "--", "{in:collate/pairs.bam}"]
+
+[[case]]
+id = "bundled-short"
+args = ["-fOn3", "--output-fmt", "sam", "{in:collate/pairs.bam}"]
+flags = ["-f", "-O", "-n"]
+
+# --- header updates: @HD SO/GO set, added, moved to the top
+[[case]]
+id = "hdr-no-hd"
+args = ["-O", "--output-fmt", "sam", "{in:collate/nohd.sam}"]
+
+[[case]]
+id = "hdr-hd-mid"
+args = ["-O", "--output-fmt", "sam", "{in:collate/hdmid.sam}"]
+
+[[case]]
+id = "hdr-only"
+args = ["-O", "--output-fmt", "sam", "{in:collate/hdronly.sam}"]
+
+[[case]]
+id = "hdr-only-fast"
+args = ["-O", "--output-fmt", "sam", "-f", "{in:collate/hdronly.sam}"]
+flags = ["-f"]
+
+[[case]]
+id = "hdr-only-bam"
+args = ["--no-PG", "-O", "{in:collate/hdronly.sam}"]
+stdout = "text"
+
+[[case]]
+id = "hdr-pg-chain"
+args = ["-o", "-", "{in:collate/pairs.sam}"]
+
+# --- errors (exit codes)
+[[case]]
+id = "err-no-args"
+args = []
+stdout = "none"
+
+[[case]]
+id = "err-no-output"
+args = ["{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-o-and-O"
+args = ["-O", "-o", "{out:o.bam}", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-n0"
+args = ["-O", "-n", "0", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-n-neg"
+args = ["-O", "-n", "-3", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-n-word"
+args = ["-O", "-n", "abc", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-input"
+args = ["-O", "{in:collate/nope.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-input-dir"
+args = ["-O", "{in:collate}"]
+stdout = "none"
+
+[[case]]
+id = "err-empty-input"
+args = ["-O", "{in:collate/empty.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-truncated"
+args = ["-O", "{in:collate/trunc.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-truncated-fast"
+args = ["-O", "-f", "{in:collate/trunc.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-truncated-T"
+args = ["-O", "--output-fmt", "sam", "-T", "{out:t}", "-n", "2", "{in:collate/trunc.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-sam"
+args = ["-O", "{in:collate/bad.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-sam-fast"
+args = ["-O", "-f", "{in:collate/bad.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-T-missing-dir"
+args = ["-O", "-T", "{out:nodir/t}", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-o-missing-dir"
+args = ["-o", "{out:nodir/o.bam}", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-prefix-missing-dir"
+args = ["{in:collate/pairs.bam}", "{out:nodir/p}"]
+stdout = "none"
+
+[[case]]
+id = "err-unknown-option"
+args = ["-O", "-x", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-unknown-long"
+args = ["-O", "--bogus", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-arg"
+args = ["-O", "{in:collate/pairs.bam}", "-n"]
+stdout = "none"
+
+[[case]]
+id = "err-input-fmt-rejected"
+args = ["--input-fmt", "sam", "-O", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-ambiguous-long"
+args = ["--input", "x", "-O", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-threads"
+args = ["-@", "x", "-O", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-verbosity"
+args = ["--verbosity", "x", "-O", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-output-fmt"
+args = ["--output-fmt", "vcf", "-O", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-fmt-option"
+args = ["--output-fmt-option", "nosuch=1", "-O", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-input-fmt-option"
+args = ["--input-fmt-option", "nosuch", "-O", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-no-PG-arg"
+args = ["--no-PG=1", "-O", "{in:collate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-cram-no-ref"
+args = ["-O", "--reference", "{in:collate/nope.fa}", "{in:collate/pairs.cram}"]
+stdout = "none"
+
+# Read names with NULs before their terminator (l_read_name 4 for "ab\0\0"): SAM prints the
+# stored name without its last byte, as sam_format1 does.
+[[case]]
+id = "nul-in-name-sam"
+args = ["--no-PG", "--output-fmt=sam", "-O", "{in:collate/nulname.bam}"]
+stdout = "text"
+
+[[case]]
+id = "nul-in-name-sam-t0"
+args = ["--no-PG", "-@", "0", "--output-fmt=sam", "-O", "{in:collate/nulname.bam}"]
+stdout = "text"

@@ -1,0 +1,69 @@
+# Benchmarks for `verify perf split` (gate: samx <= 1x samtools wall time on every entry).
+# `split` writes files, so every bench names its outputs under /out with -f/-u: perf.py mounts its
+# temporary directory there read-write (the same names are overwritten by every run of both tools,
+# and the directory goes away with the run). chr20_2M.bam (~2.0M reads of HG002 chr20:30-31 Mb) has
+# no @RG lines, so the large tier splits on tags instead: PG (one value, everything in one file),
+# NH (a handful of values on few reads, the rest go to -u), NM (63 values), SM (71 values).
+# The small tier splits tests/data/small/split/rg.bam by RG and by tag.
+
+[[bench]]
+id = "small-rg"
+args = ["-f", "/out/s_%#.%.", "{in:split/rg.bam}"]
+
+[[bench]]
+id = "small-tag-str"
+args = ["-d", "XS", "-u", "/out/un.bam", "-f", "/out/s_%!.%.", "{in:split/rg.bam}"]
+
+[[bench]]
+id = "small-tag-int-sam"
+args = ["--output-fmt", "sam", "-d", "XI", "-u", "/out/un.sam", "-f", "/out/s_%!.%.", "{in:split/rg.sam}"]
+
+[[bench]]
+id = "large-tag-pg"
+args = ["-d", "PG", "-f", "/out/pg_%!.%.", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-tag-pg-4t"
+args = ["-d", "PG", "-f", "/out/pg_%!.%.", "{large:chr20_2M.bam}"]
+threads = 4
+
+[[bench]]
+id = "large-tag-nh"
+args = ["-d", "NH", "-u", "/out/un.bam", "-f", "/out/nh_%!.%.", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-tag-nh-4t"
+args = ["-d", "NH", "-u", "/out/un.bam", "-f", "/out/nh_%!.%.", "{large:chr20_2M.bam}"]
+threads = 4
+
+[[bench]]
+id = "large-tag-nm"
+args = ["-d", "NM", "-u", "/out/un.bam", "-f", "/out/nm_%!.%.", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-tag-nm-4t"
+args = ["-d", "NM", "-u", "/out/un.bam", "-f", "/out/nm_%!.%.", "{large:chr20_2M.bam}"]
+threads = 4
+
+[[bench]]
+id = "large-tag-sm"
+args = ["-d", "SM", "-u", "/out/un.bam", "-f", "/out/sm_%!.%.", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-tag-sm-4t"
+args = ["-d", "SM", "-u", "/out/un.bam", "-f", "/out/sm_%!.%.", "{large:chr20_2M.bam}"]
+threads = 4
+
+# SAM output, and BAM written at a low compression level.
+[[bench]]
+id = "large-tag-nh-sam"
+args = ["--output-fmt", "sam", "-d", "NH", "-u", "/out/un.sam", "-f", "/out/nhs_%!.%.", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-tag-nm-l1"
+args = ["--output-fmt-option", "level=1", "-d", "NM", "-u", "/out/un.bam", "-f", "/out/nml_%!.%.", "{large:chr20_2M.bam}"]
+
+# SAM input.
+[[bench]]
+id = "large-tag-nm-samin"
+args = ["-d", "NM", "-u", "/out/un.bam", "-f", "/out/nms_%!.%.", "{large:chr20_2M.sam}"]

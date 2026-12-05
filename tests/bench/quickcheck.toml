@@ -1,0 +1,34 @@
+# Benchmarks for `verify perf quickcheck` (gate: samx <= 1x samtools wall time on every entry).
+# Every entry also compares the two tools' stdout (md5). quickcheck reads only headers and the
+# EOF marker, so these mostly time opening files.
+
+[[bench]]
+id = "small-bam"
+args = ["{in:quickcheck/ok.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "small-many"
+args = ["-v", "{in:quickcheck/ok.bam}", "{in:quickcheck/ok.sam}", "{in:quickcheck/ok.cram}", "{in:quickcheck/ok.sam.gz}", "{in:quickcheck/ok_v31.cram}", "{in:quickcheck/ok_raw.bam}", "{in:quickcheck/ok_gzip.sam.gz}", "{in:quickcheck/ok_crlf.sam}"]
+check = "stdout"
+
+# ~2.3M reads of HG002 chr20:30-31 Mb (derived by scripts/fetch-large.sh).
+[[bench]]
+id = "2m-bam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram"
+args = ["{large:chr20_2M.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-all"
+args = ["-v", "{large:chr20_2M.bam}", "{large:chr20_2M.cram}", "{large:chr20_2M.sam}", "{large:chr20_2M.byname.bam}", "{large:chr20_2M.part0.bam}", "{large:chr20_2M.part1.bam}", "{large:chr20_2M.part2.bam}", "{large:chr20_2M.part3.bam}"]
+check = "stdout"

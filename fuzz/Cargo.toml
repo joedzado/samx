@@ -120,6 +120,69 @@ doc = false
 bench = false
 
 [[bin]]
+name = "mpileup_records"
+path = "fuzz_targets/mpileup_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bedcov_records"
+path = "fuzz_targets/bedcov_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stats_records"
+path = "fuzz_targets/stats_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "quickcheck_input"
+path = "fuzz_targets/quickcheck_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "head_input"
+path = "fuzz_targets/head_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fastq_records"
+path = "fuzz_targets/fastq_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "collate_records"
+path = "fuzz_targets/collate_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cat_records"
+path = "fuzz_targets/cat_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "split_records"
+path = "fuzz_targets/split_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "cram_write"
 path = "fuzz_targets/cram_write.rs"
 test = false

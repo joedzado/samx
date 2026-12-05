@@ -1,0 +1,718 @@
+subcommand = "view"
+# Cross-read of `samx split` output. samtools (expected) and samx read the files and indexes that
+# samx split wrote (tests/data/small/split/sx/*, made by make_samx.sh: RG and tag splits, BAM with
+# CSI/BAI indexes, SAM, BGZF SAM, sequential processing, with and without -@), and both read
+# the files samtools split wrote (st/*, made by make.sh). Region queries go through the indexes.
+in_scope_flags = []
+
+[[case]]
+id = "xread-st-rg_0.bam-header"
+args = ["-h", "{in:split/st/rg_0.bam}"]
+
+[[case]]
+id = "xread-st-rg_1.bam-header"
+args = ["-h", "{in:split/st/rg_1.bam}"]
+
+[[case]]
+id = "xread-st-rg_2.bam-header"
+args = ["-h", "{in:split/st/rg_2.bam}"]
+
+[[case]]
+id = "xread-st-rg_a_b.bam-header"
+args = ["-h", "{in:split/st/rg_a b.bam}"]
+
+[[case]]
+id = "xread-st-rg_a-b.bam-header"
+args = ["-h", "{in:split/st/rg_a-b.bam}"]
+
+[[case]]
+id = "xread-st-rg_alpha.bam-header"
+args = ["-h", "{in:split/st/rg_alpha.bam}"]
+
+[[case]]
+id = "xread-st-rg_beta.bam-header"
+args = ["-h", "{in:split/st/rg_beta.bam}"]
+
+[[case]]
+id = "xread-st-rg_delta.bam-header"
+args = ["-h", "{in:split/st/rg_delta.bam}"]
+
+[[case]]
+id = "xread-st-rg_gamma.bam-header"
+args = ["-h", "{in:split/st/rg_gamma.bam}"]
+
+[[case]]
+id = "xread-st-rg_i-3.bam-header"
+args = ["-h", "{in:split/st/rg_i-3.bam}"]
+
+[[case]]
+id = "xread-st-rg_i-3.bam-region"
+args = ["{in:split/st/rg_i-3.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i-3.bam-count"
+args = ["-c", "{in:split/st/rg_i-3.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i-70000.bam-header"
+args = ["-h", "{in:split/st/rg_i-70000.bam}"]
+
+[[case]]
+id = "xread-st-rg_i-70000.bam-region"
+args = ["{in:split/st/rg_i-70000.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i-70000.bam-count"
+args = ["-c", "{in:split/st/rg_i-70000.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i0.bam-header"
+args = ["-h", "{in:split/st/rg_i0.bam}"]
+
+[[case]]
+id = "xread-st-rg_i0.bam-region"
+args = ["{in:split/st/rg_i0.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i0.bam-count"
+args = ["-c", "{in:split/st/rg_i0.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i127.bam-header"
+args = ["-h", "{in:split/st/rg_i127.bam}"]
+
+[[case]]
+id = "xread-st-rg_i127.bam-region"
+args = ["{in:split/st/rg_i127.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i127.bam-count"
+args = ["-c", "{in:split/st/rg_i127.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i128.bam-header"
+args = ["-h", "{in:split/st/rg_i128.bam}"]
+
+[[case]]
+id = "xread-st-rg_i128.bam-region"
+args = ["{in:split/st/rg_i128.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i128.bam-count"
+args = ["-c", "{in:split/st/rg_i128.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i255.bam-header"
+args = ["-h", "{in:split/st/rg_i255.bam}"]
+
+[[case]]
+id = "xread-st-rg_i255.bam-region"
+args = ["{in:split/st/rg_i255.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i255.bam-count"
+args = ["-c", "{in:split/st/rg_i255.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i256.bam-header"
+args = ["-h", "{in:split/st/rg_i256.bam}"]
+
+[[case]]
+id = "xread-st-rg_i256.bam-region"
+args = ["{in:split/st/rg_i256.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i256.bam-count"
+args = ["-c", "{in:split/st/rg_i256.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i300.bam-header"
+args = ["-h", "{in:split/st/rg_i300.bam}"]
+
+[[case]]
+id = "xread-st-rg_i300.bam-region"
+args = ["{in:split/st/rg_i300.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i300.bam-count"
+args = ["-c", "{in:split/st/rg_i300.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i4000000000.bam-header"
+args = ["-h", "{in:split/st/rg_i4000000000.bam}"]
+
+[[case]]
+id = "xread-st-rg_i4000000000.bam-region"
+args = ["{in:split/st/rg_i4000000000.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i4000000000.bam-count"
+args = ["-c", "{in:split/st/rg_i4000000000.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i5.bam-header"
+args = ["-h", "{in:split/st/rg_i5.bam}"]
+
+[[case]]
+id = "xread-st-rg_i5.bam-region"
+args = ["{in:split/st/rg_i5.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i5.bam-count"
+args = ["-c", "{in:split/st/rg_i5.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_i70000.bam-header"
+args = ["-h", "{in:split/st/rg_i70000.bam}"]
+
+[[case]]
+id = "xread-st-rg_i70000.bam-region"
+args = ["{in:split/st/rg_i70000.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-rg_i70000.bam-count"
+args = ["-c", "{in:split/st/rg_i70000.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-rg_p_q.bam-header"
+args = ["-h", "{in:split/st/rg_p%q.bam}"]
+
+[[case]]
+id = "xread-st-rg_s0.sam-header"
+args = ["-h", "{in:split/st/rg_s0.sam}"]
+
+[[case]]
+id = "xread-st-rg_s1.sam-header"
+args = ["-h", "{in:split/st/rg_s1.sam}"]
+
+[[case]]
+id = "xread-st-rg_s2.sam-header"
+args = ["-h", "{in:split/st/rg_s2.sam}"]
+
+[[case]]
+id = "xread-st-rg_s3.sam-header"
+args = ["-h", "{in:split/st/rg_s3.sam}"]
+
+[[case]]
+id = "xread-st-rg_s4.sam-header"
+args = ["-h", "{in:split/st/rg_s4.sam}"]
+
+[[case]]
+id = "xread-st-rg_s5.sam-header"
+args = ["-h", "{in:split/st/rg_s5.sam}"]
+
+[[case]]
+id = "xread-st-rg_s6.sam-header"
+args = ["-h", "{in:split/st/rg_s6.sam}"]
+
+[[case]]
+id = "xread-st-rg_x.y.bam-header"
+args = ["-h", "{in:split/st/rg_x.y.bam}"]
+
+[[case]]
+id = "xread-st-unk_xi.bam-header"
+args = ["-h", "{in:split/st/unk_xi.bam}"]
+
+[[case]]
+id = "xread-st-unk_xi.bam-region"
+args = ["{in:split/st/unk_xi.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-st-unk_xi.bam-count"
+args = ["-c", "{in:split/st/unk_xi.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-st-unk_xs.bam-header"
+args = ["-h", "{in:split/st/unk_xs.bam}"]
+
+[[case]]
+id = "xread-st-unk_xs.sam-header"
+args = ["-h", "{in:split/st/unk_xs.sam}"]
+
+[[case]]
+id = "xread-sx-many_m000_000.bam-header"
+args = ["-h", "{in:split/sx/many_m000_000.bam}"]
+
+[[case]]
+id = "xread-sx-many_m001_001.bam-header"
+args = ["-h", "{in:split/sx/many_m001_001.bam}"]
+
+[[case]]
+id = "xread-sx-many_m002_002.bam-header"
+args = ["-h", "{in:split/sx/many_m002_002.bam}"]
+
+[[case]]
+id = "xread-sx-many_m003_003.bam-header"
+args = ["-h", "{in:split/sx/many_m003_003.bam}"]
+
+[[case]]
+id = "xread-sx-many_m004_004.bam-header"
+args = ["-h", "{in:split/sx/many_m004_004.bam}"]
+
+[[case]]
+id = "xread-sx-many_m005_005.bam-header"
+args = ["-h", "{in:split/sx/many_m005_005.bam}"]
+
+[[case]]
+id = "xread-sx-many_m006_006.bam-header"
+args = ["-h", "{in:split/sx/many_m006_006.bam}"]
+
+[[case]]
+id = "xread-sx-mixed_r5.bam-header"
+args = ["-h", "{in:split/sx/mixed_r5.bam}"]
+
+[[case]]
+id = "xread-sx-mixed_rother.bam-header"
+args = ["-h", "{in:split/sx/mixed_rother.bam}"]
+
+[[case]]
+id = "xread-sx-mixed_rrgA.bam-header"
+args = ["-h", "{in:split/sx/mixed_rrgA.bam}"]
+
+[[case]]
+id = "xread-sx-mixed_rrgB.bam-header"
+args = ["-h", "{in:split/sx/mixed_rrgB.bam}"]
+
+[[case]]
+id = "xread-sx-rg_0.bam-header"
+args = ["-h", "{in:split/sx/rg_0.bam}"]
+
+[[case]]
+id = "xread-sx-rg_0.bam-region"
+args = ["{in:split/sx/rg_0.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_0.bam-count"
+args = ["-c", "{in:split/sx/rg_0.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_1.bam-header"
+args = ["-h", "{in:split/sx/rg_1.bam}"]
+
+[[case]]
+id = "xread-sx-rg_1.bam-region"
+args = ["{in:split/sx/rg_1.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_1.bam-count"
+args = ["-c", "{in:split/sx/rg_1.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_2.bam-header"
+args = ["-h", "{in:split/sx/rg_2.bam}"]
+
+[[case]]
+id = "xread-sx-rg_2.bam-region"
+args = ["{in:split/sx/rg_2.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_2.bam-count"
+args = ["-c", "{in:split/sx/rg_2.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i-3.bam-header"
+args = ["-h", "{in:split/sx/rg_i-3.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i-3.bam-region"
+args = ["-X", "{in:split/sx/rg_i-3.bam}", "{in:split/sx/rg_i-3.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i-3.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i-3.bam}", "{in:split/sx/rg_i-3.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i-70000.bam-header"
+args = ["-h", "{in:split/sx/rg_i-70000.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i-70000.bam-region"
+args = ["-X", "{in:split/sx/rg_i-70000.bam}", "{in:split/sx/rg_i-70000.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i-70000.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i-70000.bam}", "{in:split/sx/rg_i-70000.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i0.bam-header"
+args = ["-h", "{in:split/sx/rg_i0.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i0.bam-region"
+args = ["-X", "{in:split/sx/rg_i0.bam}", "{in:split/sx/rg_i0.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i0.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i0.bam}", "{in:split/sx/rg_i0.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i127.bam-header"
+args = ["-h", "{in:split/sx/rg_i127.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i127.bam-region"
+args = ["-X", "{in:split/sx/rg_i127.bam}", "{in:split/sx/rg_i127.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i127.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i127.bam}", "{in:split/sx/rg_i127.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i128.bam-header"
+args = ["-h", "{in:split/sx/rg_i128.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i128.bam-region"
+args = ["-X", "{in:split/sx/rg_i128.bam}", "{in:split/sx/rg_i128.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i128.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i128.bam}", "{in:split/sx/rg_i128.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i255.bam-header"
+args = ["-h", "{in:split/sx/rg_i255.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i255.bam-region"
+args = ["-X", "{in:split/sx/rg_i255.bam}", "{in:split/sx/rg_i255.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i255.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i255.bam}", "{in:split/sx/rg_i255.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i256.bam-header"
+args = ["-h", "{in:split/sx/rg_i256.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i256.bam-region"
+args = ["-X", "{in:split/sx/rg_i256.bam}", "{in:split/sx/rg_i256.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i256.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i256.bam}", "{in:split/sx/rg_i256.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i300.bam-header"
+args = ["-h", "{in:split/sx/rg_i300.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i300.bam-region"
+args = ["-X", "{in:split/sx/rg_i300.bam}", "{in:split/sx/rg_i300.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i300.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i300.bam}", "{in:split/sx/rg_i300.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i4000000000.bam-header"
+args = ["-h", "{in:split/sx/rg_i4000000000.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i4000000000.bam-region"
+args = ["-X", "{in:split/sx/rg_i4000000000.bam}", "{in:split/sx/rg_i4000000000.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i4000000000.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i4000000000.bam}", "{in:split/sx/rg_i4000000000.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i5.bam-header"
+args = ["-h", "{in:split/sx/rg_i5.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i5.bam-region"
+args = ["-X", "{in:split/sx/rg_i5.bam}", "{in:split/sx/rg_i5.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i5.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i5.bam}", "{in:split/sx/rg_i5.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_i70000.bam-header"
+args = ["-h", "{in:split/sx/rg_i70000.bam}"]
+
+[[case]]
+id = "xread-sx-rg_i70000.bam-region"
+args = ["-X", "{in:split/sx/rg_i70000.bam}", "{in:split/sx/rg_i70000.bai}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_i70000.bam-count"
+args = ["-c", "-X", "{in:split/sx/rg_i70000.bam}", "{in:split/sx/rg_i70000.bai}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_pg0.bam-header"
+args = ["-h", "{in:split/sx/rg_pg0.bam}"]
+
+[[case]]
+id = "xread-sx-rg_pg1.bam-header"
+args = ["-h", "{in:split/sx/rg_pg1.bam}"]
+
+[[case]]
+id = "xread-sx-rg_pg2.bam-header"
+args = ["-h", "{in:split/sx/rg_pg2.bam}"]
+
+[[case]]
+id = "xread-sx-rg_pg3.bam-header"
+args = ["-h", "{in:split/sx/rg_pg3.bam}"]
+
+[[case]]
+id = "xread-sx-rg_pg4.bam-header"
+args = ["-h", "{in:split/sx/rg_pg4.bam}"]
+
+[[case]]
+id = "xread-sx-rg_pg5.bam-header"
+args = ["-h", "{in:split/sx/rg_pg5.bam}"]
+
+[[case]]
+id = "xread-sx-rg_pg6.bam-header"
+args = ["-h", "{in:split/sx/rg_pg6.bam}"]
+
+[[case]]
+id = "xread-sx-rg_s0.sam-header"
+args = ["-h", "{in:split/sx/rg_s0.sam}"]
+
+[[case]]
+id = "xread-sx-rg_s1.sam-header"
+args = ["-h", "{in:split/sx/rg_s1.sam}"]
+
+[[case]]
+id = "xread-sx-rg_s2.sam-header"
+args = ["-h", "{in:split/sx/rg_s2.sam}"]
+
+[[case]]
+id = "xread-sx-rg_s3.sam-header"
+args = ["-h", "{in:split/sx/rg_s3.sam}"]
+
+[[case]]
+id = "xread-sx-rg_s4.sam-header"
+args = ["-h", "{in:split/sx/rg_s4.sam}"]
+
+[[case]]
+id = "xread-sx-rg_s5.sam-header"
+args = ["-h", "{in:split/sx/rg_s5.sam}"]
+
+[[case]]
+id = "xread-sx-rg_s6.sam-header"
+args = ["-h", "{in:split/sx/rg_s6.sam}"]
+
+[[case]]
+id = "xread-sx-rg_ta-b.bam-header"
+args = ["-h", "{in:split/sx/rg_ta-b.bam}"]
+
+[[case]]
+id = "xread-sx-rg_ta-b.bam-region"
+args = ["{in:split/sx/rg_ta-b.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_ta-b.bam-count"
+args = ["-c", "{in:split/sx/rg_ta-b.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_talpha.bam-header"
+args = ["-h", "{in:split/sx/rg_talpha.bam}"]
+
+[[case]]
+id = "xread-sx-rg_talpha.bam-region"
+args = ["{in:split/sx/rg_talpha.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_talpha.bam-count"
+args = ["-c", "{in:split/sx/rg_talpha.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_tbeta.bam-header"
+args = ["-h", "{in:split/sx/rg_tbeta.bam}"]
+
+[[case]]
+id = "xread-sx-rg_tbeta.bam-region"
+args = ["{in:split/sx/rg_tbeta.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_tbeta.bam-count"
+args = ["-c", "{in:split/sx/rg_tbeta.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_tdelta.bam-header"
+args = ["-h", "{in:split/sx/rg_tdelta.bam}"]
+
+[[case]]
+id = "xread-sx-rg_tdelta.bam-region"
+args = ["{in:split/sx/rg_tdelta.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_tdelta.bam-count"
+args = ["-c", "{in:split/sx/rg_tdelta.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_tgamma.bam-header"
+args = ["-h", "{in:split/sx/rg_tgamma.bam}"]
+
+[[case]]
+id = "xread-sx-rg_tgamma.bam-region"
+args = ["{in:split/sx/rg_tgamma.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_tgamma.bam-count"
+args = ["-c", "{in:split/sx/rg_tgamma.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_tp_q.bam-header"
+args = ["-h", "{in:split/sx/rg_tp%q.bam}"]
+
+[[case]]
+id = "xread-sx-rg_tp_q.bam-region"
+args = ["{in:split/sx/rg_tp%q.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_tp_q.bam-count"
+args = ["-c", "{in:split/sx/rg_tp%q.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_tx.y.bam-header"
+args = ["-h", "{in:split/sx/rg_tx.y.bam}"]
+
+[[case]]
+id = "xread-sx-rg_tx.y.bam-region"
+args = ["{in:split/sx/rg_tx.y.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_tx.y.bam-count"
+args = ["-c", "{in:split/sx/rg_tx.y.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_z0.sam-header"
+args = ["-h", "{in:split/sx/rg_z0.sam}"]
+
+[[case]]
+id = "xread-sx-rg_z0.sam-region"
+args = ["{in:split/sx/rg_z0.sam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_z0.sam-count"
+args = ["-c", "{in:split/sx/rg_z0.sam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_z1.sam-header"
+args = ["-h", "{in:split/sx/rg_z1.sam}"]
+
+[[case]]
+id = "xread-sx-rg_z1.sam-region"
+args = ["{in:split/sx/rg_z1.sam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_z1.sam-count"
+args = ["-c", "{in:split/sx/rg_z1.sam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-rg_z2.sam-header"
+args = ["-h", "{in:split/sx/rg_z2.sam}"]
+
+[[case]]
+id = "xread-sx-rg_z2.sam-region"
+args = ["{in:split/sx/rg_z2.sam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-rg_z2.sam-count"
+args = ["-c", "{in:split/sx/rg_z2.sam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q0_rgA.bam-header"
+args = ["-h", "{in:split/sx/sorted_rg_q0_rgA.bam}"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q0_rgA.bam-region"
+args = ["{in:split/sx/sorted_rg_q0_rgA.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q0_rgA.bam-count"
+args = ["-c", "{in:split/sx/sorted_rg_q0_rgA.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q1_rgB.bam-header"
+args = ["-h", "{in:split/sx/sorted_rg_q1_rgB.bam}"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q1_rgB.bam-region"
+args = ["{in:split/sx/sorted_rg_q1_rgB.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q1_rgB.bam-count"
+args = ["-c", "{in:split/sx/sorted_rg_q1_rgB.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q2_rgA.bam-header"
+args = ["-h", "{in:split/sx/sorted_rg_q2_rgA.bam}"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q2_rgA.bam-region"
+args = ["{in:split/sx/sorted_rg_q2_rgA.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q2_rgA.bam-count"
+args = ["-c", "{in:split/sx/sorted_rg_q2_rgA.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q3_rgB.bam-header"
+args = ["-h", "{in:split/sx/sorted_rg_q3_rgB.bam}"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q3_rgB.bam-region"
+args = ["{in:split/sx/sorted_rg_q3_rgB.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-sorted_rg_q3_rgB.bam-count"
+args = ["-c", "{in:split/sx/sorted_rg_q3_rgB.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-unk_many.bam-header"
+args = ["-h", "{in:split/sx/unk_many.bam}"]
+
+[[case]]
+id = "xread-sx-unk_pg.bam-header"
+args = ["-h", "{in:split/sx/unk_pg.bam}"]
+
+[[case]]
+id = "xread-sx-unk_rg.bam-header"
+args = ["-h", "{in:split/sx/unk_rg.bam}"]
+
+[[case]]
+id = "xread-sx-unk_seq.bam-header"
+args = ["-h", "{in:split/sx/unk_seq.bam}"]
+
+[[case]]
+id = "xread-sx-unk_seq.bam-region"
+args = ["{in:split/sx/unk_seq.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-unk_seq.bam-count"
+args = ["-c", "{in:split/sx/unk_seq.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-unk_xi.bam-header"
+args = ["-h", "{in:split/sx/unk_xi.bam}"]
+
+[[case]]
+id = "xread-sx-unk_xi.bam-region"
+args = ["{in:split/sx/unk_xi.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-unk_xi.bam-count"
+args = ["-c", "{in:split/sx/unk_xi.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-unk_xs.bam-header"
+args = ["-h", "{in:split/sx/unk_xs.bam}"]
+
+[[case]]
+id = "xread-sx-unk_xs.bam-region"
+args = ["{in:split/sx/unk_xs.bam}", "chr1:1-300", "chr2:50-400", "chr3"]
+
+[[case]]
+id = "xread-sx-unk_xs.bam-count"
+args = ["-c", "{in:split/sx/unk_xs.bam}", "chr1", "chr2:1-100", "chr3", "*"]
+
+[[case]]
+id = "xread-sx-unk_xs.sam-header"
+args = ["-h", "{in:split/sx/unk_xs.sam}"]

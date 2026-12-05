@@ -21,6 +21,8 @@ pub(crate) mod records;
 use std::fs::File;
 use std::io::{self, BufReader, Read};
 
+/// libdeflate's CRC-32 (zlib polynomial).
+pub use deflate::crc32;
 pub use hts_idx::{HtsIdx, IdxFormat, adjust_csi_settings, reg2bin};
 
 use records::{BamRecords, Rec, SamRecords, Target};

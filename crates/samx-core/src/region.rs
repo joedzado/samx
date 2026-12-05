@@ -535,6 +535,8 @@ pub struct IndexedReader {
     kind: Kind,
     /// The header, when opening already read it (CRAM), for the first [`Self::read_header`].
     header: Option<Header>,
+    /// CRAM: generate `MD`/`NM` on decode (htslib `CRAM_OPT_DECODE_MD`).
+    cram_md: bool,
 }
 
 /// Interval of one region on one reference, 0-based half-open.
@@ -642,7 +644,13 @@ impl IndexedReader {
             opts: opts.clone(),
             kind,
             header,
+            cram_md: true,
         })
+    }
+
+    /// htslib `CRAM_OPT_DECODE_MD` off: CRAM records come without generated `MD`/`NM` tags.
+    pub fn set_decode_md(&mut self, on: bool) {
+        self.cram_md = on;
     }
 
     pub fn read_header(&mut self) -> io::Result<Header> {
@@ -807,13 +815,23 @@ impl IndexedReader {
                     index,
                     prefix,
                     self.opts.minimal,
+                    self.cram_md,
                     self.opts.threads,
                     header,
                     spans,
                     f,
                 );
             }
-            return cram_spans_raw(reader, index, prefix, self.opts.minimal, header, spans, f);
+            return cram_spans_raw(
+                reader,
+                index,
+                prefix,
+                self.opts.minimal,
+                self.cram_md,
+                header,
+                spans,
+                f,
+            );
         }
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let (reader, index) = self.bam_parts();
@@ -966,6 +984,9 @@ impl IndexedReader {
             } => {
                 let mut conv =
                     crate::raw::cram::CramRaw::new(header.parsed(), self.opts.minimal, prefix);
+                if !self.cram_md {
+                    conv = conv.without_md_nm();
+                }
                 let mut record = RecordBuf::default();
                 // Per reference: one query over [min beg, max end), filtered to the spans.
                 let mut i = 0;
@@ -1065,11 +1086,13 @@ impl IndexedReader {
 
 /// Raw version of the CRAM branch of [`IndexedReader::spans`]: per reference, one query over
 /// [min beg, max end), filtered to the spans with the same overlap test.
+#[allow(clippy::too_many_arguments)]
 fn cram_spans_raw<F>(
     reader: &mut cram::io::Reader<File>,
     index: &cram::crai::Index,
     prefix: &[u8],
     minimal: bool,
+    md_nm: bool,
     header: &Header,
     spans: &[Span],
     f: &mut F,
@@ -1079,6 +1102,9 @@ where
 {
     let parsed = header.parsed();
     let mut conv = crate::raw::cram::CramRaw::new(parsed, minimal, prefix);
+    if !md_nm {
+        conv = conv.without_md_nm();
+    }
     let mut i = 0;
     while i < spans.len() {
         let tid = spans[i].tid;
@@ -1141,6 +1167,7 @@ fn cram_spans_raw_threaded<F>(
     index: &cram::crai::Index,
     prefix: &[u8],
     minimal: bool,
+    md_nm: bool,
     threads: usize,
     header: &Header,
     spans: &[Span],
@@ -1156,6 +1183,7 @@ where
         decode_repo: &decode_repo,
         minimal,
         skip_tags: false,
+        md_nm,
         prefix,
         workers: threads,
     };

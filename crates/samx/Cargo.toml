@@ -10,6 +10,9 @@ rust-version.workspace = true
 anyhow = "1.0.105"
 memchr = "2.8"
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+# quickcheck: htslib peeks into xz-compressed files to detect their format (already in the tree
+# through noodles-cram).
+lzma-rust2 = { version = "0.26.0", default-features = false, features = ["std", "xz"] }
 noodles = { workspace = true }
 regex = "1.13.2"
 samx-core = { path = "../samx-core" }

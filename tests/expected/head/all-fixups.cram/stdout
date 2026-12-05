@@ -1,0 +1,12 @@
+unknown_ref	4	*	0	0	*	*	0	0	ACGT	!(/6
+unknown_mate	1	c1	10	30	4M	*	20	0	ACGT	!(/6	MD:Z:0G1A0A0	NM:i:3
+pos0	4	*	0	0	*	*	0	0	ACGT	!(/6
+nocigar	4	c1	10	0	*	*	0	0	ACGT	!(/6
+mate_pos0	1	c1	10	30	4M	*	0	0	ACGT	!(/6	MD:Z:0G1A0A0	NM:i:3
+hiflag	4	*	0	0	*	*	0	0	ACGT	!(/6
+hiflag_mapped	0	c1	12	30	4M	*	30	0	ACGT	!(/6	MD:Z:1A0T1	NM:i:2
+eq_star	5	*	0	0	*	*	0	0	ACGT	!(/6
+lower	0	c1	20	30	6M	*	0	0	ACGTNT	!(/6=D	MD:Z:2C0A0T0G0	NM:i:4
+iupac	0	c1	30	30	8M	*	0	0	MRWSYKVH	!(/6=D")	MD:Z:0T0A0A0T0G0T0A0G0	NM:i:8
+noqual	0	c1	40	30	4M	*	0	0	ACGT	*	MD:Z:0G0A0A0A0	NM:i:4
+tags	0	c1	50	30	4M	*	0	0	ACGT	!(/6	Xf:f:3.14159	Xg:f:1e+20	Xh:f:-1e-06	Xz:Z:hello world	Xb:B:C,1,2,255	Xc:B:i,-2147483648,2147483647	Xd:B:I,0,4294967295	Xi:i:4294967295	Xj:i:-2147483648	MD:Z:2C0A0	NM:i:2

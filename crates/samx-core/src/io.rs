@@ -85,6 +85,9 @@ pub struct AlignmentReader {
     cram_skip_tags: bool,
     /// CRAM: `hts_close`'s "EOF marker is absent" warning ([`Self::set_hts_thread_pool`]).
     eof_warning: bool,
+    /// CRAM: generate `MD`/`NM` on decode (htslib `CRAM_OPT_DECODE_MD`; off with
+    /// [`Self::set_decode_md`]).
+    cram_md: bool,
 }
 
 pub(crate) fn open_input(path: &str) -> io::Result<Input> {
@@ -179,6 +182,7 @@ impl AlignmentReader {
             cram_prefix: b"-".to_vec(),
             cram_skip_tags: false,
             eof_warning: true,
+            cram_md: true,
         })
     }
 
@@ -206,11 +210,24 @@ impl AlignmentReader {
             cram_prefix: b"-".to_vec(),
             cram_skip_tags: false,
             eof_warning: true,
+            cram_md: true,
         })
+    }
+
+    /// Do not generate MD/NM on CRAM decoding (htslib `CRAM_OPT_DECODE_MD = 0`, as `samtools
+    /// fastq` sets). Call before reading records.
+    pub fn disable_cram_md(&mut self) {
+        self.cram_md = false;
     }
 
     pub fn format(&self) -> Format {
         self.format
+    }
+
+    /// htslib `CRAM_OPT_DECODE_MD` off: CRAM records come without generated `MD`/`NM` tags
+    /// (`samtools mpileup` sets this). Other formats are unaffected.
+    pub fn set_decode_md(&mut self, on: bool) {
+        self.cram_md = on;
     }
 
     /// The BGZF stream of a BAM input, positioned after the header once it has been read (for
@@ -320,6 +337,7 @@ impl AlignmentReader {
                 header,
                 self.minimal,
                 skip_tags,
+                self.cram_md,
                 &self.cram_prefix,
                 self.threads,
                 f,
@@ -327,6 +345,9 @@ impl AlignmentReader {
             .map(Some);
         }
         let mut conv = crate::raw::cram::CramRaw::new(header, self.minimal, &self.cram_prefix);
+        if !self.cram_md {
+            conv = conv.without_md_nm();
+        }
         let mut done = true;
         if skip_tags {
             let mut conv = conv.without_md_nm();
@@ -400,6 +421,9 @@ impl AlignmentReader {
                 // The raw records (htslib's decode fix-ups applied), decoded.
                 let mut conv =
                     crate::raw::cram::CramRaw::new(header, self.minimal, &self.cram_prefix);
+                if !self.cram_md {
+                    conv = conv.without_md_nm();
+                }
                 r.for_each_record(header, |rec| {
                     crate::raw::cram::decode_buf(conv.encode(rec)?, &mut record)?;
                     f(&record)
