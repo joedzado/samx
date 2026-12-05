@@ -1,4 +1,21 @@
 {
+ "coverage": {
+  "crashes": 0,
+  "last": "2026-12-05T06:20+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "coverage_records": 30.0
+  }
+ },
+ "depth": {
+  "crashes": 12,
+  "last": "2026-12-05T07:13+05:30",
+  "minutes": 65.0,
+  "targets": {
+   "depth_records": 65.0,
+   "sam_records": 30.0
+  }
+ },
  "faidx": {
   "crashes": 0,
   "last": "2026-12-05T02:32+05:30",

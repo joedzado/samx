@@ -124,12 +124,21 @@ fn inflate_block(
 
 /// One decoded block, or how the stream ended, in file order.
 enum Item {
-    Block { start: u64, end: u64, data: Vec<u8> },
+    /// `data[..len]` holds the block; the reader swaps the buffer in rather than copying it.
+    Block {
+        start: u64,
+        end: u64,
+        data: BlockBuf,
+        len: usize,
+    },
     Eof,
     Err(io::Error),
 }
 
-type Job = (Vec<(u64, Vec<u8>)>, mpsc::Sender<Vec<Item>>);
+type BlockBuf = Box<[u8; MAX_BLOCK_SIZE]>;
+
+/// Raw blocks, a spare output buffer per block (recycled by the reader), and the reply channel.
+type Job = (Vec<(u64, Vec<u8>)>, Vec<BlockBuf>, mpsc::Sender<Vec<Item>>);
 
 /// Blocks per job handed to a worker.
 const BATCH_BLOCKS: usize = 16;
@@ -147,6 +156,8 @@ struct Pipeline {
     raw_done: bool,
     raw_pos: u64,
     max_inflight: usize,
+    /// Block buffers the reader has finished with, for the next jobs.
+    spare: Vec<BlockBuf>,
 }
 
 impl Pipeline {
@@ -175,6 +186,7 @@ impl Pipeline {
             raw_done: false,
             raw_pos: 0,
             max_inflight,
+            spare: Vec::new(),
         })
     }
 
@@ -202,11 +214,18 @@ impl Pipeline {
         if blocks.is_empty() {
             return;
         }
+        let bufs = (0..blocks.len())
+            .map(|_| {
+                self.spare
+                    .pop()
+                    .unwrap_or_else(|| Box::new([0; MAX_BLOCK_SIZE]))
+            })
+            .collect();
         let (tx, rx) = mpsc::channel();
         let sent = self
             .jobs
             .as_ref()
-            .is_some_and(|j| j.send((blocks, tx)).is_ok());
+            .is_some_and(|j| j.send((blocks, bufs, tx)).is_ok());
         if sent {
             self.inflight.push_back(rx);
         } else {
@@ -242,15 +261,20 @@ fn worker(rx: &Mutex<mpsc::Receiver<Job>>) {
             Ok(guard) => guard.recv(),
             Err(_) => return,
         };
-        let Ok((blocks, reply)) = job else { return };
+        let Ok((blocks, bufs, reply)) = job else {
+            return;
+        };
         let mut items = Vec::with_capacity(blocks.len());
-        for (start, raw) in blocks {
-            let mut data = vec![0u8; MAX_BLOCK_SIZE];
-            match inflate_block(&mut decomp, &raw, &mut data, start) {
-                Ok(n) => {
-                    data.truncate(n);
+        for ((start, raw), mut data) in blocks.into_iter().zip(bufs) {
+            match inflate_block(&mut decomp, &raw, &mut data[..], start) {
+                Ok(len) => {
                     let end = start + raw.len() as u64;
-                    items.push(Item::Block { start, end, data });
+                    items.push(Item::Block {
+                        start,
+                        end,
+                        data,
+                        len,
+                    });
                 }
                 Err(e) => {
                     items.push(Item::Err(e));
@@ -350,16 +374,23 @@ impl<R: Read> Reader<R> {
                         return Ok(());
                     }
                     Item::Err(e) => return Err(e),
-                    Item::Block { start, end, data } => {
+                    Item::Block {
+                        start,
+                        end,
+                        mut data,
+                        len,
+                    } => {
                         self.htell = end;
-                        self.last_block_eof = data.is_empty();
-                        if !data.is_empty() {
-                            self.data[..data.len()].copy_from_slice(&data);
+                        self.last_block_eof = len == 0;
+                        if len != 0 {
+                            std::mem::swap(&mut self.data, &mut data);
+                            pipe.spare.push(data);
                             self.block_offset = 0;
                             self.block_address = start;
-                            self.block_length = data.len();
+                            self.block_length = len;
                             return Ok(());
                         }
+                        pipe.spare.push(data);
                     }
                 }
             }

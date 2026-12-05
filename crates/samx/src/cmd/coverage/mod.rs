@@ -587,7 +587,9 @@ pub fn run(args: &[String]) -> Result<u8> {
 
     let opts = OpenOpts {
         reference: reference.map(Into::into),
-        threads: 0,
+        // coverage has no -@; samx's default threads (samx_core::threads) shared between the
+        // files.
+        threads: samx_core::threads::default_extra() / files.len().max(1),
         minimal_cram: false,
         need: input::Need {
             qual: true,
@@ -678,7 +680,9 @@ fn coverage<W: Write>(inputs: &mut [Input], mut out: W, p: &Params<'_>) -> u8 {
         }
         Err(e) => {
             let _ = out.flush();
-            err(e);
+            if !input::is_out_of_range(&e) {
+                err(e);
+            }
             1
         }
     }

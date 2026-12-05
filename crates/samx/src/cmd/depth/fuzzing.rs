@@ -31,7 +31,10 @@ pub(crate) fn prepare(data: &[u8]) -> Option<([u8; 3], Vec<u8>)> {
     while let Ok(true) = r.read_record(&mut buf) {
         let rec = RawRecord(&buf);
         let span = rec.cigar().map_or(0, cigar_rlen);
-        if rec.pos() > LIMIT || rec.mpos() > LIMIT || span > LIMIT {
+        // Positions far below 0 are as slow as far above (samtools prints every row from a
+        // read at -2^31 on).
+        let out = |p: i64| !(-1..=LIMIT).contains(&p);
+        if out(rec.pos()) || out(rec.mpos()) || span > LIMIT {
             return None;
         }
         n += 1;

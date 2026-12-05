@@ -16,6 +16,7 @@ use samx_core::io::{AlignmentReader, Format, ReaderOptions};
 use samx_core::rawbam::{self, RawBamQuery, RawBamReader, RawRecord, RefSeq};
 use samx_core::region::{self, IndexedReader, Region};
 
+use super::cramp;
 use super::samline::{SamParser, text_flag};
 
 /// The record fields `depth` and `coverage` use, in htslib's `bam1_core_t` terms.
@@ -112,14 +113,150 @@ enum Msg {
     Err(io::Error),
 }
 
+type RawStream = Box<dyn Read + Send>;
+
 enum Kind2 {
-    Bam(Box<RawBamReader<Box<dyn Read>>>),
+    Bam(Box<RawBamReader<RawStream>>),
     Query(Box<RawBamQuery>),
     Empty,
+    /// Records decoded on a helper thread, in batches; spent batches go back for reuse.
     Chan {
         rx: Receiver<Msg>,
-        batch: std::vec::IntoIter<Rec>,
+        batch: Vec<Rec>,
+        at: usize,
+        recycle: SyncSender<Vec<Rec>>,
     },
+}
+
+impl Kind2 {
+    fn chan(rx: Receiver<Msg>, recycle: SyncSender<Vec<Rec>>) -> Self {
+        Kind2::Chan {
+            rx,
+            batch: Vec::new(),
+            at: 0,
+            recycle,
+        }
+    }
+}
+
+/// The sending side of a helper thread: fills reusable [`Rec`] slots and ships them in batches.
+struct Out {
+    tx: SyncSender<Msg>,
+    recycle: Receiver<Vec<Rec>>,
+    batch: Vec<Rec>,
+    n: usize,
+}
+
+impl Out {
+    fn new(tx: SyncSender<Msg>, recycle: Receiver<Vec<Rec>>) -> Self {
+        Self {
+            tx,
+            recycle,
+            batch: Vec::new(),
+            n: 0,
+        }
+    }
+
+    /// The next record to fill (keeps the buffers of a recycled record).
+    fn slot(&mut self) -> &mut Rec {
+        if self.n == self.batch.len() {
+            self.batch.push(Rec::default());
+        }
+        &mut self.batch[self.n]
+    }
+
+    /// Keep the record just filled; `false` once the reading side has gone away.
+    fn commit(&mut self) -> bool {
+        self.n += 1;
+        self.n < BATCH || self.flush()
+    }
+
+    fn flush(&mut self) -> bool {
+        if self.n == 0 {
+            return true;
+        }
+        let mut full = self
+            .recycle
+            .try_recv()
+            .unwrap_or_else(|_| Vec::with_capacity(BATCH));
+        std::mem::swap(&mut full, &mut self.batch);
+        full.truncate(self.n);
+        self.n = 0;
+        self.tx.send(Msg::Recs(full)).is_ok()
+    }
+
+    /// Ship what is left, then the error that stopped reading, if any.
+    fn finish(mut self, result: io::Result<()>) {
+        if self.flush()
+            && let Err(e) = result
+        {
+            let _ = self.tx.send(Msg::Err(e));
+        }
+    }
+}
+
+type RawOpen = (RawBamReader<RawStream>, Vec<u8>, Vec<RefSeq>);
+
+/// Open a BAM file and read its header (`threads` inflate threads).
+fn open_raw(path: &str, threads: usize) -> io::Result<RawOpen> {
+    let file = std::fs::File::open(path)?;
+    let input: RawStream = Box::new(BufReader::with_capacity(1 << 16, file));
+    let mut r = RawBamReader::new(input, threads);
+    let (text, refs) = r.read_header()?;
+    Ok((r, text, refs))
+}
+
+/// Read raw BAM records on a helper thread and convert them there. `open` runs on that thread
+/// (the inflate state can't move between threads) and returns the record source.
+/// htslib `sam_read1`'s ERANGE: a BAM record (read without an iterator) whose tid or mtid is
+/// outside the header. samtools depth and coverage stop there without a message of their own.
+#[derive(Debug)]
+pub(crate) struct OutOfRange;
+
+impl std::fmt::Display for OutOfRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Numerical result out of range")
+    }
+}
+
+impl std::error::Error for OutOfRange {}
+
+/// Whether `e` is [`OutOfRange`], which the tools report only through their exit status.
+pub(crate) fn is_out_of_range(e: &io::Error) -> bool {
+    e.get_ref().is_some_and(|x| x.is::<OutOfRange>())
+}
+
+fn check_range(r: RawRecord<'_>, nref: i32) -> io::Result<()> {
+    let bad = |t: i32| t < -1 || t >= nref;
+    if bad(r.tid()) || bad(r.mtid()) {
+        return Err(io::Error::other(OutOfRange));
+    }
+    Ok(())
+}
+
+fn spawn_raw<M, G>(open: M, need: Need) -> Kind2
+where
+    M: FnOnce() -> io::Result<G> + Send + 'static,
+    G: FnMut(&mut Vec<u8>) -> io::Result<bool>,
+{
+    let (tx, rx) = sync_channel::<Msg>(4);
+    let (rtx, rrx) = sync_channel::<Vec<Rec>>(8);
+    std::thread::spawn(move || {
+        let mut out = Out::new(tx, rrx);
+        let mut buf = Vec::new();
+        let result = (|| {
+            let mut next = open()?;
+            while next(&mut buf)? {
+                fill_raw(RawRecord(&buf), out.slot(), need)?;
+                if !out.commit() {
+                    break;
+                }
+            }
+            Ok(())
+        })();
+        out.finish(result);
+    });
+    Kind2::chan(rx, rtx)
 }
 
 /// One open input: its reference list, the region iterator bounds (with `-r`) and a pull API.
@@ -219,8 +356,13 @@ impl Input {
             if std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() == 0) {
                 return Err(OpenError::Open("empty file".into()));
             }
+            // Detection only: no inflate threads (they would read ahead and be thrown away).
+            let detect = ReaderOptions {
+                threads: 0,
+                ..reader_opts(opts)
+            };
             Some(
-                AlignmentReader::open(&path, &reader_opts(opts))
+                AlignmentReader::open(&path, &detect)
                     .map_err(open_err)?
                     .format(),
             )
@@ -230,6 +372,7 @@ impl Input {
         }
         // Everything else is decoded on a helper thread.
         let (tx, rx) = sync_channel::<Msg>(4);
+        let (rtx, rrx) = sync_channel::<Vec<Rec>>(8);
         let opts2 = opts.clone();
         let region2 = region.map(str::to_string);
         std::thread::spawn(move || {
@@ -239,17 +382,14 @@ impl Input {
                 index.as_deref(),
                 region2.as_deref(),
                 &opts2,
-                &tx,
+                Out::new(tx, rrx),
             )
         });
         match rx.recv() {
             Ok(Msg::Ready(Ok((refs, itr)))) => Ok(Input {
                 refs,
                 itr,
-                kind: Kind2::Chan {
-                    rx,
-                    batch: Vec::new().into_iter(),
-                },
+                kind: Kind2::chan(rx, rtx),
                 buf: Vec::new(),
                 need: opts.need,
             }),
@@ -261,7 +401,7 @@ impl Input {
 
     /// A BAM stream held in memory, read like a file without `-r` (for the fuzz targets).
     pub(crate) fn from_bam_bytes(bgzf: Vec<u8>, need: Need) -> Result<Input, OpenError> {
-        let mut r = RawBamReader::new(Box::new(io::Cursor::new(bgzf)) as Box<dyn Read>, 0);
+        let mut r = RawBamReader::new(Box::new(io::Cursor::new(bgzf)) as RawStream, 0);
         let (_, refs) = r
             .read_header()
             .map_err(|e| OpenError::Open(e.to_string()))?;
@@ -281,38 +421,49 @@ impl Input {
         opts: &OpenOpts,
     ) -> Result<Input, OpenError> {
         let open_err = |e: io::Error| OpenError::Open(e.to_string());
-        let file = std::fs::File::open(path).map_err(open_err)?;
-        let input: Box<dyn Read> = Box::new(BufReader::with_capacity(1 << 16, file));
-        let mut r = RawBamReader::new(input, if region.is_some() { 0 } else { opts.threads });
-        let (text, refs) = r.read_header().map_err(open_err)?;
-        let need = opts.need;
+        let (r, text, refs) = open_raw(path, 0).map_err(open_err)?;
+        let (threads, need) = (opts.threads, opts.need);
+        let nref = refs.len() as i32;
+        // With inflate threads, records are also split and converted on a helper thread (as
+        // htslib's threaded reader has its own reader thread), leaving this one to the tool.
+        // `checked`: read as `sam_read1` does (no iterator), so tids are range-checked.
+        let whole = |r: RawBamReader<RawStream>, checked: bool| {
+            if threads == 0 {
+                return Kind2::Bam(Box::new(r));
+            }
+            drop(r);
+            let p = path.to_string();
+            spawn_raw(
+                move || {
+                    let (mut r, _, _) = open_raw(&p, threads)?;
+                    Ok(move |buf: &mut Vec<u8>| {
+                        let more = r.read_record(buf)?;
+                        if more && checked {
+                            check_range(RawRecord(buf), nref)?;
+                        }
+                        Ok(more)
+                    })
+                },
+                need,
+            )
+        };
         let Some(reg) = region else {
             return Ok(Input {
                 refs,
                 itr: None,
-                kind: Kind2::Bam(Box::new(r)),
+                kind: whole(r, true),
                 buf: Vec::new(),
                 need,
             });
         };
-        drop(r);
         let idx = rawbam::load_index(path, index).map_err(|e| OpenError::Index(e.to_string()))?;
         let header = header_from_raw(text, &refs).map_err(open_err)?;
         let (reg, itr) = parse_itr(reg, &header)?;
         let kind = match reg {
             Region::Unmapped => Kind2::Empty,
-            Region::All => {
-                let mut r = RawBamReader::new(
-                    Box::new(BufReader::with_capacity(
-                        1 << 16,
-                        std::fs::File::open(path).map_err(open_err)?,
-                    )) as Box<dyn Read>,
-                    opts.threads,
-                );
-                r.read_header().map_err(open_err)?;
-                Kind2::Bam(Box::new(r))
-            }
+            Region::All => whole(r, false),
             Region::Ref { .. } => {
+                drop(r);
                 let chunks = rawbam::query_chunks(
                     idx.as_ref(),
                     itr.tid as usize,
@@ -320,10 +471,22 @@ impl Input {
                     itr.end as u64,
                 )
                 .map_err(open_err)?;
-                Kind2::Query(Box::new(
-                    RawBamQuery::new(path, opts.threads, chunks, itr.tid, itr.beg, itr.end)
-                        .map_err(open_err)?,
-                ))
+                if threads == 0 {
+                    Kind2::Query(Box::new(
+                        RawBamQuery::new(path, 0, chunks, itr.tid, itr.beg, itr.end)
+                            .map_err(open_err)?,
+                    ))
+                } else {
+                    let p = path.to_string();
+                    spawn_raw(
+                        move || {
+                            let mut q =
+                                RawBamQuery::new(&p, threads, chunks, itr.tid, itr.beg, itr.end)?;
+                            Ok(move |buf: &mut Vec<u8>| q.read_record(buf))
+                        },
+                        need,
+                    )
+                }
             }
         };
         Ok(Input {
@@ -342,6 +505,9 @@ impl Input {
                 if !r.read_record(&mut self.buf)? {
                     return Ok(false);
                 }
+                if self.itr.is_none() {
+                    check_range(RawRecord(&self.buf), self.refs.len() as i32)?;
+                }
                 fill_raw(RawRecord(&self.buf), rec, self.need)?;
                 Ok(true)
             }
@@ -353,13 +519,24 @@ impl Input {
                 Ok(true)
             }
             Kind2::Empty => Ok(false),
-            Kind2::Chan { rx, batch } => loop {
-                if let Some(r) = batch.next() {
-                    *rec = r;
+            Kind2::Chan {
+                rx,
+                batch,
+                at,
+                recycle,
+            } => loop {
+                if let Some(r) = batch.get_mut(*at) {
+                    // The caller's previous record goes back with the batch for reuse.
+                    std::mem::swap(rec, r);
+                    *at += 1;
                     return Ok(true);
                 }
+                if !batch.is_empty() {
+                    let _ = recycle.try_send(std::mem::take(batch));
+                }
+                *at = 0;
                 match rx.recv() {
-                    Ok(Msg::Recs(v)) => *batch = v.into_iter(),
+                    Ok(Msg::Recs(v)) => *batch = v,
                     Ok(Msg::Err(e)) => return Err(e),
                     Ok(Msg::Ready(_)) | Err(_) => return Ok(false),
                 }
@@ -463,7 +640,7 @@ pub(crate) fn from_buf(r: &RecordBuf, need: Need) -> Rec {
 
 /// A decoded record in `depth`/`coverage` terms, with htslib's checks (`qual_ff`: CRAM without
 /// QUAL as a required field).
-fn convert(b: &RecordBuf, need: Need, qual_ff: bool) -> io::Result<Rec> {
+pub(crate) fn convert(b: &RecordBuf, need: Need, qual_ff: bool) -> io::Result<Rec> {
     let mut rec = from_buf(b, need);
     check_lengths(&rec)?;
     if qual_ff && need.qual {
@@ -475,12 +652,7 @@ fn convert(b: &RecordBuf, need: Need, qual_ff: bool) -> io::Result<Rec> {
 
 /// SAM / SAM.gz record lines: [`SamParser`] where it can, noodles (exactly as
 /// `AlignmentReader::for_each_record` reads a line) where it can't.
-fn sam_lines(
-    body: &mut dyn BufRead,
-    h: &Header,
-    need: Need,
-    f: &mut dyn FnMut(Rec) -> io::Result<bool>,
-) -> io::Result<()> {
+fn sam_lines(body: &mut dyn BufRead, h: &Header, need: Need, out: &mut Out) -> io::Result<()> {
     let mut parser = SamParser::new(&refs_of(h));
     let mut line = Vec::with_capacity(1024);
     let mut rb = RecordBuf::default();
@@ -490,19 +662,19 @@ fn sam_lines(
             return Ok(());
         }
         let text = line.strip_suffix(b"\n").unwrap_or(&line);
-        let mut rec = Rec::default();
-        if parser.parse(text, need, &mut rec).is_none() {
+        let rec = out.slot();
+        if parser.parse(text, need, rec).is_none() {
             let mut r = noodles::sam::io::Reader::new(&line[..]);
             if r.read_record_buf(h.parsed(), &mut rb)? == 0 {
                 return Ok(());
             }
-            rec = from_buf(&rb, need);
+            *rec = from_buf(&rb, need);
             if let Some(f) = text_flag(text) {
                 rec.flag = f;
             }
         }
-        check_lengths(&rec)?;
-        if !f(rec)? {
+        check_lengths(rec)?;
+        if !out.commit() {
             return Ok(());
         }
     }
@@ -522,6 +694,24 @@ fn open_sequential(path: &str, ropts: &ReaderOptions) -> io::Result<AlignmentRea
     AlignmentReader::from_reader(Box::new(stdin), ropts)
 }
 
+fn cram_params<'a>(
+    path: &'a str,
+    h: &'a Header,
+    opts: &'a OpenOpts,
+    region: Option<(cramp::Span, &'a noodles::cram::crai::Index)>,
+) -> cramp::Params<'a> {
+    cramp::Params {
+        path,
+        header: h,
+        reference: opts.reference.as_deref(),
+        minimal: opts.minimal_cram,
+        need: opts.need,
+        qual_ff: opts.cram_qual_ff,
+        workers: opts.threads,
+        region,
+    }
+}
+
 /// Helper thread: open, read the header, set up the region, then stream records in batches.
 fn feed(
     path: &str,
@@ -529,24 +719,14 @@ fn feed(
     index: Option<&str>,
     region: Option<&str>,
     opts: &OpenOpts,
-    tx: &SyncSender<Msg>,
+    mut out: Out,
 ) {
     let ropts = reader_opts(opts);
     let need = opts.need;
     let open_err = |e: io::Error| OpenError::Open(e.to_string());
-    let mut batch = Vec::with_capacity(BATCH);
+    let tx = out.tx.clone();
     let is_cram = std::cell::Cell::new(format == Some(Format::Cram));
     let qual_ff = opts.cram_qual_ff;
-    let mut push_rec = |rec: Rec| -> io::Result<bool> {
-        batch.push(rec);
-        if batch.len() == BATCH {
-            let full = std::mem::replace(&mut batch, Vec::with_capacity(BATCH));
-            if tx.send(Msg::Recs(full)).is_err() {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    };
     let result: io::Result<()> = match region {
         None => {
             let setup = open_sequential(path, &ropts)
@@ -562,10 +742,20 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), None)))).is_err() {
                         return;
                     }
+                    if is_cram.get() && path != "-" && opts.threads > 0 {
+                        drop(r);
+                        let result = cramp::run(cram_params(path, &h, opts, None), &mut |rec| {
+                            *out.slot() = rec;
+                            out.commit()
+                        });
+                        out.finish(result);
+                        return;
+                    }
                     match r.sam_body() {
-                        Some(body) => sam_lines(body, &h, need, &mut push_rec),
+                        Some(body) => sam_lines(body, &h, need, &mut out),
                         None => r.for_each_record(h.parsed(), |b| {
-                            push_rec(convert(b, need, qual_ff && is_cram.get())?)
+                            *out.slot() = convert(b, need, qual_ff && is_cram.get())?;
+                            Ok(out.commit())
                         }),
                     }
                 }
@@ -593,30 +783,41 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), Some(itr))))).is_err() {
                         return;
                     }
+                    if opts.threads > 0
+                        && let Some(idx) = r.cram_index()
+                        && !matches!(reg, Region::Unmapped)
+                    {
+                        let span = match reg {
+                            Region::Ref { .. } => Some((
+                                cramp::Span {
+                                    tid: itr.tid as usize,
+                                    beg: itr.beg as u64,
+                                    end: itr.end as u64,
+                                },
+                                idx,
+                            )),
+                            _ => None,
+                        };
+                        let result = cramp::run(cram_params(path, &h, opts, span), &mut |rec| {
+                            *out.slot() = rec;
+                            out.commit()
+                        });
+                        out.finish(result);
+                        return;
+                    }
                     match reg {
                         // Unplaced reads only: depth and coverage skip every one of them.
                         Region::Unmapped => Ok(()),
                         _ => r.query(&h, &reg, |b| {
-                            push_rec(convert(b, need, qual_ff && is_cram.get())?)
+                            *out.slot() = convert(b, need, qual_ff && is_cram.get())?;
+                            Ok(out.commit())
                         }),
                     }
                 }
             }
         }
     };
-    match result {
-        Ok(()) => {
-            if !batch.is_empty() {
-                let _ = tx.send(Msg::Recs(batch));
-            }
-        }
-        Err(e) => {
-            if !batch.is_empty() {
-                let _ = tx.send(Msg::Recs(batch));
-            }
-            let _ = tx.send(Msg::Err(e));
-        }
-    }
+    out.finish(result);
 }
 
 /// samtools `read_file_list`: one name per line, trailing whitespace dropped, blank lines

@@ -362,6 +362,14 @@ struct Span {
 }
 
 impl IndexedReader {
+    /// The `.crai` index of a CRAM input (for callers that decode containers themselves).
+    pub fn cram_index(&self) -> Option<&cram::crai::Index> {
+        match &self.kind {
+            Kind::Cram { index, .. } => Some(index),
+            _ => None,
+        }
+    }
+
     /// Open `path` with its index (`index` overrides the default lookup, for `-X`; a
     /// `path##idx##index` name works too). Errors with htslib's message when the input has no
     /// usable index.

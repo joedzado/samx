@@ -10,6 +10,7 @@
 //! - Zero-depth rows inside a reference come only with `-a`; rows between records print while
 //!   any file still has coverage there.
 
+mod cramp;
 pub mod fuzzing;
 pub(crate) mod getopt;
 pub(crate) mod input;
@@ -641,7 +642,9 @@ fn next_kept(opt: &Opt, input: &mut Input, b: &mut Rec) -> Result<bool, Fail> {
                 }
             }
             Err(e) => {
-                err(e);
+                if !input::is_out_of_range(&e) {
+                    err(e);
+                }
                 return Err(Fail);
             }
         }
@@ -771,7 +774,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut has_index_file = false;
     let mut out_file: Option<(String, std::fs::File)> = None;
     let mut reference: Option<String> = None;
-    let mut nthreads: i32 = 0;
+    let mut nthreads: Option<i32> = None;
     for ev in parsed.events {
         let (c, arg) = match ev {
             Ev::Opt(c, a) => (c, a.unwrap_or_default()),
@@ -836,7 +839,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             x if x == 's' as i32 => opt.remove_overlaps = true,
             x if x == 'X' as i32 => has_index_file = true,
             x if x == '@' as i32 => match parse_int_value(&arg) {
-                Some(n) => nthreads = n,
+                Some(n) => nthreads = Some(n),
                 None => {
                     eprintln!("Invalid threads value.");
                     return usage_exit(false, 1);
@@ -884,7 +887,12 @@ pub fn run(args: &[String]) -> Result<u8> {
     let needs_names = opt.remove_overlaps;
     let opts = OpenOpts {
         reference: reference.map(Into::into),
-        threads: nthreads.max(0) as usize,
+        // -@ N: N inflate threads per file, as samtools; without -@, samx's default budget
+        // (samx_core::threads) shared between the files.
+        threads: nthreads.map_or_else(
+            || samx_core::threads::default_extra() / nfiles.max(1),
+            |n| n.max(0) as usize,
+        ),
         minimal_cram: !(opt.remove_overlaps || opt.min_qual != 0 || opt.min_len != 0),
         need: input::Need {
             qual: opt.min_qual != 0,

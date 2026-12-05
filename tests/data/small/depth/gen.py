@@ -274,3 +274,36 @@ hf[2].append("XU:i:4294967295")
 hf[3] = hf[3][:9] + [hf[3][9].lower(), hf[3][10], "XF:f:1e30"]
 hf[4].append("XB:B:f,1.5")
 write("hiflag.sam", header(), hf)
+
+# --- badtid_*.bam: BAM records whose tid or mtid is outside the header. htslib's sam_read1 stops
+# with ERANGE there (no iterator, so not with -r); written as BGZF directly since samtools won't
+# make them. Records: chr1:11 10M, then the bad one, then a good chr2 read. ---------------------
+import struct
+import zlib
+
+
+def bam_rec(tid, pos, mtid=-1, name=b"r"):
+    body = struct.pack("<iiBBHHHiiii", tid, pos, len(name) + 1, 60, 4680, 1, 0, 10, mtid, -1, 0)
+    body += name + b"\0" + struct.pack("<I", 10 << 4) + bytes([0x11] * 5) + bytes([30] * 10)
+    return struct.pack("<i", len(body)) + body
+
+
+def bgzf(data):
+    z = b""
+    for i in range(0, len(data), 60000):
+        chunk = data[i:i + 60000]
+        c = zlib.compressobj(6, zlib.DEFLATED, -15)
+        d = c.compress(chunk) + c.flush()
+        z += b"\x1f\x8b\x08\x04\0\0\0\0\0\xff\x06\0BC\x02\0" + struct.pack("<H", len(d) + 25) + d
+        z += struct.pack("<II", zlib.crc32(chunk), len(chunk))
+    return z + bytes.fromhex("1f8b08040000000000ff0600424302001b0003000000000000000000")
+
+
+bt_refs = [(b"chr1", 100), (b"chr2", 50)]
+bt_text = b"".join(b"@SQ\tSN:%s\tLN:%d\n" % r for r in bt_refs)
+bt_head = b"BAM\1" + struct.pack("<i", len(bt_text)) + bt_text + struct.pack("<i", len(bt_refs))
+for n, ln in bt_refs:
+    bt_head += struct.pack("<i", len(n) + 1) + n + b"\0" + struct.pack("<i", ln)
+for name, bad in [("hi", bam_rec(5, 30)), ("neg", bam_rec(-2, 30)), ("mate", bam_rec(0, 30, mtid=9))]:
+    recs = bam_rec(0, 10) + bad + bam_rec(1, 4)
+    (out / f"badtid_{name}.bam").write_bytes(bgzf(bt_head + recs))

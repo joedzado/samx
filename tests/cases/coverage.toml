@@ -637,3 +637,20 @@ id = "sam-hiflag-rf"
 args = ["--rf", "0x2000", "{in:depth/hiflag.sam}"]
 stdout = "text"
 flags = ["--rf"]
+
+# A BAM record whose tid or mtid is outside the header: htslib's sam_read1 stops with ERANGE
+# (exit 1, rows before it only).
+[[case]]
+id = "badtid-hi"
+args = ["{in:depth/badtid_hi.bam}"]
+stdout = "text"
+
+[[case]]
+id = "badtid-neg"
+args = ["{in:depth/badtid_neg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "badtid-mate"
+args = ["{in:depth/badtid_mate.bam}"]
+stdout = "text"
