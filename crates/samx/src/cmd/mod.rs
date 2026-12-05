@@ -1,3 +1,5 @@
+pub mod coverage;
+pub mod depth;
 pub mod faidx;
 pub mod flagstat;
 pub mod idxstats;

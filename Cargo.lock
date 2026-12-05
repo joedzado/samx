@@ -542,6 +542,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "flate2",
+ "memchr",
  "noodles",
  "regex",
  "samx-core",

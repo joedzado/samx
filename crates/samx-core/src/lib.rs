@@ -11,6 +11,7 @@ pub mod index;
 pub mod io;
 pub mod pg;
 pub mod raw;
+pub mod rawbam;
 pub mod region;
 pub mod sort;
 pub mod stats;

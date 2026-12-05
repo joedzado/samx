@@ -15,6 +15,8 @@ Commands:
   sort           sort alignment file
   flagstat       simple stats
   idxstats       BAM index stats
+  depth          compute the depth
+  coverage       alignment depth and percent coverage
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -60,6 +62,8 @@ fn main() -> ExitCode {
         "sort" => cmd::sort::run(rest),
         "flagstat" => cmd::flagstat::run(rest),
         "idxstats" => cmd::idxstats::run(rest),
+        "depth" => cmd::depth::run(rest),
+        "coverage" => cmd::coverage::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

@@ -1,6 +1,6 @@
 //! `samx view`: a port of samtools 1.25 `main_samview` (see docs/spec/view.md).
 
-mod bed;
+pub(crate) mod bed;
 pub mod expr;
 mod filter;
 mod getopt;

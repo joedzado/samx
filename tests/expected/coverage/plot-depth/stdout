@@ -1,0 +1,12 @@
+chr1 (6.0Kbp)
+>    48.4 │█                                │ Number of reads: 220
+>    43.0 │█                                │ 
+>    37.7 │█                                │ Covered bases:   109bp
+>    32.3 │█                                │ Percent covered: 1.817%
+>    26.9 │█                                │ Mean coverage:   1.67x
+>    21.5 │█                                │ Mean baseQ:      21.1
+>    16.1 │█                                │ Mean mapQ:       39.7
+>    10.8 │█                                │ 
+>     5.4 │█                                │ Histo bin width: 181bp
+>     0.0 │█▂                               │ Histo max cov:   53.807
+          1        1.8K      3.6K         6.0K  

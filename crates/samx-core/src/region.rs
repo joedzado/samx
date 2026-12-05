@@ -545,6 +545,14 @@ struct Span {
 }
 
 impl IndexedReader {
+    /// The `.crai` index of a CRAM input (for callers that decode containers themselves).
+    pub fn cram_index(&self) -> Option<&cram::crai::Index> {
+        match &self.kind {
+            Kind::Cram { index, .. } => Some(index),
+            _ => None,
+        }
+    }
+
     /// Open `path` with its index (`index` overrides the default lookup, for `-X`; a
     /// `path##idx##index` name works too). Errors with htslib's message when the input has no
     /// usable index.
@@ -1267,7 +1275,7 @@ fn bam_chunks(
 /// 0-based half-open [beg, end) → noodles 1-based inclusive interval.
 /// Load a BAI or CSI index, telling them apart by content like htslib (CSI is BGZF-compressed,
 /// so it starts with the gzip magic; BAI starts with `BAI\1`), not by file name.
-fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn BinningIndex>> {
+pub(crate) fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn BinningIndex>> {
     use std::io::Read;
     let mut magic = [0u8; 2];
     let n = File::open(path)?.read(&mut magic)?;
@@ -1278,7 +1286,7 @@ fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn BinningIndex
     }
 }
 
-fn interval(beg: u64, end: u64) -> io::Result<noodles::core::region::Interval> {
+pub(crate) fn interval(beg: u64, end: u64) -> io::Result<noodles::core::region::Interval> {
     use noodles::core::Position;
     let start = Position::try_from(beg as usize + 1).map_err(io::Error::other)?;
     if end >= POS_MAX {
