@@ -49,10 +49,8 @@ where
             skip,
         )?;
 
-        for record in &records {
-            if !f(&record)? {
-                return Ok(false);
-            }
+        if !records.for_each_consume(&mut f)? {
+            return Ok(false);
         }
     }
 

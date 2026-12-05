@@ -133,10 +133,8 @@ where
             &external_data_srcs,
         )?;
 
-        for record in &records {
-            if !f(&record)? {
-                return Ok(false);
-            }
+        if !records.for_each_consume(f)? {
+            return Ok(false);
         }
     }
 

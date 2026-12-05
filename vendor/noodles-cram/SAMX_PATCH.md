@@ -85,3 +85,8 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 19. `src/io/reader/container/slice.rs`: `records_with` sizes the tag and feature lists from the
     previous slice decoded on the same thread (its entries per record plus a quarter, at most
     twice its total) instead of one entry per record, so they rarely regrow (performance only).
+20. `src/io/reader/container/slice/records.rs`, `src/io/reader/{minimal,records}.rs`:
+    `Records::for_each_consume` visits a slice's records in order and drops each one right after
+    its callback, instead of in a second pass over the whole slice when it is dropped (fewer cache
+    misses; same records, order and early-stop behaviour). Used by `visit_container_with` and
+    the minimal `for_each_record`.
