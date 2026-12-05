@@ -20,6 +20,9 @@ Commands:
   merge          merge sorted alignment files
   fixmate        fix mate information
   markdup        mark duplicates
+  flags          explain BAM flags
+  head           header viewer
+  quickcheck     quickly check if SAM/BAM/CRAM file appears intact
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -70,6 +73,9 @@ fn main() -> ExitCode {
         "merge" => cmd::merge::run(rest),
         "fixmate" => cmd::fixmate::run(rest),
         "markdup" => cmd::markdup::run(rest),
+        "flags" | "flag" => cmd::flags::run(rest),
+        "head" => cmd::head::run(rest),
+        "quickcheck" => cmd::quickcheck::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

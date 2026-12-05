@@ -41,6 +41,9 @@ DEFAULT_THREADED = {
 # Subcommands without `-@` (samtools rejects it): the single-thread samx run is pinned to one CPU
 # instead, so `available_parallelism` is 1 and samx_core::threads::default_extra() is 0.
 NO_THREAD_OPTION = {"coverage"}
+DEFAULT_THREADED |= {"head"}
+DEFAULT_THREADED |= {"flags", "quickcheck"}
+NO_THREAD_OPTION |= {"flags", "quickcheck"}
 
 
 def _render(a: str) -> str:

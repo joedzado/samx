@@ -250,6 +250,15 @@
   "pass": 6,
   "total": 6
  },
+ "flags": {
+  "at": "2026-12-05T22:56+05:30",
+  "cross_read": "not-run",
+  "failed": [],
+  "flags_covered": [],
+  "flags_total": [],
+  "pass": 52,
+  "total": 52
+ },
  "flagstat": {
   "at": "2026-12-05T14:41+05:30",
   "cross_read": "not-run",
@@ -268,6 +277,39 @@
    "-O",
    "--threads",
    "--output-fmt",
+   "--input-fmt-option",
+   "--verbosity",
+   "--write-index"
+  ],
+  "pass": 199,
+  "total": 199
+ },
+ "head": {
+  "at": "2026-12-05T22:56+05:30",
+  "cross_read": "not-run",
+  "failed": [],
+  "flags_covered": [
+   "--headers",
+   "--input-fmt-option",
+   "--records",
+   "--reference",
+   "--threads",
+   "--verbosity",
+   "--write-index",
+   "-@",
+   "-T",
+   "-h",
+   "-n"
+  ],
+  "flags_total": [
+   "-h",
+   "-n",
+   "--headers",
+   "--records",
+   "-T",
+   "--reference",
+   "-@",
+   "--threads",
    "--input-fmt-option",
    "--verbosity",
    "--write-index"
@@ -503,6 +545,23 @@
   "flags_total": [],
   "pass": 14,
   "total": 14
+ },
+ "quickcheck": {
+  "at": "2026-12-05T22:56+05:30",
+  "cross_read": "not-run",
+  "failed": [],
+  "flags_covered": [
+   "-q",
+   "-u",
+   "-v"
+  ],
+  "flags_total": [
+   "-v",
+   "-q",
+   "-u"
+  ],
+  "pass": 166,
+  "total": 166
  },
  "sort": {
   "at": "2026-12-05T14:41+05:30",

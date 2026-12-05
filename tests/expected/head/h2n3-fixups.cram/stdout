@@ -1,0 +1,5 @@
+@SQ	SN:c1	LN:400	M5:67f0e97674a9bc19039faf7846ce3ebc	UR:/o/ref.fa
+@SQ	SN:c2	LN:300	M5:5f4e917a07b37307b299c40415c550f8	UR:/o/ref.fa
+unknown_ref	4	*	0	0	*	*	0	0	ACGT	!(/6
+unknown_mate	1	c1	10	30	4M	*	20	0	ACGT	!(/6	MD:Z:0G1A0A0	NM:i:3
+pos0	4	*	0	0	*	*	0	0	ACGT	!(/6

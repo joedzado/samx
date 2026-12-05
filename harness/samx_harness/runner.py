@@ -90,11 +90,23 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                 if c.stdin:
                     stdin.close()
             problems: list[str] = []
+            if c.stdout not in ("bam", "gz"):
+                # Input paths a command prints (e.g. `quickcheck -v`) as the reference saw them.
+                p.stdout = p.stdout.replace(str(DATA / "small").encode(), b"/data/small")
             exp_exit = int((exp / "exit").read_text().strip())
             if (p.returncode == 0) != (exp_exit == 0) or (exp_exit != 0 and p.returncode != exp_exit):
                 err = p.stderr.decode("utf-8", "replace").strip().splitlines()[:2]
                 problems.append(f"exit {p.returncode} (expected {exp_exit}) {' | '.join(err)}")
             cross = "not-run"
+            if (c.stdout_on_error and exp_exit != 0 and p.returncode == exp_exit
+                    and c.stdout != "none"):
+                # What a failing command printed before it failed (e.g. `quickcheck -v`, or the
+                # records `head` printed before a truncated one).
+                exp_file = exp / "stdout"
+                diff = _compare(c.stdout, exp_file.read_bytes() if exp_file.exists() else b"",
+                                p.stdout)
+                if diff:
+                    problems.append(f"stdout: {diff}")
             if exp_exit == 0 and p.returncode == 0:
                 checks: list[tuple[str, str, bytes | None, Path | None]] = []
                 if c.stdout != "none":
