@@ -83,6 +83,11 @@ pub fn run(args: &[String]) -> Result<u8> {
     Ok(main_bam2fq("fastq", args))
 }
 
+/// `samtools bam2fq` (an alias of `fastq`; the usage text names `bam2fq`).
+pub fn run_bam2fq(args: &[String]) -> Result<u8> {
+    Ok(main_bam2fq("bam2fq", args))
+}
+
 /// `samtools fasta`.
 pub fn run_fasta(args: &[String]) -> Result<u8> {
     Ok(main_bam2fq("fasta", args))

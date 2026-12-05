@@ -77,6 +77,7 @@ fn main() -> ExitCode {
         "markdup" => cmd::markdup::run(rest),
         "fastq" => cmd::fastq::run(rest),
         "fasta" => cmd::fastq::run_fasta(rest),
+        "bam2fq" => cmd::fastq::run_bam2fq(rest),
         "collate" => cmd::collate::run(rest),
         "cat" => cmd::cat::run(rest),
         "split" => cmd::split::run(rest),
