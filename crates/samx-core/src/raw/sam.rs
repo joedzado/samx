@@ -27,22 +27,30 @@ pub(crate) fn push_u64(out: &mut Vec<u8>, mut v: u64) {
         out.push(b'0' + v as u8);
         return;
     }
-    let mut buf = [0u8; 20];
-    let mut i = buf.len();
+    // Digits are written straight into the spare capacity, last pair first (no temporary
+    // buffer, no `memcpy` call per number).
+    let n = v.ilog10() as usize + 1;
+    out.reserve(n);
+    let len = out.len();
+    let digits = &mut out.spare_capacity_mut()[..n];
+    let mut i = n;
     while v >= 100 {
-        let d = (v % 100) as usize;
+        let d = DIGIT_PAIRS[(v % 100) as usize];
         v /= 100;
         i -= 2;
-        buf[i..i + 2].copy_from_slice(&DIGIT_PAIRS[d]);
+        digits[i].write(d[0]);
+        digits[i + 1].write(d[1]);
     }
     if v >= 10 {
-        i -= 2;
-        buf[i..i + 2].copy_from_slice(&DIGIT_PAIRS[v as usize]);
+        let d = DIGIT_PAIRS[v as usize];
+        digits[0].write(d[0]);
+        digits[1].write(d[1]);
     } else {
-        i -= 1;
-        buf[i] = b'0' + v as u8;
+        digits[0].write(b'0' + v as u8);
     }
-    out.extend_from_slice(&buf[i..]);
+    // SAFETY: the loop above wrote all `n` bytes after `len` (pairs down to index 2 or 1, then
+    // the leading one or two digits), and `reserve(n)` made room for them.
+    unsafe { out.set_len(len + n) };
 }
 
 /// "00" to "99".

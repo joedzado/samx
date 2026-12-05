@@ -34,7 +34,16 @@ pub fn decode(mut src: &[u8], ctx: &Context<'_>) -> io::Result<Vec<u8>> {
         if rle_alphabet[usize::from(sym)] {
             let len: usize = read_uint7_as(&mut context_src)?;
             let end = o.saturating_add(len).min(dst.len());
-            dst[o..end].fill(sym);
+            if let Some(run) = dst.get_mut(o..o + 16) {
+                // Short runs (most of them) take one 16-byte store instead of a `memset` call;
+                // bytes past `end` are overwritten by what follows.
+                run.copy_from_slice(&[sym; 16]);
+                if end > o + 16 {
+                    dst[o + 16..end].fill(sym);
+                }
+            } else {
+                dst[o..end].fill(sym);
+            }
             o = end;
         }
     }
