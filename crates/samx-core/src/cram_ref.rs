@@ -138,32 +138,38 @@ fn fetch_plain(reader: &mut Fasta, name: &[u8]) -> io::Result<Option<Vec<u8>>> {
     r.by_ref().take(span as u64).read_to_end(&mut raw)?;
     // The copied bases are the FASTA's isgraph bytes, in order, exactly when every one of them
     // is isgraph and every line terminator is not. (An OR-reduction over the bases vectorises.)
+    // Lines are compacted in place: a second whole-sequence buffer costs as much again in page
+    // faults.
     let not_graphic = |c: u8| c.wrapping_sub(b'!') >= 94;
-    let mut seq = Vec::with_capacity(len);
     let mut regular = raw.len() == span;
     if regular {
-        for line in raw.chunks(lw) {
-            let (bases, end) = line.split_at(lb.min(line.len()));
-            seq.extend_from_slice(bases);
-            regular &= end.iter().all(|&c| not_graphic(c));
+        let (mut at, mut w) = (0, 0);
+        while at < raw.len() {
+            let end = (at + lw).min(raw.len());
+            let bases = (at + lb).min(end);
+            regular &= raw[bases..end].iter().all(|&c| not_graphic(c));
+            raw.copy_within(at..bases, w);
+            w += bases - at;
+            at = end;
         }
-        regular &= seq.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
+        raw.truncate(w);
+        regular &= raw.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
     }
     if !regular {
-        seq.clear();
         // Irregular lines: keep every isgraph byte, reading on until `len` of them or EOF.
-        seq.extend(raw.iter().copied().filter(u8::is_ascii_graphic));
+        r.seek(SeekFrom::Start(offset))?;
+        raw.clear();
         let mut buf = [0u8; 1 << 16];
-        while seq.len() < len {
+        while raw.len() < len {
             let n = r.read(&mut buf)?;
             if n == 0 {
                 break;
             }
-            seq.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
+            raw.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
         }
     }
-    seq.truncate(len);
-    Ok(Some(seq))
+    raw.truncate(len);
+    Ok(Some(raw))
 }
 
 impl fasta::repository::Adapter for Adapter {
