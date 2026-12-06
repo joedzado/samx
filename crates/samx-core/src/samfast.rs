@@ -20,19 +20,12 @@ struct Fields<'a> {
 impl<'a> Iterator for Fields<'a> {
     type Item = &'a [u8];
 
-    #[inline]
+    #[inline(always)]
     fn next(&mut self) -> Option<&'a [u8]> {
         if self.done {
             return None;
         }
-        // Most fields are short: a plain scan of the first bytes beats a `memchr` call.
-        let head = &self.s[..self.s.len().min(16)];
-        let tab = match head.iter().position(|&c| c == b'\t') {
-            Some(i) => Some(i),
-            None if self.s.len() > 16 => memchr::memchr(b'\t', &self.s[16..]).map(|i| i + 16),
-            None => None,
-        };
-        match tab {
+        match find_tab(self.s) {
             Some(i) => {
                 let f = &self.s[..i];
                 self.s = &self.s[i + 1..];
@@ -44,6 +37,27 @@ impl<'a> Iterator for Fields<'a> {
             }
         }
     }
+}
+
+/// The first tab in `s`. Most fields are short: their first 32 bytes are searched 8 at a time in
+/// a word (cheaper than a `memchr` call); longer ones (SEQ, QUAL) go to `memchr`.
+#[inline]
+fn find_tab(s: &[u8]) -> Option<usize> {
+    const ONES: u64 = 0x0101_0101_0101_0101;
+    let mut i = 0;
+    while i < 32 {
+        let Some(w) = s.get(i..i + 8) else {
+            return s[i..].iter().position(|&c| c == b'\t').map(|p| p + i);
+        };
+        let x = u64::from_le_bytes(w.try_into().expect("8 bytes")) ^ (ONES * u64::from(b'\t'));
+        // A zero byte in `x` is a tab; the lowest flagged byte is always a real one.
+        let t = x.wrapping_sub(ONES) & !x & (ONES << 7);
+        if t != 0 {
+            return Some(i + (t.trailing_zeros() / 8) as usize);
+        }
+        i += 8;
+    }
+    memchr::memchr(b'\t', &s[i..]).map(|p| p + i)
 }
 
 /// Unsigned decimal of 1 to 10 digits, `<= max`.
@@ -168,6 +182,26 @@ const NT16: [u8; 256] = {
     t[b'=' as usize] = 0;
     t
 };
+
+/// The packed byte of two SEQ characters, indexed by the two bytes read as a little-endian `u16`
+/// (first base in the high nibble). Only meaningful when both characters pass [`seq_ok`].
+static NT16_PAIRS: [u8; 65536] = {
+    let mut t = [0u8; 65536];
+    let mut i = 0;
+    while i < 65536 {
+        let (a, b) = (NT16[i & 0xff], NT16[i >> 8]);
+        t[i] = (a << 4) | (b & 0xf);
+        i += 1;
+    }
+    t
+};
+
+/// Every character is a letter or `=` (an `NT16` entry other than 0xff).
+fn seq_ok(s: &[u8]) -> bool {
+    s.iter().fold(true, |a, &c| {
+        a & (((c | 0x20).wrapping_sub(b'a') < 26) | (c == b'='))
+    })
+}
 
 fn cigar_code(c: u8) -> Option<u32> {
     Some(match c {
@@ -353,23 +387,18 @@ impl SamFast {
             out.extend_from_slice(&c.to_le_bytes());
         }
         if l_qseq > 0 {
+            if !seq_ok(seq) {
+                return None;
+            }
             let at = out.len();
             out.resize(at + l_qseq.div_ceil(2), 0);
             let (pairs, rest) = seq.as_chunks::<2>();
-            // Valid codes are 0..=15; any 0xff (not taken) shows in the high bits.
-            let mut bad = 0u8;
-            for (d, &[a, b]) in out[at..].iter_mut().zip(pairs) {
-                let (a, b) = (NT16[a as usize], NT16[b as usize]);
-                bad |= a | b;
-                *d = (a << 4) | (b & 0xf);
+            let dst = &mut out[at..at + pairs.len()];
+            for (d, &p) in dst.iter_mut().zip(pairs) {
+                *d = NT16_PAIRS[usize::from(u16::from_le_bytes(p))];
             }
             if let [a] = rest {
-                let a = NT16[*a as usize];
-                bad |= a;
-                out[at + pairs.len()] = a << 4;
-            }
-            if bad & 0xf0 != 0 {
-                return None;
+                out[at + pairs.len()] = NT16[*a as usize] << 4;
             }
             if has_qual {
                 let at = out.len();
@@ -592,6 +621,12 @@ pub fn fuzz(data: &[u8]) {
                 let rb = crate::format::format_record(&header, exp, &mut b);
                 assert_eq!(ra.is_ok(), rb.is_ok(), "record {i}: SAM formatting");
                 assert!(a == b, "record {i}: SAM text differs");
+                // `sort::Input` takes the shortcut for these records.
+                let (mut full, mut fast) = (raw.clone(), raw.clone());
+                crate::sort::record::from_bam_block(&mut full, names.len() as i32)
+                    .expect("from_bam_block refused a samfast record");
+                crate::sort::record::from_fast_block(&mut fast);
+                assert!(full == fast, "record {i}: from_fast_block differs");
             }
         }
         Ok(i < MAX)
@@ -614,6 +649,27 @@ mod tests {
         assert_eq!(reg2bin(0, 1), 4681);
         assert_eq!(reg2bin(0, 1 << 14), 4681);
         assert_eq!(reg2bin(0, (1 << 14) + 1), 585);
+    }
+
+    #[test]
+    fn tabs() {
+        for n in 0..80 {
+            let mut s = vec![b'x'; n];
+            assert_eq!(find_tab(&s), None);
+            for t in 0..n {
+                s[t] = b'\t';
+                if t + 1 < n {
+                    s[t + 1] = b'\t';
+                }
+                assert_eq!(find_tab(&s), Some(t), "{n} {t}");
+                s[t] = b'x';
+                if t + 1 < n {
+                    s[t + 1] = b'x';
+                }
+            }
+        }
+        // Bytes 0x08 and 0x0a sit next to a tab's code; only the tab counts.
+        assert_eq!(find_tab(b"\x08\x0a\x89\x88\t"), Some(4));
     }
 
     #[test]

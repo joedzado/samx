@@ -447,6 +447,25 @@ pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError
     Ok(())
 }
 
+/// [`from_bam_block`] for a record [`crate::samfast`] built, which has a NUL-terminated name, no
+/// `CG` tag, reference ids from the header and a CIGAR that agrees with SEQ: only the bin is
+/// recomputed (htslib's, which differs from noodles' for an unmapped or unplaced record).
+pub fn from_fast_block(rec: &mut [u8]) {
+    let cigar = RealCigar(rec.cigar_bytes());
+    if cigar.ops().len() > 0 {
+        let (rlen, _) = cigar_lens(cigar.ops());
+        let flag = le_u16(&rec[14..]);
+        let pos = le_i32(&rec[4..]) as i64;
+        let r = if flag & BAM_FUNMAP != 0 || rlen == 0 {
+            1
+        } else {
+            rlen
+        };
+        let bin = reg2bin(pos, pos + r, 14, 5) as u16;
+        rec[10..12].copy_from_slice(&bin.to_le_bytes());
+    }
+}
+
 /// htslib's in-memory `bam1_t::l_data` for a record in written form (read name padded to a
 /// multiple of 4, a long CIGAR inline instead of in `CG`): what `samtools sort -m` counts.
 pub fn mem_l_data(rec: &[u8]) -> usize {

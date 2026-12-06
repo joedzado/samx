@@ -424,6 +424,7 @@ fn reset(
     let mut out = Vec::new();
     let mut aux = Vec::new();
     let dropped = dropped_tags(&c);
+    let any_dropped = dropped.iter().any(|&w| w != 0);
     let res = input.for_each(&in_header, |rec| -> io::Result<()> {
         let flag = rec.flag();
         if flag & (BAM_FSECONDARY | BAM_FSUPPLEMENTARY) != 0 {
@@ -449,7 +450,14 @@ fn reset(
             flags &= !BAM_FREVERSE;
         }
         // `bam_read1` drops the CG tag of a long CIGAR.
-        let aux_end = kept_aux(samx_core::raw::mem_view(rec).1, &dropped, &mut aux);
+        let rec_aux = samx_core::raw::mem_view(rec).1;
+        // Nothing to drop: `removeauxtags` keeps the aux data as it is.
+        let kept = if any_dropped {
+            let end = kept_aux(rec_aux, &dropped, &mut aux);
+            &aux[..end]
+        } else {
+            rec_aux
+        };
         // `bam_set1` gets the stored name without its last byte (`strncpy` semantics) and
         // rejects one over 254 bytes.
         let name = &rec[32..32 + rec.l_read_name().saturating_sub(1)];
@@ -469,7 +477,9 @@ fn reset(
         let packed = &rec[so..qo];
         if reverse {
             push_revcomp(&mut out, packed, l);
-            out.extend(rec[qo..qo + l].iter().rev());
+            let at = out.len();
+            out.extend_from_slice(&rec[qo..qo + l]);
+            out[at..].reverse();
         } else {
             out.extend_from_slice(packed);
             if !l.is_multiple_of(2) {
@@ -477,7 +487,7 @@ fn reset(
             }
             out.extend_from_slice(&rec[qo..qo + l]);
         }
-        out.extend_from_slice(&aux[..aux_end]);
+        out.extend_from_slice(kept);
         w.write_record(&header, &out)
     });
     match res {

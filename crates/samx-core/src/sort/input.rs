@@ -12,7 +12,7 @@ use noodles::bam;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
 
-use super::record::{ReadError, from_bam_block};
+use super::record::{ReadError, from_bam_block, from_fast_block};
 use crate::header::Header;
 use crate::index::bgzf::{Reader as BgzfReader, read_full};
 use crate::io::{AlignmentReader, Format, ReaderOptions, SamRecord};
@@ -212,7 +212,16 @@ impl Input {
                 let res = reader.for_each_sam(&parsed, |item| {
                     use noodles::sam::alignment::io::Write as _;
                     let rec: &mut Vec<u8> = match item {
-                        SamRecord::Raw(raw) => raw,
+                        SamRecord::Raw(raw) => {
+                            from_fast_block(raw);
+                            return match f(raw) {
+                                Ok(()) => Ok(true),
+                                Err(e) => {
+                                    stop = Some(Ok(e));
+                                    Ok(false)
+                                }
+                            };
+                        }
                         SamRecord::Buf(rb) => {
                             let normalized = normalize_sam_record(rb);
                             let rb = normalized.as_ref().unwrap_or(rb);

@@ -631,17 +631,16 @@ fn aux_append(rec: &mut Vec<u8>, tag: [u8; 2], ty: u8, data: &[u8]) {
 pub fn build_unmapped(rec: &mut Vec<u8>, name: &[u8], flag: u16, seq: &[u8], qual: Option<&[u8]>) {
     let name: &[u8] = if name.is_empty() { b"*" } else { name };
     rec.clear();
-    rec.extend_from_slice(&(-1i32).to_le_bytes());
-    rec.extend_from_slice(&(-1i32).to_le_bytes());
-    rec.push((name.len() + 1) as u8);
-    rec.push(0); // mapq
-    rec.extend_from_slice(&4680u16.to_le_bytes()); // bam_reg2bin(-1, 0)
-    rec.extend_from_slice(&0u16.to_le_bytes()); // n_cigar
-    rec.extend_from_slice(&flag.to_le_bytes());
-    rec.extend_from_slice(&(seq.len() as u32).to_le_bytes());
-    rec.extend_from_slice(&(-1i32).to_le_bytes());
-    rec.extend_from_slice(&(-1i32).to_le_bytes());
-    rec.extend_from_slice(&0i32.to_le_bytes());
+    // tid -1, pos -1, l_read_name, mapq 0, bin_mq_nl bin bam_reg2bin(-1, 0) = 4680, n_cigar 0,
+    // flag, l_seq, mtid -1, mpos -1, tlen 0.
+    let mut core = [0u8; 32];
+    core[0..8].fill(0xff);
+    core[8] = (name.len() + 1) as u8;
+    core[10..12].copy_from_slice(&4680u16.to_le_bytes());
+    core[14..16].copy_from_slice(&flag.to_le_bytes());
+    core[16..20].copy_from_slice(&(seq.len() as u32).to_le_bytes());
+    core[20..28].fill(0xff);
+    rec.extend_from_slice(&core);
     let cut = name.iter().position(|&b| b == 0).unwrap_or(name.len());
     rec.extend_from_slice(&name[..cut]);
     rec.resize(rec.len() + (name.len() - cut) + 1, 0);
