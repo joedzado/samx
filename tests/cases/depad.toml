@@ -4,8 +4,8 @@ subcommand = "depad"
 # into pads, clips, =/X/N, mates on the same and the other reference, a depadded CIGAR over 65535
 # operations (big.*), and every error path of padding.c. Outputs written with --no-PG and
 # compare = "text" are byte-for-byte BGZF (indexes too).
-# -s after -u or -1 trips samtools' assert(compress_level == -1); samx exits 134 as the
-# aborted samtools does in a shell.
+# Not covered: -s after -u or -1, which trips samtools' assert(compress_level == -1) (exit 134);
+# samx exits 1 (KNOWN_DIFFERENCES #2, crates/samx/tests/depad_s_after_u.rs).
 # Not covered: CRAM output (-C and the cram output formats; blocked on the CRAM writer). The CRAM input cases are blocked on the
 # CRAM reader fixes of the cram-write branch (MD/NM added to no_ref slices; a no_ref container
 # without a Bases encoding).
@@ -38,6 +38,7 @@ stdout = "bam"
 [[case]]
 id = "t-p_bam-s"
 args = ["-T", "{in:depad/p.fa}", "-s", "{in:depad/p.bam}", "--no-PG"]
+flags = ["-s"]
 
 [[case]]
 id = "t-p_bam-u"
@@ -314,15 +315,6 @@ flags = ["-u"]
 id = "opt-s-1"
 args = ["-s", "-1", "{in:depad/m.sam}"]
 flags = ["-1"]
-
-[[case]]
-id = "opt-u-s"
-args = ["-u", "-s", "{in:depad/m.sam}"]
-flags = ["-s"]
-
-[[case]]
-id = "opt-1-s"
-args = ["-1", "-s", "{in:depad/m.sam}"]
 
 [[case]]
 id = "opt-nopg"
