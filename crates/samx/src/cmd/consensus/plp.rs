@@ -150,7 +150,18 @@ fn get_next_base(p: &mut Entry, pos: i64, nth: i32, is_insert: &mut i32) -> i32 
     }
     *is_insert = 0;
 
-    // Find pos first
+    // Find pos first. The usual step, one column further inside an M/=/X operator, is the
+    // loop's single pass with its tests decided up front.
+    if p.pos < pos
+        && p.pos.wrapping_add(1) == pos
+        && p.cigar_len > 1
+        && (op == OP_M || op == OP_EQ || op == OP_X)
+    {
+        p.nth = 0;
+        p.seq_offset = p.seq_offset.wrapping_add(1);
+        p.pos = pos;
+        p.cigar_len -= 1;
+    }
     while p.pos < pos {
         p.nth = 0;
         if p.cigar_len == 0 {
