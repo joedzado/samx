@@ -126,7 +126,7 @@
     "total": 30
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 0,
     "missing": [],
@@ -506,7 +506,7 @@
     "total": 7
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 0,
     "missing": [],
@@ -601,7 +601,7 @@
     "total": 15
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 0,
     "missing": [],
@@ -702,7 +702,7 @@
     "missing": [],
     "total": 43
    },
-   "fuzz_minutes": 693.3000000000001,
+   "fuzz_minutes": 723.3000000000001,
    "perf_ratio": 1.001,
    "platforms": {
     "linux": "green",
@@ -734,7 +734,7 @@
     "total": 71
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 0,
     "missing": [],
