@@ -240,3 +240,9 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
       for its tests only). `src/record.rs`: a mapped read with no alignment start, or one before
       the embedded reference, gets `N` bases instead of an unwrap/underflow panic.
     - `src/io/reader/query.rs`: a span past the position range is no overlap, not a panic.
+49. `src/md5.rs` (new; `md-5` dropped): MD5 for reference checksums (`calculate_normalized_sequence_digest`,
+    used by slice reference validation and the header writer), also used by samx's CRAM writer.
+    Same digests, about 25% faster than `md-5` 0.11 (on par with OpenSSL's assembly): each step's
+    `a + m[i] + K[i]` is kept off the dependency chain with an empty `asm!` barrier (x86, x86_64,
+    aarch64; plain Rust elsewhere). Tested in samx-core `tests/md5.rs` (RFC 1321 vectors, a plain
+    model, incremental splits).

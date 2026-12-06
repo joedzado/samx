@@ -27,7 +27,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
-use md5::{Digest, Md5};
 
 use self::encode::{Consensus, EncOpts, Encoded, Job, RefMode, Shared};
 use crate::cram_ref::RefLoader;
@@ -1494,7 +1493,7 @@ fn full_path(p: &str) -> String {
 }
 
 fn md5_hex(seq: &[u8]) -> String {
-    let d: [u8; 16] = Md5::digest(seq).into();
+    let d = noodles::cram::md5::digest(seq);
     d.iter().map(|b| format!("{b:02x}")).collect()
 }
 

@@ -13,7 +13,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use md5::{Digest, Md5};
 
 use super::fmt::{
     self, ContainerHeader, content_type, method, put_block, put_container_header, put_itf8,
@@ -1421,7 +1420,7 @@ pub(super) fn encode(sh: &Shared, job: &Job) -> Result<Encoded, EncodeError> {
                 if matches!(job.mode, RefMode::Embed | RefMode::Consensus) && span > 0 {
                     embed = Some(part.clone());
                 }
-                md5 = Md5::digest(&part).into();
+                md5 = noodles::cram::md5::digest(&part);
             }
         }
         slices.push(SliceOut {
