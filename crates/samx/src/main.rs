@@ -21,6 +21,9 @@ Commands:
   merge          merge sorted alignment files
   fixmate        fix mate information
   markdup        mark duplicates
+  calmd          recalculate MD/NM tags and '=' bases
+  reheader       replace BAM header
+  addreplacerg   adds or replaces RG tags
   mpileup        multi-way pileup
   bedcov         read depth per BED region
   flags          explain BAM flags
@@ -82,6 +85,9 @@ fn main() -> ExitCode {
         "merge" => cmd::merge::run(rest),
         "fixmate" => cmd::fixmate::run(rest),
         "markdup" => cmd::markdup::run(rest),
+        "calmd" | "fillmd" => cmd::calmd::run(rest),
+        "reheader" => cmd::reheader::run(rest),
+        "addreplacerg" => cmd::addreplacerg::run(rest),
         "mpileup" => cmd::mpileup::run(rest),
         "bedcov" => cmd::bedcov::run(rest),
         "flags" | "flag" => cmd::flags::run(rest),

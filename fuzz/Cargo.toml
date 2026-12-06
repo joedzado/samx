@@ -191,6 +191,34 @@ doc = false
 bench = false
 
 [[bin]]
+name = "calmd_records"
+path = "fuzz_targets/calmd_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reheader_input"
+path = "fuzz_targets/reheader_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "view_edits"
+path = "fuzz_targets/view_edits.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "addreplacerg_header"
+path = "fuzz_targets/addreplacerg_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "cram_codecs"
 path = "fuzz_targets/cram_codecs.rs"
 test = false

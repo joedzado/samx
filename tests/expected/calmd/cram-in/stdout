@@ -1,0 +1,7 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1200	M5:310dd27554806ce65e60c6a9a465205e	UR:/o/ref.fa
+@SQ	SN:chr2	LN:700	M5:9efcccff027a0d2f9c0e3783249c67f3	UR:/o/ref.fa
+@SQ	SN:chrL	LN:70000	M5:eede0f76881a2443dd8e637718e62ea7	UR:/o/ref.fa
+@RG	ID:rg1	SM:s1	LB:l1
+@PG	ID:bwa	PN:bwa	VN:0.7
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools calmd /data/small/calmd/reads.cram /data/small/calmd/ref.fa

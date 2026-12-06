@@ -1,0 +1,25 @@
+# Benchmarks for `verify perf reheader` (gate: samx <= 1x samtools wall time on every entry).
+# reheader copies the compressed data as it is; only the new header is compressed, by a different
+# deflate implementation, so output bytes are not compared (the reheader suite compares decoded
+# output). The large inputs serve as their own header source. -i is not benched: it rewrites
+# its input (the bench inputs are read-only).
+
+[[bench]]
+id = "small-bam"
+args = ["{in:reheader/hdr.sam}", "{in:reheader/in.bam}"]
+
+[[bench]]
+id = "large-bam"
+args = ["{large:chr20_2M.bam}", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-bam-no-pg"
+args = ["-P", "{in:reheader/hdr.sam}", "{large:chr20_2M.bam}"]
+
+[[bench]]
+id = "large-cram"
+args = ["{large:chr20_2M.cram}", "{large:chr20_2M.cram}"]
+
+[[bench]]
+id = "large-command"
+args = ["-c", "grep -v ^@CO", "{large:chr20_2M.bam}"]

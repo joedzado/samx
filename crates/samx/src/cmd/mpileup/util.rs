@@ -269,7 +269,9 @@ mod tests {
         let mut p = 1i64;
         while p <= 1_000_000_000_000_000_000 {
             vals.extend([p - 1, p, p + 1]);
-            p *= 10;
+            // 10^18 is the last power of ten in i64: stop there instead of overflowing.
+            let Some(next) = p.checked_mul(10) else { break };
+            p = next;
         }
         vals.extend(0..1000);
         for v in vals {

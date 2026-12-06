@@ -1384,6 +1384,29 @@ impl CramWriter {
         self.emit(&e.bytes)
     }
 
+    /// `cram_flush`: encode and write the container being filled, so the next record starts a
+    /// new one.
+    pub fn flush_container(&mut self) -> io::Result<()> {
+        if self.failed {
+            return Err(io_err("CRAM output failed"));
+        }
+        if let Some(c) = self.c.take() {
+            self.flush(c)?;
+        }
+        if self.pool.is_some() {
+            self.drain(true)?;
+        }
+        Ok(())
+    }
+
+    /// Write `bytes`, whole containers taken from another CRAM file of this version, after the
+    /// container being filled (`samtools cat` copies containers so: `cram_write_container` +
+    /// `cram_write_block`). They are not indexed.
+    pub fn write_raw_container(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.flush_container()?;
+        self.emit(bytes)
+    }
+
     /// Flush the last container and write the EOF container. Returns the `.crai` entries when
     /// indexing was enabled.
     pub fn finish(self) -> io::Result<Option<Vec<CraiEntry>>> {
