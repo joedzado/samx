@@ -1,8 +1,8 @@
 pub mod addreplacerg;
 pub mod bedcov;
+pub mod calmd;
 pub mod cat;
 pub mod collate;
-pub mod calmd;
 pub mod coverage;
 pub mod depth;
 pub mod faidx;
