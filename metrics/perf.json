@@ -1221,7 +1221,7 @@
   "ratio": 0.773
  },
  "reheader": {
-  "at": "2026-12-06T04:48",
+  "at": "2026-12-06T09:10",
   "benches": {
    "large-bam": {
     "ratio": 0.875,
@@ -1242,6 +1242,12 @@
     "ratio": 0.821,
     "samtools_s": 0.0561,
     "samx_s": 0.046
+   },
+   "large-cram-m5": {
+    "ratio": 0.61,
+    "samtools_s": 0.5427,
+    "samx_s": 0.3313,
+    "stdout_match": true
    },
    "small-bam": {
     "ratio": 0.325,

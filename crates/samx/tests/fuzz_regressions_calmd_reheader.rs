@@ -1,4 +1,4 @@
-//! Inputs that crashed or stalled the calmd_records, reheader_input, view_edits and
+//! Inputs that crashed or stalled the calmd_records, reheader_input, reheader_m5, view_edits and
 //! addreplacerg_header fuzz targets (`fuzz/regressions/<target>/`), and their seeds, run as
 //! permanent tests through the same entry points as `fuzz/fuzz_targets/*.rs`.
 
@@ -35,6 +35,11 @@ fn calmd_records() {
 #[test]
 fn reheader_input() {
     each("reheader_input", samx::cmd::reheader::fuzzing::fuzz_input);
+}
+
+#[test]
+fn reheader_m5() {
+    each("reheader_m5", samx::cmd::reheader::fuzzing::fuzz_m5);
 }
 
 #[test]

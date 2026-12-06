@@ -12,11 +12,13 @@ B=${SAMX:-$CARGO_TARGET_DIR/release/samx}
 "$B" calmd -b long.bam ref.fa > long.samx.bam
 "$B" calmd --output-fmt bam,level=1 -@ 2 unsorted.sam ref.fa > unsorted.samx.bam
 cd ../reheader
-# samx reheader output (BAM, CRAM 3.0/3.1, in-place CRAM), read by samtools
+# samx reheader output (BAM, CRAM 3.0/3.1, in-place CRAM, M5 added), read by samtools
 "$B" reheader hdr.sam in.bam > in.samx.bam
 "$B" reheader -c 'grep -v ^@CO' in.bam > in.samx.cmd.bam
 "$B" reheader hdr_big.sam in30.cram > in30.samx.cram
 "$B" reheader -P hdr.sam in31.cram > in31.samx.cram
+# @SQ M5 filled in from the UR FASTA (ref.fa, here)
+"$B" reheader m5/ur_full.sam in31.cram > in31.samx.m5.cram
 cp in30.cram in30.samx.inplace.cram
 "$B" reheader -i hdr.sam in30.samx.inplace.cram
 cd ../addreplacerg

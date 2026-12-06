@@ -313,6 +313,13 @@ fn gzip(data: &[u8], level: i32) -> Vec<u8> {
     out
 }
 
+/// Bytes of `v` in ITF8.
+fn itf8_len(v: i32) -> usize {
+    let mut b = Vec::with_capacity(5);
+    put_itf8(&mut b, v);
+    b.len()
+}
+
 /// `int32_put_blk(b, len)` + header text.
 fn header_payload(text: &[u8]) -> Vec<u8> {
     let mut p = Vec::with_capacity(text.len() + 4);
@@ -515,10 +522,14 @@ pub fn new_head(major: u8, minor: u8, text: &[u8]) -> Vec<u8> {
         out.extend_from_slice(&b2);
     } else {
         let mut data = payload;
+        // htslib sizes the container before padding the block, so it counts the ITF8 sizes of
+        // the unpadded length: where the ITF8 of the padded length is longer (headers of up to
+        // 127 bytes, of 6,384 to 16,383, ...), the container length comes out 2 bytes short.
+        let length = data.len() + 10_000 + 2 + 1 + 2 * itf8_len(data.len() as i32);
         data.resize(data.len() + 10_000, 0);
         let b = store_block(major, RAW, FILE_HEADER, &data, data.len());
         let c = Container {
-            length: b.len() as i32,
+            length: length as i32,
             num_blocks: 1,
             landmarks: vec![0],
             ..Default::default()

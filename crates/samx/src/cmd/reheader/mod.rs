@@ -3,10 +3,13 @@
 //! BAM: the new header goes into fresh BGZF blocks, followed by the rest of the input's first
 //! data block and then every remaining compressed block copied byte for byte (records are never
 //! decoded). CRAM: a new file definition and header container, then the data containers copied
-//! byte for byte; `-i` rewrites the header container of the file itself.
+//! byte for byte, and `@SQ` lines without `M5` get it from their `UR` FASTA (`m5`); `-i`
+//! rewrites the header container of the file itself.
 
 mod cram;
 pub mod fuzzing;
+mod m5;
+mod md5;
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
@@ -622,6 +625,11 @@ fn cram_reheader(
         return -1;
     }
     if finish_header(h, h_parsed, pg).is_err() {
+        return -1;
+    }
+    // `cram_write_SAM_hdr` fills in missing @SQ M5 tags from the UR references.
+    if let Err(e) = m5::fill(h) {
+        error(e);
         return -1;
     }
     let stdout = io::stdout();

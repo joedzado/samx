@@ -1,0 +1,2 @@
+@SQ	SN:chr1	LN:12000	M5:abc
+@SQ	SN:chr2	LN:6000	UR:file:ref.fa	AS:x

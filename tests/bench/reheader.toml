@@ -23,3 +23,10 @@ args = ["{large:chr20_2M.cram}", "{large:chr20_2M.cram}"]
 [[bench]]
 id = "large-command"
 args = ["-c", "grep -v ^@CO", "{large:chr20_2M.bam}"]
+
+# CRAM output fills in @SQ M5 from the UR FASTA: chr20-22 of GRCh38 (about 160 Mbases) are
+# loaded and checksummed. With -P the output is byte-identical to samtools'.
+[[bench]]
+id = "large-cram-m5"
+args = ["-P", "{in:reheader/m5/hdr_grch38_ur.sam}", "{large:chr20_2M.cram}"]
+check = "stdout"

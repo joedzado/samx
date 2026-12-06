@@ -146,10 +146,11 @@
  },
  "reheader": {
   "crashes": 0,
-  "last": "2026-12-06T05:02+05:30",
-  "minutes": 90.0,
+  "last": "2026-12-06T09:17+05:30",
+  "minutes": 120.0,
   "targets": {
-   "reheader_input": 90.0
+   "reheader_input": 90.0,
+   "reheader_m5": 30.0
   }
  },
  "sort": {

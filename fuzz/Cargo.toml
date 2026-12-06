@@ -203,6 +203,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "reheader_m5"
+path = "fuzz_targets/reheader_m5.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "view_edits"
 path = "fuzz_targets/view_edits.rs"
 test = false
