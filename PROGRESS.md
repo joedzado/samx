@@ -2,12 +2,13 @@
 
 Times are IST.
 
-## Current step (2026-12-06 09:50)
-PR #2 (scope 2-6) merged into main on 2026-12-06. Branch `view` (8c9ba2e) since then has wave A
+## Current step (2026-12-06 13:20)
+PR #2 (scope 2-6) merged into main on 2026-12-06. Branch `view` (f69984c) since then has wave A
 (stats/flags/head/quickcheck, mpileup/bedcov, fastq/fasta/collate/cat/split, CRAM writing +
-`.crai`), calmd/reheader/addreplacerg + view `-B`/`-z`/`-P`, and consensus/reference/depad.
-Linux: **6124/6124 cases pass across 52 suites**, every in-scope flag covered, cross-read passes on
-every suite that writes SAM/BAM/CRAM. fmt, clippy and cargo test clean.
+`.crai`, CRAM 1.0-2.1 input for cat), calmd/reheader/addreplacerg + view `-B`/`-z`/`-P`, and
+consensus/reference/depad. Linux: **6236/6236 cases pass across 52 suites**, every in-scope flag
+covered, cross-read passes on every suite that writes SAM/BAM/CRAM. fmt, clippy and cargo test
+clean.
 
 Gate status:
 - Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
@@ -17,16 +18,14 @@ Gate status:
   decoder got a hardening pass (noodles-cram patches 44-48: codec length checks, rANS/arith
   wrapping arithmetic, landmarks, empty slices) and a permanent `cram_codecs` target.
 - Perf (<=1x samtools on every bench at the same thread count, single-threaded): every command
-  passes except these benches, each with a fix in progress:
-  - view 2m-sam-to-sam 1.61, view -z on SAM input 2.29: SAM text input. The shared raw SAM parser
-    (import-dict branch) replaces it. PR #2 claimed view <=1x before this bench existed.
-  - head 2m-cram-n100k 1.46: cram-write's slice-range fix (not merged yet).
-  - cat large-cram-region 1.01: cram-write's own MD5 (6449b28, not merged yet).
-  - depth hg002-region-a-4t 1.21 (was 1.00): a regression from calmd's region.rs change; calmd is
-    fixing it.
+  passes except view on SAM text input: 2m-sam-to-sam 1.6x, `-z` on SAM 2.3x. The shared raw SAM
+  parser (import-dict branch) replaces that path; PR #2 claimed view <=1x before this bench existed.
+  Benches run on CPUs 40-47; since 2026-12-06 builds and fuzz stay off their hyperthread siblings
+  16-23 too (fuzz there had inflated single-threaded benches 1.2-1.8x).
   With default threads samx is 0.2-0.6x samtools on the large benches.
 - Where samtools crashes or hangs, samx exits 1 with a clear error (Ravi, 2026-12-06;
-  KNOWN_DIFFERENCES #2). Those inputs are not in the suites.
+  KNOWN_DIFFERENCES #2). Those inputs are not in the suites. Proposed #3 (awaiting Ravi): where
+  samtools writes garbage or a file it can't read back, samx writes valid output.
 - Known parity gaps (to fix, listed in the shared notes `lead-parity-gaps.md`): depth/coverage skip
   samtools' CIGAR-vs-SEQ length check for unmapped SAM reads; `NM:i:abc` read as 0 by samtools,
   rejected by samx; view -h NUL padding; SAM names with bytes >= 0x80; some mpileup quirks;
@@ -70,10 +69,10 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-Merge cram-write (slice-range and MD5 fixes, CRAM 1.0-2.1 input for cat) and import-dict (with the
-shared SAM parser, which should bring view SAM input under 1x), then calmd's depth fix. Then wave B
-(ampliconclip, ampliconstats) and wave C (phase, targetcut, tview) as sessions free up (at most 4).
-A PR `view` -> main when Ravi approves. Windows stays deferred.
+Merge import-dict (import reset dict fqidx checksum samples cram-size, and the shared SAM parser
+that should bring view SAM input under 1x). Then wave B (ampliconclip, ampliconstats) and wave C
+(phase, targetcut, tview), at most 4 sessions at once. A PR `view` -> main when Ravi approves.
+Windows stays deferred.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
