@@ -84,8 +84,8 @@ fn sort_records_regressions() {
     }
 }
 
-/// CRAM's own codecs on one block each (`[method, size lo, size hi, data...]`: blocks that
-/// crashed a codec but are not reachable through `cram_raw`'s CRC-checked path); none may panic.
+/// CRAM's own codecs on one block each (`[method, size lo, size hi, data...]`), as the
+/// `cram_codecs` fuzz target runs them; none may panic.
 #[test]
 fn cram_codecs_regressions() {
     let all = inputs("cram_codecs");

@@ -11,6 +11,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 samx-core = { path = "../crates/samx-core" }
 samx = { path = "../crates/samx" }
+noodles-cram = { path = "../vendor/noodles-cram" }
 
 # Keep the fuzz crate out of the main workspace (it needs nightly).
 [workspace]
@@ -185,6 +186,13 @@ bench = false
 [[bin]]
 name = "cram_write"
 path = "fuzz_targets/cram_write.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cram_codecs"
+path = "fuzz_targets/cram_codecs.rs"
 test = false
 doc = false
 bench = false
