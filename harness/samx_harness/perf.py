@@ -141,7 +141,7 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str |
             if LARGE.exists():
                 docker += ["-v", f"{LARGE}:/large:ro"]
             docker += [REFERENCE_IMAGE]
-            # Benches run on CPUs reserved for them (helium: 40-47; builds and fuzz use 0-39).
+            # Benches run on CPUs reserved for them (helium: 40-47; builds and fuzz use 0-15 and 24-39, off their hyperthread siblings 16-23).
             argv = [*docker, "taskset", "-c", CPUS, "hyperfine", "-N", "--warmup", "1",
                     "--runs", str(runs), "--style", "none", "--export-json", out, *cmds]
             with _bench_lock():
