@@ -7,25 +7,15 @@
 # reference container and a local run.
 # -r/-p/-f/-q are CRAM-only options: with BAM inputs they are accepted and ignored. -q (container
 # counts, text) works on CRAM inputs: its output holds the input path, so here only the exit status
-# is compared and the counts are checked by unit tests (cat/cram.rs); everything that writes CRAM
-# is blocked.
-# Not covered: ebuf of a header-only BAM without EOF block (samtools writes uninitialised bytes).
+# is compared and the counts are checked by unit tests (cat/cram.rs).
+# CRAM output (cram_cat): the cram-* cases at the end, on the *_nr.cram fixtures (make_cram.sh;
+# written with no_ref=1 so the outputs decode without a reference). They compare decoded records.
+# Not covered: ebuf of a header-only BAM without EOF block (samtools writes uninitialised bytes);
+# CRAM 2.1/4.0 inputs (samx's CRAM writer writes 3.0/3.1 only: samx exits 1); RG renumbering of
+# no_ref or lossy-name inputs (samtools rewrites the preservation map and its output no longer
+# decodes; samx keeps the input's map, see KNOWN_DIFFERENCES.md): renumbered inputs embed their
+# reference (*_er.cram).
 #
-# blocked-on-cram-write: CRAM output (cram_cat copies containers raw into a CRAM written with the
-# input's version; samx fails these with "CRAM output is not supported yet"). samtools exits 0 on
-# all of these; <c1..c4> = tests/data/small/cat/multi.cram (or merge/a.cram), <bam> a BAM:
-#   cat -o o.cram <c1> <c2>                              (container copy, same version)
-#   cat <c1> <c2>                                        (CRAM to stdout)
-#   cat --no-PG -o o.cram <c1> <c2>
-#   cat -h hdrx.sam -o o.cram <c1> <c2>                  (CRAM with a new header)
-#   cat -r chr1:100-400 -o o.cram <c1>                   (region: container selection + filtering)
-#   cat -r chr1:100-400 -f -o o.cram <c1>                (fast mode: no filtering)
-#   cat -r '#:1-2' -o o.cram <c1>                        (container numbers)
-#   cat -r '*' -o o.cram <c1>                            (unmapped reads)
-#   cat -p 1/2 -o o.cram <c1>  and  -p 2/2               (parts)
-#   cat -r chr2 -p 1/3 -o o.cram <c1>                    (region and part)
-#   cat -o o.cram <c1> <c-with-a-different-RG>           (RG transcoding of single-@RG inputs)
-#   cat -o o.cram <c1> <bam>                             (error: different format; exit 1 either way)
 
 subcommand = "cat"
 in_scope_flags = ["-h", "-o", "-b", "-r", "-p", "-q", "-f", "--no-PG", "--output-fmt-option", "--write-index", "--verbosity", "--input-fmt", "--input-fmt-option", "--output-fmt", "-O", "--reference", "--threads", "-@"]
@@ -1148,3 +1138,362 @@ id = "single-nopg-header-no-newline"
 args = ["--no-PG", "-o", "{out:o.bam}", "{in:cat/nonl_hdr.bam}"]
 stdout = "text"
 files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "cram-two-same-rg"
+args = ["-o", "{out:o.cram}", "{in:cat/multi_nr.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-o"]
+
+[[case]]
+id = "cram-nopg"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["--no-PG", "-o"]
+
+[[case]]
+id = "cram-stdout"
+args = ["--no-PG", "{in:cat/multi_nr.cram}", "{in:cat/a_nr.cram}"]
+stdout = "bam"
+
+[[case]]
+id = "cram-rg-transcode"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cat/big2_er.cram}", "{in:cat/multi_er.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-rg-transcode-3"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}", "{in:cat/big2_er.cram}", "{in:cat/multi_er.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-rg-first-kept"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cat/e_er.cram}", "{in:cat/a_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-h"
+args = ["--no-PG", "-h", "{in:cat/hdrx.sam}", "-o", "{out:o.cram}", "{in:cat/multi_er.cram}", "{in:cat/a_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-h"]
+
+[[case]]
+id = "cram-b-list"
+args = ["--no-PG", "-b", ":{in:cat/a_nr.cram},{in:cat/big2_er.cram}", "-o", "{out:o.cram}", "{in:cat/multi_er.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-b"]
+
+[[case]]
+id = "cram-level9"
+args = ["--no-PG", "--output-fmt-option", "level=9", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "cram-version-opt-overridden"
+args = ["--no-PG", "--output-fmt-option", "version=3.0", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v30"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cat/v30_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v30-v31-differ"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}", "{in:cat/v30_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-out-then-bam"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}", "{in:cat/big1.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-o-bam-name"
+args = ["--no-PG", "-o", "{out:o.bam}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "cram-write-index"
+args = ["--no-PG", "--write-index", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "cram-r-chr1-100-400"
+args = ["--no-PG", "-r", "chr1:100-400", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-r"]
+
+[[case]]
+id = "cram-r-chr1"
+args = ["--no-PG", "-r", "chr1", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-r"]
+
+[[case]]
+id = "cram-r-chr2-2000-3000"
+args = ["--no-PG", "-r", "chr2:2000-3000", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-r"]
+
+[[case]]
+id = "cram-r-chr2-1-50"
+args = ["--no-PG", "-r", "chr2:1-50", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-r"]
+
+[[case]]
+id = "cram-r-chr3-2500-"
+args = ["--no-PG", "-r", "chr3:2500-", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-r"]
+
+[[case]]
+id = "cram-r-f"
+args = ["--no-PG", "-r", "chr1:100-400", "-f", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "cram-r-f-chr2"
+args = ["--no-PG", "-f", "-r", "chr2:2000-3000", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-two-inputs"
+args = ["--no-PG", "-r", "chr1:3000-4000", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-unmapped"
+args = ["--no-PG", "-r", "*", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-unmapped-none"
+args = ["--no-PG", "-r", "*", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-chr4-a"
+args = ["--no-PG", "-r", "chr4", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-chr1-mid-a"
+args = ["--no-PG", "-r", "chr1:1000-2600", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-dot"
+args = ["--no-PG", "-r", ".", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-unknown"
+args = ["--no-PG", "-r", "chrX", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-noindex"
+args = ["--no-PG", "-r", "chr1", "-o", "{out:o.cram}", "{in:cat/big2_er.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-transcode-error"
+args = ["--no-PG", "-r", "chr1", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}", "{in:cat/big2_er.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-mref-chr2"
+args = ["--no-PG", "-r", "chr2", "-o", "{out:o.cram}", "{in:cat/mref_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-mref-chr1-range"
+args = ["--no-PG", "-r", "chr1:100-2000", "-o", "{out:o.cram}", "{in:cat/mref_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-mref-unmapped"
+args = ["--no-PG", "-r", "*", "-o", "{out:o.cram}", "{in:cat/mref_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-mref-f"
+args = ["--no-PG", "-f", "-r", "chr3", "-o", "{out:o.cram}", "{in:cat/mref_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-cnum-1-2"
+args = ["--no-PG", "-r", "#:1-2", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-cnum-3"
+args = ["--no-PG", "-r", "#:3", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-cnum-0-5"
+args = ["--no-PG", "-r", "#:0-5", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-cnum-0-6"
+args = ["--no-PG", "-r", "#:0-6", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-cnum-x"
+args = ["--no-PG", "-r", "#:x", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-cnum-2-1"
+args = ["--no-PG", "-r", "#:2-1", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-p-1of2"
+args = ["--no-PG", "-p", "1/2", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-p"]
+
+[[case]]
+id = "cram-p-2of2"
+args = ["--no-PG", "-p", "2/2", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-p"]
+
+[[case]]
+id = "cram-p-1of1"
+args = ["--no-PG", "-p", "1/1", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-p"]
+
+[[case]]
+id = "cram-p-3of2"
+args = ["--no-PG", "-p", "3/2", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-p"]
+
+[[case]]
+id = "cram-p-div0"
+args = ["--no-PG", "-p", "1/0", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-p"]
+
+[[case]]
+id = "cram-r-idx-suffix"
+args = ["--no-PG", "-r", "chr1", "-o", "{out:o.cram}##idx##{out:o.crai}", "{in:cat/multi_nr.cram}##idx##{in:cat/multi_nr.cram.crai}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+flags = ["-r"]
+
+[[case]]
+id = "cram-p-malformed"
+args = ["--no-PG", "-p", "2", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-p-stops-all"
+args = ["--no-PG", "-p", "2/2", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}", "{in:cat/a_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-chr2-p-1of3"
+args = ["--no-PG", "-r", "chr2", "-p", "1/3", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-chr2-p-2of3"
+args = ["--no-PG", "-r", "chr2", "-p", "2/3", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-chr2-p-3of3"
+args = ["--no-PG", "-r", "chr2", "-p", "3/3", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-r-chr1-p-1of2-a"
+args = ["--no-PG", "-r", "chr1", "-p", "1/2", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-cnum-p"
+args = ["--no-PG", "-r", "#:1-4", "-p", "2/2", "-o", "{out:o.cram}", "{in:cat/multi_nr.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-p-transcode"
+args = ["--no-PG", "-p", "1/2", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}", "{in:cat/multi_er.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-rg-transcode-not-constant"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cat/a_nr.cram}", "{in:cat/e_er.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-rg-transcode-pg"
+args = ["-o", "{out:o.cram}", "{in:cat/big2_er.cram}", "{in:cat/multi_er.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]

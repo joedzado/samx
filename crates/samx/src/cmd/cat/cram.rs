@@ -1,10 +1,9 @@
-//! CRAM inputs of `cat`.
+//! CRAM inputs of `cat`: the `.crai` index as htslib holds it and `-q` (`cram_query_ncont`).
 //!
-//! Writing CRAM (`cram_cat`) needs the CRAM writer, which samx does not have yet: it fails with a
-//! message. `-q` (`cram_query_ncont`) only reads the `.crai` index, so it works: the number of
-//! containers and the first and last container number, optionally for a region. The index is
-//! held as htslib holds it (a nested containment list per reference) because container numbers
-//! are counted in that structure's order.
+//! `-q` only reads the index: the number of containers and the first and last container number,
+//! optionally for a region. The index is held as htslib holds it (a nested containment list per
+//! reference) because container numbers are counted in that structure's order. Concatenation
+//! itself (`cram_cat`) is in `cram_out.rs`.
 
 use std::io::{self, Read};
 
@@ -12,13 +11,8 @@ use samx_core::header::Header;
 use samx_core::io::{AlignmentReader, Format, ReaderOptions};
 use samx_core::region::{self, Region};
 
-pub struct Options {
-    pub reg: Option<String>,
-    pub query: bool,
-}
-
-const HTS_IDX_NOCOOR: i32 = -2;
-const HTS_IDX_START: i32 = -3;
+pub(super) const HTS_IDX_NOCOOR: i32 = -2;
+pub(super) const HTS_IDX_START: i32 = -3;
 const HTS_IDX_NONE: i32 = -5;
 
 /// A `.crai` entry (`cram_index`) with the entries nested in it.
@@ -32,7 +26,7 @@ struct Node {
     next: Option<usize>,
 }
 
-struct Index {
+pub(super) struct Index {
     nodes: Vec<Node>,
     /// `fd->index[refid + 1]`
     top: Vec<usize>,
@@ -62,7 +56,7 @@ fn get_int(s: &[u8], pos: &mut usize) -> Option<i64> {
 
 impl Index {
     /// `cram_index_load` on the text of a `.crai`; `nref` is the number of header references.
-    fn parse(text: &[u8], nref: usize) -> Result<Index, String> {
+    pub(super) fn parse(text: &[u8], nref: usize) -> Result<Index, String> {
         let mut nodes = vec![Node {
             refid: -1,
             start: i32::MIN,
@@ -159,7 +153,7 @@ impl Index {
     }
 
     /// `cram_num_containers_between`: `(count, first, last)`.
-    fn containers_between(&self, cstart: i64, cend: i64) -> (i64, i64, i64) {
+    pub(super) fn containers_between(&self, cstart: i64, cend: i64) -> (i64, i64, i64) {
         let sz = self.top.len();
         let (mut count, mut last_pos) = (0i64, -99i64);
         let (mut first, mut last) = (-1i64, -1i64);
@@ -182,6 +176,52 @@ impl Index {
             }
         }
         (last - first + 1, first, last)
+    }
+
+    /// The entries in the order htslib walks them for container numbers: reference by
+    /// reference with `*` (`fd->index[0]`) last, each in pre-order; tops without entries skipped.
+    fn walk(&self) -> impl Iterator<Item = usize> + '_ {
+        let sz = self.top.len();
+        (0..sz)
+            .map(move |i| if i + 1 == sz { 0 } else { i + 1 })
+            .filter(|&j| !self.nodes[self.top[j]].kids.is_empty())
+            .flat_map(|j| self.preorder(self.top[j]))
+    }
+
+    /// `cram_container_num2offset`: the offset of container `num` (counting from 0), or -1.
+    pub(super) fn num2offset(&self, num: i64) -> i64 {
+        let (mut nc, mut last_pos) = (0i64, -9i64);
+        for n in self.walk() {
+            let off = self.nodes[n].offset;
+            if off != 0 {
+                if off != last_pos {
+                    if nc == num {
+                        return off;
+                    }
+                    nc += 1;
+                }
+                last_pos = off;
+            }
+        }
+        -1
+    }
+
+    /// `cram_container_offset2num`: the number of the first container at `pos` or later, or -1.
+    pub(super) fn offset2num(&self, pos: i64) -> i64 {
+        let (mut nc, mut last_pos) = (0i64, -9i64);
+        for n in self.walk() {
+            let off = self.nodes[n].offset;
+            if off != 0 {
+                if off != last_pos {
+                    if off >= pos {
+                        return nc;
+                    }
+                    nc += 1;
+                }
+                last_pos = off;
+            }
+        }
+        -1
     }
 
     /// `cram_index_query`
@@ -271,7 +311,7 @@ impl Index {
     }
 
     /// `cram_index_extents`: offsets of the first and last container of a region.
-    fn extents(&self, refid: i32, start: i64, end: i64) -> Option<(i64, i64)> {
+    pub(super) fn extents(&self, refid: i32, start: i64, end: i64) -> Option<(i64, i64)> {
         let first = self.query(refid, start, None)?;
         let last = self.query_last(refid, end)?;
         Some((self.nodes[first].offset, self.nodes[last].offset))
@@ -279,7 +319,7 @@ impl Index {
 }
 
 /// `hts_idx_check_local(fn, HTS_FMT_CRAI)`: `fn.crai`, then `fn` without its extension.
-fn find_crai(path: &str) -> Option<String> {
+pub(super) fn find_crai(path: &str) -> Option<String> {
     let p = format!("{path}.crai");
     if std::path::Path::new(&p).exists() {
         return Some(p);
@@ -289,7 +329,7 @@ fn find_crai(path: &str) -> Option<String> {
     std::path::Path::new(&p).exists().then_some(p)
 }
 
-fn read_index_text(path: &str) -> io::Result<Vec<u8>> {
+pub(super) fn read_index_text(path: &str) -> io::Result<Vec<u8>> {
     let raw = std::fs::read(path)?;
     if raw.starts_with(&[0x1f, 0x8b]) {
         let mut out = Vec::new();
@@ -301,7 +341,7 @@ fn read_index_text(path: &str) -> io::Result<Vec<u8>> {
 }
 
 /// `(tid, beg, end)` of `sam_itr_querys` on a region.
-fn region_span(reg: &str, header: &Header) -> Option<(i32, i64, i64)> {
+pub(super) fn region_span(reg: &str, header: &Header) -> Option<(i32, i64, i64)> {
     Some(match region::parse(reg, header).ok()? {
         Region::All => (HTS_IDX_START, 0, i64::MAX),
         Region::Unmapped => (HTS_IDX_NOCOOR, 0, i64::MAX),
@@ -320,7 +360,7 @@ fn region_span(reg: &str, header: &Header) -> Option<(i32, i64, i64)> {
 }
 
 /// `cram_query_ncont`
-fn query_ncont(infns: &[String], reg: Option<&str>) -> u8 {
+pub(super) fn query_ncont(infns: &[String], reg: Option<&str>) -> u8 {
     query_ncont_to(infns, reg, &mut io::stdout().lock())
 }
 
@@ -372,14 +412,6 @@ fn query_ncont_to(infns: &[String], reg: Option<&str>, out: &mut dyn std::io::Wr
     }
     let _ = out.flush();
     0
-}
-
-pub fn run(infns: &[String], o: Options) -> u8 {
-    if o.query {
-        return query_ncont(infns, o.reg.as_deref());
-    }
-    eprintln!("samx cat: CRAM output is not supported yet");
-    1
 }
 
 /// Fuzz helper: the `.crai` parser and queries on arbitrary text.

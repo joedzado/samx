@@ -57,3 +57,19 @@ Status: proposed, not yet approved.
 ### `quickcheck` / `head`: `-@` on a truncated BGZF file
 htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
 Status: proposed, not yet approved.
+
+### `cat` CRAM output: RG renumbering keeps the input's preservation map
+When `samtools cat` renumbers the read group of a single-`@RG` CRAM input (`cram_transcode_rg`),
+htslib re-encodes the compression header's preservation map from scratch: `RN` (read names stored)
+becomes 1 and the `RR` ("reference required: no") entry of `no_ref` / embedded-reference
+containers is dropped. Containers of `no_ref` or lossy-name inputs then no longer decode (samtools
+itself fails to read its output). samx rewrites only the RG entry of the data series map and keeps
+the rest of the compression header, so its output decodes to the inputs' records. Cases renumber
+only inputs with an embedded reference, where both decode the same.
+Status: proposed, not yet approved.
+
+### `cat` CRAM output: CRAM 2.1 and 4.0 inputs
+`cram_cat` writes the inputs' CRAM version; samx's CRAM writer writes 3.0 and 3.1 only, so `cat`
+with CRAM 2.1 or 4.0 inputs exits 1 with "CRAM version x.y is not supported". No case covers it.
+Status: proposed, not yet approved.
+
