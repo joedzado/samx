@@ -39,6 +39,30 @@ impl<'a> Iterator for Fields<'a> {
     }
 }
 
+impl<'a> Fields<'a> {
+    /// The next field when it is expected to be `n` bytes long: taken without a search if a tab
+    /// (or the end) follows those bytes. A tab inside them is then part of the field returned, so
+    /// the caller must reject fields with a tab (QUAL does: tab is not in `!`..`~`).
+    #[inline(always)]
+    fn next_len(&mut self, n: usize) -> Option<&'a [u8]> {
+        if self.done {
+            return None;
+        }
+        match self.s.get(n) {
+            Some(b'\t') => {
+                let f = &self.s[..n];
+                self.s = &self.s[n + 1..];
+                Some(f)
+            }
+            None if self.s.len() == n => {
+                self.done = true;
+                Some(self.s)
+            }
+            _ => self.next(),
+        }
+    }
+}
+
 /// The first tab in `s`. Most fields are short: their first 32 bytes are searched 8 at a time in
 /// a word (cheaper than a `memchr` call); longer ones (SEQ, QUAL) go to `memchr`.
 #[inline]
@@ -233,6 +257,33 @@ fn reg2bin(beg: i64, end: i64) -> u16 {
     0
 }
 
+/// Writes into a buffer already long enough (see `SamFast::encode_opt`).
+struct Cursor<'a> {
+    b: &'a mut [u8],
+    n: usize,
+}
+
+impl Cursor<'_> {
+    #[inline(always)]
+    fn put(&mut self, s: &[u8]) {
+        self.b[self.n..self.n + s.len()].copy_from_slice(s);
+        self.n += s.len();
+    }
+
+    #[inline(always)]
+    fn byte(&mut self, c: u8) {
+        self.b[self.n] = c;
+        self.n += 1;
+    }
+
+    #[inline(always)]
+    fn take(&mut self, len: usize) -> &mut [u8] {
+        let s = &mut self.b[self.n..self.n + len];
+        self.n += len;
+        s
+    }
+}
+
 pub struct SamFast {
     names: HashMap<Vec<u8>, i32>,
     /// The last reference name looked up (records mostly come sorted).
@@ -301,7 +352,7 @@ impl SamFast {
         let mpos = uint(it.next()?, i32::MAX as u64)? as i64 - 1;
         let tlen = int32(it.next()?)?;
         let seq = it.next()?;
-        let qual = it.next()?;
+        let qual = it.next_len(seq.len())?;
         if seq.is_empty() || qual.is_empty() {
             return None;
         }
@@ -364,7 +415,16 @@ impl SamFast {
             mtid = -1;
         }
 
-        out.clear();
+        // Every field takes at most twice its text (with its tab) in BAM form: write through a
+        // cursor into a buffer sized once, then cut it to what was written.
+        let bound = 2 * line.len() + 40;
+        if out.len() < bound {
+            out.resize(bound, 0);
+        }
+        let mut w = Cursor {
+            b: &mut out[..],
+            n: 0,
+        };
         let end = pos + if rlen == 0 { 1 } else { rlen };
         let mut core = [0u8; 32];
         core[0..4].copy_from_slice(&tid.to_le_bytes());
@@ -380,34 +440,31 @@ impl SamFast {
         core[20..24].copy_from_slice(&mtid.to_le_bytes());
         core[24..28].copy_from_slice(&(mpos as i32).to_le_bytes());
         core[28..32].copy_from_slice(&tlen.to_le_bytes());
-        out.extend_from_slice(&core);
-        out.extend_from_slice(qname);
-        out.push(0);
+        w.put(&core);
+        w.put(qname);
+        w.byte(0);
         for &c in &self.cigar {
-            out.extend_from_slice(&c.to_le_bytes());
+            w.put(&c.to_le_bytes());
         }
         if l_qseq > 0 {
             if !seq_ok(seq) {
                 return None;
             }
-            let at = out.len();
-            out.resize(at + l_qseq.div_ceil(2), 0);
             let (pairs, rest) = seq.as_chunks::<2>();
-            let dst = &mut out[at..at + pairs.len()];
+            let dst = w.take(l_qseq.div_ceil(2));
             for (d, &p) in dst.iter_mut().zip(pairs) {
                 *d = NT16_PAIRS[usize::from(u16::from_le_bytes(p))];
             }
             if let [a] = rest {
-                out[at + pairs.len()] = NT16[*a as usize] << 4;
+                dst[pairs.len()] = NT16[*a as usize] << 4;
             }
+            let dst = w.take(l_qseq);
             if has_qual {
-                let at = out.len();
-                out.extend_from_slice(qual);
-                for q in &mut out[at..] {
-                    *q -= 33;
+                for (d, &q) in dst.iter_mut().zip(qual) {
+                    *d = q - 33;
                 }
             } else {
-                out.resize(out.len() + l_qseq, 0xff);
+                dst.fill(0xff);
             }
         }
 
@@ -426,50 +483,48 @@ impl SamFast {
             }
             self.tags.push(tag);
             let v = &f[5..];
-            out.extend_from_slice(&tag);
+            w.put(&tag);
             match f[3] {
                 b'A' => {
                     if v.len() != 1 || !all_in(v, b'!', b'~') {
                         return None;
                     }
-                    out.push(b'A');
-                    out.push(v[0]);
+                    w.put(&[b'A', v[0]]);
                 }
                 b'i' => {
                     // noodles' (and htslib's) smallest type: C/S/I, or c/s/i when negative.
                     let n = int32(v)?;
                     if n >= 0 {
                         if n <= 0xff {
-                            out.extend_from_slice(&[b'C', n as u8]);
+                            w.put(&[b'C', n as u8]);
                         } else if n <= 0xffff {
-                            out.push(b'S');
-                            out.extend_from_slice(&(n as u16).to_le_bytes());
+                            let b = (n as u16).to_le_bytes();
+                            w.put(&[b'S', b[0], b[1]]);
                         } else {
-                            out.push(b'I');
-                            out.extend_from_slice(&(n as u32).to_le_bytes());
+                            let b = (n as u32).to_le_bytes();
+                            w.put(&[b'I', b[0], b[1], b[2], b[3]]);
                         }
                     } else if n >= i32::from(i8::MIN) {
-                        out.extend_from_slice(&[b'c', n as i8 as u8]);
+                        w.put(&[b'c', n as i8 as u8]);
                     } else if n >= i32::from(i16::MIN) {
-                        out.push(b's');
-                        out.extend_from_slice(&(n as i16).to_le_bytes());
+                        let b = (n as i16).to_le_bytes();
+                        w.put(&[b's', b[0], b[1]]);
                     } else {
-                        out.push(b'i');
-                        out.extend_from_slice(&n.to_le_bytes());
+                        let b = n.to_le_bytes();
+                        w.put(&[b'i', b[0], b[1], b[2], b[3]]);
                     }
                 }
                 b'f' => {
-                    let x = simple_float(v)?;
-                    out.push(b'f');
-                    out.extend_from_slice(&x.to_le_bytes());
+                    let b = simple_float(v)?.to_le_bytes();
+                    w.put(&[b'f', b[0], b[1], b[2], b[3]]);
                 }
                 b'Z' => {
                     if v.is_empty() || !all_in(v, b' ', b'~') {
                         return None;
                     }
-                    out.push(b'Z');
-                    out.extend_from_slice(v);
-                    out.push(0);
+                    w.byte(b'Z');
+                    w.put(v);
+                    w.byte(0);
                 }
                 b'H' => {
                     if v.is_empty()
@@ -480,13 +535,15 @@ impl SamFast {
                     {
                         return None;
                     }
-                    out.push(b'H');
-                    out.extend_from_slice(v);
-                    out.push(0);
+                    w.byte(b'H');
+                    w.put(v);
+                    w.byte(0);
                 }
                 _ => return None,
             }
         }
+        let n = w.n;
+        out.truncate(n);
         Some(())
     }
 }
