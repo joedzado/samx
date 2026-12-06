@@ -9,9 +9,10 @@ pub mod crai;
 pub mod file_definition;
 pub mod fs;
 pub mod io;
+pub mod md5;
 pub mod record;
 
-use md5::{Digest, Md5};
+use self::md5::Md5;
 
 pub use self::{file_definition::FileDefinition, record::Record};
 
@@ -56,7 +57,7 @@ fn calculate_normalized_sequence_digest(sequence: &[u8]) -> [u8; MD5_OUTPUT_SIZE
         hasher.update(dst);
     }
 
-    hasher.finalize().into()
+    hasher.finalize()
 }
 
 #[cfg(test)]

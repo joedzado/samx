@@ -243,3 +243,10 @@ path = "fuzz_targets/depad_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "cram_codecs"
+path = "fuzz_targets/cram_codecs.rs"
+test = false
+doc = false
+bench = false

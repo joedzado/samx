@@ -202,12 +202,13 @@
   }
  },
  "view": {
-  "crashes": 33,
+  "crashes": 38,
   "last": "2026-12-06T12:42+05:30",
-  "minutes": 658.6,
+  "minutes": 866.8,
   "targets": {
-   "cram_raw": 210.0,
-   "cram_write": 125.1,
+   "cram_codecs": 30.0,
+   "cram_raw": 358.2,
+   "cram_write": 155.1,
    "parse_region": 30.0,
    "read_alignment": 150.0,
    "view_edits": 83.5,

@@ -10,6 +10,10 @@ pub(crate) mod query;
 mod records;
 
 use std::io::{self, Read, Seek, SeekFrom};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU16, Ordering},
+};
 
 use noodles_core::Region;
 use noodles_fasta as fasta;
@@ -23,7 +27,7 @@ pub use self::{
     records::Records,
     records::{visit_container_with, visit_container_without_tags},
 };
-use self::{container::read_container, header::read_header};
+use self::container::read_container_with;
 use crate::{FileDefinition, crai};
 
 /// A CRAM reader.
@@ -53,6 +57,15 @@ pub struct Reader<R> {
     reference_sequence_repository: fasta::Repository,
     /// samx patch: minimal decoding (see [`Reader::set_minimal_decoding`]).
     pub(crate) minimal: bool,
+    /// samx patch: the file's version, `major << 8 | minor` (0 until the file definition is
+    /// read: then 3.x framing), shared with the header reader that reads it.
+    pub(crate) version: Arc<AtomicU16>,
+    /// samx patch: the stream ended without an EOF container (htslib's `fd->eof == 2`).
+    pub(crate) eof_absent: bool,
+    /// samx patch: the last container read was an empty EOF-like one (`fd->empty_container`).
+    pub(crate) empty_container: bool,
+    /// samx patch: a container was read.
+    pub(crate) any_container: bool,
 }
 
 impl<R> Reader<R> {
@@ -160,7 +173,26 @@ where
     /// Ok::<_, std::io::Error>(())
     /// ```
     pub fn header_reader(&mut self) -> header::Reader<&mut R> {
-        header::Reader::new(&mut self.inner)
+        header::Reader::with_version(&mut self.inner, self.version.clone())
+    }
+
+    /// samx patch: whether the last container read hit the end of the stream without an EOF
+    /// container first (htslib warns at close: "EOF marker is absent").
+    pub fn eof_marker_absent(&self) -> bool {
+        self.eof_absent
+    }
+
+    /// samx patch: whether any container (the EOF one included) was read.
+    pub fn read_any_container(&self) -> bool {
+        self.any_container
+    }
+
+    /// samx patch: the major version of the file definition read (3 before one is read).
+    pub fn major_version(&self) -> u8 {
+        match self.version.load(Ordering::Relaxed) >> 8 {
+            0 => 3,
+            n => n as u8,
+        }
     }
 
     /// Reads the CRAM file definition.
@@ -179,7 +211,13 @@ where
     /// # Ok::<(), io::Error>(())
     /// ```
     pub fn read_file_definition(&mut self) -> io::Result<FileDefinition> {
-        header::read_file_definition(&mut self.inner)
+        let definition = header::read_file_definition(&mut self.inner)?;
+        let v = definition.version();
+        self.version.store(
+            u16::from(v.major()) << 8 | u16::from(v.minor()),
+            Ordering::Relaxed,
+        );
+        Ok(definition)
     }
 
     /// Reads the SAM header.
@@ -200,7 +238,8 @@ where
     /// # Ok::<(), io::Error>(())
     /// ```
     pub fn read_file_header(&mut self) -> io::Result<sam::Header> {
-        header::read_file_header(&mut self.inner)
+        let major = self.major_version();
+        header::read_file_header(&mut self.inner, major)
     }
 
     /// Reads the SAM header.
@@ -220,7 +259,8 @@ where
     /// # Ok::<(), io::Error>(())
     /// ```
     pub fn read_header(&mut self) -> io::Result<sam::Header> {
-        read_header(&mut self.inner)
+        self.read_file_definition()?;
+        self.read_file_header()
     }
 
     /// Reads a container.
@@ -245,7 +285,33 @@ where
     /// # Ok::<(), io::Error>(())
     /// ```
     pub fn read_container(&mut self, container: &mut Container) -> io::Result<usize> {
-        read_container(&mut self.inner, container)
+        // samx patch: CRAM 2.x framing; CRAM 1.x records are not supported (htslib 1.25 cannot
+        // write them), but a header-only 1.x file (it has no EOF container) reads as empty.
+        // As `cram_read_container`, a stream that ends where a container length would start
+        // ends the input: without an EOF container just before, that is htslib's `eof == 2`
+        // (except in CRAM 2.0, which predates EOF containers).
+        self.eof_absent = false;
+        let major = self.major_version();
+        let minor = self.version.load(Ordering::Relaxed) & 0xff;
+        let mut len = [0; 4];
+        let n = read_up_to(&mut self.inner, if major == 1 { &mut len[..1] } else { &mut len })?;
+        if n < if major == 1 { 1 } else { 4 } {
+            self.eof_absent = !self.empty_container && !(major == 2 && minor == 0);
+            return Ok(0);
+        }
+        if major == 1 {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "CRAM 1.x containers are not supported",
+            ));
+        }
+        let mut src = (&len[..]).chain(&mut self.inner);
+        let n = read_container_with(&mut src, container, major < 3)?;
+        // `read_container_with` gives 0 for the EOF container (htslib reads past it as an
+        // empty container; samx stops there, so the end is the expected one).
+        self.empty_container = n == 0;
+        self.any_container = true;
+        Ok(n)
     }
 
     /// Returns a iterator over records starting from the current stream position.
@@ -459,4 +525,18 @@ where
             }),
         )
     }
+}
+
+/// samx patch: fill `buf` as far as the stream goes; the number of bytes read.
+fn read_up_to<R: Read>(r: &mut R, buf: &mut [u8]) -> io::Result<usize> {
+    let mut n = 0;
+    while n < buf.len() {
+        match r.read(&mut buf[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(n)
 }

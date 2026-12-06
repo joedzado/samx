@@ -654,3 +654,8 @@ stdout = "text"
 id = "badtid-mate"
 args = ["{in:depth/badtid_mate.bam}"]
 stdout = "text"
+
+[[case]]
+id = "cram-v21-trunc"
+args = ["--reference", "{in:sort/ref.fa}", "{in:cramw/v21trunc.samtools.cram}"]
+stdout = "text"

@@ -43,6 +43,21 @@ const EOF_V3: [u8; 38] = [
     0x01, 0x00, 0xee, 0x63, 0x01, 0x4b,
 ];
 
+/// The CRAM 2 EOF container (no CRC32s; htslib writes one for 2.0 too).
+const EOF_V2: [u8; 30] = [
+    0x0b, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xe0, 0x45, 0x4f, 0x46, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x06, 0x06, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00,
+];
+
+/// The EOF container that ends a one-container stream of CRAM version `major` (1.x has none).
+fn eof_for(major: u8) -> &'static [u8] {
+    match major {
+        3 => &EOF_V3,
+        2 => &EOF_V2,
+        _ => &[],
+    }
+}
+
 /// `ref_seq_start` of the EOF container ("EOF").
 const EOF_START: i64 = 0x454f46;
 const E_HUFFMAN: i32 = 3;
@@ -81,6 +96,8 @@ struct Container {
     bases: i64,
     n_blocks: i32,
     landmarks: Vec<i32>,
+    /// CRAM 1.x/2.x framing: no CRC32s, an ITF8 record counter.
+    legacy: bool,
 }
 
 impl Container {
@@ -123,17 +140,34 @@ impl CramIn {
             return Err(bad("not a CRAM file"));
         }
         (r.major, r.minor) = (def[4], def[5]);
-        if r.major != 3 {
+        // samx reads CRAM 1.x (header only), 2.x and 3.x, as samtools 1.25 does.
+        if !(1..=3).contains(&r.major) {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 format!("CRAM version {}.{} is not supported", r.major, r.minor),
             ));
         }
-        let hc = r.read_container()?.ok_or_else(|| bad("no CRAM header"))?;
         r.prefix = def.to_vec();
-        r.prefix.extend_from_slice(&hc.bytes);
+        if r.major == 1 {
+            // CRAM 1.x: no header container, an int32 length and the text.
+            let mut len = [0u8; 4];
+            r.read_exact(&mut len)?;
+            let n = u64::try_from(i32::from_le_bytes(len)).map_err(|_| bad("no CRAM header"))?;
+            r.prefix.extend_from_slice(&len);
+            let got = match &mut r.s {
+                Stream::File(f) => f.take(n).read_to_end(&mut r.prefix)?,
+                Stream::Pipe(s) => s.take(n).read_to_end(&mut r.prefix)?,
+            };
+            r.pos += got as u64;
+            if got as u64 != n {
+                return Err(bad("no CRAM header"));
+            }
+        } else {
+            let hc = r.read_container()?.ok_or_else(|| bad("no CRAM header"))?;
+            r.prefix.extend_from_slice(&hc.bytes);
+        }
         let mut stream = r.prefix.clone();
-        stream.extend_from_slice(&EOF_V3);
+        stream.extend_from_slice(eof_for(r.major));
         r.header =
             AlignmentReader::from_reader(Box::new(Cursor::new(stream)), &ReaderOptions::default())?
                 .read_header()?;
@@ -211,8 +245,19 @@ impl CramIn {
         Ok(v as i64)
     }
 
-    /// `cram_read_container` (CRAM 3) and the blocks after it: `None` at the end of the input.
+    /// `cram_read_container` and the blocks after it: `None` at the end of the input.
     fn read_container(&mut self) -> io::Result<Option<Container>> {
+        if self.major == 1 {
+            // CRAM 1.x data containers (an ITF8 length; samtools 1.25 cannot write them).
+            let mut b = [0u8];
+            return match self.read_full(&mut b)? {
+                0 => Ok(None),
+                _ => Err(io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "CRAM 1.x containers are not supported",
+                )),
+            };
+        }
         let mut len = [0u8; 4];
         match self.read_full(&mut len)? {
             0 => return Ok(None),
@@ -228,7 +273,12 @@ impl CramIn {
         let start = i64::from(self.itf8(&mut raw)?);
         let span = i64::from(self.itf8(&mut raw)?);
         let n_records = self.itf8(&mut raw)?;
-        let record_counter = self.ltf8(&mut raw)?;
+        let legacy = self.major < 3;
+        let record_counter = if legacy {
+            i64::from(self.itf8(&mut raw)?)
+        } else {
+            self.ltf8(&mut raw)?
+        };
         let bases = self.ltf8(&mut raw)?;
         let n_blocks = self.itf8(&mut raw)?;
         let n_landmarks = self.itf8(&mut raw)?;
@@ -239,14 +289,16 @@ impl CramIn {
         for _ in 0..n_landmarks {
             landmarks.push(self.itf8(&mut raw)?);
         }
-        let mut crc = [0u8; 4];
-        self.read_exact(&mut crc)?;
-        let mut check = flate2::Crc::new();
-        check.update(&raw);
-        if check.sum() != u32::from_le_bytes(crc) {
-            return Err(bad("CRAM container header CRC32 mismatch"));
+        if !legacy {
+            let mut crc = [0u8; 4];
+            self.read_exact(&mut crc)?;
+            let mut check = flate2::Crc::new();
+            check.update(&raw);
+            if check.sum() != u32::from_le_bytes(crc) {
+                return Err(bad("CRAM container header CRC32 mismatch"));
+            }
+            raw.extend_from_slice(&crc);
         }
-        raw.extend_from_slice(&crc);
         let hdr_len = raw.len();
         // The body straight after the header bytes (the length is not trusted for more than 64 MiB
         // up front).
@@ -271,6 +323,7 @@ impl CramIn {
             bases,
             n_blocks,
             landmarks,
+            legacy,
         }))
     }
 
@@ -313,7 +366,7 @@ impl CramIn {
     {
         let mut stream = self.prefix.clone();
         stream.extend_from_slice(&c.bytes);
-        stream.extend_from_slice(&EOF_V3);
+        stream.extend_from_slice(eof_for(self.major));
         let mut r =
             AlignmentReader::from_reader(Box::new(Cursor::new(stream)), &ReaderOptions::default())?;
         r.set_name_prefix(
@@ -400,8 +453,9 @@ fn get_itf8(d: &[u8], p: &mut usize) -> Option<i32> {
 }
 
 /// The compression header block at the start of a container body:
-/// `(content type, content id, uncompressed data, bytes the block takes)`.
-fn read_comp_header(body: &[u8]) -> Option<(u8, i32, Vec<u8>, usize)> {
+/// `(content type, content id, uncompressed data, bytes the block takes)`. `legacy` blocks (CRAM
+/// 1.x/2.x) have no CRC32.
+fn read_comp_header(body: &[u8], legacy: bool) -> Option<(u8, i32, Vec<u8>, usize)> {
     let method = *body.first()?;
     let ctype = *body.get(1)?;
     let mut p = 2;
@@ -409,7 +463,7 @@ fn read_comp_header(body: &[u8]) -> Option<(u8, i32, Vec<u8>, usize)> {
     let csize = usize::try_from(get_itf8(body, &mut p)?).ok()?;
     let rsize = usize::try_from(get_itf8(body, &mut p)?).ok()?;
     let data = body.get(p..p.checked_add(csize)?)?;
-    let total = p + csize + 4;
+    let total = p + csize + if legacy { 0 } else { 4 };
     if body.len() < total {
         return None;
     }
@@ -470,7 +524,7 @@ fn huffman_single(params: &[u8]) -> Option<i32> {
 /// header set to `new_rg`, or `None` where htslib cannot edit it.
 fn transcode_rg(c: &Container, new_rg: i32) -> Option<Vec<u8>> {
     let body = c.body();
-    let (ctype, cid, data, old_len) = read_comp_header(body)?;
+    let (ctype, cid, data, old_len) = read_comp_header(body, c.legacy)?;
     let (size_at, start, end) = ds_map(&data)?;
     // The data series map with the RG entry rewritten.
     let mut map = Vec::new();
@@ -533,8 +587,10 @@ fn transcode_rg(c: &Container, new_rg: i32) -> Option<Vec<u8>> {
     put_itf8(&mut block, new_data.len() as i32);
     put_itf8(&mut block, new_data.len() as i32);
     block.extend_from_slice(&new_data);
-    let crc = crc32(&block);
-    block.extend_from_slice(&crc.to_le_bytes());
+    if !c.legacy {
+        let crc = crc32(&block);
+        block.extend_from_slice(&crc.to_le_bytes());
+    }
     let diff = block.len() as i64 - old_len as i64;
     let length = i32::try_from(i64::from(c.length) + diff).ok()?;
     let mut out = length.to_le_bytes().to_vec();
@@ -542,15 +598,21 @@ fn transcode_rg(c: &Container, new_rg: i32) -> Option<Vec<u8>> {
     put_itf8(&mut out, c.start as i32);
     put_itf8(&mut out, c.span as i32);
     put_itf8(&mut out, c.n_records);
-    put_ltf8(&mut out, c.record_counter);
+    if c.legacy {
+        put_itf8(&mut out, c.record_counter as i32);
+    } else {
+        put_ltf8(&mut out, c.record_counter);
+    }
     put_ltf8(&mut out, c.bases);
     put_itf8(&mut out, c.n_blocks);
     put_itf8(&mut out, c.landmarks.len() as i32);
     for &l in &c.landmarks {
         put_itf8(&mut out, (i64::from(l) + diff) as i32);
     }
-    let crc = crc32(&out);
-    out.extend_from_slice(&crc.to_le_bytes());
+    if !c.legacy {
+        let crc = crc32(&out);
+        out.extend_from_slice(&crc.to_le_bytes());
+    }
     out.extend_from_slice(&block);
     out.extend_from_slice(&body[old_len..]);
     Some(out)
@@ -577,7 +639,7 @@ fn filter_container(
         return Ok(c.ref_id);
     }
     if c.ref_id == -2
-        && let Some((_, _, data, _)) = read_comp_header(c.body())
+        && let Some((_, _, data, _)) = read_comp_header(c.body(), c.legacy)
         && let Some((E_HUFFMAN, params)) = ds_codec(&data, b"RI")
         && huffman_single(params) == Some(rid)
         && rng.start <= 1
@@ -956,16 +1018,28 @@ fn cat_one(input: &mut CramIn, new_h: &Header, w: &mut CramWriter, o: &Options) 
     };
     let mut last_ref_id = -99;
     let mut before_hdr = input.pos as i64;
+    // `fd->empty_container`: the last container read was the EOF container.
+    let mut empty_container = false;
     loop {
         let c = match input.read_container() {
             Ok(Some(c)) => c,
-            Ok(None) => break,
+            Ok(None) => {
+                // `cram_read_container` at the end of the input, then `hts_close`'s warning
+                // (2.0 files need no EOF container).
+                if !empty_container && (input.major, input.minor) != (2, 0) {
+                    eprintln!(
+                        "[W::hts_close] EOF marker is absent. The input is probably truncated"
+                    );
+                }
+                break;
+            }
             Err(e) => {
                 error(format!("failed to read a container of '{name}': {e}"));
                 return Stop::Fail;
             }
         };
-        if c.is_eof() {
+        empty_container = c.is_eof();
+        if empty_container {
             continue;
         }
         if new_rg != 0 {
@@ -1041,9 +1115,10 @@ pub fn fuzz(data: &[u8]) {
         bases: 1,
         n_blocks: 1,
         landmarks: vec![0],
+        legacy: data.first().is_some_and(|b| b & 1 == 1),
     };
     let _ = transcode_rg(&c, 3);
-    if let Some((_, _, d, _)) = read_comp_header(data) {
+    if let Some((_, _, d, _)) = read_comp_header(data, c.legacy) {
         let _ = ds_codec(&d, b"RI").map(|(_, p)| huffman_single(p));
     }
     // The bytes as a CRAM stream: header, containers, a decoded one.
@@ -1102,7 +1177,7 @@ mod tests {
         assert_eq!((input.major, input.minor), (3, 1));
         let c = input.read_container().expect("read").expect("container");
         assert_eq!((c.ref_id, c.n_records), (0, 100));
-        let (_, _, data, _) = read_comp_header(c.body()).expect("compression header");
+        let (_, _, data, _) = read_comp_header(c.body(), false).expect("compression header");
         let (codec, params) = ds_codec(&data, b"RG").expect("RG series");
         assert_eq!((codec, huffman_single(params)), (E_HUFFMAN, Some(0)));
 
@@ -1118,7 +1193,7 @@ mod tests {
         let (_, t) = reread(&bytes);
         assert_eq!(t.bytes, bytes);
         assert_eq!(t.landmarks.len(), c.landmarks.len());
-        let (_, _, data, _) = read_comp_header(t.body()).expect("compression header");
+        let (_, _, data, _) = read_comp_header(t.body(), false).expect("compression header");
         let (_, params) = ds_codec(&data, b"RG").expect("RG series");
         assert_eq!(huffman_single(params), Some(200));
         // 0 again (the header has one read group): the slices are untouched, every record

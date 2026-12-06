@@ -342,3 +342,96 @@ id = "unmapped-samepos-v30"
 args = ["--no-PG", "-O", "cram,version=3.0,no_ref=1", "-o", "{out:o.cram}", "{in:cramw/unmapped-samepos.sam}"]
 stdout = "none"
 files = [{ name = "o.cram", compare = "bam" }]
+
+# CRAM 2.0 / 2.1 output (no rANS by default, no CRC32s, ITF8 record counters, no BB/QQ; without a
+# reference the bases go in 'B' features with their qualities) and CRAM 1.0 / 4.0 requests.
+[[case]]
+id = "version-2.0"
+args = ["--no-PG", "-O", "cram,version=2.0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.1"
+args = ["--no-PG", "-O", "cram,version=2.1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.1-embed1"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-O", "cram,version=2.1,embed_ref=1,remove_ur=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.0-embed2"
+args = ["--no-PG", "-T", "{in:sort/ref.fa}", "-O", "cram,version=2.0,embed_ref=2", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.1-no_ref"
+args = ["--no-PG", "-O", "cram,version=2.1,no_ref=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.0-no_ref-pairs"
+args = ["--no-PG", "-O", "cram,version=2.0,no_ref=1", "-o", "{out:o.cram}", "{in:fixmate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.1-multi"
+args = ["--no-PG", "-O", "cram,version=2.1,multi_seq_per_slice=1,seqs_per_slice=60", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.1-use_rans"
+args = ["--no-PG", "-O", "cram,version=2.1,use_rans=1", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.1-archive"
+args = ["--no-PG", "-O", "cram,version=2.1,archive", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.1-ce5b"
+args = ["--no-PG", "-T", "{in:htslib/ce.fa}", "-O", "cram,version=2.1,embed_ref=1,remove_ur=1", "-o", "{out:o.cram}", "{in:htslib/ce#5b.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-2.1-write-index"
+args = ["--no-PG", "-O", "cram,version=2.1", "--write-index", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+# CRAM 1.0: htslib 1.25 cannot encode its containers. The record that starts a second container
+# fails to write; records left in the first fail at close. Only the header is written.
+[[case]]
+id = "version-1.0"
+args = ["--no-PG", "-O", "cram,version=1.0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-1.0-close"
+args = ["--no-PG", "-O", "cram,version=1.0", "-o", "{out:o.cram}", "{in:htslib/ce#1.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-1.0-header-only"
+args = ["--no-PG", "-H", "-O", "cram,version=1.0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "version-4.0"
+args = ["--no-PG", "-O", "cram,version=4.0", "-o", "{out:o.cram}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"

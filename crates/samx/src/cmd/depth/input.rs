@@ -42,6 +42,8 @@ pub struct OpenOpts {
     pub need: Need,
     /// CRAM: report every base quality as 0xFF (htslib when QUAL is not a required field).
     pub cram_qual_ff: bool,
+    /// `-@` gave htslib's inputs a thread pool (no "EOF marker is absent" warning then).
+    pub hts_pool: bool,
 }
 
 /// Region iterator bounds, as htslib's `hts_itr_t` has them (`.` gives tid -3 and `*` -2 with
@@ -667,6 +669,7 @@ fn cram_params<'a>(
         qual_ff: opts.cram_qual_ff,
         workers: opts.threads,
         region,
+        eof_warning: !opts.hts_pool,
     }
 }
 

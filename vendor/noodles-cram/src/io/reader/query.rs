@@ -292,9 +292,10 @@ pub fn index_record_intersects(
             return false;
         }
 
-        let end = start
-            .checked_add(span - 1)
-            .expect("attempt to add with overflow");
+        // samx patch: a span past the end of the position range is no overlap, not a panic.
+        let Some(end) = start.checked_add(span - 1) else {
+            return false;
+        };
 
         let alignment_interval = (start..=end).into();
         region_interval.intersects(alignment_interval)

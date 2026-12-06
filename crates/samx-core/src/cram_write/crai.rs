@@ -12,7 +12,7 @@
 use std::io::{self, Read};
 
 use super::CraiEntry;
-use super::fmt::{EOF_V3, put_itf8, put_ltf8};
+use super::fmt::{EOF_V2, EOF_V3, put_itf8, put_ltf8};
 use crate::index::deflate::crc32;
 
 /// Why indexing stopped, with `sam_index_build3`'s return code. The lines are htslib's log, to
@@ -385,9 +385,7 @@ fn container_records(
     file.extend_from_slice(prefix);
     file.extend_from_slice(&head.raw);
     file.extend_from_slice(body);
-    if major >= 3 {
-        file.extend_from_slice(&EOF_V3);
-    }
+    file.extend_from_slice(if major >= 3 { &EOF_V3[..] } else { &EOF_V2[..] });
     let mut r = noodles::cram::io::Reader::new(&file[..]);
     r.set_minimal_decoding(true);
     let header = r.read_header()?;
@@ -444,6 +442,30 @@ fn build_into<R: Read>(
         return Err(fail("[E::cram_index_build] not a CRAM file"));
     }
     let major = def[4];
+    if major == 1 {
+        // CRAM 1: an `int32` header length and the text, then ITF8-length containers. htslib
+        // 1.25 cannot write them; a header-only file indexes as empty, with `hts_close`'s
+        // warning (it has no EOF container).
+        let mut len = [0u8; 4];
+        if !matches!(r.exact(&mut len), Ok(true)) {
+            return Err(fail("[E::cram_index_build] missing SAM header"));
+        }
+        let mut text = vec![0u8; i32::from_le_bytes(len).max(0) as usize];
+        if !text.is_empty() && !matches!(r.exact(&mut text), Ok(true)) {
+            return Err(fail("[E::cram_index_build] missing SAM header"));
+        }
+        let mut b = [0u8; 1];
+        return match r.exact(&mut b) {
+            Ok(false) => {
+                log.push(EOF_ABSENT.into());
+                Ok(())
+            }
+            _ => Err(fail(format!(
+                "[E::cram_index_build] CRAM version {major}.{} containers are not supported by samx",
+                def[5]
+            ))),
+        };
+    }
     if !(2..=3).contains(&major) {
         return Err(fail(format!(
             "[E::cram_index_build] CRAM version {major}.{} is not supported by samx",

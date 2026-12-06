@@ -63,7 +63,8 @@ impl<'c> Block<'c> {
     }
 }
 
-fn read_block<'c>(src: &mut &'c [u8]) -> io::Result<Block<'c>> {
+/// samx patch: `legacy` is CRAM 2.x framing (no CRC32 after the block).
+fn read_block<'c>(src: &mut &'c [u8], legacy: bool) -> io::Result<Block<'c>> {
     let original_src = *src;
 
     let mut compression_method = read_compression_method(src)?;
@@ -81,7 +82,11 @@ fn read_block<'c>(src: &mut &'c [u8]) -> io::Result<Block<'c>> {
     let end = original_src.len() - src.len();
     let actual_crc32 = crc32(&original_src[..end]);
 
-    let expected_crc32 = read_u32_le(src)?;
+    let expected_crc32 = if legacy {
+        actual_crc32
+    } else {
+        read_u32_le(src)?
+    };
 
     if actual_crc32 != expected_crc32 {
         return Err(io::Error::new(
@@ -107,8 +112,13 @@ fn read_block<'c>(src: &mut &'c [u8]) -> io::Result<Block<'c>> {
     })
 }
 
-pub fn read_block_as<'c>(src: &mut &'c [u8], content_type: ContentType) -> io::Result<Block<'c>> {
-    let block = read_block(src)?;
+/// Reads a block of `content_type` (samx patch: CRAM 2.x framing when `legacy`).
+pub fn read_block_as_with<'c>(
+    src: &mut &'c [u8],
+    content_type: ContentType,
+    legacy: bool,
+) -> io::Result<Block<'c>> {
+    let block = read_block(src, legacy)?;
     validate_content_type(block.content_type, content_type)?;
     Ok(block)
 }
@@ -146,7 +156,7 @@ mod tests {
             0xd7, 0x12, 0x46, 0x3e, // CRC32 = 3e4612d7
         ];
 
-        let actual = read_block(&mut &src[..])?;
+        let actual = read_block(&mut &src[..], false)?;
 
         let expected = Block {
             compression_method: CompressionMethod::None,
@@ -173,7 +183,7 @@ mod tests {
             0xbd, 0xac, 0x02, 0xbd, // CRC32 = bd02acbd
         ];
 
-        let actual = read_block(&mut &src[..])?;
+        let actual = read_block(&mut &src[..], false)?;
 
         let expected = Block {
             compression_method: CompressionMethod::None,

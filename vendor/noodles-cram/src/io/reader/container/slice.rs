@@ -14,7 +14,7 @@ use self::{
     reader::{ExternalDataReaders, Reader},
     records::{Record, record::Name},
 };
-use super::read_block_as;
+use super::read_block_as_with;
 use crate::{
     calculate_normalized_sequence_digest,
     container::{
@@ -32,6 +32,8 @@ use crate::{
 pub struct Slice<'c> {
     header: Header,
     src: &'c [u8],
+    // samx patch: CRAM 2.x block framing.
+    legacy: bool,
 }
 
 impl<'c> Slice<'c> {
@@ -55,7 +57,7 @@ impl<'c> Slice<'c> {
     ) -> io::Result<(Cow<'c, [u8]>, Vec<(block::ContentId, Cow<'c, [u8]>)>)> {
         let mut src = self.src;
 
-        let block = read_block_as(&mut src, ContentType::CoreData)?;
+        let block = read_block_as_with(&mut src, ContentType::CoreData, self.legacy)?;
         let core_data_src = block.decode()?;
 
         // samx patch: a slice header with no blocks (it needs the core block) is an error, not an
@@ -66,7 +68,7 @@ impl<'c> Slice<'c> {
             })?;
         let mut external_data_srcs = Vec::with_capacity(external_data_block_count.min(1024));
         for _ in 0..external_data_block_count {
-            let block = read_block_as(&mut src, ContentType::ExternalData)?;
+            let block = read_block_as_with(&mut src, ContentType::ExternalData, self.legacy)?;
             if !skip.contains(&block.content_id) {
                 external_data_srcs.push((block.content_id, block.decode()?));
             }
@@ -310,9 +312,14 @@ thread_local! {
         const { std::cell::Cell::new((SizeHint { len: 0, records: 0 }, SizeHint { len: 0, records: 0 })) };
 }
 
-pub fn read_slice<'c>(src: &mut &'c [u8]) -> io::Result<Slice<'c>> {
-    let header = read_header(src)?;
-    Ok(Slice { header, src })
+/// Reads a slice (samx patch: of a CRAM 2.x container when `legacy`).
+pub fn read_slice_with<'c>(src: &mut &'c [u8], legacy: bool) -> io::Result<Slice<'c>> {
+    let header = read_header(src, legacy)?;
+    Ok(Slice {
+        header,
+        src,
+        legacy,
+    })
 }
 
 /// samx patch: `generate_names` is false when read names are not decoded (minimal decoding):
@@ -322,10 +329,14 @@ fn resolve_mates(records: &mut [Record], generate_names: bool) -> io::Result<()>
         generate_missing_names(records);
     }
 
-    for i in 0..records.len() {
+    let n = records.len();
+
+    for i in 0..n {
         let record = &records[i];
 
-        let Some(mate_index) = next_mate_index(record, i) else {
+        // samx patch: a mate line past the slice is skipped (htslib logs "Mate line out of
+        // bounds" and goes on), not indexed out of bounds.
+        let Some(mate_index) = next_mate_index(record, i, n) else {
             continue;
         };
 
@@ -349,7 +360,7 @@ fn generate_missing_names(records: &mut [Record]) {
     let mut mate_line: Vec<Option<usize>> = records
         .iter()
         .enumerate()
-        .map(|(i, r)| next_mate_index(r, i).filter(|&m| m < n))
+        .map(|(i, r)| next_mate_index(r, i, n))
         .collect();
     let mut seen = vec![false; n];
     for rec in 0..n {
@@ -386,8 +397,12 @@ fn generate_missing_names(records: &mut [Record]) {
     }
 }
 
-fn next_mate_index(record: &Record<'_>, i: usize) -> Option<usize> {
-    record.mate_distance.map(|len| i + len + 1)
+/// samx patch: `None` for a mate line past the `n` records of the slice (or one that overflows).
+fn next_mate_index(record: &Record<'_>, i: usize, n: usize) -> Option<usize> {
+    record
+        .mate_distance
+        .and_then(|len| i.checked_add(len)?.checked_add(1))
+        .filter(|&m| m < n)
 }
 
 fn resolve_mate_pair(records: &mut [Record], i: usize, mate_index: usize) {
@@ -416,9 +431,10 @@ fn resolve_mate_pair(records: &mut [Record], i: usize, mate_index: usize) {
 }
 
 fn resolve_mate_chain(records: &mut [Record], i: usize) {
+    let n = records.len();
     let mut j = i;
 
-    while let Some(mate_index) = next_mate_index(&records[j], j) {
+    while let Some(mate_index) = next_mate_index(&records[j], j, n) {
         let mid = j + 1;
         let (left, right) = records.split_at_mut(mid);
 
@@ -442,14 +458,15 @@ fn resolve_mate_chain(records: &mut [Record], i: usize) {
     // rightmost, and the sign for any middle segment is undefined. If segments cover the same
     // coordinates then the choice of which is leftmost and rightmost is arbitrary..."
     let segments =
-        iter::successors(Some(i), |&j| next_mate_index(&records[j], j)).map(|j| &records[j]);
+        iter::successors(Some(i), |&j| next_mate_index(&records[j], j, n)).map(|j| &records[j]);
     let span = calculate_template_span(segments);
 
     let mut next_index = Some(i);
 
     while let Some(j) = next_index {
         records[j].template_length = span.map_or(0, |s| s.signed(&records[j]));
-        next_index = records[j].mate_distance.take().map(|len| j + len + 1);
+        next_index = next_mate_index(&records[j], j, n);
+        records[j].mate_distance = None;
     }
 }
 
@@ -603,6 +620,7 @@ impl NRuns {
     fn new(sequence: &ReferenceSequence<'_>, slice_header: &Header) -> Self {
         let (bases, lo, hi): (&[u8], usize, usize) = match sequence {
             ReferenceSequence::Embedded { sequence, .. } => (sequence, 0, sequence.len()),
+            ReferenceSequence::Portion { sequence, .. } => (sequence, 0, sequence.len()),
             ReferenceSequence::External { sequence } => {
                 let ReferenceSequenceContext::Some(context) =
                     slice_header.reference_sequence_context()
@@ -670,6 +688,9 @@ impl ReferenceSequences<'_> {
         let first = match sequence {
             ReferenceSequence::Embedded {
                 reference_start, ..
+            }
+            | ReferenceSequence::Portion {
+                reference_start, ..
             } => *reference_start,
             ReferenceSequence::External { .. } => 1,
         };
@@ -708,6 +729,12 @@ enum ReferenceSequence<'c> {
     External {
         sequence: Arc<fasta::record::Sequence>,
     },
+    /// samx patch: the slice's span of the external reference only (htslib's `cram_get_ref`
+    /// partial load): records see it as they see an embedded reference.
+    Portion {
+        reference_start: usize,
+        sequence: Vec<u8>,
+    },
 }
 
 impl ReferenceSequence<'_> {
@@ -722,6 +749,13 @@ impl ReferenceSequence<'_> {
             },
             Self::External { sequence } => crate::record::ReferenceSequence::External {
                 sequence: (**sequence).as_ref(),
+            },
+            Self::Portion {
+                reference_start,
+                sequence,
+            } => crate::record::ReferenceSequence::Embedded {
+                reference_start: *reference_start,
+                sequence,
             },
         }
     }
@@ -781,8 +815,14 @@ fn get_slice_reference_sequence<'c>(
                 )
             })?;
 
-        let sequence = reference_sequence_repository
-            .get(reference_sequence_name)
+        // samx patch: only the slice's span, as htslib loads it when that is under half the
+        // sequence (`Repository::get_range`); records reaching past the span fail either way.
+        let range = reference_sequence_repository
+            .get_range(
+                reference_sequence_name,
+                context.stored_alignment_start(),
+                usize::from(context.alignment_end()),
+            )
             .transpose()?
             .ok_or_else(|| {
                 io::Error::new(
@@ -794,15 +834,32 @@ fn get_slice_reference_sequence<'c>(
                 )
             })?;
 
+        let reference = match range {
+            fasta::repository::Range::Whole(sequence) => ReferenceSequence::External { sequence },
+            fasta::repository::Range::Part(sequence) => ReferenceSequence::Portion {
+                reference_start: context.stored_alignment_start(),
+                sequence,
+            },
+        };
+
         // § 8.5 "Slice header block" (2024-09-04): "MD5sums should not be validated if the stored
         // checksum is all-zero."
         if let Some(expected_md5) = slice_header.reference_md5() {
-            let interval = context.alignment_start()..=context.alignment_end();
-            let subsequence = &sequence[interval];
+            // samx patch: over the span within the sequence, as htslib (no panic past its end).
+            let subsequence = match &reference {
+                ReferenceSequence::External { sequence } => {
+                    let bases: &[u8] = (**sequence).as_ref();
+                    let hi = usize::from(context.alignment_end()).min(bases.len());
+                    let lo = (usize::from(context.alignment_start()) - 1).min(hi);
+                    &bases[lo..hi]
+                }
+                ReferenceSequence::Portion { sequence, .. } => &sequence[..],
+                ReferenceSequence::Embedded { sequence, .. } => sequence,
+            };
             validate_sequence(subsequence, expected_md5)?;
         }
 
-        Ok(Some(ReferenceSequence::External { sequence }))
+        Ok(Some(reference))
     } else {
         Ok(None)
     }

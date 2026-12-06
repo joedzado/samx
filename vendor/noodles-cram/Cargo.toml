@@ -151,9 +151,6 @@ features = [
 ]
 default-features = false
 
-[dependencies.md-5]
-version = "0.11.0"
-
 [dependencies.noodles-bam]
 version = "0.100.0"
 

@@ -83,6 +83,8 @@ pub struct AlignmentReader {
     cram_prefix: Vec<u8>,
     /// CRAM: [`Self::for_each_raw_cram`] leaves the tags undecoded ([`Self::set_cram_skip_tags`]).
     cram_skip_tags: bool,
+    /// CRAM: `hts_close`'s "EOF marker is absent" warning ([`Self::set_hts_thread_pool`]).
+    eof_warning: bool,
     /// CRAM: generate `MD`/`NM` on decode (htslib `CRAM_OPT_DECODE_MD`; off with
     /// [`Self::set_decode_md`]).
     cram_md: bool,
@@ -104,6 +106,19 @@ pub(crate) fn open_input_send(path: &str) -> io::Result<Box<dyn BufRead + Send>>
         )
     })?;
     Ok(Box::new(BufReader::with_capacity(1 << 16, file)))
+}
+
+/// `hts_close` on a CRAM input whose last container read met the end of the stream without an
+/// EOF container.
+impl Drop for AlignmentReader {
+    fn drop(&mut self) {
+        if let Inner::Cram(r) = &self.inner
+            && (self.eof_warning || !r.read_any_container())
+            && r.eof_marker_absent()
+        {
+            eprintln!("[W::hts_close] EOF marker is absent. The input is probably truncated");
+        }
+    }
 }
 
 impl AlignmentReader {
@@ -128,6 +143,13 @@ impl AlignmentReader {
     /// RG series is kept). Off by default; full decoding otherwise.
     pub fn set_cram_skip_tags(&mut self, on: bool) {
         self.cram_skip_tags = on;
+    }
+
+    /// Whether `-@` gave htslib a thread pool for this input: htslib's `hts_close` then warns
+    /// that a CRAM's EOF marker is absent only when no container was read (unthreaded, it warns
+    /// whenever the stream ended without one).
+    pub fn set_hts_thread_pool(&mut self, pool: bool) {
+        self.eof_warning = !pool;
     }
 
     /// Wrap an already-open input (used by fuzzing and tests).
@@ -159,6 +181,7 @@ impl AlignmentReader {
             threads: opts.threads,
             cram_prefix: b"-".to_vec(),
             cram_skip_tags: false,
+            eof_warning: true,
             cram_md: true,
         })
     }
@@ -186,6 +209,7 @@ impl AlignmentReader {
             threads: opts.threads,
             cram_prefix: b"-".to_vec(),
             cram_skip_tags: false,
+            eof_warning: true,
             cram_md: true,
         })
     }

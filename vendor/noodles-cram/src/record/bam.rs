@@ -331,34 +331,7 @@ impl Record<'_> {
             dst.extend_from_slice(self.quality_scores);
             return;
         }
-        dst.resize(self.read_length, MISSING_QUALITY);
-        for feature in self.features {
-            match feature {
-                Feature::Scores {
-                    position,
-                    quality_scores,
-                } => {
-                    let start = usize::from(*position) - 1;
-                    if let Some(d) = dst.get_mut(start..start + quality_scores.len()) {
-                        d.copy_from_slice(quality_scores);
-                    }
-                }
-                Feature::ReadBase {
-                    position,
-                    quality_score,
-                    ..
-                }
-                | Feature::QualityScore {
-                    position,
-                    quality_score,
-                } => {
-                    if let Some(d) = dst.get_mut(usize::from(*position) - 1) {
-                        *d = *quality_score;
-                    }
-                }
-                _ => {}
-            }
-        }
+        super::quality_scores::from_features(self.features, self.read_length, dst);
     }
 
     /// The tags as htslib's `cram_decode_aux` gives them: the stored tags as stored (an `RG`

@@ -620,7 +620,11 @@ impl IndexedReader {
                 // Queries seek by the index, so the header container is only read when the
                 // caller has no header yet (then `read_header` hands it out).
                 match known {
-                    Some(h) => refs.set(h.parsed()),
+                    Some(h) => {
+                        // The version still sets the container framing (CRAM 2.x).
+                        reader.read_file_definition()?;
+                        refs.set(h.parsed())
+                    }
                     None => {
                         let parsed = crate::io::read_cram_header(&mut reader)?;
                         refs.set(parsed.parsed());

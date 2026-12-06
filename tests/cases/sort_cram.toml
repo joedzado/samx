@@ -84,3 +84,9 @@ id = "lossy-cram-input-n"
 args = ["--no-PG", "-n", "-O", "sam", "-o", "{out:o.sam}", "{in:cramr/lossy-small.cram}"]
 stdout = "none"
 files = [{ name = "o.sam", compare = "text" }]
+
+[[case]]
+id = "version-2.1"
+args = ["--no-PG", "-O", "cram,version=2.1", "-o", "{out:o.cram}", "{in:sort/mixed.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
