@@ -743,7 +743,7 @@
   "ratio": 0.977
  },
  "view": {
-  "at": "2026-12-06T05:12",
+  "at": "2026-12-06T08:06",
   "benches": {
    "2m-bam-filter-count": {
     "default_threads_ratio": 0.432,
@@ -871,18 +871,18 @@
     "stdout_match": true
    },
    "large-fetch-pairs-bed-to-bam": {
-    "default_threads_ratio": 0.319,
-    "ratio": 0.782,
+    "default_threads_ratio": 0.317,
+    "ratio": 0.798,
     "samtools_s": 1.5615,
-    "samx_default_threads_s": 0.4989,
-    "samx_s": 1.221
+    "samx_default_threads_s": 0.4956,
+    "samx_s": 1.2456
    },
    "large-fetch-pairs-to-sam": {
-    "default_threads_ratio": 0.656,
-    "ratio": 0.963,
-    "samtools_s": 0.216,
-    "samx_default_threads_s": 0.1417,
-    "samx_s": 0.208,
+    "default_threads_ratio": 0.623,
+    "ratio": 0.973,
+    "samtools_s": 0.224,
+    "samx_default_threads_s": 0.1395,
+    "samx_s": 0.2178,
     "stdout_match": true
    },
    "na12878-cram-region-count": {

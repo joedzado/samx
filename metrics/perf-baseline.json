@@ -390,11 +390,11 @@
   "samtools_s": 1.5615
  },
  "view/large-fetch-pairs-to-sam": {
-  "at": "2026-12-06T04:02",
+  "at": "2026-12-06T08:06",
   "cmd": "samtools view --no-PG -P /large/HG002.GRCh38.300x_chr20.bam chr20:30000000-30100000",
   "cpus": "40-47",
   "md5": "3f53b6560055f0bec3f99e061af58dfe",
-  "samtools_s": 0.216
+  "samtools_s": 0.224
  },
  "view/na12878-cram-region-count": {
   "at": "2026-12-06T05:08",
