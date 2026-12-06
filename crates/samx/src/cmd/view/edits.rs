@@ -75,6 +75,12 @@ fn put_long_cigar(cigar: &[u32], l_qseq: usize, inline: &mut Vec<u8>, tag: &mut 
 /// consensus of the overlapping bases. Returns -1 (and sets UNMAP) when the `B` cannot be
 /// removed. A long CIGAR (kept in `CG`) is folded too, and written back as `bam_write1` would.
 pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
+    fold_b(rec, true)
+}
+
+/// `remove_b`; `bulk` handles the part of a query op past the stored bases at once (the
+/// per-base loop is kept for the tests to compare against).
+fn fold_b(rec: &mut Vec<u8>, bulk: bool) -> i32 {
     if rec.flag() & BAM_FUNMAP != 0 {
         return 0;
     }
@@ -114,14 +120,17 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
         .map(|&c| (c >> 4) as usize)
         .sum();
     let cap = l_seq.max(qlen) + 2;
-    let mut seq: Vec<u8> = Vec::with_capacity(cap);
-    for &b in rec.get(so..qo.min(rec.len())).unwrap_or(&[]) {
-        seq.push(b >> 4);
-        seq.push(b & 0xf);
+    let packed = rec.get(so..qo.min(rec.len())).unwrap_or(&[]);
+    let stored_qual = rec.get(qo.min(rec.len())..ao).unwrap_or(&[]);
+    // From `src` on, both hold only padding (allocated filled: a CIGAR can ask for 2^28 bases).
+    let src = (2 * packed.len()).max(stored_qual.len());
+    let mut seq = vec![0u8; cap.max(src)];
+    for (k, &b) in packed.iter().enumerate() {
+        seq[2 * k] = b >> 4;
+        seq[2 * k + 1] = b & 0xf;
     }
-    seq.resize(cap.max(seq.len()), 0);
-    let mut qual: Vec<u8> = rec.get(qo.min(rec.len())..ao).unwrap_or(&[]).to_vec();
-    qual.resize(cap.max(qual.len()), 0xff);
+    let mut qual = vec![0xffu8; cap.max(src)];
+    qual[..stored_qual.len()].copy_from_slice(stored_qual);
     let no_qual = qual[0] == 0xff;
 
     let mut newc: Vec<u32> = Vec::with_capacity(n);
@@ -162,7 +171,16 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
             newc.push(c);
             if cigar_type(op) & 1 != 0 {
                 if i != j {
-                    for u in 0..len {
+                    // A CIGAR longer than the sequence (a `-z` soft clip of a deletion past the
+                    // reference end) can leave hundreds of millions of bases to copy from the
+                    // padding. Reads run ahead of writes (j < i), so past `src` every base read
+                    // is padding (0, quality 0xff); that tail is done in bulk, after the rest.
+                    let head = if bulk {
+                        len.min(src.saturating_sub(i))
+                    } else {
+                        len
+                    };
+                    for u in 0..head {
                         let cb = seq[i + u];
                         if ((j + u) as i64) < end_j {
                             let c0 = seq[j + u];
@@ -180,6 +198,22 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
                             seq[j + u] = cb;
                             qual[j + u] = qual[i + u];
                         }
+                    }
+                    if head < len {
+                        let (lo, hi) = (j + head, j + len);
+                        let ov = (end_j.max(lo as i64) as usize).min(hi);
+                        for x in lo..ov {
+                            if seq[x] != 0 {
+                                if qual[x] < 0xff {
+                                    seq[x] = 0;
+                                }
+                                qual[x] = 0xff - qual[x];
+                            } else {
+                                qual[x] = 0xff;
+                            }
+                        }
+                        seq[ov..hi].fill(0);
+                        qual[ov..hi].fill(0xff);
                     }
                 }
                 i += len;
@@ -209,7 +243,7 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
     }
     newc.retain(|&c| c >> 4 != 0);
 
-    let mut out = Vec::with_capacity(rec.len());
+    let mut out = Vec::with_capacity(rec.len() + 4 * newc.len() + j.div_ceil(2) + j + 16);
     out.extend_from_slice(&rec[..co]);
     let mut tag = Vec::new();
     let n_inline = if newc.len() > 0xffff {
@@ -221,9 +255,19 @@ pub fn remove_b(rec: &mut Vec<u8>) -> i32 {
         }
         newc.len()
     };
-    for p in 0..j.div_ceil(2) {
-        out.push(seq[2 * p] << 4 | seq[2 * p + 1]);
+    // Sixteen bases at a time: the bulk tail packs to zero bytes without a step per base.
+    let pack = |out: &mut Vec<u8>, nib: &[u8]| {
+        out.extend(nib.as_chunks::<2>().0.iter().map(|&[h, l]| h << 4 | l));
+    };
+    let (wide, rest) = seq[..2 * j.div_ceil(2)].as_chunks::<16>();
+    for w in wide {
+        if u128::from_ne_bytes(*w) == 0 {
+            out.extend_from_slice(&[0; 8]);
+        } else {
+            pack(&mut out, w);
+        }
     }
+    pack(&mut out, rest);
     out.extend_from_slice(&qual[..j]);
     out.extend_from_slice(&rec[ao..]);
     out.extend_from_slice(&tag);
@@ -327,6 +371,54 @@ mod tests {
         // G/G match keeps max(30,40); T/T keeps max(10,20).
         assert_eq!(rb::quals(&r), &[30, 30, 40, 20, 30]);
         assert_eq!(&r[r.len() - 5..], b"XAZx\0");
+    }
+
+    /// The bulk tail (bases past the stored sequence) gives what the per-base loop gives, on
+    /// CIGARs longer and shorter than the sequence, with overlaps reaching into the padding.
+    #[test]
+    fn bulk_tail_matches_the_per_base_loop() {
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x % n
+        };
+        let ops = [0, 1, 2, 4, 5, 7, 8, 9, 9, 9];
+        let mut tails = 0;
+        for _ in 0..20_000 {
+            let n_ops = 1 + next(8) as usize;
+            let cigar: Vec<(u32, u32)> = (0..n_ops)
+                .map(|_| {
+                    let len = if next(6) == 0 { next(200) } else { next(12) };
+                    (len as u32, ops[next(ops.len() as u64) as usize])
+                })
+                .collect();
+            let l = 1 + next(24) as usize;
+            let seq: Vec<u8> = (0..l).map(|_| b"ACGT"[next(4) as usize]).collect();
+            let qual: Vec<u8> = (0..l)
+                .map(|_| match next(5) {
+                    0 => 0xff,
+                    1 => 0,
+                    _ => next(60) as u8,
+                })
+                .collect();
+            let mut r = rec(&cigar, &seq, &qual);
+            if next(8) == 0 {
+                // Lose some of the stored qualities (and the aux) as a truncated record would.
+                r.truncate(r.len() - 5 - next(l as u64 + 1) as usize);
+            }
+            let qlen: u32 = cigar
+                .iter()
+                .filter(|c| cigar_type(c.1) & 1 != 0)
+                .map(|c| c.0)
+                .sum();
+            tails += usize::from(qlen as usize > l);
+            let (mut a, mut b) = (r.clone(), r);
+            assert_eq!(fold_b(&mut a, true), fold_b(&mut b, false), "{cigar:?} {l}");
+            assert_eq!(a, b, "{cigar:?} {l}");
+        }
+        assert!(tails > 5000, "{tails}");
     }
 
     #[test]

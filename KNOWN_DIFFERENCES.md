@@ -23,6 +23,11 @@ the case suites; each is listed here with samtools' behaviour:
 - `view -B` on a record with SEQ `*` and a `B` CIGAR operation: samtools reads past the record
   (it prints bases and qualities from beyond it, or fails with "Corrupted aux data"); samx leaves
   the record unchanged.
+- `view -z` with `-B` on a record with a `B` operation whose alignment runs past the reference end
+  through a deletion or skip: `-z` soft-clips the overhang, deletion included, so the CIGAR asks
+  for more bases than SEQ holds, and samtools' `-B` reads and writes past the record (it prints
+  bases and qualities from beyond it, or segfaults when the overhang is long); samx gives the
+  missing bases as `=` with quality 255.
 
 ## Proposed (awaiting Ravi)
 
