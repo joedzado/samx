@@ -50,7 +50,11 @@ where
 
     for (i, chunk) in chunks.iter().enumerate() {
         for (j, s) in chunk.as_ref().iter().enumerate() {
-            dst[j * chunks.len() + i] = *s;
+            // samx patch: a sub-stream longer than its share is cut instead of indexing out of
+            // bounds.
+            if let Some(d) = dst.get_mut(j * chunks.len() + i) {
+                *d = *s;
+            }
         }
     }
 

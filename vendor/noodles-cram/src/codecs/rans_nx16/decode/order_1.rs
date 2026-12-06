@@ -110,6 +110,8 @@ fn read_fast_tables(
         let uncompressed_size = read_uint7_as(src)?;
         let compressed_size = read_uint7_as(src)?;
         let mut compressed_data = split_off(src, compressed_size)?;
+        // samx patch: htslib's order-0 decode rejects `INT_MAX` bytes or more.
+        super::check_size(uncompressed_size)?;
         let mut buf = vec![0; uncompressed_size];
         order_0::decode(&mut compressed_data, &mut buf, STATE_COUNT)?;
         read_context_tables(&mut &buf[..], bits)
@@ -141,7 +143,7 @@ fn read_context_tables(
             }
         }
 
-        order_0::normalize_frequencies(&mut fs, bits);
+        normalize_context(&mut fs, bits)?;
 
         if fs.iter().any(|&x| x != 0) {
             let cf = order_0::build_cumulative_frequencies(&fs);
@@ -277,6 +279,7 @@ fn read_frequencies(src: &mut &[u8], frequencies: &mut Frequencies) -> io::Resul
         let uncompressed_size = read_uint7_as(src)?;
         let compressed_size = read_uint7_as(src)?;
         let mut compressed_data = split_off(src, compressed_size)?;
+        super::check_size(uncompressed_size)?;
         let mut dst = vec![0; uncompressed_size];
         order_0::decode(&mut compressed_data, &mut dst, STATE_COUNT)?;
         read_frequencies_inner(&mut &dst[..], frequencies, bits)?;
@@ -306,10 +309,22 @@ fn read_frequencies_inner(
             }
         }
 
-        order_0::normalize_frequencies(fs, bits);
+        normalize_context(fs, bits)?;
     }
 
     Ok(())
+}
+
+/// samx patch: as htslib, a context whose frequencies add up to 0 (in wrapping arithmetic) is
+/// skipped (left empty); any other is normalized and must then add up to exactly `1 << bits`.
+fn normalize_context(fs: &mut [u32; ALPHABET_SIZE], bits: u32) -> io::Result<()> {
+    if fs.iter().fold(0u32, |a, &f| a.wrapping_add(f)) == 0 {
+        *fs = [0; ALPHABET_SIZE];
+        return Ok(());
+    }
+
+    order_0::normalize_frequencies(fs, bits);
+    super::check_frequencies(fs, bits)
 }
 
 fn build_cumulative_frequencies(frequencies: &Frequencies) -> CumulativeFrequencies {

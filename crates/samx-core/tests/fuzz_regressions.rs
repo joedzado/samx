@@ -84,6 +84,20 @@ fn sort_records_regressions() {
     }
 }
 
+/// CRAM's own codecs on one block each (`[method, size lo, size hi, data...]`: blocks that
+/// crashed a codec but are not reachable through `cram_raw`'s CRC-checked path); none may panic.
+#[test]
+fn cram_codecs_regressions() {
+    let all = inputs("cram_codecs");
+    assert!(!all.is_empty());
+    for data in all {
+        if let [method, lo, hi, src @ ..] = &data[..] {
+            let size = usize::from(u16::from_le_bytes([*lo, *hi]));
+            let _ = noodles::cram::codecs::samx::decode(*method, src, size);
+        }
+    }
+}
+
 /// The raw CRAM path (`for_each_raw_cram`, full and minimal decoding) and the decoded path, as
 /// the `cram_raw` fuzz target runs them; none may panic.
 /// Every `.cram` under `tests/data/small`.

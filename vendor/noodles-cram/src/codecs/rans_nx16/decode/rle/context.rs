@@ -49,6 +49,8 @@ fn read_src<'a>(
         let compressed_size = read_uint7_as(src)?;
         let mut buf = split_off(src, compressed_size)?;
 
+        // samx patch: htslib's order-0 decode rejects `INT_MAX` bytes or more.
+        crate::codecs::rans_nx16::decode::check_size(len)?;
         let mut dst = vec![0; len];
         order_0::decode(&mut buf, &mut dst, state_count)?;
         Ok(Cow::from(dst))
