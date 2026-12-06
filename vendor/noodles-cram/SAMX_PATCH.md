@@ -220,3 +220,6 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
       codec-level fuzzing and the `fuzz/regressions/cram_codecs` tests).
 46. `src/io/reader/container.rs`: a landmark past the container body (or slice landmarks out of
     order) is `InvalidData` instead of a slice-index panic in `compression_header` / `slices`.
+47. `src/io/reader/container/slice.rs` (`decode_blocks_except`): a slice header with no blocks is
+    `InvalidData` instead of a subtract-with-overflow panic; the external-block reservation is
+    bounded (the count comes from the data).
