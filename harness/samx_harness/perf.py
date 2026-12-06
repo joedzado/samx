@@ -21,6 +21,8 @@ Placeholders: {in:REL} = tests/data/small/REL, {large:REL} = /data/shared/samx-d
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import shlex
@@ -39,16 +41,48 @@ LARGE = Path("/data/shared/samx-data/large")
 # CPUs the benches run on (SAMX_PERF_CPUS overrides); everything else on helium is kept off them.
 CPUS = os.environ.get("SAMX_PERF_CPUS", "40-47")
 
+# Every session's benches share the reserved CPUs, so one bench runs at a time machine-wide: each
+# timed bench holds this lock (SAMX_PERF_LOCK overrides; empty disables).
+LOCK = os.environ.get("SAMX_PERF_LOCK", "/data/shared/samx-env/perf.lock")
+
+
+@contextlib.contextmanager
+def _bench_lock():
+    if not LOCK or not Path(LOCK).parent.is_dir():
+        yield
+        return
+    with open(LOCK, "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("  (waiting for another session's bench to finish)", flush=True)
+            fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
 GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # Subcommands where samx runs extra threads without `-@` (samx_core::threads). Single-thread benches
 # give samx `-@ 0` there, so the gate compares equal thread counts; samx's default is timed too.
 DEFAULT_THREADED = {
     "view", "index", "sort", "flagstat", "idxstats", "depth", "coverage", "merge", "fixmate", "markdup",
     "mpileup", "bedcov", "calmd", "addreplacerg",
+    "stats",
+    "fastq", "fasta", "collate", "cat", "split",
+}
+# Output lines that legitimately differ between the timed commands (`-@ 0` added for samx).
+STDOUT_FILTER = {
+    # `samtools stats` prints its own argv.
+    "stats": "grep -v '^# The command line was:'",
 }
 # Subcommands without `-@` (samtools rejects it): the single-thread samx run is pinned to one CPU
 # instead, so `available_parallelism` is 1 and samx_core::threads::default_extra() is 0.
-NO_THREAD_OPTION = {"coverage", "mpileup", "bedcov"}
+NO_THREAD_OPTION = {"coverage", "mpileup", "bedcov", "cat"}
+DEFAULT_THREADED |= {"head"}
+DEFAULT_THREADED |= {"flags", "quickcheck"}
+NO_THREAD_OPTION |= {"flags", "quickcheck"}
 
 
 def _render(a: str) -> str:
@@ -108,7 +142,8 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str |
             # Benches run on CPUs reserved for them (helium: 40-47; builds and fuzz use 0-39).
             argv = [*docker, "taskset", "-c", CPUS, "hyperfine", "-N", "--warmup", "1",
                     "--runs", str(runs), "--style", "none", "--export-json", out, *cmds]
-            r = subprocess.run(argv, capture_output=True, text=True)
+            with _bench_lock():
+                r = subprocess.run(argv, capture_output=True, text=True)
             if r.returncode != 0:
                 print(f"  {b['id']}: hyperfine failed: {r.stderr.strip().splitlines()[-1:]}")
                 results[b["id"]] = {"error": True}
@@ -131,8 +166,8 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str |
                 note += f"  (default threads {dflt:.3f}s, ratio {dflt / st:.2f})"
             if check:
                 if "md5" not in cached:
-                    cached["md5"] = _md5s(docker, [st_cmd])[0]
-                sums = _md5s(docker, sx_cmds)
+                    cached["md5"] = _md5s(docker, [st_cmd], STDOUT_FILTER.get(sub))[0]
+                sums = _md5s(docker, sx_cmds, STDOUT_FILTER.get(sub))
                 same = None not in sums and set(sums) == {cached["md5"]}
                 entry["stdout_match"] = same
                 note += "  stdout identical" if same else "  STDOUT DIFFERS"
@@ -160,11 +195,13 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str |
     return 0 if ok else 1
 
 
-def _md5s(docker_prefix: list[str], cmds: list[str]) -> list[str | None]:
-    """Run each command once in the container; the md5 of each one's stdout (None if it failed)."""
+def _md5s(docker_prefix: list[str], cmds: list[str], filt: str | None = None) -> list[str | None]:
+    """Run each command once in the container; the md5 of each one's stdout, after `filt` (a
+    shell filter) when given (None if it failed)."""
+    pipe = f" | {filt}" if filt else ""
     out: list[str | None] = []
     for c in cmds:
-        r = subprocess.run([*docker_prefix, "bash", "-c", f"set -o pipefail; {c} | md5sum"],
+        r = subprocess.run([*docker_prefix, "bash", "-c", f"set -o pipefail; {c}{pipe} | md5sum"],
                            capture_output=True, text=True)
         out.append(r.stdout.split()[0] if r.returncode == 0 and r.stdout.strip() else None)
     return out
