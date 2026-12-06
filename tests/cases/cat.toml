@@ -1497,3 +1497,58 @@ id = "cram-rg-transcode-pg"
 args = ["-o", "{out:o.cram}", "{in:cat/big2_er.cram}", "{in:cat/multi_er.cram}"]
 stdout = "none"
 files = [{ name = "o.cram", compare = "bam" }]
+
+# CRAM 1.0 (header only), 2.0 and 2.1 inputs: containers copied in the inputs' version (fixtures
+# that decode without a reference; the truncated one is checked by its warning).
+[[case]]
+id = "cram-v21"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cramw/v21noref.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v21-two"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cramw/v21noref.samtools.cram}", "{in:cramw/v21multi.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v20-noref"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cramw/v20noref.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v21-multi-region"
+args = ["--no-PG", "-r", "chrA:100-600", "-o", "{out:o.cram}", "{in:cramw/v21multi.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v21-multi-region-f"
+args = ["--no-PG", "-f", "-r", "chrA:100-600", "-o", "{out:o.cram}", "{in:cramw/v21multi.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v21-p"
+args = ["--no-PG", "-p", "1/2", "-o", "{out:o.cram}", "{in:cramw/v21multi.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v20-v21-differ"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cramw/v20noref.samx.cram}", "{in:cramw/v21noref.samtools.cram}"]
+stdout = "none"
+
+[[case]]
+id = "cram-v10"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cramw/v10.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-truncated"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:cramw/trunc.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "none" }]
