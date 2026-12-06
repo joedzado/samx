@@ -21,6 +21,8 @@ Placeholders: {in:REL} = tests/data/small/REL, {large:REL} = /data/shared/samx-d
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import shlex
@@ -38,6 +40,28 @@ LARGE = Path("/data/shared/samx-data/large")
 
 # CPUs the benches run on (SAMX_PERF_CPUS overrides); everything else on helium is kept off them.
 CPUS = os.environ.get("SAMX_PERF_CPUS", "40-47")
+
+# Every session's benches share the reserved CPUs, so one bench runs at a time machine-wide: each
+# timed bench holds this lock (SAMX_PERF_LOCK overrides; empty disables).
+LOCK = os.environ.get("SAMX_PERF_LOCK", "/data/shared/samx-env/perf.lock")
+
+
+@contextlib.contextmanager
+def _bench_lock():
+    if not LOCK or not Path(LOCK).parent.is_dir():
+        yield
+        return
+    with open(LOCK, "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("  (waiting for another session's bench to finish)", flush=True)
+            fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
 
 GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 # Subcommands where samx runs extra threads without `-@` (samx_core::threads). Single-thread benches
@@ -112,7 +136,8 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
             # Benches run on CPUs reserved for them (helium: 40-47; builds and fuzz use 0-39).
             argv = [*docker, "taskset", "-c", CPUS, "hyperfine", "-N", "--warmup", "1",
                     "--runs", str(runs), "--style", "none", "--export-json", out, *cmds]
-            r = subprocess.run(argv, capture_output=True, text=True)
+            with _bench_lock():
+                r = subprocess.run(argv, capture_output=True, text=True)
             if r.returncode != 0:
                 print(f"  {b['id']}: hyperfine failed: {r.stderr.strip().splitlines()[-1:]}")
                 results[b["id"]] = {"error": True}
