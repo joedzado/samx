@@ -53,7 +53,9 @@ where
 
         let compression_header = self.container.compression_header()?;
 
-        self.records.reserve(self.container.header().record_count());
+        // samx patch: the record count is the header's word; reserve a bounded amount.
+        self.records
+            .reserve(self.container.header().record_count().min(1 << 16));
 
         for result in self.container.slices() {
             let slice = result?;

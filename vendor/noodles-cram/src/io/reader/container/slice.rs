@@ -329,10 +329,14 @@ fn resolve_mates(records: &mut [Record], generate_names: bool) -> io::Result<()>
         generate_missing_names(records);
     }
 
-    for i in 0..records.len() {
+    let n = records.len();
+
+    for i in 0..n {
         let record = &records[i];
 
-        let Some(mate_index) = next_mate_index(record, i) else {
+        // samx patch: a mate line past the slice is skipped (htslib logs "Mate line out of
+        // bounds" and goes on), not indexed out of bounds.
+        let Some(mate_index) = next_mate_index(record, i, n) else {
             continue;
         };
 
@@ -356,7 +360,7 @@ fn generate_missing_names(records: &mut [Record]) {
     let mut mate_line: Vec<Option<usize>> = records
         .iter()
         .enumerate()
-        .map(|(i, r)| next_mate_index(r, i).filter(|&m| m < n))
+        .map(|(i, r)| next_mate_index(r, i, n))
         .collect();
     let mut seen = vec![false; n];
     for rec in 0..n {
@@ -393,8 +397,12 @@ fn generate_missing_names(records: &mut [Record]) {
     }
 }
 
-fn next_mate_index(record: &Record<'_>, i: usize) -> Option<usize> {
-    record.mate_distance.map(|len| i + len + 1)
+/// samx patch: `None` for a mate line past the `n` records of the slice (or one that overflows).
+fn next_mate_index(record: &Record<'_>, i: usize, n: usize) -> Option<usize> {
+    record
+        .mate_distance
+        .and_then(|len| i.checked_add(len)?.checked_add(1))
+        .filter(|&m| m < n)
 }
 
 fn resolve_mate_pair(records: &mut [Record], i: usize, mate_index: usize) {
@@ -423,9 +431,10 @@ fn resolve_mate_pair(records: &mut [Record], i: usize, mate_index: usize) {
 }
 
 fn resolve_mate_chain(records: &mut [Record], i: usize) {
+    let n = records.len();
     let mut j = i;
 
-    while let Some(mate_index) = next_mate_index(&records[j], j) {
+    while let Some(mate_index) = next_mate_index(&records[j], j, n) {
         let mid = j + 1;
         let (left, right) = records.split_at_mut(mid);
 
@@ -449,14 +458,15 @@ fn resolve_mate_chain(records: &mut [Record], i: usize) {
     // rightmost, and the sign for any middle segment is undefined. If segments cover the same
     // coordinates then the choice of which is leftmost and rightmost is arbitrary..."
     let segments =
-        iter::successors(Some(i), |&j| next_mate_index(&records[j], j)).map(|j| &records[j]);
+        iter::successors(Some(i), |&j| next_mate_index(&records[j], j, n)).map(|j| &records[j]);
     let span = calculate_template_span(segments);
 
     let mut next_index = Some(i);
 
     while let Some(j) = next_index {
         records[j].template_length = span.map_or(0, |s| s.signed(&records[j]));
-        next_index = records[j].mate_distance.take().map(|len| j + len + 1);
+        next_index = next_mate_index(&records[j], j, n);
+        records[j].mate_distance = None;
     }
 }
 

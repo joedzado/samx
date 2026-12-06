@@ -121,6 +121,14 @@ fn decode_golomb(core_data_reader: &mut BitReader<'_>, offset: i32, m: u32) -> i
     // b = ceil(log2(M))
     let b = u32::BITS - (m - 1).leading_zeros();
 
+    // samx patch: `1 << 32` below would overflow (htslib has no Golomb decoder at all).
+    if b > 31 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid Golomb parameter m",
+        ));
+    }
+
     let r = if b == 0 {
         0
     } else {
@@ -147,25 +155,31 @@ fn decode_golomb(core_data_reader: &mut BitReader<'_>, offset: i32, m: u32) -> i
 
 fn decode_beta(core_data_reader: &mut BitReader<'_>, offset: i32, len: u32) -> io::Result<i32> {
     let n = core_data_reader.read_i32(len)?;
-    Ok(n - offset)
+    // samx patch: htslib's `int` subtraction (wraps), not an overflow panic.
+    Ok(n.wrapping_sub(offset))
 }
 
 fn decode_subexp(core_data_reader: &mut BitReader<'_>, offset: i32, k: u32) -> io::Result<i32> {
-    let mut u = 0;
+    let mut u: u32 = 0;
 
     while core_data_reader.read_bit()? == 1 {
-        u += 1;
+        u = u.saturating_add(1);
     }
 
     let n = if u == 0 {
         core_data_reader.read_i32(k)?
     } else {
-        let len = u + k - 1;
+        // samx patch: as htslib, `u > 31 - k` is an error (it was an add overflow or a shift
+        // past 31 bits).
+        let len =
+            u.checked_add(k).filter(|&n| n <= 32).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "invalid subexp value")
+            })? - 1;
         let x = core_data_reader.read_i32(len)?;
-        (1 << len) + x
+        (1i32 << len).wrapping_add(x)
     };
 
-    Ok(n - offset)
+    Ok(n.wrapping_sub(offset))
 }
 
 fn decode_golomb_rice(
@@ -200,7 +214,8 @@ fn decode_gamma(core_data_reader: &mut BitReader<'_>, offset: i32) -> io::Result
     let m = core_data_reader.read_i32(n)?;
     let x = (1 << n) + m;
 
-    Ok(x - offset)
+    // samx patch: htslib's `int` subtraction (wraps), not an overflow panic.
+    Ok(x.wrapping_sub(offset))
 }
 
 #[cfg(test)]

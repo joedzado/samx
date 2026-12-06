@@ -223,3 +223,20 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 47. `src/io/reader/container/slice.rs` (`decode_blocks_except`): a slice header with no blocks is
     `InvalidData` instead of a subtract-with-overflow panic; the external-block reservation is
     bounded (the count comes from the data).
+48. Reader sweep (header-supplied counts, indices and lengths, checked as htslib does):
+    - `src/io/reader/container/slice.rs`: a mate line (`NF`) past the slice, or one that
+      overflows, is skipped when resolving mates and naming reads (htslib logs "Mate line out of
+      bounds" and goes on) instead of an index panic.
+    - `src/io/reader/container/slice/reader/codec/integer.rs`: Golomb `b > 31` is an error;
+      beta, gamma and subexp offsets wrap (htslib's int arithmetic); a subexp width past 32 bits
+      is an error (htslib `u > 31 - k`).
+    - `src/io/reader/container/slice/reader/codec/huffman.rs`: codes longer than 31 bits, or no
+      codes, give an empty table (decoding then errors); the canonical code counter wraps.
+    - `src/io/reader/container/slice/reader.rs` and `src/io/reader/records.rs`: the feature and
+      record reservations are bounded (the counts come from the data).
+    - `src/record/sequence.rs`: bases past the reference end, or with no reference, are `N`
+      (htslib `cram_decode_seq`) instead of an index or `expect` panic; overlapping features no
+      longer underflow; `iter()` yields the checked `clone_into_vec` bases (the lazy `Iter` stays
+      for its tests only). `src/record.rs`: a mapped read with no alignment start, or one before
+      the embedded reference, gets `N` bases instead of an unwrap/underflow panic.
+    - `src/io/reader/query.rs`: a span past the position range is no overlap, not a panic.

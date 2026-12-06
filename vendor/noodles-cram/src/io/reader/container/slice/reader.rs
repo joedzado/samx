@@ -439,7 +439,8 @@ impl<'c> Reader<'c> {
         }
 
         let feature_count = self.read_feature_count()?;
-        features.reserve(feature_count);
+        // samx patch: the count comes from the data; reserve a bounded amount up front.
+        features.reserve(feature_count.min(1 << 10));
 
         let mut prev_position = 0;
         let mut alignment_span_delta: isize = 0;
