@@ -1,0 +1,131 @@
+subcommand = "view"
+# samx reading CRAM written by samtools (tests/data/small/cramr, make.sh): cF dropped and MD/NM
+# generated from the reference each slice decodes against (embedded, external or none),
+# htslib's generated names for lossy_names files (the file name as prefix, mate chains),
+# unmapped reads without SEQ (no BA series), slices starting at 0 (unmapped reads placed at
+# POS 0; with an external reference htslib cannot decode them), and an empty insertion.
+in_scope_flags = []
+
+[[case]]
+id = "embed1"
+args = ["-h", "--no-PG", "{in:cramr/embed1.cram}"]
+
+[[case]]
+id = "embed1-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/embed1.cram}"]
+
+[[case]]
+id = "embed1-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/embed1.cram}"]
+
+[[case]]
+id = "embed2"
+args = ["-h", "--no-PG", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "embed2-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "embed2-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "noref"
+args = ["-h", "--no-PG", "{in:cramr/noref.cram}"]
+
+[[case]]
+id = "noref-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/noref.cram}"]
+
+[[case]]
+id = "noref-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/noref.cram}"]
+
+[[case]]
+id = "auto"
+args = ["-h", "--no-PG", "{in:cramr/auto.cram}"]
+
+[[case]]
+id = "auto-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/auto.cram}"]
+
+[[case]]
+id = "auto-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/auto.cram}"]
+
+[[case]]
+id = "lossy"
+args = ["-h", "--no-PG", "{in:cramr/lossy.cram}"]
+
+[[case]]
+id = "lossy-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/lossy.cram}"]
+
+[[case]]
+id = "lossy-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/lossy.cram}"]
+
+[[case]]
+id = "lossy-small"
+args = ["-h", "--no-PG", "{in:cramr/lossy-small.cram}"]
+
+[[case]]
+id = "lossy-small-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/lossy-small.cram}"]
+
+[[case]]
+id = "lossy-small-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/lossy-small.cram}"]
+
+[[case]]
+id = "ext-T"
+args = ["-h", "--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+
+[[case]]
+id = "ext-T-threads"
+args = ["--no-PG", "-@", "3", "-T", "{in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+
+[[case]]
+id = "ext-no-reference"
+args = ["--no-PG", "{in:cramr/ext.cram}"]
+
+[[case]]
+id = "lossy-stdin"
+args = ["--no-PG", "-"]
+stdin = "cramr/lossy.cram"
+
+[[case]]
+id = "lossy-bam"
+args = ["--no-PG", "-b", "-o", "{out:o.bam}", "{in:cramr/lossy.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "lossy-count"
+args = ["-c", "{in:cramr/lossy.cram}"]
+stdout = "text"
+
+[[case]]
+id = "embed2-filtered"
+args = ["--no-PG", "-q", "50", "-f", "1", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "noseq"
+args = ["-h", "--no-PG", "{in:cramr/noseq.cram}"]
+
+[[case]]
+id = "noseq-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/noseq.cram}"]
+
+[[case]]
+id = "pos0"
+args = ["-h", "--no-PG", "{in:cramr/pos0.cram}"]
+
+[[case]]
+id = "pos0-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/pos0.cram}"]
+
+[[case]]
+id = "pos0-ext-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/pos0-ext.cram}"]

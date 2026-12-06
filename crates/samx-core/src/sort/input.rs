@@ -15,7 +15,7 @@ use noodles::sam::alignment::record::Flags;
 use super::record::{ReadError, from_bam_block};
 use crate::header::Header;
 use crate::index::bgzf::{Reader as BgzfReader, read_full};
-use crate::io::{AlignmentReader, Format, ReaderOptions};
+use crate::io::{AlignmentReader, Format, ReaderOptions, SamRecord};
 
 type Stream = io::Chain<io::Cursor<Vec<u8>>, Box<dyn Read + Send>>;
 
@@ -108,6 +108,7 @@ impl Input {
         };
         let buffered: Box<dyn BufRead> = Box::new(BufReader::with_capacity(1 << 16, chained));
         let mut reader = AlignmentReader::from_reader(buffered, &opts).map_err(OpenError::Open)?;
+        reader.set_name_prefix(path);
         let sam = matches!(reader.format(), Format::Sam | Format::SamGz);
         let mut header = reader.read_header().map_err(|_| OpenError::Header)?;
         if sam && header.text().windows(2).any(|w| w == b"\r\n") {
@@ -189,6 +190,47 @@ impl Input {
                         return Ok(false);
                     }
                     match f(&mut rec) {
+                        Ok(()) => Ok(true),
+                        Err(e) => {
+                            stop = Some(Ok(e));
+                            Ok(false)
+                        }
+                    }
+                });
+                if let Some(s) = stop {
+                    return Err(s);
+                }
+                res.map(|_| ()).map_err(|e| Err(ReadError(e.to_string())))
+            }
+            Inner::Other { reader, sam: true } => {
+                // SAM lines through `samfast` where it can (byte for byte what the noodles path
+                // below makes of them), the rest through noodles as below.
+                let parsed = header.parsed().clone();
+                let mut w = bam::io::Writer::from(Vec::new());
+                let mut buf = Vec::new();
+                let mut stop: Option<Result<E, ReadError>> = None;
+                let res = reader.for_each_sam(&parsed, |item| {
+                    use noodles::sam::alignment::io::Write as _;
+                    let rec: &mut Vec<u8> = match item {
+                        SamRecord::Raw(raw) => raw,
+                        SamRecord::Buf(rb) => {
+                            let normalized = normalize_sam_record(rb);
+                            let rb = normalized.as_ref().unwrap_or(rb);
+                            w.get_mut().clear();
+                            if let Err(e) = w.write_alignment_record(&parsed, rb) {
+                                stop = Some(Err(ReadError(e.to_string())));
+                                return Ok(false);
+                            }
+                            buf.clear();
+                            buf.extend_from_slice(&w.get_ref()[4..]);
+                            &mut buf
+                        }
+                    };
+                    if let Err(e) = from_bam_block(rec, n_targets) {
+                        stop = Some(Err(e));
+                        return Ok(false);
+                    }
+                    match f(rec) {
                         Ok(()) => Ok(true),
                         Err(e) => {
                             stop = Some(Ok(e));
@@ -336,7 +378,7 @@ fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> io::Result<Header> {
 /// htslib's SAM parser repairs a few inconsistencies on input (same as `samx view`): unknown or
 /// zero positions make the read unmapped, a mapped read without CIGAR is unmapped, and a mate
 /// without position has no reference.
-pub(super) fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
+pub fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
     let mut changed = false;
     let mut out = rec.clone();
     if out.reference_sequence_id().is_some() && out.alignment_start().is_none() {

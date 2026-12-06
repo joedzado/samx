@@ -77,6 +77,8 @@ struct Shared {
     /// reference sequence (once per tid change), so a missing one fails at the same record.
     fetch_refs: bool,
     minimal: bool,
+    /// htslib's name prefix for records stored without a name.
+    prefix: Vec<u8>,
     need: Need,
     qual_ff: bool,
     span: Option<(Span, Interval)>,
@@ -96,7 +98,8 @@ fn overlaps(r: &Rec, s: &Span) -> bool {
 /// them), filtered like noodles' query and `samx_core::region` for a region. `Ok(false)` when
 /// the sink wants no more.
 fn decode(container: &Container, sh: &Shared, sink: &mut dyn Sink) -> io::Result<bool> {
-    let mut conv = CramRaw::new(&sh.header, None, sh.minimal);
+    // depth and coverage read no tags.
+    let mut conv = CramRaw::new(&sh.header, sh.minimal, &sh.prefix).without_md_nm();
     let mut last_tid = None;
     cram::io::reader::visit_container_with(
         &sh.header,
@@ -464,6 +467,7 @@ pub(crate) fn run(p: Params<'_>, sink: &mut dyn Sink) -> io::Result<()> {
         )?,
         fetch_refs: p.reference.is_some() && !p.minimal,
         minimal: p.minimal,
+        prefix: samx_core::raw::cram::name_prefix(p.path),
         need: p.need,
         qual_ff: p.qual_ff,
         span,

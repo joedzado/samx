@@ -89,6 +89,9 @@ impl Byte {
                 .collect::<io::Result<Vec<_>>>()
                 .map(Cow::from),
             Self::MissingDataSeries(data_series) => Err(missing_data_series_encoding(*data_series)),
+            // samx patch: like htslib's external codec, reading nothing from a block the slice
+            // does not have succeeds.
+            Self::MissingExternalBlock(_) if len == 0 => Ok(Cow::from(&[][..])),
             Self::MissingExternalBlock(id) => Err(missing_external_block(*id)),
         }
     }

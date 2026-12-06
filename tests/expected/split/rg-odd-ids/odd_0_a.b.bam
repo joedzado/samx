@@ -1,0 +1,9 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000
+@SQ	SN:chr2	LN:2000
+@SQ	SN:chr3	LN:500
+@RG	ID:a.b
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools split -f odd_%#_%!.%. /data/small/split/odd_ids.sam
+r000	0	chr1	1	60	30M	*	0	0	TACGGCTGGACCTTCGTTTACTCCGCCCGC	#$%&'()*+,-./0123456789:;<=>?@	RG:Z:a.b
+r003	0	chr1	61	60	30M	*	0	0	ACGGGAGTCAAGAAGACAATCCAATGTCTA	,-./0123456789:;<=>?@ABCDEFGH#	RG:Z:a.b
+r006	0	chr1	121	60	30M	*	0	0	GCAATAGGCAACGCGGGCCCTGTTTGTTCG	56789:;<=>?@ABCDEFGH#$%&'()*+,	RG:Z:a.b

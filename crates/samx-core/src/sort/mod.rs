@@ -23,7 +23,9 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-pub use input::{Input, OpenError};
+pub use bgzf_out::BgzfWriter;
+pub use header::update_hd;
+pub use input::{Input, OpenError, normalize_sam_record};
 pub use merge::{MergeConfig, merge};
 pub use order::strnum_cmp;
 pub use output::{IndexPushError, OutKind, RecordWriter};
@@ -75,6 +77,8 @@ pub struct SortConfig {
     pub out_kind: OutKind,
     /// htslib compression level (-1 = default).
     pub level: i32,
+    /// CRAM output's settings (`--output-fmt-option`s, the reference).
+    pub cram: Option<crate::cram_write::CramOptions>,
     pub write_index: bool,
     /// `@PG` command line, `None` with `--no-PG`.
     pub pg: Option<String>,
@@ -490,7 +494,14 @@ fn write_output<O: Order>(
         })?;
     }
     let header = &ctx.header;
-    let mut w = RecordWriter::new(out, cfg.out_kind, cfg.level, ctx.io_threads);
+    let mut w = RecordWriter::open(
+        out,
+        cfg.out_kind,
+        cfg.level,
+        ctx.io_threads,
+        cfg.cram.as_ref(),
+        fnout,
+    );
     w.set_pool(n_threads > 1);
     w.write_header(header)
         .map_err(|e| failed_create(Some(&e)))?;
@@ -511,9 +522,10 @@ fn write_output<O: Order>(
                 };
                 (i, ms)
             }
+            None if cfg.out_kind == OutKind::Cram => (format!("{path}.crai"), 14),
             None => (format!("{path}.csi"), 14),
         };
-        if w.start_index(header, min_shift).is_err() {
+        if w.start_index_named(header, min_shift, &name).is_err() {
             let _ = w.finish();
             return Err(SortError(vec![
                 Diag::Raw(format!(

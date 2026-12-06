@@ -1,0 +1,4 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:c1	LN:400	AS:x
+@SQ	SN:c2	LN:300
+@RG	ID:g1	SM:s1	PL:ILLUMINA

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::num::NonZero;
 
 use noodles::sam::alignment::RecordBuf;
-use noodles::{bam, bgzf, cram, fasta, sam};
+use noodles::{bam, bgzf, cram, sam};
 
 use crate::header::Header;
 use crate::index::bgzf::Reader as BgzfReader;
@@ -75,8 +75,6 @@ pub struct ReaderOptions {
 pub struct AlignmentReader {
     inner: Inner,
     format: Format,
-    /// Reference for CRAM MD/NM generation (htslib decode_md=auto); `None` when only counting.
-    reference: Option<fasta::Repository>,
     /// CRAM `@SQ` M5/UR fields for the reference lookup, set when the header is read.
     header_refs: Option<crate::cram_ref::HeaderRefs>,
     fai_list: Option<PathBuf>,
@@ -85,6 +83,14 @@ pub struct AlignmentReader {
     /// Extra threads ([`ReaderOptions::threads`]): CRAM containers are decoded on this many
     /// worker threads.
     threads: usize,
+    /// CRAM: htslib's name prefix for records stored without a name
+    /// ([`crate::raw::cram::name_prefix`] of the input path; `-` until set).
+    cram_prefix: Vec<u8>,
+    /// CRAM: [`Self::for_each_raw_cram`] leaves the tags undecoded ([`Self::set_cram_skip_tags`]).
+    cram_skip_tags: bool,
+    /// CRAM: generate `MD`/`NM` on decode (htslib `CRAM_OPT_DECODE_MD`; off with
+    /// [`Self::set_decode_md`]).
+    cram_md: bool,
 }
 
 pub(crate) fn open_input(path: &str) -> io::Result<Input> {
@@ -134,7 +140,23 @@ impl AlignmentReader {
     /// A `file##idx##index` name opens `file` (htslib `hts_open` drops the index part).
     pub fn open(path: &str, opts: &ReaderOptions) -> io::Result<Self> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-        Self::from_reader(open_input(path)?, opts)
+        let mut r = Self::from_reader(open_input(path)?, opts)?;
+        r.set_name_prefix(path);
+        Ok(r)
+    }
+
+    /// Name CRAM records stored without a name after `path` (the file the input was opened
+    /// as), as htslib does; inputs from [`Self::from_reader`] use `-`.
+    pub fn set_name_prefix(&mut self, path: &str) {
+        self.cram_prefix = crate::raw::cram::name_prefix(path);
+    }
+
+    /// [`Self::for_each_raw_cram`] decodes CRAM records without their tags where that is safe,
+    /// as htslib does when `required_fields` lacks `SAM_AUX` (`samtools fastq`/`fasta` without
+    /// tag options): records then carry no stored tags and no `MD`/`NM` (the read group from the
+    /// RG series is kept). Off by default; full decoding otherwise.
+    pub fn set_cram_skip_tags(&mut self, on: bool) {
+        self.cram_skip_tags = on;
     }
 
     /// Wrap an already-open input (used by fuzzing and tests).
@@ -143,13 +165,9 @@ impl AlignmentReader {
         // read.
         let mut input = peekable(input, PEEK)?;
         let head = input.fill_buf()?;
-        let mut reference = None;
         let mut header_refs = None;
         let (inner, format) = if head.starts_with(b"CRAM") {
             let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
-            if !opts.minimal {
-                reference = Some(repo.clone());
-            }
             header_refs = Some(refs);
             let mut r = cram::io::reader::Builder::default()
                 .set_reference_sequence_repository(repo)
@@ -187,11 +205,13 @@ impl AlignmentReader {
         Ok(Self {
             inner,
             format,
-            reference,
             header_refs,
             fai_list: opts.fai_list.clone(),
             minimal: opts.minimal,
             threads: opts.threads,
+            cram_prefix: b"-".to_vec(),
+            cram_skip_tags: false,
+            cram_md: true,
         })
     }
 
@@ -214,11 +234,13 @@ impl AlignmentReader {
         Ok(Self {
             inner,
             format,
-            reference: None,
             header_refs: None,
             fai_list: opts.fai_list.clone(),
             minimal: opts.minimal,
             threads: opts.threads,
+            cram_prefix: b"-".to_vec(),
+            cram_skip_tags: false,
+            cram_md: true,
         })
     }
 
@@ -231,6 +253,12 @@ impl AlignmentReader {
             Inner::Fastx(crate::fastq::Reader::new(input, kind, gz)),
             format,
         )
+    }
+
+    /// Do not generate MD/NM on CRAM decoding (htslib `CRAM_OPT_DECODE_MD = 0`, as `samtools
+    /// fastq` sets). Call before reading records.
+    pub fn disable_cram_md(&mut self) {
+        self.cram_md = false;
     }
 
     pub fn format(&self) -> Format {
@@ -256,6 +284,12 @@ impl AlignmentReader {
             Inner::Fastx(r) => r.opts_mut().apply_all(list),
             _ => Ok(()),
         }
+    }
+
+    /// htslib `CRAM_OPT_DECODE_MD` off: CRAM records come without generated `MD`/`NM` tags
+    /// (`samtools mpileup` sets this). Other formats are unaffected.
+    pub fn set_decode_md(&mut self, on: bool) {
+        self.cram_md = on;
     }
 
     /// The BGZF stream of a BAM input, positioned after the header once it has been read (for
@@ -360,20 +394,43 @@ impl AlignmentReader {
         let Inner::Cram(r) = &mut self.inner else {
             return Ok(None);
         };
+        let skip_tags = self.cram_skip_tags && !self.minimal;
         if self.threads > 0 {
             return crate::raw::cram::for_each_threaded(
                 r,
                 header,
-                self.reference.as_ref(),
                 self.minimal,
+                skip_tags,
+                self.cram_md,
+                &self.cram_prefix,
                 self.threads,
                 f,
             )
             .map(Some);
         }
-        let mut conv =
-            crate::raw::cram::CramRaw::new(header, self.reference.as_ref(), self.minimal);
+        let mut conv = crate::raw::cram::CramRaw::new(header, self.minimal, &self.cram_prefix);
+        if !self.cram_md {
+            conv = conv.without_md_nm();
+        }
         let mut done = true;
+        if skip_tags {
+            let mut conv = conv.without_md_nm();
+            let repo = r.reference_sequence_repository().clone();
+            let mut container = noodles::cram::io::reader::Container::default();
+            let mut visit = |rec: &noodles::cram::Record<'_>| {
+                let more = f(conv.encode(rec)?)?;
+                done &= more;
+                Ok(more)
+            };
+            while r.read_container(&mut container)? != 0 {
+                if !noodles::cram::io::reader::visit_container_without_tags(
+                    header, &container, &repo, &mut visit,
+                )? {
+                    break;
+                }
+            }
+            return Ok(Some(done));
+        }
         r.for_each_record(header, |rec| {
             let more = f(conv.encode(rec)?)?;
             done &= more;
@@ -390,6 +447,60 @@ impl AlignmentReader {
             Inner::SamGz(r) => Some(r.get_mut()),
             _ => None,
         }
+    }
+
+    /// [`Self::for_each_record`] for SAM and SAM.gz input, with each line that [`crate::samfast`]
+    /// takes handed over as the raw BAM record noodles' BAM writer would make of it
+    /// ([`SamRecord::Raw`]); every other line is read exactly as `for_each_record` reads it
+    /// ([`SamRecord::Buf`]). `Ok(false)` (nothing read) for other formats.
+    pub fn for_each_sam<F>(&mut self, header: &sam::Header, mut f: F) -> io::Result<bool>
+    where
+        F: FnMut(SamRecord<'_>) -> io::Result<bool>,
+    {
+        let body: &mut dyn BufRead = match &mut self.inner {
+            Inner::Sam(r) => r.get_mut(),
+            Inner::SamGz(r) => r.get_mut(),
+            _ => return Ok(false),
+        };
+        let mut fast =
+            crate::samfast::SamFast::new(header.reference_sequences().keys().map(|n| &n[..]));
+        let (mut line, mut raw, mut rb) = (Vec::new(), Vec::new(), RecordBuf::default());
+        let mut one = |line: &[u8], raw: &mut Vec<u8>| -> io::Result<bool> {
+            let text = line.strip_suffix(b"\n").unwrap_or(line);
+            if fast.encode(text, raw) {
+                return f(SamRecord::Raw(raw));
+            }
+            let mut r = sam::io::Reader::new(line);
+            if r.read_record_buf(header, &mut rb)? == 0 {
+                return Ok(false);
+            }
+            normalize_sam_sequence(&mut rb);
+            f(SamRecord::Buf(&rb))
+        };
+        loop {
+            let buf = body.fill_buf()?;
+            if buf.is_empty() {
+                break;
+            }
+            // Lines that lie whole in the buffer are parsed in place; the rest (and a last line
+            // without `\n`) are copied out first.
+            let go = match memchr::memchr(b'\n', buf) {
+                Some(i) => {
+                    let go = one(&buf[..=i], &mut raw)?;
+                    body.consume(i + 1);
+                    go
+                }
+                None => {
+                    line.clear();
+                    body.read_until(b'\n', &mut line)?;
+                    one(&line, &mut raw)?
+                }
+            };
+            if !go {
+                break;
+            }
+        }
+        Ok(true)
     }
 
     /// Visit every record in file order. `f` returns `Ok(false)` to stop early.
@@ -425,14 +536,16 @@ impl AlignmentReader {
                 }
             }
             Inner::Cram(r) => {
-                let mut cache = RefCache::default();
-                for result in r.records(header) {
-                    let mut record = result?;
-                    fill_cram_md(&mut record, header, self.reference.as_ref(), &mut cache)?;
-                    if !f(&record)? {
-                        break;
-                    }
+                // The raw records (htslib's decode fix-ups applied), decoded.
+                let mut conv =
+                    crate::raw::cram::CramRaw::new(header, self.minimal, &self.cram_prefix);
+                if !self.cram_md {
+                    conv = conv.without_md_nm();
                 }
+                r.for_each_record(header, |rec| {
+                    crate::raw::cram::decode_buf(conv.encode(rec)?, &mut record)?;
+                    f(&record)
+                })?;
             }
             Inner::Fastx(r) => {
                 let mut raw = Vec::new();
@@ -485,6 +598,16 @@ fn sam_header(mut text: Vec<u8>, fai_list: Option<&Path>) -> io::Result<Header> 
     Header::from_text(text)
 }
 
+/// A SAM record from [`AlignmentReader::for_each_sam`].
+pub enum SamRecord<'a> {
+    /// Raw BAM record (no `block_size`), byte for byte what noodles' BAM writer makes of the
+    /// line's [`Self::Buf`] after `normalize_sam_record` (see [`crate::samfast`]); not yet in
+    /// `bam_read1` form ([`crate::sort::record::from_bam_block`]).
+    Raw(&'a mut Vec<u8>),
+    /// The line as [`AlignmentReader::for_each_record`] reads it.
+    Buf(&'a RecordBuf),
+}
+
 pub(crate) fn normalize_sam_sequence(record: &mut RecordBuf) {
     const NT16: &[u8; 16] = b"=ACMGRSVTWYHKDBN";
     fn code(b: u8) -> usize {
@@ -513,63 +636,6 @@ pub(crate) fn normalize_sam_sequence(record: &mut RecordBuf) {
     }
     for b in seq.iter_mut() {
         *b = NT16[code(*b)];
-    }
-}
-
-/// htslib-compatible fix-ups of a decoded CRAM record: missing qualities, MD/NM auto-generation
-/// (MD/NM need the reference).
-/// The reference sequence of the previous CRAM record (records come sorted, so this saves a
-/// repository lookup per record).
-#[derive(Default)]
-pub(crate) struct RefCache {
-    tid: Option<usize>,
-    seq: Option<std::sync::Arc<fasta::record::Sequence>>,
-}
-
-pub(crate) fn fill_cram_md(
-    record: &mut RecordBuf,
-    header: &sam::Header,
-    repo: Option<&fasta::Repository>,
-    cache: &mut RefCache,
-) -> io::Result<()> {
-    // htslib decodes the mate reference of an unpaired CRAM record as `*` (it keeps PNEXT/TLEN).
-    if !record.flags().is_segmented() {
-        *record.mate_reference_sequence_id_mut() = None;
-    }
-    // Quality scores not stored in the CRAM come back as 0xFF (patched noodles-cram); htslib
-    // prints those as `*`, i.e. no qualities.
-    if record.quality_scores().as_ref().first() == Some(&0xff) {
-        *record.quality_scores_mut() = Default::default();
-    }
-    // htslib decodes unmapped CRAM records with MAPQ 0 (the MQ series is not stored for them).
-    if record.flags().is_unmapped() && record.mapping_quality().is_none() {
-        *record.mapping_quality_mut() = sam::alignment::record::MappingQuality::new(0);
-    }
-    let (Some(repo), Some(tid)) = (repo, record.reference_sequence_id()) else {
-        return Ok(());
-    };
-    if let Some(seq) = cache.get(header, repo, tid)? {
-        crate::cram_md::fill(record, seq, header);
-    }
-    Ok(())
-}
-
-impl RefCache {
-    /// The sequence of reference `tid` (`None` if the header or the repository lacks it).
-    pub(crate) fn get(
-        &mut self,
-        header: &sam::Header,
-        repo: &fasta::Repository,
-        tid: usize,
-    ) -> io::Result<Option<&[u8]>> {
-        if self.tid != Some(tid) {
-            let Some((name, _)) = header.reference_sequences().get_index(tid) else {
-                return Ok(None);
-            };
-            self.seq = repo.get(name.as_ref()).transpose()?;
-            self.tid = Some(tid);
-        }
-        Ok(self.seq.as_ref().map(|s| s.as_ref().as_ref()))
     }
 }
 
@@ -624,6 +690,12 @@ enum Sink {
     Bam(bam::io::Writer<bgzf::io::Writer<Output>>),
     BamMt(bam::io::Writer<bgzf::io::MultithreadedWriter<Output>>),
     Fastx(Box<Fastx>),
+    Cram {
+        w: Box<crate::cram_write::CramWriter>,
+        /// Encodes `RecordBuf`s to raw BAM records.
+        enc: Box<bam::io::Writer<Vec<u8>>>,
+        crai: Option<PathBuf>,
+    },
 }
 
 struct Fastx {
@@ -702,6 +774,28 @@ impl AlignmentWriter {
         }
     }
 
+    /// CRAM output (see [`crate::cram_write`]). `file_name` is the name the output was opened
+    /// as; `crai`, when given, is where the `.crai` index goes at [`Self::finish`].
+    pub fn cram(
+        out: Output,
+        file_name: &str,
+        opts: crate::cram_write::CramOptions,
+        threads: usize,
+        crai: Option<PathBuf>,
+    ) -> Self {
+        let mut w = crate::cram_write::CramWriter::new(out, file_name, opts, threads);
+        if crai.is_some() {
+            w.enable_index();
+        }
+        Self {
+            sink: Sink::Cram {
+                w: Box::new(w),
+                enc: Box::new(bam::io::Writer::from(Vec::new())),
+                crai,
+            },
+        }
+    }
+
     /// Write the header. For SAM this is the raw text; for BAM the binary header block;
     /// FASTQ and FASTA have none.
     pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
@@ -710,6 +804,7 @@ impl AlignmentWriter {
             Sink::Sam(w) => w.write_all(header.text()),
             Sink::Bam(w) => w.get_mut().write_all(&header.to_bam_bytes()),
             Sink::BamMt(w) => w.get_mut().write_all(&header.to_bam_bytes()),
+            Sink::Cram { w, .. } => w.write_header(header),
         }
     }
 
@@ -726,6 +821,11 @@ impl AlignmentWriter {
                 let r = f.write_raw(&raw[4..]);
                 *f.enc.get_mut() = raw;
                 r
+            }
+            Sink::Cram { w, enc, .. } => {
+                enc.get_mut().clear();
+                enc.write_alignment_record(header.parsed(), record)?;
+                w.write_record(&enc.get_ref()[4..])
             }
         }
     }
@@ -761,6 +861,7 @@ impl AlignmentWriter {
             Sink::Bam(w) => bam(w.get_mut()),
             Sink::BamMt(w) => bam(w.get_mut()),
             Sink::Fastx(f) => f.write_raw(rec),
+            Sink::Cram { w, .. } => w.write_record(rec),
         }
     }
 
@@ -777,6 +878,13 @@ impl AlignmentWriter {
                 let mut inner = w.into_inner().finish()?;
                 inner.flush()
             }
+            Sink::Cram { w, crai, .. } => {
+                let (r, entries) = w.finish_with_index();
+                if let (Some(p), Some(e)) = (crai, entries) {
+                    crate::cram_write::write_crai(&p, &e)?;
+                }
+                r
+            }
         }
     }
 }
@@ -786,4 +894,83 @@ pub fn read_all(path: &str) -> io::Result<Vec<u8>> {
     let mut buf = Vec::new();
     open_input(path)?.read_to_end(&mut buf)?;
     Ok(buf)
+}
+
+#[cfg(test)]
+mod cram_skip_tags_tests {
+    use super::{AlignmentReader, ReaderOptions};
+
+    /// Where a raw BAM record's tags start.
+    fn aux_start(r: &[u8]) -> usize {
+        let l_read_name = r[8] as usize;
+        let n_cigar = u16::from_le_bytes([r[12], r[13]]) as usize;
+        let l_seq = u32::from_le_bytes([r[16], r[17], r[18], r[19]]) as usize;
+        32 + l_read_name + 4 * n_cigar + l_seq.div_ceil(2) + l_seq
+    }
+
+    /// Decoding CRAM without tags gives the fully decoded records without their tags (the read
+    /// group from the RG series aside, which comes last in both), with and without threads.
+    #[test]
+    fn cram_skip_tags_matches_full_decoding_without_tags() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/small");
+        let files = [
+            "flagstat/mix.cram",
+            "flagstat/mix_v30.cram",
+            "flagstat/mix_multi.cram",
+            "flagstat/mix_embed.cram",
+            "flagstat/mix_noref.cram",
+            "htslib/range.cram",
+            "htslib/auxf#values_java.cram",
+            "samtools/test_input_1_a.cram",
+            "sort/mixed.cram",
+            "view_review/cram_quirks.cram",
+            "view_review/count_pair.cram",
+        ];
+        let collect = |path: &str, threads: usize, skip: bool| -> Option<Vec<Vec<u8>>> {
+            let opts = ReaderOptions {
+                threads,
+                ..Default::default()
+            };
+            let mut r = AlignmentReader::open(path, &opts).ok()?;
+            r.set_cram_skip_tags(skip);
+            let header = r.read_header().ok()?;
+            let mut out = Vec::new();
+            r.for_each_raw_cram(header.parsed(), |rec| {
+                out.push(rec.to_vec());
+                Ok(true)
+            })
+            .ok()?;
+            Some(out)
+        };
+        let (mut checked, mut tagged) = (0, 0);
+        for f in files {
+            let path = root.join(f);
+            let path = path.to_str().unwrap();
+            if !std::path::Path::new(path).exists() {
+                continue;
+            }
+            // Inputs the full decoder rejects (e.g. a missing reference) are not compared.
+            let Some(full) = collect(path, 0, false) else {
+                continue;
+            };
+            for threads in [0, 2] {
+                let skipped = collect(path, threads, true).unwrap_or_else(|| panic!("{f}"));
+                assert_eq!(skipped.len(), full.len(), "{f} threads={threads}");
+                for (i, (s, w)) in skipped.iter().zip(&full).enumerate() {
+                    let at = aux_start(w);
+                    assert_eq!(s[..at], w[..at], "{f} #{i} threads={threads}");
+                    let aux = &s[at..];
+                    // Only a series read group is left, the last tag of the full record too.
+                    assert!(
+                        aux.is_empty() || (aux.starts_with(b"RGZ") && w.ends_with(aux)),
+                        "{f} #{i} threads={threads}: {aux:?}"
+                    );
+                    tagged += usize::from(w.len() > at && aux.is_empty());
+                }
+                checked += full.len();
+            }
+        }
+        assert!(checked > 500, "only {checked} records compared");
+        assert!(tagged > 100, "only {tagged} records had tags dropped");
+    }
 }

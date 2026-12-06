@@ -1205,28 +1205,56 @@ pub fn format_record(opts: &Opts, kind: Kind, rec: &[u8], out: &mut Vec<u8>) -> 
 
     out.push(b'\n');
     let seq = &rec[seq_off..];
-    let base = |i: usize| -> usize {
-        let b = seq[i >> 1];
-        usize::from(if i & 1 == 0 { b >> 4 } else { b & 15 })
-    };
-    if flag & 16 != 0 {
-        out.extend((0..len).rev().map(|i| b"!TGKCYSBAWRDMHVN"[base(i)]));
-    } else {
-        out.extend((0..len).map(|i| b"=ACMGRSVTWYHKDBN"[base(i)]));
+    let rev = flag & 16 != 0;
+    // Two bases per packed byte; the reverse strand is complemented here and reversed below.
+    let pairs = if rev { &PAIRS_COMP } else { &PAIRS };
+    let at = out.len();
+    out.resize(at + len, 0);
+    let dst = &mut out[at..];
+    let (two, last) = dst.as_chunks_mut::<2>();
+    for (d, &b) in two.iter_mut().zip(seq) {
+        *d = pairs[usize::from(b)];
+    }
+    if let [l] = last {
+        *l = pairs[usize::from(seq[len / 2])][0];
+    }
+    if rev {
+        dst.reverse();
     }
     if kind == Kind::Fastq {
         out.extend_from_slice(b"\n+\n");
         let qual = &seq[len.div_ceil(2)..];
         if qual.first() == Some(&0xff) {
             out.resize(out.len() + len, b'B');
-        } else if flag & 16 != 0 {
-            out.extend(qual[..len].iter().rev().map(|&q| q.wrapping_add(33)));
         } else {
-            out.extend(qual[..len].iter().map(|&q| q.wrapping_add(33)));
+            let at = out.len();
+            out.extend_from_slice(&qual[..len]);
+            let dst = &mut out[at..];
+            for q in dst.iter_mut() {
+                *q = q.wrapping_add(33);
+            }
+            if rev {
+                dst.reverse();
+            }
         }
     }
     out.push(b'\n');
     Ok(())
+}
+
+/// The two bases of a packed sequence byte (`seq_nt16_str`), and their complements as
+/// `fastq_format1` prints a reverse-strand read (code 0, `=`, becomes `!`).
+const PAIRS: [[u8; 2]; 256] = pair_table(b"=ACMGRSVTWYHKDBN");
+const PAIRS_COMP: [[u8; 2]; 256] = pair_table(b"!TGKCYSBAWRDMHVN");
+
+const fn pair_table(chars: &[u8; 16]) -> [[u8; 2]; 256] {
+    let mut t = [[0u8; 2]; 256];
+    let mut b = 0;
+    while b < 256 {
+        t[b] = [chars[b >> 4], chars[b & 15]];
+        b += 1;
+    }
+    t
 }
 
 /// `bam_aux_get` without validation of later fields: index of the type byte of `tag`.

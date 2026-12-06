@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:4000
+@SQ	SN:chr3	LN:3000
+@SQ	SN:chr4	LN:500
+@RG	ID:Z1	SM:z
+@PG	ID:zp	PN:zp
+@PG	ID:samtools	PN:samtools	PP:zp	VN:1.25	CL:samtools cat -o /out/empty-only-pg/files/o.bam /data/small/merge/empty.bam

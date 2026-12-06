@@ -138,32 +138,38 @@ fn fetch_plain(reader: &mut Fasta, name: &[u8]) -> io::Result<Option<Vec<u8>>> {
     r.by_ref().take(span as u64).read_to_end(&mut raw)?;
     // The copied bases are the FASTA's isgraph bytes, in order, exactly when every one of them
     // is isgraph and every line terminator is not. (An OR-reduction over the bases vectorises.)
+    // Lines are compacted in place: a second whole-sequence buffer costs as much again in page
+    // faults.
     let not_graphic = |c: u8| c.wrapping_sub(b'!') >= 94;
-    let mut seq = Vec::with_capacity(len);
     let mut regular = raw.len() == span;
     if regular {
-        for line in raw.chunks(lw) {
-            let (bases, end) = line.split_at(lb.min(line.len()));
-            seq.extend_from_slice(bases);
-            regular &= end.iter().all(|&c| not_graphic(c));
+        let (mut at, mut w) = (0, 0);
+        while at < raw.len() {
+            let end = (at + lw).min(raw.len());
+            let bases = (at + lb).min(end);
+            regular &= raw[bases..end].iter().all(|&c| not_graphic(c));
+            raw.copy_within(at..bases, w);
+            w += bases - at;
+            at = end;
         }
-        regular &= seq.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
+        raw.truncate(w);
+        regular &= raw.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
     }
     if !regular {
-        seq.clear();
         // Irregular lines: keep every isgraph byte, reading on until `len` of them or EOF.
-        seq.extend(raw.iter().copied().filter(u8::is_ascii_graphic));
+        r.seek(SeekFrom::Start(offset))?;
+        raw.clear();
         let mut buf = [0u8; 1 << 16];
-        while seq.len() < len {
+        while raw.len() < len {
             let n = r.read(&mut buf)?;
             if n == 0 {
                 break;
             }
-            seq.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
+            raw.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
         }
     }
-    seq.truncate(len);
-    Ok(Some(seq))
+    raw.truncate(len);
+    Ok(Some(raw))
 }
 
 impl fasta::repository::Adapter for Adapter {
@@ -350,6 +356,168 @@ pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Reposit
         ur_files: HashMap::new(),
     };
     Ok((fasta::Repository::new(adapter), refs))
+}
+
+/// Reference sequences for the CRAM writer (`cram_get_ref`): the same lookups as
+/// [`repository`] (`-T`, then `M5` in `REF_CACHE`/`REF_PATH`, then `UR`), without the
+/// repository's cache, so the writer decides what stays in memory.
+pub(crate) struct RefLoader(Adapter);
+
+impl RefLoader {
+    /// `header_text`: the SAM header being written; its `@SQ` lines give `M5` and `UR` (a BAM
+    /// input's parsed header holds only names and lengths).
+    pub(crate) fn new(reference: Option<&Path>, header_text: &[u8]) -> io::Result<Self> {
+        let primary = reference.map(open_fasta).transpose()?;
+        let refs = HeaderRefs::default();
+        let tag = |l: &[u8], t: &[u8; 2]| {
+            crate::header::line_tag(l, t).map(|v| String::from_utf8_lossy(v).into_owned())
+        };
+        let map = header_text
+            .split(|&c| c == b'\n')
+            .filter(|l| l.starts_with(b"@SQ\t"))
+            .filter_map(|l| {
+                let name = crate::header::line_tag(l, b"SN")?.to_vec();
+                Some((
+                    name,
+                    Sq {
+                        m5: tag(l, b"M5"),
+                        ur: tag(l, b"UR"),
+                    },
+                ))
+            })
+            .fold(HashMap::new(), |mut m, (k, v)| {
+                // htslib keeps the first `@SQ` of a name.
+                m.entry(k).or_insert(v);
+                m
+            });
+        let _ = refs.0.set(map);
+        Ok(Self(Adapter {
+            primary,
+            refs,
+            ref_path: std::env::var_os("REF_PATH"),
+            ref_cache: std::env::var_os("REF_CACHE"),
+            ur_files: HashMap::new(),
+        }))
+    }
+
+    /// The bases of reference `name` as stored (`None`: not found anywhere).
+    pub(crate) fn load(&mut self, name: &[u8]) -> Option<io::Result<Vec<u8>>> {
+        use fasta::repository::Adapter as _;
+        Some(self.0.get(name)?.map(|r| r.sequence().as_ref().to_vec()))
+    }
+
+    /// [`Self::load`] into `seq`, reusing `seq` and the scratch `raw`: the CRAM header's `M5`
+    /// pass reads every reference once, and fresh buffers of a chromosome's size per sequence
+    /// cost more in page faults than the read itself.
+    pub(crate) fn load_into(
+        &mut self,
+        name: &[u8],
+        raw: &mut Vec<u8>,
+        seq: &mut Vec<u8>,
+    ) -> Option<io::Result<()>> {
+        if let Some(r) = &mut self.0.primary
+            && has_name(r, name)
+        {
+            match fetch_plain_into(r, name, raw, seq) {
+                Ok(true) => return Some(Ok(())),
+                Ok(false) => {}
+                Err(e) => return Some(Err(e)),
+            }
+        }
+        Some(self.load(name)?.map(|s| *seq = s))
+    }
+
+    /// The length `-T`'s index gives `name`.
+    pub(crate) fn primary_length(&self, name: &[u8]) -> Option<u64> {
+        self.0
+            .primary
+            .as_ref()?
+            .index()
+            .as_ref()
+            .iter()
+            .find(|r| <[u8]>::eq(r.name().as_ref(), name))
+            .map(|r| r.length())
+    }
+
+    /// Whether `-T` has `name` (htslib then fetches it from there).
+    pub(crate) fn in_primary(&self, name: &[u8]) -> bool {
+        self.0.primary.as_ref().is_some_and(|r| has_name(r, name))
+    }
+
+    /// The `@SQ` `UR` of `name` as htslib's `cram_populate_ref` falls back to it: `Ok(path)`
+    /// for a local file (`file:` stripped), `Err(())` for a remote URL, `None` without a `UR`.
+    pub(crate) fn ur(&self, name: &[u8]) -> Option<Result<String, ()>> {
+        let ur = self.0.refs.0.get()?.get(name)?.ur.clone()?;
+        Some(match ur.strip_prefix("file:") {
+            Some(p) => Ok(p.to_string()),
+            None if ur.contains("://") => Err(()),
+            None => Ok(ur),
+        })
+    }
+}
+
+/// [`fetch_plain`] into reused buffers, with the same result (`false`: not an uncompressed
+/// FASTA, or the name is not indexed).
+fn fetch_plain_into(
+    reader: &mut Fasta,
+    name: &[u8],
+    raw: &mut Vec<u8>,
+    seq: &mut Vec<u8>,
+) -> io::Result<bool> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Some(rec) = reader
+        .index()
+        .as_ref()
+        .iter()
+        .find(|r| <[u8]>::eq(r.name().as_ref(), name))
+    else {
+        return Ok(false);
+    };
+    let (len, offset, lb, lw) = (
+        rec.length(),
+        rec.position(),
+        rec.line_base_count().get(),
+        rec.line_width().get(),
+    );
+    let fasta::io::BufReader::Uncompressed(r) = reader.get_mut() else {
+        return Ok(false);
+    };
+    if lw < lb {
+        return Ok(false);
+    }
+    let len = usize::try_from(len).map_err(io::Error::other)?;
+    let (lb, lw) = (lb as usize, lw as usize);
+    let span = (len / lb) * lw + len % lb;
+    r.seek(SeekFrom::Start(offset))?;
+    raw.clear();
+    raw.reserve(span);
+    r.by_ref().take(span as u64).read_to_end(raw)?;
+    let not_graphic = |c: u8| c.wrapping_sub(b'!') >= 94;
+    seq.clear();
+    seq.reserve(len);
+    let mut regular = raw.len() == span;
+    if regular {
+        for line in raw.chunks(lw) {
+            let (bases, end) = line.split_at(lb.min(line.len()));
+            seq.extend_from_slice(bases);
+            regular &= end.iter().all(|&c| not_graphic(c));
+        }
+        regular &= seq.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
+    }
+    if !regular {
+        seq.clear();
+        seq.extend(raw.iter().copied().filter(u8::is_ascii_graphic));
+        let mut buf = [0u8; 1 << 16];
+        while seq.len() < len {
+            let n = r.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            seq.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
+        }
+    }
+    seq.truncate(len);
+    Ok(true)
 }
 
 #[cfg(test)]

@@ -30,3 +30,19 @@ threads = 4
 [[bench]]
 id = "large-spill-coord"
 args = ["-m", "64M", "-T", "/tmp/sortbench", "{large:chr20_2M.byname.bam}"]
+
+# CRAM output (samx-core cram_write).
+[[bench]]
+id = "large-byname-to-coord-cram"
+args = ["-O", "cram", "--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-T", "/tmp/sortbench", "{large:chr20_2M.byname.bam}"]
+
+[[bench]]
+id = "large-byname-to-coord-cram-4t"
+args = ["-O", "cram", "--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-T", "/tmp/sortbench", "{large:chr20_2M.byname.bam}"]
+threads = 4
+
+# SAM input (the shared fast SAM parser, samx_core::samfast; chr20_2M.byname.sam is
+# chr20_2M.byname.bam as SAM).
+[[bench]]
+id = "large-sam-byname-to-coord"
+args = ["-T", "/tmp/sortbench", "{large:chr20_2M.byname.sam}"]

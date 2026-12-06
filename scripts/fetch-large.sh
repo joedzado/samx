@@ -80,6 +80,9 @@ done
 
 # fixmate -m then coordinate sort: the markdup bench input.
 derive chr20_2M.markdup-in.bam "samtools fixmate -m -@ 8 --no-PG /large/chr20_2M.byname.bam - | samtools sort -@ 8 --no-PG -o /large/chr20_2M.markdup-in.bam -"
+# The name-sorted and markdup inputs as SAM: SAM-input benches of sort, fixmate and markdup.
+derive chr20_2M.byname.sam "samtools view -h --no-PG -o /large/chr20_2M.byname.sam /large/chr20_2M.byname.bam"
+derive chr20_2M.markdup-in.sam "samtools view -h --no-PG -o /large/chr20_2M.markdup-in.sam /large/chr20_2M.markdup-in.bam"
 # FASTQ/FASTA inputs for import, reset, fqidx, dict and FASTQ view: the paired reads of
 # chr20_2M.byname.bam (primary only), plain and BGZF-compressed, with an fqidx index; chr20 alone
 # (66 MB) as plain FASTA and gzip.

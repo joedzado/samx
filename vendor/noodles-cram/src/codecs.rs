@@ -29,3 +29,54 @@ pub enum Encoder {
     /// fqzcomp
     Fqzcomp,
 }
+
+/// Block encoders for samx's CRAM writer (samx patch 30): each returns the encoded block
+/// content for one compression method.
+pub mod samx {
+    use std::io;
+
+    /// rANS 4x8, order 0 or 1 (order 1 needs at least 4 bytes).
+    pub fn rans4x8(order1: bool, src: &[u8]) -> io::Result<Vec<u8>> {
+        let order = if order1 {
+            super::rans_4x8::Order::One
+        } else {
+            super::rans_4x8::Order::Zero
+        };
+        super::rans_4x8::encode(order, src)
+    }
+
+    /// rANS Nx16 decoding (for samx's encoder tests).
+    pub fn rans_nx16_decode(src: &[u8], uncompressed_size: usize) -> io::Result<Vec<u8>> {
+        super::rans_nx16::decode(src, uncompressed_size)
+    }
+
+    /// rANS Nx16 with the given flags byte.
+    pub fn rans_nx16(flags: u8, src: &[u8]) -> io::Result<Vec<u8>> {
+        super::rans_nx16::encode(super::rans_nx16::Flags::from_bits_truncate(flags), src)
+    }
+
+    /// Adaptive arithmetic coding with the given flags byte.
+    pub fn arith(flags: u8, src: &[u8]) -> io::Result<Vec<u8>> {
+        super::aac::encode(super::aac::Flags::from_bits_truncate(flags), src)
+    }
+
+    /// Name tokenizer (tok3) over NUL-terminated names.
+    pub fn tok3(src: &[u8]) -> io::Result<Vec<u8>> {
+        super::name_tokenizer::encode(src)
+    }
+
+    /// fqzcomp over quality strings of the given lengths.
+    pub fn fqzcomp(lens: &[usize], src: &[u8]) -> io::Result<Vec<u8>> {
+        super::fqzcomp::encode(lens, src)
+    }
+
+    /// bzip2 at the given level (1-9).
+    pub fn bzip2(level: u32, src: &[u8]) -> io::Result<Vec<u8>> {
+        super::bzip2::encode(::bzip2::Compression::new(level.clamp(1, 9)), src)
+    }
+
+    /// LZMA (xz) at the given preset (0-9).
+    pub fn lzma(level: u32, src: &[u8]) -> io::Result<Vec<u8>> {
+        super::lzma::encode(level.min(9), src)
+    }
+}

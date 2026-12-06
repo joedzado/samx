@@ -1,0 +1,72 @@
+# Benchmarks for `verify perf mpileup` (gate: samx <= 1x samtools wall time on every entry).
+# mpileup has no -@: samx's single-thread run is pinned to one CPU (perf.py NO_THREAD_OPTION).
+# chr20_2M.* (scripts/fetch-large.sh): ~1.8M reads of HG002 chr20:30-31 Mb (300x, no index).
+# HG002.GRCh38.300x_chr20.bam: 11.3 GB indexed BAM; NA12878.final.cram: 14.7 GB indexed CRAM.
+# -f turns BAQ on (the default with a reference); --input-fmt-option reference= only decodes CRAM.
+
+[[bench]]
+id = "small-bam"
+args = ["{in:mpileup/mpileup.1.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-f-B"
+args = ["-B", "-f", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-baq"
+args = ["-f", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram"
+args = ["--input-fmt-option", "reference={large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+# Per-read output columns, mapping qualities and positions.
+[[bench]]
+id = "2m-bam-s-O-extra"
+args = ["-s", "-O", "--output-QNAME", "--output-extra", "FLAG,POS,MAPQ", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+# Two inputs (the same file twice), merged by position.
+[[bench]]
+id = "2m-bam-two-files"
+args = ["{large:chr20_2M.bam}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-d50-a"
+args = ["-a", "-d", "50", "-Q", "0", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "hg002-region-f-B"
+args = ["-B", "-f", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-r", "chr20:31000000-31200000", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "hg002-region-baq"
+args = ["-f", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-r", "chr20:31000000-31050000", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "na12878-cram-region"
+args = ["-B", "-f", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-r", "chr20:30000000-31000000", "{large:NA12878.final.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "na12878-cram-region-baq"
+args = ["-f", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-r", "chr20:30000000-30300000", "{large:NA12878.final.cram}"]
+check = "stdout"

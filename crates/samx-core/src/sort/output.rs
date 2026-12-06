@@ -1,4 +1,4 @@
-//! Writing sorted records as BAM, SAM or BGZF-SAM, with an optional on-the-fly index.
+//! Writing sorted records as BAM, SAM, BGZF-SAM or CRAM, with an optional on-the-fly index.
 
 use std::io::{self, Write};
 
@@ -7,6 +7,7 @@ use noodles::sam::alignment::RecordBuf;
 
 use super::bgzf_out::{BgzfWriter, IdxParams};
 use super::record::{BAM_FUNMAP, RawRecord, endpos};
+use crate::cram_write::{CramOptions, CramWriter};
 use crate::header::Header;
 use crate::index::{HtsIdx, IdxFormat, adjust_csi_settings};
 use crate::io::Output;
@@ -31,11 +32,17 @@ pub enum OutKind {
     Bam,
     /// FASTQ or FASTA text, BGZF-compressed when `true`.
     Fastx(crate::fastq::Kind, bool),
+    Cram,
 }
 
 enum Sink {
     Plain(Output),
     Bgzf(Box<BgzfWriter>),
+    Cram {
+        w: Box<CramWriter>,
+        /// `--write-index`: the `.crai`, opened when indexing starts (as `sam_idx_init`).
+        crai: Option<std::fs::File>,
+    },
 }
 
 pub struct RecordWriter {
@@ -59,9 +66,13 @@ impl RecordWriter {
     /// `level` is htslib's compression level (-1 = default); `threads` > 1 compresses on worker
     /// threads.
     pub fn new(out: Output, kind: OutKind, level: i32, threads: usize) -> Self {
+        if kind == OutKind::Cram {
+            let digit = (level >= 0).then_some(level.min(9));
+            return Self::cram(out, "", CramOptions::new(digit), threads);
+        }
         let sink = match kind {
             OutKind::Sam | OutKind::Fastx(_, false) => Sink::Plain(out),
-            OutKind::SamGz | OutKind::Bam | OutKind::Fastx(_, true) => {
+            OutKind::SamGz | OutKind::Bam | OutKind::Cram | OutKind::Fastx(_, true) => {
                 Sink::Bgzf(Box::new(BgzfWriter::new(out, level, threads)))
             }
         };
@@ -91,6 +102,45 @@ impl RecordWriter {
         }
     }
 
+    /// CRAM output through samx's encoder. `file_name` is the output name as opened (htslib keeps
+    /// its first 20 bytes as the file id); `threads` > 1 encodes containers on that many workers.
+    pub fn cram(out: Output, file_name: &str, opts: CramOptions, threads: usize) -> Self {
+        let workers = if threads > 1 { threads } else { 0 };
+        let name = file_name
+            .split_once("##idx##")
+            .map_or(file_name, |(f, _)| f);
+        Self {
+            kind: OutKind::Cram,
+            sink: Sink::Cram {
+                w: Box::new(CramWriter::new(out, name, opts, workers)),
+                crai: None,
+            },
+            pool: threads > 1,
+            indexing: false,
+            check: None,
+            line: Vec::new(),
+            framed: Vec::new(),
+            rb: RecordBuf::default(),
+            names: None,
+            fastq: crate::fastq::Opts::default(),
+        }
+    }
+
+    /// [`Self::new`], or [`Self::cram`] with `cram`'s options for CRAM output.
+    pub fn open(
+        out: Output,
+        kind: OutKind,
+        level: i32,
+        threads: usize,
+        cram: Option<&CramOptions>,
+        file_name: &str,
+    ) -> Self {
+        match (kind, cram) {
+            (OutKind::Cram, Some(o)) => Self::cram(out, file_name, o.clone(), threads),
+            _ => Self::new(out, kind, level, threads),
+        }
+    }
+
     /// Whether samtools' thread pool is on (default: `threads > 1`). With samx's default
     /// threads the writer compresses on workers but behaves like samtools without `-@`.
     pub fn set_pool(&mut self, pool: bool) {
@@ -99,7 +149,7 @@ impl RecordWriter {
 
     /// `sam_hdr_write`.
     pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
-        if self.kind != OutKind::Bam && self.names.is_none() {
+        if matches!(self.kind, OutKind::Sam | OutKind::SamGz) && self.names.is_none() {
             let names: Vec<Box<[u8]>> = header
                 .parsed()
                 .reference_sequences()
@@ -109,6 +159,7 @@ impl RecordWriter {
             self.names = Some(names);
         }
         match (&mut self.sink, self.kind) {
+            (Sink::Cram { w, .. }, _) => w.write_header(header),
             (_, OutKind::Fastx(..)) => Ok(()),
             (Sink::Plain(w), _) => w.write_all(header.text()),
             (Sink::Bgzf(w), OutKind::Bam) => {
@@ -126,6 +177,9 @@ impl RecordWriter {
     /// uncompressed SAM, which cannot be indexed.
     #[allow(clippy::result_unit_err)]
     pub fn start_index(&mut self, header: &Header, min_shift: i32) -> Result<(), ()> {
+        if let Sink::Cram { .. } = self.sink {
+            return Err(());
+        }
         let Sink::Bgzf(w) = &mut self.sink else {
             return Err(());
         };
@@ -163,6 +217,25 @@ impl RecordWriter {
         Ok(())
     }
 
+    /// `sam_idx_init` named `name` (`auto_index`): CRAM output writes a `.crai` there whatever
+    /// `min_shift` says; the others as [`Self::start_index`].
+    #[allow(clippy::result_unit_err)]
+    pub fn start_index_named(
+        &mut self,
+        header: &Header,
+        min_shift: i32,
+        name: &str,
+    ) -> Result<(), ()> {
+        match &mut self.sink {
+            Sink::Cram { w, crai } => {
+                *crai = Some(std::fs::File::create(name).map_err(|_| ())?);
+                w.enable_index();
+                Ok(())
+            }
+            _ => self.start_index(header, min_shift),
+        }
+    }
+
     /// `sam_write1` for a record in written form.
     pub fn write_record(&mut self, header: &Header, rec: &[u8]) -> io::Result<()> {
         match self.kind {
@@ -176,7 +249,14 @@ impl RecordWriter {
                         w.flush_try(self.line.len())?;
                         w.write(&self.line)?;
                     }
+                    Sink::Cram { .. } => unreachable!("FASTQ output has no CRAM sink"),
                 }
+            }
+            OutKind::Cram => {
+                let Sink::Cram { w, .. } = &mut self.sink else {
+                    unreachable!("CRAM output has a CRAM sink")
+                };
+                return w.write_record(rec);
             }
             OutKind::Bam => {
                 let Sink::Bgzf(w) = &mut self.sink else {
@@ -203,6 +283,7 @@ impl RecordWriter {
                         w.flush_try(self.line.len())?;
                         w.write(&self.line)?;
                     }
+                    Sink::Cram { .. } => unreachable!("SAM output has no CRAM sink"),
                 }
             }
             OutKind::Sam | OutKind::SamGz => {
@@ -225,6 +306,7 @@ impl RecordWriter {
                         w.flush_try(self.line.len())?;
                         w.write(&self.line)?;
                     }
+                    Sink::Cram { .. } => unreachable!("SAM output has no CRAM sink"),
                 }
             }
         }
@@ -251,6 +333,13 @@ impl RecordWriter {
                 Ok(None)
             }
             Sink::Bgzf(w) => Ok(w.finish()?.index),
+            Sink::Cram { w, crai } => {
+                let (r, entries) = w.finish_with_index();
+                if let (Some(f), Some(e)) = (crai, entries) {
+                    crate::cram_write::write_crai_to(f, &e)?;
+                }
+                r.map(|()| None)
+            }
         }
     }
 }

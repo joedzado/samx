@@ -1,0 +1,48 @@
+# Benchmarks for `verify perf stats` (gate: samx <= 1x samtools wall time on every entry).
+# Every entry also compares the two tools' stdout (md5; the "command line was" line names the
+# same paths for both tools).
+
+[[bench]]
+id = "small-bam"
+args = ["{in:stats/gen/rich.bam}"]
+check = "stdout"
+
+# ~2.3M reads of HG002 chr20:30-31 Mb (derived by scripts/fetch-large.sh).
+[[bench]]
+id = "2m-bam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-4t"
+args = ["{large:chr20_2M.bam}"]
+threads = 4
+check = "stdout"
+
+# With a reference: mismatches per cycle and GC-depth from the reference.
+[[bench]]
+id = "2m-bam-ref"
+args = ["-r", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-dup-overlap"
+args = ["-d", "-p", "-x", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram"
+args = ["--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+# HG002 GRCh38 300x chr20: 11.3 GB indexed BAM, 1 Mb region (~2.5M reads).
+[[bench]]
+id = "hg002-region-8t"
+args = ["{large:HG002.GRCh38.300x_chr20.bam}", "chr20:30000000-31000000"]
+threads = 8
+check = "stdout"

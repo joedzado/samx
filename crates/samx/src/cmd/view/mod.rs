@@ -14,10 +14,11 @@ use anyhow::Result;
 use noodles::bgzf;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
+use samx_core::cram_write::CramOptions;
 use samx_core::header::{Header, line_tag};
 use samx_core::io::{
-    AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, WriterOptions,
-    open_output,
+    AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, SamRecord,
+    WriterOptions, open_output,
 };
 use samx_core::region::{self, IndexedReader, Region};
 
@@ -39,9 +40,55 @@ impl Write for BgzfOut {
     }
 }
 
-fn make_writer(path: Option<&str>, spec: OutSpec, threads: i32) -> Result<AlignmentWriter, Exit> {
+/// htslib's CRAM settings for a view output: the mode's level digit, `--output-fmt-option`s
+/// (with `-T`'s `reference=`), then `hts_set_fai_filename` and `--remove-UR`.
+fn cram_options(s: &Settings) -> Result<CramOptions, Exit> {
+    let mut o = CramOptions::new((s.compress_level >= 0).then_some(s.compress_level.min(9)));
+    let mut opts = s.ga.out_opts.clone();
+    if let Some(r) = &s.ga.reference {
+        opts.push(("reference".into(), r.clone()));
+    }
+    if let Err(m) = o.apply(&opts) {
+        eprintln!("{m}");
+        return Err(Exit(1));
+    }
+    if let Some(f) = &s.fn_fai {
+        o.set_reference(f);
+    }
+    o.remove_ur |= s.remove_ur;
+    Ok(o)
+}
+
+/// `auto_index`: where `--write-index` puts the `.crai` (`None`: standard output, no index).
+fn crai_path(path: Option<&str>) -> Option<PathBuf> {
+    let name = path.filter(|p| !p.is_empty() && *p != "-")?;
+    Some(match name.split_once("##idx##") {
+        Some((_, idx)) => PathBuf::from(idx),
+        None => PathBuf::from(format!("{name}.crai")),
+    })
+}
+
+fn make_writer(
+    path: Option<&str>,
+    spec: OutSpec,
+    threads: i32,
+    s: &Settings,
+) -> Result<AlignmentWriter, Exit> {
     let name = path.unwrap_or("-");
-    let out = open_output(name).map_err(|e| {
+    let cram = if spec.kind == OutKind::Cram {
+        Some(cram_options(s)?)
+    } else {
+        None
+    };
+    // Standard output gets no index: `run` stops after the header.
+    let crai = if spec.kind == OutKind::Cram && s.ga.write_index {
+        crai_path(path)
+    } else {
+        None
+    };
+    // `hts_open` opens the name before `##idx##`.
+    let file_name = name.split_once("##idx##").map_or(name, |(f, _)| f);
+    let out = open_output(file_name).map_err(|e| {
         let shown = path.unwrap_or("standard output");
         let msg = errno_text(&e);
         if msg.starts_with("failed to open") {
@@ -78,8 +125,15 @@ fn make_writer(path: Option<&str>, spec: OutSpec, threads: i32) -> Result<Alignm
             )
         }
         OutKind::Cram => {
-            error("CRAM output is not supported by samx");
-            return Err(Exit(1));
+            let opts = cram.expect("set for CRAM");
+            // Encoding worker threads: `-@ N` (0: encode on the main thread).
+            return Ok(AlignmentWriter::cram(
+                out,
+                file_name,
+                opts,
+                threads.max(0) as usize,
+                crai,
+            ));
         }
     };
     AlignmentWriter::new(
@@ -221,13 +275,29 @@ impl Ctx<'_> {
 }
 
 /// Whether records can stay raw (BAM input, as samtools handles them; CRAM records are encoded
-/// to raw BAM records as they are decoded): every filter reads raw fields, and no option
-/// rewrites selected or rejected records.
+/// to raw BAM records as they are decoded; SAM lines `samfast` takes, see [`raw_options`]).
 fn raw_path(s: &Settings, format: Format, unmap: bool) -> bool {
     matches!(
         format,
         Format::Bam | Format::Cram | Format::Fastq | Format::Fasta
-    ) && !unmap
+    ) && raw_options(s, unmap)
+}
+
+/// [`raw_options`] for SAM input, where a line goes raw or through noodles line by line: also no
+/// filter whose raw and `RecordBuf` forms can disagree on the same record. `bam_get_library`
+/// (`-l`, an expression's `library`) reads an `RG` of any type as a C string, and `-d`/`-D` values
+/// read a float tag's bytes as one: both can run into the next tag, which a `RecordBuf` lacks.
+fn sam_fast_ok(s: &Settings, unmap: bool) -> bool {
+    raw_options(s, unmap)
+        && s.library.is_none()
+        && s.tvhash.is_none()
+        && !s.filter.as_ref().is_some_and(|f| f.mentions(b"library"))
+}
+
+/// No option needs a `RecordBuf`: every filter reads raw fields, and no option rewrites selected
+/// or rejected records.
+fn raw_options(s: &Settings, unmap: bool) -> bool {
+    !unmap
         && s.add_flag == 0
         && s.remove_flag == 0
         && s.keep_tag.is_none()
@@ -374,7 +444,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         {
             eprintln!("[view] Warning option -u ignored due to filename suffix");
         }
-        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.threads())?;
+        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.threads(), &s)?;
         fastq_out_opts(&mut w, &s, s.fn_out.as_deref())?;
         if !s.no_pg {
             header.add_pg(&samx_core::pg::command_line()).map_err(|_| {
@@ -388,10 +458,18 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
                 Exit(1)
             })?;
         }
+        if spec.kind == OutKind::Cram
+            && s.ga.write_index
+            && crai_path(s.fn_out.as_deref()).is_none()
+        {
+            // `auto_index` fails quietly for standard output; the output is closed.
+            let _ = w.finish();
+            return Err(Exit(1));
+        }
         out = Some(w);
         if let Some(un) = s.fn_un_out.clone() {
             let uspec = s.out_spec(Some(&un));
-            let mut w = make_writer(Some(&un), uspec, s.ga.threads())?;
+            let mut w = make_writer(Some(&un), uspec, s.ga.threads(), &s)?;
             fastq_out_opts(&mut w, &s, Some(&un))?;
             if uspec.header {
                 w.write_header(&header).map_err(|_| Exit(1))?;
@@ -465,9 +543,20 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
             ret = 1;
         }
     }
-    for w in [out, un_out].into_iter().flatten() {
-        if w.finish().is_err() {
-            error("error closing output");
+    // `check_sam_close`: htslib's close fails with -1.
+    let names = [
+        s.fn_out
+            .as_deref()
+            .map_or("standard output".to_string(), |f| format!("\"{f}\"")),
+        s.fn_un_out
+            .as_deref()
+            .map_or("file".to_string(), |f| format!("\"{f}\"")),
+    ];
+    for (w, name) in [out, un_out].into_iter().zip(names) {
+        if let Some(w) = w
+            && w.finish().is_err()
+        {
+            error(format!("error closing {name}: -1"));
             ret = 1;
         }
     }
@@ -603,13 +692,26 @@ fn run_records(
             .is_some()
     {
     } else if sequential {
-        let parsed = header.parsed().clone();
-        reader
-            .for_each_record(&parsed, |rec| {
-                ctx.process(rec)?;
-                Ok(true)
-            })
-            .map_err(fail)?;
+        // SAM lines `samfast` takes stay raw; the rest (and other formats) are `RecordBuf`s.
+        let fast = sam_fast_ok(s, unmap)
+            && reader
+                .for_each_sam(header.parsed(), |rec| {
+                    match rec {
+                        SamRecord::Raw(r) => ctx.process_raw(r)?,
+                        SamRecord::Buf(b) => ctx.process(b)?,
+                    }
+                    Ok(true)
+                })
+                .map_err(fail)?;
+        if !fast {
+            let parsed = header.parsed().clone();
+            reader
+                .for_each_record(&parsed, |rec| {
+                    ctx.process(rec)?;
+                    Ok(true)
+                })
+                .map_err(fail)?;
+        }
     } else {
         let Some(ir) = indexed.as_mut() else {
             unreachable!("index opened for regions")

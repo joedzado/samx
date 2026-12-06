@@ -119,6 +119,31 @@ pub fn minimal(
     compression_header: &CompressionHeader,
     core_only: bool,
 ) -> (Skip, HashSet<block::ContentId>) {
+    let mut skipped = vec![
+        Group::Names,
+        Group::Bases,
+        Group::QualityScores,
+        Group::Tags,
+    ];
+    if core_only {
+        skipped.push(Group::Features);
+    }
+    plan(compression_header, core_only, skipped)
+}
+
+/// samx patch: full decoding with the tag values left unread where that is safe (htslib's
+/// `required_fields` without `SAM_AUX`, as `samtools fastq`/`fasta` set it), and the external
+/// blocks that then need no decompression.
+pub fn tags(compression_header: &CompressionHeader) -> (Skip, HashSet<block::ContentId>) {
+    plan(compression_header, false, vec![Group::Tags])
+}
+
+/// The groups of `skipped` that can be left unread (see [`minimal`]).
+fn plan(
+    compression_header: &CompressionHeader,
+    core_only: bool,
+    mut skipped: Vec<Group>,
+) -> (Skip, HashSet<block::ContentId>) {
     let e = compression_header.data_series_encodings();
     let (feat, tag_sets) = if core_only {
         (Group::Features, Group::Tags)
@@ -176,15 +201,6 @@ pub fn minimal(
 
     // Fixpoint: a group is skippable when none of its series reads core bits and none of its
     // blocks is read by a series that is not skipped.
-    let mut skipped = vec![
-        Group::Names,
-        Group::Bases,
-        Group::QualityScores,
-        Group::Tags,
-    ];
-    if core_only {
-        skipped.push(Group::Features);
-    }
     loop {
         let needed: HashSet<block::ContentId> = series
             .iter()

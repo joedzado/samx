@@ -1,0 +1,4 @@
+@##fileformat=VCFv4.2
+##contig=<ID=c1,length=300>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+c1	5	.	A	C	.	.	.
