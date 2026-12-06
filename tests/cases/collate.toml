@@ -16,11 +16,9 @@ subcommand = "collate"
 # - FASTQ/FASTA output (-o x.fq / x.fa: htslib's fastq_format1 writer, not implemented in samx
 #   for any command yet; samx exits 1 "FASTQ/FASTA output is not supported").
 #
-# blocked-on-cram-write: (samx exits 1 "CRAM output is not supported yet")
-#   ["--no-PG", "-o", "{out:o.cram}", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.bam}"]
-#   ["--no-PG", "-O", "--output-fmt", "cram", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.bam}"]
-#   ["--no-PG", "--output-fmt", "cram", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.bam}", "{out:pre}"]   (writes pre.cram)
-#   ["--no-PG", "-f", "-o", "{out:o.cram}", "--reference", "{in:collate/ref.fa}", "{in:collate/pairs.cram}"]
+# CRAM output: the cram-* cases at the end (decoded comparison). With --reference the output gets
+# embed_ref=1, so it decodes without the reference (the harness decodes with a plain view), and
+# remove_ur=1 (UR would hold the reference path, which differs between the container and here).
 in_scope_flags = ["-O", "-o", "-u", "-f", "-r", "-l", "-n", "-T", "--no-PG", "--input-fmt-option", "--output-fmt", "--output-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
 
 # --- samtools test_collate
@@ -902,3 +900,50 @@ stdout = "text"
 id = "nul-in-name-sam-t0"
 args = ["--no-PG", "-@", "0", "--output-fmt=sam", "-O", "{in:collate/nulname.bam}"]
 stdout = "text"
+
+[[case]]
+id = "cram-o"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:collate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-O-stdout"
+args = ["--no-PG", "-O", "--output-fmt", "cram", "{in:collate/pairs.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "cram-prefix"
+args = ["--no-PG", "--output-fmt", "cram", "{in:collate/pairs.bam}", "{out:pre}"]
+stdout = "none"
+files = [{ name = "pre.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-f-ref"
+args = ["--no-PG", "-f", "-o", "{out:o.cram}", "--reference", "{in:collate/ref.fa}", "--output-fmt-option", "embed_ref=1", "--output-fmt-option", "remove_ur=1", "{in:collate/pairs.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-ref-embed"
+args = ["--no-PG", "-o", "{out:o.cram}", "--reference", "{in:collate/ref.fa}", "--output-fmt-option", "embed_ref=1", "--output-fmt-option", "remove_ur=1", "{in:collate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-threads"
+args = ["--no-PG", "-@", "2", "-o", "{out:o.cram}", "{in:collate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-pg"
+args = ["-o", "{out:o.cram}", "{in:collate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-n4-l1"
+args = ["--no-PG", "-n", "4", "-l", "1", "--output-fmt", "cram,version=3.0", "-o", "{out:o.cram}", "{in:collate/pairs.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]

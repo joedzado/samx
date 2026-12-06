@@ -43,3 +43,17 @@ check = "stdout"
 [[bench]]
 id = "large-chunks-4way-h"
 args = ["--no-PG", "-h", "{in:cat/hdrx.sam}", "{large:chr20_2M.chunk0.bam}", "{large:chr20_2M.chunk1.bam}", "{large:chr20_2M.chunk2.bam}", "{large:chr20_2M.chunk3.bam}"]
+
+# CRAM output (cram_cat): containers copied as they are, apart from the two that straddle a
+# region's ends, which are decoded and encoded again (-f copies them whole).
+[[bench]]
+id = "large-cram-2way"
+args = ["--no-PG", "-o", "/out/cat-bench.cram", "{large:chr20_2M.cram}", "{large:chr20_2M.cram}"]
+
+[[bench]]
+id = "large-cram-region"
+args = ["--no-PG", "-r", "chr20:30000000-40000000", "-o", "/out/cat-bench.cram", "{large:chr20_2M.embed.cram}"]
+
+[[bench]]
+id = "large-cram-region-f"
+args = ["--no-PG", "-f", "-r", "chr20:30000000-40000000", "-o", "/out/cat-bench.cram", "{large:chr20_2M.embed.cram}"]

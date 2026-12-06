@@ -1,0 +1,7 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000	M5:60e7a2780697e99deb67e1f8e88d2d54
+@SQ	SN:chr2	LN:2000	M5:4d30016e990659733ecca7d9e6804c5a
+@SQ	SN:chr3	LN:500	M5:9a4bc9e9e9847f71149fe08c78b3c3cb
+@RG	ID:rgC
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa r.fq
+@CO	split test data

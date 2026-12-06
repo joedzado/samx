@@ -9,10 +9,10 @@
  },
  "cat": {
   "crashes": 0,
-  "last": "2026-12-05T23:13+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-06T08:36+05:30",
+  "minutes": 60.0,
   "targets": {
-   "cat_records": 30.0
+   "cat_records": 60.0
   }
  },
  "collate": {

@@ -74,6 +74,7 @@ fn cfg(dir: &std::path::Path, fast: bool, n: u32, workers: usize, store_max: i32
         output_file: None,
         out_kind: OutKind::Sam,
         level: 1,
+        cram: None,
         n_files: n,
         fast,
         store_max,

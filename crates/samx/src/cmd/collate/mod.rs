@@ -17,6 +17,7 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use out::{Out, SamOut};
+use samx_core::cram_write::CramOptions;
 use samx_core::header::Header;
 use samx_core::sort::record::ReadError;
 use samx_core::sort::{Input, OpenError, OutKind, RecordWriter, errno_text, update_hd};
@@ -111,6 +112,8 @@ pub struct Config {
     pub output_file: Option<String>,
     pub out_kind: OutKind,
     pub level: i32,
+    /// CRAM writer settings (`--output-fmt-option`s, `--reference`) for CRAM output.
+    pub cram: Option<CramOptions>,
     pub n_files: u32,
     pub fast: bool,
     pub store_max: i32,
@@ -245,6 +248,14 @@ pub fn parse(args: &[String]) -> Result<Config, u8> {
             return Err(1);
         }
     };
+    let cram = if out_kind == OutKind::Cram {
+        match ga.cram_options(Some(level_digit)) {
+            Some(o) => Some(o),
+            None => return Err(1),
+        }
+    } else {
+        None
+    };
     let out_path = out_name
         .split_once("##idx##")
         .map_or(out_name.as_str(), |(f, _)| f)
@@ -265,6 +276,7 @@ pub fn parse(args: &[String]) -> Result<Config, u8> {
         output_file,
         out_kind,
         level,
+        cram,
         n_files: n_files as u32,
         fast,
         store_max: reads_store,
@@ -365,11 +377,13 @@ fn set_hd(header: &mut Header) -> std::io::Result<()> {
 fn open_out<'h>(out: samx_core::io::Output, cfg: &Config) -> Out<'h> {
     match cfg.out_kind {
         OutKind::Sam => Out::Sam(SamOut::new(out, cfg.workers)),
-        kind => Out::Rec(Box::new(RecordWriter::new(
+        kind => Out::Rec(Box::new(RecordWriter::open(
             out,
             kind,
             cfg.level,
             cfg.write_threads,
+            cfg.cram.as_ref(),
+            &cfg.out_path,
         ))),
     }
 }
@@ -487,6 +501,7 @@ pub fn fuzz(data: &[u8]) {
             output_file: None,
             out_kind: kind,
             level: 1,
+            cram: None,
             n_files: ((b0 >> 1) & 7) as u32 + 1,
             fast: b0 & 1 != 0,
             store_max: b1 as i32 - 2,

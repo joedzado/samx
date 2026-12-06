@@ -5,10 +5,12 @@
 //! `@PG` line), the part of each input's header block that follows the header is recompressed,
 //! and everything after that block is copied byte for byte except the EOF marker.
 //!
-//! CRAM output needs the CRAM writer (not available yet); `-q` (container counts) is text only.
+//! CRAM inputs are concatenated by copying their containers into a CRAM written by samx-core's
+//! CRAM writer (`cram_out.rs`); `-q` prints container counts from the `.crai` index (`cram.rs`).
 
 mod bam;
 mod cram;
+mod cram_out;
 mod detect;
 
 use std::fs::File;
@@ -349,8 +351,9 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut header_arg: Option<Header> = None;
     let mut outfn: Option<String> = None;
     let mut infns: Vec<String> = Vec::new();
-    let (mut no_pg, mut query) = (false, false);
+    let (mut no_pg, mut query, mut fast) = (false, false, false);
     let mut reg: Option<String> = None;
+    let mut part: Option<String> = None;
     let mut global = Global::default();
     for op in ops {
         match op {
@@ -376,7 +379,8 @@ pub fn run(args: &[String]) -> Result<u8> {
             Op::NoPg => no_pg = true,
             Op::Region(r) => reg = Some(r),
             // Only `cram_cat` uses these.
-            Op::Part(_) | Op::Fast => {}
+            Op::Part(p) => part = Some(p),
+            Op::Fast => fast = true,
             Op::Query => query = true,
             Op::Global(c, a) => {
                 if !global.apply(c, &a) {
@@ -392,7 +396,8 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
 
     let pg = (!no_pg).then(samx_core::pg::command_line);
-    let first = match open_source(&infns[0]) {
+    // `hts_open` drops an `##idx##` suffix (bam_cat's `bgzf_open` later does not).
+    let first = match open_source(infns[0].split_once("##idx##").map_or(&infns[0], |(f, _)| f)) {
         Ok(s) => s,
         Err(e) => {
             error(format!("failed to open file '{}': {e}", infns[0]));
@@ -401,8 +406,20 @@ pub fn run(args: &[String]) -> Result<u8> {
     };
     match first.kind {
         Kind::Cram => {
-            let opts = cram::Options { reg, query };
-            let r = cram::run(&infns, opts);
+            let r = if query {
+                cram::query_ncont(&infns, reg.as_deref())
+            } else {
+                let opts = cram_out::Options {
+                    header: header_arg,
+                    out: outfn.unwrap_or_else(|| "-".to_string()),
+                    pg,
+                    reg,
+                    part,
+                    fast,
+                    out_opts: global.out_opts,
+                };
+                cram_out::run(&infns, opts, first.stdin)
+            };
             Ok(if r == 0 { ret } else { r })
         }
         Kind::Other => {
@@ -583,6 +600,7 @@ pub fn fuzz(data: &[u8]) {
     }
 
     cram::fuzz_index(data);
+    cram_out::fuzz(data);
     let _ = detect::classify(data);
 
     // Header text as `-h`/`@RG` merging sees it.

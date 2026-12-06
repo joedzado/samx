@@ -80,6 +80,24 @@
   "cpus": "40-47",
   "samtools_s": 0.0779
  },
+ "cat/large-cram-2way": {
+  "at": "2026-12-06T04:33",
+  "cmd": "samtools cat --no-PG -o /out/cat-bench.cram /large/chr20_2M.cram /large/chr20_2M.cram",
+  "cpus": "40-47",
+  "samtools_s": 0.4032
+ },
+ "cat/large-cram-region": {
+  "at": "2026-12-06T04:33",
+  "cmd": "samtools cat --no-PG -r chr20:30000000-40000000 -o /out/cat-bench.cram /large/chr20_2M.embed.cram",
+  "cpus": "40-47",
+  "samtools_s": 0.4696
+ },
+ "cat/large-cram-region-f": {
+  "at": "2026-12-06T04:33",
+  "cmd": "samtools cat --no-PG -f -r chr20:30000000-40000000 -o /out/cat-bench.cram /large/chr20_2M.embed.cram",
+  "cpus": "40-47",
+  "samtools_s": 0.2463
+ },
  "cat/large-parts-4way": {
   "at": "2026-12-06T00:30",
   "cmd": "samtools cat --no-PG /large/chr20_2M.part0.bam /large/chr20_2M.part1.bam /large/chr20_2M.part2.bam /large/chr20_2M.part3.bam",
