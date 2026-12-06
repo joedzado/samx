@@ -29,3 +29,21 @@ pub enum Encoder {
     /// fqzcomp
     Fqzcomp,
 }
+
+/// samx patch 45: one codec on one block, for codec-level fuzzing and regression tests. (On the
+/// cram-write branch this module also holds the block encoders of patch 30.)
+pub mod samx {
+    use std::io;
+
+    /// Decode with one of CRAM's own codecs, `method % 5`: rANS 4x8, rANS Nx16, arithmetic
+    /// coding, fqzcomp, tok3 (for codec-level fuzzing and regression tests).
+    pub fn decode(method: u8, src: &[u8], uncompressed_size: usize) -> io::Result<Vec<u8>> {
+        match method % 5 {
+            0 => super::rans_4x8::decode(src),
+            1 => super::rans_nx16::decode(src, uncompressed_size),
+            2 => super::aac::decode(src, uncompressed_size),
+            3 => super::fqzcomp::decode(src),
+            _ => super::name_tokenizer::decode(src),
+        }
+    }
+}

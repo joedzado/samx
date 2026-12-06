@@ -19,6 +19,10 @@ pub fn decode(mut src: &[u8], mut uncompressed_size: usize) -> io::Result<Vec<u8
         uncompressed_size = read_uncompressed_size(&mut src)?;
     }
 
+    // samx patch: as htslib, an output of `INT_MAX` bytes or more is an error (checked again
+    // after the RLE / bit-pack sizes).
+    check_size(uncompressed_size)?;
+
     if flags.is_striped() {
         return stripe::decode(&mut src, uncompressed_size);
     }
@@ -38,6 +42,8 @@ pub fn decode(mut src: &[u8], mut uncompressed_size: usize) -> io::Result<Vec<u8
     } else {
         None
     };
+
+    check_size(uncompressed_size)?;
 
     // samx patch: a CAT (uncompressed) block shorter than its stored size is an error, as in
     // htslib (checked before allocating); a longer one is cut to the stored size.
@@ -67,6 +73,17 @@ pub fn decode(mut src: &[u8], mut uncompressed_size: usize) -> io::Result<Vec<u8
     }
 
     Ok(dst)
+}
+
+pub(super) fn check_size(uncompressed_size: usize) -> io::Result<()> {
+    if uncompressed_size >= i32::MAX as usize {
+        Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid uncompressed size",
+        ))
+    } else {
+        Ok(())
+    }
 }
 
 fn read_flags(src: &mut &[u8]) -> io::Result<Flags> {
@@ -114,7 +131,41 @@ fn read_alphabet(src: &mut &[u8]) -> io::Result<[bool; ALPHABET_SIZE]> {
 }
 
 fn read_states(src: &mut &[u8], state_count: usize) -> io::Result<Vec<u32>> {
-    (0..state_count).map(|_| read_u32_le(src)).collect()
+    // samx patch: as htslib (`RansDecInit` then `R < RANS_BYTE_L`), a state below the lower bound
+    // is an error.
+    (0..state_count)
+        .map(|_| {
+            let s = read_u32_le(src)?;
+            if s < (1 << 15) {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid rANS state"));
+            }
+            Ok(s)
+        })
+        .collect()
+}
+
+/// samx patch: htslib's check after `normalise_freq_shift`: the frequencies must add up to exactly
+/// `1 << bits` (malformed tables are errors instead of overflowing the state arithmetic).
+fn check_frequencies(frequencies: &[u32; ALPHABET_SIZE], bits: u32) -> io::Result<()> {
+    let total = 1u32 << bits;
+    let mut x = 0u32;
+
+    for &f in frequencies {
+        if f > total - x {
+            return Err(invalid_frequencies());
+        }
+        x += f;
+    }
+
+    if x == total {
+        Ok(())
+    } else {
+        Err(invalid_frequencies())
+    }
+}
+
+fn invalid_frequencies() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid rANS frequency table")
 }
 
 fn state_cumulative_frequency(s: u32, bits: u32) -> u32 {
@@ -151,8 +202,11 @@ fn cumulative_frequencies_symbol(cumulative_frequencies: &[u32], frequency: u32)
     sym
 }
 
+// samx patch: unsigned 32-bit arithmetic that wraps, as htslib's.
 fn state_step(s: u32, f: u32, g: u32, bits: u32) -> u32 {
-    f * (s >> bits) + (s & ((1 << bits) - 1)) - g
+    f.wrapping_mul(s >> bits)
+        .wrapping_add(s & ((1 << bits) - 1))
+        .wrapping_sub(g)
 }
 
 fn state_renormalize(mut s: u32, src: &mut &[u8]) -> io::Result<u32> {

@@ -89,8 +89,12 @@ where
     let mut dst = vec![0; uncompressed_size];
 
     for (i, chunk) in chunks.iter().enumerate() {
+        // samx patch: a sub-stream longer than its share (RLE / bit-packed lengths come from the
+        // data) is cut instead of indexing out of bounds.
         for (j, s) in chunk.as_ref().iter().enumerate() {
-            dst[j * chunks.len() + i] = *s;
+            if let Some(d) = dst.get_mut(j * chunks.len() + i) {
+                *d = *s;
+            }
         }
     }
 

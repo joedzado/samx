@@ -1,7 +1,8 @@
 use std::io;
 
 use super::{
-    Symbols, order_0, read_states, state_cumulative_frequency, state_renormalize, state_step,
+    Symbols, next_symbol, order_0, read_states, state_cumulative_frequency, state_renormalize,
+    state_step,
 };
 use crate::{
     codecs::rans_4x8::{ALPHABET_SIZE, STATE_COUNT},
@@ -22,7 +23,20 @@ struct Context {
 }
 
 pub fn decode(mut src: &[u8], dst: &mut [u8]) -> io::Result<()> {
-    let (context_map, contexts) = read_contexts(&mut src)?;
+    let (mut context_map, mut contexts) = read_contexts(&mut src)?;
+
+    // samx patch: a symbol without a context of its own (htslib's tables are zero-filled there)
+    // decodes with an empty one instead of indexing out of bounds.
+    if context_map.contains(&u16::MAX) {
+        let empty = contexts.len() as u16;
+        contexts.push(Context {
+            entries: [Entry::default(); ALPHABET_SIZE],
+            symbols: [0; 4096],
+        });
+        for i in context_map.iter_mut().filter(|i| **i == u16::MAX) {
+            *i = empty;
+        }
+    }
 
     let mut states = read_states(&mut src)?;
     let mut context_indices = [usize::from(context_map[0]); STATE_COUNT];
@@ -43,7 +57,7 @@ pub fn decode(mut src: &[u8], dst: &mut [u8]) -> io::Result<()> {
 
             let j = usize::from(sym);
             let entry = ctx.entries[j];
-            let offset = c - entry.cumulative_frequency;
+            let offset = c.wrapping_sub(entry.cumulative_frequency);
             *state = state_step(*state, entry.frequency, offset);
 
             *i = usize::from(context_map[j]);
@@ -65,7 +79,7 @@ pub fn decode(mut src: &[u8], dst: &mut [u8]) -> io::Result<()> {
 
         let j = usize::from(sym);
         let entry = ctx.entries[j];
-        let offset = c - entry.cumulative_frequency;
+        let offset = c.wrapping_sub(entry.cumulative_frequency);
         state = state_step(state, entry.frequency, offset);
         state = state_renormalize(state, &mut src)?;
 
@@ -96,7 +110,8 @@ fn read_contexts(src: &mut &[u8]) -> io::Result<([u16; ALPHABET_SIZE], Vec<Conte
 
             for _ in 0..len {
                 read_context(src, sym, &mut context_map, &mut contexts)?;
-                sym += 1;
+                // samx patch: a run past 255 is an error (htslib), not an overflow panic.
+                sym = next_symbol(sym)?;
             }
         }
 
@@ -156,7 +171,8 @@ fn read_tables(src: &mut &[u8], symbols: &mut Symbols, entries: &mut Entries) ->
             for _ in 0..len {
                 let f = read_itf8_as(src)?;
                 fill_symbol(sym, f, &mut cumulative_frequency, symbols, entries)?;
-                sym += 1;
+                // samx patch: a run past 255 is an error (htslib), not an overflow panic.
+                sym = next_symbol(sym)?;
             }
         }
 

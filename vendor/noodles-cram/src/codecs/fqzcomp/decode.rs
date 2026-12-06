@@ -9,6 +9,11 @@ use crate::{codecs::aac::RangeCoder, io::reader::num::read_uint7_as};
 pub fn decode(mut src: &[u8]) -> io::Result<Vec<u8>> {
     let uncompressed_size = read_uncompressed_size(&mut src)?;
 
+    // samx patch: as htslib, a size past `INT_MAX` is an error.
+    if uncompressed_size > i32::MAX as usize {
+        return Err(invalid_data("invalid fqzcomp uncompressed size"));
+    }
+
     let mut params = fqz_decode_params(&mut src)?;
 
     let mut models = Models::new(params.max_symbol_count, params.selector_count);

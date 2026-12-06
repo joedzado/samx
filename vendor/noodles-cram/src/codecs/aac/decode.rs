@@ -20,6 +20,10 @@ pub fn decode(mut src: &[u8], mut uncompressed_size: usize) -> io::Result<Vec<u8
         uncompressed_size = read_uint7_as(&mut src)?;
     }
 
+    // samx patch: as htslib, an output of `INT_MAX` bytes or more is an error (checked again
+    // after the RLE / bit-pack sizes).
+    check_size(uncompressed_size)?;
+
     if flags.is_striped() {
         return stripe::decode(&mut src, uncompressed_size);
     }
@@ -31,6 +35,8 @@ pub fn decode(mut src: &[u8], mut uncompressed_size: usize) -> io::Result<Vec<u8
     } else {
         None
     };
+
+    check_size(uncompressed_size)?;
 
     // samx patch: a CAT (uncompressed) block shorter than its stored size is an error, as in
     // htslib (checked before allocating); a longer one is cut to the stored size.
@@ -60,6 +66,17 @@ pub fn decode(mut src: &[u8], mut uncompressed_size: usize) -> io::Result<Vec<u8
     }
 
     Ok(dst)
+}
+
+fn check_size(uncompressed_size: usize) -> io::Result<()> {
+    if uncompressed_size >= i32::MAX as usize {
+        Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid uncompressed size",
+        ))
+    } else {
+        Ok(())
+    }
 }
 
 fn read_flags(src: &mut &[u8]) -> io::Result<Flags> {

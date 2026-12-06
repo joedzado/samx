@@ -105,7 +105,8 @@ fn decode_fast<const N: usize>(
 }
 
 pub fn normalize_frequencies(frequencies: &mut [u32; ALPHABET_SIZE], bits: u32) {
-    let mut sum: u32 = frequencies.iter().sum();
+    // samx patch: htslib adds them up in wrapping integer arithmetic.
+    let mut sum = frequencies.iter().fold(0u32, |a, &f| a.wrapping_add(f));
 
     if sum == 0 || sum == (1 << bits) {
         return;
@@ -135,6 +136,7 @@ fn read_frequencies(src: &mut &[u8]) -> io::Result<[u32; ALPHABET_SIZE]> {
     }
 
     normalize_frequencies(&mut frequencies, NORMALIZATION_BITS);
+    super::check_frequencies(&frequencies, NORMALIZATION_BITS)?;
 
     Ok(frequencies)
 }
