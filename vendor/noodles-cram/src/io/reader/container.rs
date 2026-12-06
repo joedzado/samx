@@ -43,7 +43,8 @@ impl Container {
             .copied()
             .unwrap_or(self.src.len());
 
-        let mut src = &self.src[..end];
+        // samx patch: a landmark past the container body is an error (htslib), not a panic.
+        let mut src = self.src.get(..end).ok_or_else(invalid_landmark)?;
 
         read_compression_header_with(&mut src, self.legacy)
     }
@@ -58,13 +59,22 @@ impl Container {
                 let start = landmarks[i];
                 i += 1;
                 let end = landmarks.get(i).copied().unwrap_or(self.src.len());
-                let mut src = &self.src[start..end];
-                Some(read_slice_with(&mut src, self.legacy))
+                // samx patch: landmarks out of order or past the body are an error, not a panic.
+                Some(
+                    self.src
+                        .get(start..end)
+                        .ok_or_else(invalid_landmark)
+                        .and_then(|mut src| read_slice_with(&mut src, self.legacy)),
+                )
             } else {
                 None
             }
         })
     }
+}
+
+fn invalid_landmark() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid container landmark")
 }
 
 /// Reads a container (samx patch: of a CRAM 2.x file when `legacy`).

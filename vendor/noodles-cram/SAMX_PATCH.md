@@ -218,3 +218,5 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
       names are reserved up front.
     - `codecs::samx::decode(method, src, size)` runs one codec on one block (API only, for
       codec-level fuzzing and the `fuzz/regressions/cram_codecs` tests).
+46. `src/io/reader/container.rs`: a landmark past the container body (or slice landmarks out of
+    order) is `InvalidData` instead of a slice-index panic in `compression_header` / `slices`.
