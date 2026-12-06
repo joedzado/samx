@@ -12,6 +12,12 @@ use samx_core::pileup::bam::{
 };
 
 pub const NIL: u32 = u32::MAX;
+/// What [`pileup_loop`] returns when a read stopped it: a zero-length `D` or `N` (see
+/// [`STUCK`]). samtools never finishes on such a read; samx reports it and stops.
+pub const PILEUP_STUCK: i32 = -2;
+/// What `get_next_base` returns for a read on a zero-length `D` or `N`, where samtools steps
+/// `cigar_len` from 0 to -1 and then counts down through every int, one column per step.
+const STUCK: i32 = -2;
 
 const OP_M: i32 = BAM_CMATCH as i32;
 const OP_I: i32 = BAM_CINS as i32;
@@ -187,8 +193,11 @@ fn get_next_base(p: &mut Entry, pos: i64, nth: i32, is_insert: &mut i32) -> i32 
                     p.cigar_len = p.cigar_len.wrapping_sub(1);
                 }
                 OP_D | OP_N => {
+                    if p.cigar_len == 0 {
+                        return STUCK;
+                    }
                     p.pos += 1;
-                    p.cigar_len = p.cigar_len.wrapping_sub(1);
+                    p.cigar_len -= 1;
                 }
                 OP_I | OP_S => {
                     p.seq_offset = p.seq_offset.wrapping_add(p.cigar_len);
@@ -422,8 +431,19 @@ pub fn pileup_loop<C: Client>(client: &mut C, plp: &mut Plp) -> i32 {
                 let e = &mut plp.e[p as usize];
                 let pnext = e.next;
                 let mut ins = 0;
-                if get_next_base(e, col, nth, &mut ins) == 0 {
-                    e.eof = 1;
+                match get_next_base(e, col, nth, &mut ins) {
+                    0 => e.eof = 1,
+                    STUCK => {
+                        eprintln!(
+                            "samx consensus: read \"{}\" has a zero-length {} CIGAR operation, \
+                             which samtools never finishes on",
+                            String::from_utf8_lossy(e.b.qname()),
+                            if e.cigar_op == OP_D { 'D' } else { 'N' }
+                        );
+                        ret = PILEUP_STUCK;
+                        break 'outer;
+                    }
+                    _ => {}
                 }
                 if e.eof == 1 {
                     e.eofl = last;

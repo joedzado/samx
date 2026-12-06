@@ -1517,6 +1517,8 @@ struct BlockRes {
     tid: i32,
     start: i64,
     end: i64,
+    /// A read stopped the block's pileup ([`plp::PILEUP_STUCK`], message printed).
+    stuck: bool,
 }
 
 /// `pileup_job`: one block on a worker.
@@ -1534,6 +1536,7 @@ fn pileup_job(
     c.end = end;
     c.first_pos = HTS_POS_MAX;
     c.iter = inp.query_region(&ref_region(h, tid, start, end));
+    let mut stuck = false;
     if c.iter.is_some() {
         let mut job = Job {
             c: &mut c,
@@ -1543,7 +1546,8 @@ fn pileup_job(
             sink: None,
             werr: false,
         };
-        let _ = plp::pileup_loop(&mut job, plp);
+        // samtools ignores the result here; a stuck read is samx's own stop.
+        stuck = plp::pileup_loop(&mut job, plp) == plp::PILEUP_STUCK;
     }
     if o.fmt == Fmt::Pileup && c.last_pos < c.end && o.all_bases != 0 {
         let beg = c.iter.map_or(0, |it| it.beg).max(c.last_pos);
@@ -1559,6 +1563,7 @@ fn pileup_job(
         tid: c.tid,
         start: c.start,
         end: c.end,
+        stuck,
     }
 }
 
@@ -1854,7 +1859,7 @@ fn parallel(
                 g = cv.wait(g).expect("lock");
             }
         };
-        for u in &units {
+        'units: for u in &units {
             match u {
                 Unit::Empty(chr) => {
                     let rlen = tid2len(h, *chr);
@@ -1877,6 +1882,7 @@ fn parallel(
                             tid: *chr,
                             start: 0,
                             end: rlen,
+                            stuck: false,
                         };
                         let (mut seq, mut qual) = (Vec::new(), Vec::new());
                         let (mut us, mut ue) = (-1i64, 0i64);
@@ -1890,6 +1896,10 @@ fn parallel(
                     let (mut us, mut ue) = (-1i64, 0i64);
                     for k in js.clone() {
                         let r = take(k);
+                        if r.stuck {
+                            failed = true;
+                            break 'units;
+                        }
                         if o.fmt == Fmt::Pileup {
                             buf.extend_from_slice(&r.ks_pileup);
                         } else {

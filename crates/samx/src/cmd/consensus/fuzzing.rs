@@ -2,8 +2,8 @@
 //! three option bytes, then the uncompressed BAM stream. The BAM, a FASTA made from its header and
 //! (when the input sorts) an index go to a per-process scratch directory, so option parsing, the
 //! serial and the block-parallel (`-@`) paths, every mode and every output format run. Must never
-//! panic. Inputs with CIGAR operations past `B`, or a zero-length `D` or `N`, are skipped: samtools
-//! loops forever (or for ~2^32 columns) on them too.
+//! panic. Inputs with CIGAR operations past `B` are skipped: samtools loops forever on them too.
+//! (A zero-length `D` or `N`, which samtools never finishes on either, is samx's error exit.)
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -70,10 +70,8 @@ pub(crate) fn index(bam: &Path) {
     let _ = crate::cmd::index::run(&a);
 }
 
-/// Whether a record has a CIGAR operation past `B` (9..15), or a `D` or `N` of length 0.
-/// samtools' pileup loop never advances past the first ("Unhandled cigar_op", forever); on the
-/// second its `cigar_len` steps from 0 to -1 and counts down through every int, a column per
-/// step. samx does the same.
+/// Whether a record has a CIGAR operation past `B` (9..15). samtools' pileup loop never
+/// advances past one ("Unhandled cigar_op", forever) and samx does the same.
 fn bad_cigar_op(z: &[u8]) -> bool {
     let mut r = RawBamReader::new(io::Cursor::new(z), 0);
     if r.read_header().is_err() {
@@ -82,11 +80,7 @@ fn bad_cigar_op(z: &[u8]) -> bool {
     let mut buf = Vec::new();
     while let Ok(true) = r.read_record(&mut buf) {
         let cigar = RawRecord(&buf).cigar().unwrap_or(&[]);
-        let stuck = |c: &[u8; 4]| {
-            let c = u32::from_le_bytes(*c);
-            c & 0xf > 8 || (matches!(c & 0xf, 2 | 3) && c >> 4 == 0)
-        };
-        if cigar.as_chunks::<4>().0.iter().any(stuck) {
+        if cigar.as_chunks::<4>().0.iter().any(|c| c[0] & 0xf > 8) {
             return true;
         }
     }
