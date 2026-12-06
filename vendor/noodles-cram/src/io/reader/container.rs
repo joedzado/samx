@@ -34,7 +34,8 @@ impl Container {
             .copied()
             .unwrap_or(self.src.len());
 
-        let mut src = &self.src[..end];
+        // samx patch: a landmark past the container body is an error (htslib), not a panic.
+        let mut src = self.src.get(..end).ok_or_else(invalid_landmark)?;
 
         read_compression_header(&mut src)
     }
@@ -49,13 +50,22 @@ impl Container {
                 let start = landmarks[i];
                 i += 1;
                 let end = landmarks.get(i).copied().unwrap_or(self.src.len());
-                let mut src = &self.src[start..end];
-                Some(read_slice(&mut src))
+                // samx patch: landmarks out of order or past the body are an error, not a panic.
+                Some(
+                    self.src
+                        .get(start..end)
+                        .ok_or_else(invalid_landmark)
+                        .and_then(|mut src| read_slice(&mut src)),
+                )
             } else {
                 None
             }
         })
     }
+}
+
+fn invalid_landmark() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid container landmark")
 }
 
 pub fn read_container<R>(reader: &mut R, container: &mut Container) -> io::Result<usize>
