@@ -12,11 +12,15 @@ use samx_core::pileup::bam::{
 };
 
 pub const NIL: u32 = u32::MAX;
-/// What [`pileup_loop`] returns when a read stopped it: a zero-length `D` or `N` (see
-/// [`STUCK`]). samtools never finishes on such a read; samx reports it and stops.
+/// What [`pileup_loop`] returns when a read stopped it (see [`STUCK`]). samtools never
+/// finishes on such a read; samx reports it and stops.
 pub const PILEUP_STUCK: i32 = -2;
-/// What `get_next_base` returns for a read on a zero-length `D` or `N`, where samtools steps
-/// `cigar_len` from 0 to -1 and then counts down through every int, one column per step.
+/// What `get_next_base` returns for a read samtools never gets past:
+/// - a zero-length `D` or `N` inside the position walk, where samtools steps `cigar_len` from
+///   0 to -1 and then counts down through every int, one column per step;
+/// - a CIGAR operation past `X` (`B`, 9..15) of non-zero length, which samtools reports
+///   ("Unhandled cigar_op") at every later column without moving on. A zero-length one is
+///   reported once and passed over, as in samtools.
 const STUCK: i32 = -2;
 
 const OP_M: i32 = BAM_CMATCH as i32;
@@ -205,6 +209,9 @@ fn get_next_base(p: &mut Entry, pos: i64, nth: i32, is_insert: &mut i32) -> i32 
                 }
                 OP_P | OP_H => p.cigar_len = 0,
                 _ => {
+                    if p.cigar_len != 0 {
+                        return STUCK;
+                    }
                     eprintln!("Unhandled cigar_op {op}");
                     return -1;
                 }
@@ -238,6 +245,9 @@ fn get_next_base(p: &mut Entry, pos: i64, nth: i32, is_insert: &mut i32) -> i32 
             }
             OP_H => p.cigar_len = 0,
             _ => {
+                if p.cigar_len != 0 {
+                    return STUCK;
+                }
                 eprintln!("Unhandled cigar_op {op}");
                 return -1;
             }
@@ -434,12 +444,18 @@ pub fn pileup_loop<C: Client>(client: &mut C, plp: &mut Plp) -> i32 {
                 match get_next_base(e, col, nth, &mut ins) {
                     0 => e.eof = 1,
                     STUCK => {
-                        eprintln!(
-                            "samx consensus: read \"{}\" has a zero-length {} CIGAR operation, \
-                             which samtools never finishes on",
-                            String::from_utf8_lossy(e.b.qname()),
-                            if e.cigar_op == OP_D { 'D' } else { 'N' }
-                        );
+                        let name = String::from_utf8_lossy(e.b.qname());
+                        match e.cigar_op {
+                            OP_D | OP_N => eprintln!(
+                                "samx consensus: read \"{name}\" has a zero-length {} CIGAR \
+                                 operation, which samtools never finishes on",
+                                if e.cigar_op == OP_D { 'D' } else { 'N' }
+                            ),
+                            op => eprintln!(
+                                "samx consensus: read \"{name}\" has CIGAR operation {op}, \
+                                 which samtools never finishes on (\"Unhandled cigar_op {op}\")"
+                            ),
+                        }
                         ret = PILEUP_STUCK;
                         break 'outer;
                     }

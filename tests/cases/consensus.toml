@@ -6,6 +6,8 @@ subcommand = "consensus"
 # Not covered here: a zero-length D or N reached inside the position walk (first operation, or
 # right after S/I/P/H), on which samtools never finishes; samx exits 1 (KNOWN_DIFFERENCES #2,
 # crates/samx/tests/consensus_stuck.rs). Zero-length D/N between other operations: zero-len-mid*.
+# Nor a CIGAR operation past X (B, 9..15) of non-zero length, which samtools reports at every
+# later column forever; samx exits 1 (same test file). Zero-length ones finish: zero-len-b*.
 in_scope_flags = ["-r", "--region", "--regions-file", "-f", "--format", "-l", "--line-len", "-o", "--output", "-m", "--mode", "-a", "--rf", "--incl-flags", "--ff", "--excl-flags", "--min-MQ", "--min-BQ", "--show-del", "--show-ins", "--mark-ins", "-A", "--ambig", "-d", "--min-depth", "-Z", "--block-size", "--ref-qual", "-q", "--use-qual", "--no-use-qual", "-c", "--call-fract", "-H", "--het-fract", "-C", "--cutoff", "--adj-qual", "--no-adj-qual", "--use-MQ", "--no-use-MQ", "--adj-MQ", "--no-adj-MQ", "--NM-halo", "--SC-cost", "--scale-MQ", "--low-MQ", "--high-MQ", "--P-het", "--P-indel", "--het-scale", "-p", "--homopoly-fix", "--homopoly-score", "--homopoly-redux", "-t", "--qual-calibration", "-X", "--config", "--default-qual", "--het-only", "--input-fmt-option", "-T", "--reference", "-@", "--threads", "--verbosity", "--output-fmt", "--write-index"]
 
 [[case]]
@@ -6346,5 +6348,23 @@ flags = []
 [[case]]
 id = "zero-len-mid-pileup"
 args = ["-a", "-f", "pileup", "--show-ins", "yes", "{in:consensus/zero_len_mid.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "zero-len-b"
+args = ["{in:consensus/zero_len_b.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "zero-len-b-pileup"
+args = ["-a", "-f", "pileup", "--show-ins", "yes", "{in:consensus/zero_len_b.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "zero-len-b-simple"
+args = ["-m", "simple", "-f", "fastq", "{in:consensus/zero_len_b.sam}"]
 stdout = "text"
 flags = []

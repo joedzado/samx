@@ -19,6 +19,15 @@ the case suites; each is listed here with samtools' behaviour:
   operation, which samtools never finishes on`, exit 1. A zero-length `D`/`N` between other
   operations (`6M0D6M`) is passed over as in samtools. Tested in
   `crates/samx/tests/consensus_stuck.rs`.
+- `consensus` on a read with a CIGAR operation past `X` (`B`, codes 9-15) of non-zero length, e.g.
+  `5M3B5M` or `3B10M` (also with `-r` ending before it, and with `-@`): samtools prints
+  `Unhandled cigar_op 9` at every later column and never finishes. samx: `samx consensus: read
+  "<name>" has CIGAR operation 9, which samtools never finishes on ("Unhandled cigar_op 9")`,
+  exit 1. A zero-length one (`5M0B5M`, `0B10M`) is passed over as in samtools (one `Unhandled
+  cigar_op` line where samtools prints one). Tested in `crates/samx/tests/consensus_stuck.rs`.
+- `depad -u -s` or `depad -1 -s`: samtools aborts on `assert(compress_level == -1)` (exit 134).
+  samx: `samx depad: -s cannot follow -u or -1 (samtools aborts on an assertion)`, exit 1.
+  Tested in `crates/samx/tests/depad_s_after_u.rs`.
 
 ## Proposed (awaiting Ravi)
 

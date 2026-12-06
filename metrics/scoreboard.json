@@ -179,8 +179,8 @@
   },
   "consensus": {
    "cases": {
-    "pass": 1081,
-    "total": 1081
+    "pass": 1084,
+    "total": 1084
    },
    "ci": {},
    "cross_read": "not-run",
@@ -189,7 +189,7 @@
     "missing": [],
     "total": 69
    },
-   "fuzz_minutes": 120.0,
+   "fuzz_minutes": 130.0,
    "perf_ratio": 0.981,
    "platforms": {
     "linux": "green",
@@ -255,8 +255,8 @@
   },
   "depad": {
    "cases": {
-    "pass": 97,
-    "total": 97
+    "pass": 95,
+    "total": 95
    },
    "ci": {},
    "cross_read": "pass",

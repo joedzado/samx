@@ -113,11 +113,13 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
             'C' => ga.out_fmt = Some(OutFmt::Cram),
             's' => {
                 if compress_level != -1 {
-                    // samtools `assert(compress_level == -1)` aborts; exit with the status a
-                    // shell reports for that (128 + SIGABRT) without dumping core.
+                    // samtools aborts on `assert(compress_level == -1)` (exit 134); samx exits 1
+                    // with a message instead (KNOWN_DIFFERENCES #2).
                     let _ = std::io::stdout().flush();
-                    eprintln!("samx depad: -s cannot follow -u or -1 (samtools asserts here)");
-                    std::process::exit(134);
+                    eprintln!(
+                        "samx depad: -s cannot follow -u or -1 (samtools aborts on an assertion)"
+                    );
+                    std::process::exit(1);
                 }
                 ga.out_fmt = Some(OutFmt::Sam { bgzf: false });
             }

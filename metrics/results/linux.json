@@ -271,7 +271,7 @@
   "total": 9
  },
  "consensus": {
-  "at": "2026-12-06T09:37+05:30",
+  "at": "2026-12-06T12:16+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -416,8 +416,8 @@
    "--output-fmt",
    "--write-index"
   ],
-  "pass": 1081,
-  "total": 1081
+  "pass": 1084,
+  "total": 1084
  },
  "coverage": {
   "at": "2026-12-06T09:37+05:30",
@@ -517,7 +517,7 @@
   "total": 44
  },
  "depad": {
-  "at": "2026-12-06T09:37+05:30",
+  "at": "2026-12-06T12:16+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -556,11 +556,11 @@
    "--threads",
    "--verbosity"
   ],
-  "pass": 97,
-  "total": 97
+  "pass": 95,
+  "total": 95
  },
  "depad_xread": {
-  "at": "2026-12-06T09:37+05:30",
+  "at": "2026-12-06T12:16+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1435,7 +1435,7 @@
   "total": 167
  },
  "reference": {
-  "at": "2026-12-06T09:37+05:30",
+  "at": "2026-12-06T12:16+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [

@@ -41,10 +41,10 @@
  },
  "consensus": {
   "crashes": 1,
-  "last": "2026-12-06T08:58+05:30",
-  "minutes": 120.0,
+  "last": "2026-12-06T12:00+05:30",
+  "minutes": 130.0,
   "targets": {
-   "consensus_records": 120.0
+   "consensus_records": 130.0
   }
  },
  "coverage": {
