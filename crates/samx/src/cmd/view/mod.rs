@@ -8,7 +8,7 @@ pub mod fuzzing;
 mod getopt;
 mod opts;
 mod pairs;
-mod util;
+pub(crate) mod util;
 
 use std::io::Write;
 use std::path::PathBuf;

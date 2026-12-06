@@ -160,3 +160,36 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     blocks a tag shares with a series still read are decoded), for callers that write no tags
     (htslib's `required_fields` without `SAM_AUX`, as `samtools fastq`/`fasta` set it). Records
     come without stored tags; the read group from the RG series is still set. Off unless called.
+44. Codec length checks (htslib's, instead of panics on crafted blocks):
+    `src/codecs/rans_nx16/decode.rs`, `src/codecs/aac/decode.rs`: a CAT (uncompressed) block
+    shorter than its stored size is `InvalidData` (checked before allocating the output); a
+    longer one is cut to that size. `src/codecs/fqzcomp/decode.rs`: a record length of 0 or
+    past the remaining output, a duplicate record longer than the output so far, and a
+    selector past the parameter blocks are `InvalidData`; a quality symbol past the stored
+    quality map decodes as 255 (htslib's `INT_MAX` entries). `src/codecs/fqzcomp/parameters.rs`:
+    `read_array` is htslib's (the first run reads no copy count, as both encoders write it; the
+    run table is bounded; malformed tables are errors).
+45. Codec sweep (overflow and unchecked indexing on crafted blocks; htslib's checks, or htslib's
+    wrapping `uint32_t` arithmetic where it relies on it):
+    - rANS Nx16 (`src/codecs/rans_nx16/decode*.rs`): `state_step` wraps; frequency sums wrap (as
+      htslib's `int` sums) and, after `normalise_freq_shift`, every order-0 table and every
+      non-empty order-1 context must add up to exactly `1 << bits` (htslib's check; malformed
+      tables used to overflow the state arithmetic); initial states below `RANS_BYTE_L` are
+      errors; outputs, compressed order-1 tables and RLE contexts of `INT_MAX` bytes or more are
+      errors; a bit-packed value past the stored symbols decodes as 0 (htslib's zero-filled map);
+      a striped sub-stream longer than its share is cut.
+    - rANS 4x8 (`src/codecs/rans_4x8/decode*.rs`): `state_step` wraps; symbol runs past 255 are
+      errors; an order-1 symbol without a context decodes with an empty one (htslib's
+      zero-filled tables); outputs of `INT_MAX` bytes or more are errors.
+    - Arithmetic coding (`src/codecs/aac/*`): `RC_Decode`'s arithmetic wraps; outputs of
+      `INT_MAX` bytes or more are errors; a striped sub-stream longer than its share is cut.
+    - fqzcomp: outputs past `INT_MAX` are errors. tok3 (`src/codecs/name_tokenizer/decode*`):
+      sizes of `INT_MAX - 1024` or more, and name counts past the size, are errors; at most 64Ki
+      names are reserved up front.
+    - `codecs::samx::decode(method, src, size)` runs one codec on one block (API only, for
+      codec-level fuzzing and the `fuzz/regressions/cram_codecs` tests).
+46. `src/io/reader/container.rs`: a landmark past the container body (or slice landmarks out of
+    order) is `InvalidData` instead of a slice-index panic in `compression_header` / `slices`.
+47. `src/io/reader/container/slice.rs` (`decode_blocks_except`): a slice header with no blocks is
+    `InvalidData` instead of a subtract-with-overflow panic; the external-block reservation is
+    bounded (the count comes from the data).

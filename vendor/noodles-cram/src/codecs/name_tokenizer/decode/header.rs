@@ -14,6 +14,17 @@ pub(super) fn read_header(
     let uncompressed_size = read_uncompressed_size(src)?;
     let name_count = read_name_count(src)?;
     let compression_method = read_compression_method(src)?;
+
+    // samx patch: as htslib, a size of `INT_MAX - 1024` or more is an error; so is a name count
+    // past the size (every name ends in a NUL, so decoding would fail after allocating a buffer
+    // per name).
+    if uncompressed_size >= i32::MAX as usize - 1024 || name_count.get() > uncompressed_size {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid name tokenizer sizes",
+        ));
+    }
+
     Ok((uncompressed_size, name_count, compression_method))
 }
 

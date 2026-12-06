@@ -83,6 +83,8 @@ NO_THREAD_OPTION = {"coverage", "mpileup", "bedcov", "cat"}
 DEFAULT_THREADED |= {"head"}
 DEFAULT_THREADED |= {"flags", "quickcheck"}
 NO_THREAD_OPTION |= {"flags", "quickcheck"}
+DEFAULT_THREADED |= {"consensus", "reference", "depad"}
+NO_THREAD_OPTION |= {"depad"}
 
 
 def _render(a: str) -> str:
@@ -127,7 +129,7 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str |
             # command and CPU set, and re-measured only with --refresh-baseline.
             cached = baseline.get(key)
             if refresh or not cached or cached.get("cmd") != st_cmd or cached.get("cpus") != CPUS \
-                    or (check and "md5" not in cached):
+                    or (check and not cached.get("md5")):
                 cached = None
             cmds = sx_cmds if cached else [st_cmd, *sx_cmds]
             out = f"/out/{b['id']}.json"
@@ -165,10 +167,15 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str |
                 entry["default_threads_ratio"] = round(dflt / st, 3)
                 note += f"  (default threads {dflt:.3f}s, ratio {dflt / st:.2f})"
             if check:
-                if "md5" not in cached:
-                    cached["md5"] = _md5s(docker, [st_cmd], STDOUT_FILTER.get(sub))[0]
+                if not cached.get("md5"):
+                    # A failed samtools run is not cached (None would never be re-measured).
+                    md5 = _md5s(docker, [st_cmd], STDOUT_FILTER.get(sub))[0]
+                    if md5:
+                        cached["md5"] = md5
+                    else:
+                        cached.pop("md5", None)
                 sums = _md5s(docker, sx_cmds, STDOUT_FILTER.get(sub))
-                same = None not in sums and set(sums) == {cached["md5"]}
+                same = bool(cached.get("md5")) and None not in sums and set(sums) == {cached["md5"]}
                 entry["stdout_match"] = same
                 note += "  stdout identical" if same else "  STDOUT DIFFERS"
             results[b["id"]] = entry

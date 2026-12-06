@@ -1,0 +1,3 @@
+@SQ	SN:refA	LN:20
+@SQ	SN:refB	LN:9
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools depad -s -T /data/small/depad/e_char.fa /data/small/depad/xm_noemb.sam

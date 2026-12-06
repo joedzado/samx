@@ -215,3 +215,24 @@ path = "fuzz_targets/addreplacerg_header.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "consensus_records"
+path = "fuzz_targets/consensus_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reference_records"
+path = "fuzz_targets/reference_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "depad_records"
+path = "fuzz_targets/depad_records.rs"
+test = false
+doc = false
+bench = false

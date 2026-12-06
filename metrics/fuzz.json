@@ -39,12 +39,28 @@
    "collate_records": 30.0
   }
  },
+ "consensus": {
+  "crashes": 1,
+  "last": "2026-12-06T08:58+05:30",
+  "minutes": 120.0,
+  "targets": {
+   "consensus_records": 120.0
+  }
+ },
  "coverage": {
   "crashes": 0,
   "last": "2026-12-05T16:35+05:30",
   "minutes": 60.0,
   "targets": {
    "coverage_records": 60.0
+  }
+ },
+ "depad": {
+  "crashes": 1,
+  "last": "2026-12-06T07:12+05:30",
+  "minutes": 78.9,
+  "targets": {
+   "depad_records": 78.9
   }
  },
  "depth": {
@@ -142,6 +158,14 @@
   "minutes": 60.0,
   "targets": {
    "quickcheck_input": 60.0
+  }
+ },
+ "reference": {
+  "crashes": 2,
+  "last": "2026-12-06T07:26+05:30",
+  "minutes": 64.7,
+  "targets": {
+   "reference_records": 64.7
   }
  },
  "reheader": {

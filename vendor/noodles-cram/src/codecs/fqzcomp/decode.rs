@@ -9,6 +9,11 @@ use crate::{codecs::aac::RangeCoder, io::reader::num::read_uint7_as};
 pub fn decode(mut src: &[u8]) -> io::Result<Vec<u8>> {
     let uncompressed_size = read_uncompressed_size(&mut src)?;
 
+    // samx patch: as htslib, a size past `INT_MAX` is an error.
+    if uncompressed_size > i32::MAX as usize {
+        return Err(invalid_data("invalid fqzcomp uncompressed size"));
+    }
+
     let mut params = fqz_decode_params(&mut src)?;
 
     let mut models = Models::new(params.max_symbol_count, params.selector_count);
@@ -35,11 +40,17 @@ pub fn decode(mut src: &[u8]) -> io::Result<Vec<u8>> {
                 &mut record,
                 last_len,
                 &mut rev_len,
+                uncompressed_size - i,
             )?;
 
             last_len = record.len;
 
             if record.is_duplicate {
+                // samx patch: as htslib, a duplicate longer than what was decoded so far is an
+                // error.
+                if record.len > i {
+                    return Err(invalid_data("fqzcomp duplicate record too long"));
+                }
                 copy_record(&mut dst, i, record.len);
 
                 i += record.len;
@@ -55,7 +66,12 @@ pub fn decode(mut src: &[u8]) -> io::Result<Vec<u8>> {
         let q = models.qual[usize::from(ctx)].decode(&mut src, &mut range_coder)?;
 
         let j = usize::from(q);
-        dst[i] = param.quality_map().map(|map| map[j]).unwrap_or(q);
+        // samx patch: htslib's map is 256 entries with `INT_MAX` (stored as 255) past the
+        // stored ones; a symbol past them indexed out of bounds here.
+        dst[i] = param
+            .quality_map()
+            .map(|map| map.get(j).copied().unwrap_or(0xff))
+            .unwrap_or(q);
 
         ctx = fqz_update_context(param, q, &mut record);
 
@@ -94,6 +110,7 @@ fn fqz_new_record(
     record: &mut Record,
     mut last_len: usize,
     rev_len: &mut Vec<(bool, usize)>,
+    remaining: usize,
 ) -> io::Result<usize> {
     let mut x = 0;
 
@@ -106,13 +123,23 @@ fn fqz_new_record(
         }
     }
 
-    let param = &parameters.params[x];
+    // samx patch: as htslib, a selector past the parameter blocks is an error.
+    let param = parameters
+        .params
+        .get(x)
+        .ok_or_else(|| invalid_data("fqzcomp selector out of range"))?;
 
     if !param.flags().is_fixed_length() || record.rec_no == 0 {
         last_len = read_length(src, range_coder, models)?;
     }
 
     record.len = last_len;
+
+    // samx patch: as htslib, a zero length or one past the remaining output is an error (the
+    // duplicate copy and the reversal index by it).
+    if record.len == 0 || record.len > remaining {
+        return Err(invalid_data("invalid fqzcomp record length"));
+    }
 
     if parameters.gflags.has_reversed_values() {
         let rev = models.rev.decode(src, range_coder).map(decode_bool)?;
@@ -202,6 +229,10 @@ fn reverse_qualities(qual: &mut [u8], qual_len: usize, rev_len: &[(bool, usize)]
         i += len;
         rec += 1;
     }
+}
+
+fn invalid_data(msg: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, msg)
 }
 
 fn decode_bool(n: u8) -> bool {

@@ -34,6 +34,9 @@ Commands:
   collate        shuffle and group alignments by name
   cat            concatenate BAMs
   split          splits a file by read group
+  consensus      produce a consensus Pileup/FASTA/FASTQ
+  reference      generate a reference from aligned data
+  depad          convert padded BAM to unpadded BAM
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -99,6 +102,9 @@ fn main() -> ExitCode {
         "collate" => cmd::collate::run(rest),
         "cat" => cmd::cat::run(rest),
         "split" => cmd::split::run(rest),
+        "consensus" => cmd::consensus::run(rest),
+        "reference" => cmd::reference::run(rest),
+        "depad" => cmd::depad::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

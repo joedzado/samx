@@ -1,0 +1,1020 @@
+subcommand = "reference"
+# samtools reference. Fixtures: tests/data/small/reference (make.sh): samtools 1.25 test/dat
+# mpileup.1 reads (m1*, the CRAMs with embedded references in several codecs) and hand-written
+# MD:Z cases (md.sam, bad*.sam: odd CIGARs and MD strings, unsorted.sam, unm.sam).
+# Cases whose exit status is non-zero check the status only.
+in_scope_flags = ["-@", "--threads", "-q", "--quiet", "-o", "--output", "-e", "--embedded", "-r", "--region", "--write-index", "--verbosity"]
+
+[[case]]
+id = "md-md_sam"
+args = ["{in:reference/md.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-md_bam"
+args = ["{in:reference/md.bam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-md_sam_gz"
+args = ["{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-md_cram"
+args = ["{in:reference/md.cram}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-unsorted_sam"
+args = ["{in:reference/unsorted.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-unsorted_bam"
+args = ["{in:reference/unsorted.bam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-unm_sam"
+args = ["{in:reference/unm.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-m1_sam"
+args = ["{in:reference/m1.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-m1_bam"
+args = ["{in:reference/m1.bam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-ede_sam"
+args = ["{in:reference/ede.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-bad1"
+args = ["{in:reference/bad1.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-bad2"
+args = ["{in:reference/bad2.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-bad3"
+args = ["{in:reference/bad3.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-bad4"
+args = ["{in:reference/bad4.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-bad5"
+args = ["{in:reference/bad5.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-bad6"
+args = ["{in:reference/bad6.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-trunc"
+args = ["{in:reference/trunc.bam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-missing"
+args = ["/nonexistent/nope.bam"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-q"
+args = ["-q", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "md-quiet"
+args = ["--quiet", "{in:reference/md.sam}"]
+stdout = "text"
+flags = ["--quiet"]
+
+[[case]]
+id = "md-o"
+args = ["-o", "{out:ref.fa}", "{in:reference/md.bam}"]
+stdout = "none"
+files = [{ name = "ref.fa", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "md-output"
+args = ["--output={out:ref.fa}", "{in:reference/md.sam}"]
+stdout = "none"
+files = [{ name = "ref.fa", compare = "text" }]
+flags = ["--output"]
+
+[[case]]
+id = "md-o-bad"
+args = ["-o", "/nonexistent/dir/x.fa", "{in:reference/md.sam}"]
+stdout = "text"
+flags = ["-o"]
+
+[[case]]
+id = "md-thr2"
+args = ["-@2", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "md-thr0"
+args = ["-@", "0", "{in:reference/m1.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "md-threads"
+args = ["--threads", "3", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "md-thr-bad"
+args = ["-@", "x", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "md-write-index"
+args = ["--write-index", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "md-verbosity"
+args = ["--verbosity", "3", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "md-verbosity-bad"
+args = ["--verbosity", "x", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "md-stdin"
+args = []
+stdout = "text"
+stdin = "reference/md.sam"
+flags = []
+
+[[case]]
+id = "md-stdin-dash"
+args = ["-"]
+stdout = "text"
+stdin = "reference/md.bam"
+flags = []
+
+[[case]]
+id = "md-q-stdin"
+args = ["-q"]
+stdout = "text"
+stdin = "reference/unsorted.sam"
+flags = ["-q"]
+
+[[case]]
+id = "usage-help"
+args = ["-?"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-bad"
+args = ["-x", "{in:reference/md.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-bad-then-o"
+args = ["-x", "-o", "{out:x.fa}", "{in:reference/md.sam}"]
+stdout = "text"
+files = [{ name = "x.fa", compare = "text" }]
+flags = []
+
+[[case]]
+id = "usage-bad-then-o-fail"
+args = ["-x", "-o", "/nonexistent/dir/x.fa", "{in:reference/md.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-bad-then-q"
+args = ["-x", "-q", "{in:reference/md.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "md-r-m1bam-star"
+args = ["-r", "*", "{in:reference/m1.bam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-input-fmt"
+args = ["--input-fmt", "sam", "{in:reference/md.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-input-fmt-option"
+args = ["--input-fmt-option", "decode_md=0", "{in:reference/md.cram}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-output-fmt"
+args = ["--output-fmt", "sam", "{in:reference/md.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-reference"
+args = ["--reference", "{in:reference/md.fa}", "{in:reference/md.cram}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-long-bad"
+args = ["--nope", "{in:reference/md.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-ambig"
+args = ["--re", "x", "{in:reference/md.bam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "usage-noarg"
+args = ["-r"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "two-files"
+args = ["{in:reference/md.sam}", "{in:reference/unm.sam}"]
+stdout = "text"
+flags = []
+
+[[case]]
+id = "dashdash"
+args = ["-q", "--", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "md-r-mdbam-r1"
+args = ["-r", "r1", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_5-15"
+args = ["-r", "r1:5-15", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_5"
+args = ["-r", "r1:5", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_3-"
+args = ["-r", "r1:3-", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r2_1-20"
+args = ["-r", "r2:1-20", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r2"
+args = ["-r", "r2", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r3"
+args = ["-r", "r3", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r3_2-10"
+args = ["-r", "r3:2-10", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_1-30"
+args = ["-r", "r1:1-30", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_1-100"
+args = ["-r", "r1:1-100", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_31-40"
+args = ["-r", "r1:31-40", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-dot"
+args = ["-r", ".", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-star"
+args = ["-r", "*", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-zz"
+args = ["-r", "zz", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_1c0-1c5"
+args = ["-r", "r1:1,0-1,5", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_2-2"
+args = ["-r", "r1:2-2", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r2_15-15"
+args = ["-r", "r2:15-15", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdbam-r1_4-8"
+args = ["-r", "{r1}:4-8", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r1_5-15"
+args = ["-r", "r1:5-15", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r1_5"
+args = ["-r", "r1:5", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r2_1-20"
+args = ["-r", "r2:1-20", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r2"
+args = ["-r", "r2", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r3"
+args = ["-r", "r3", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r3_2-10"
+args = ["-r", "r3:2-10", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r1_31-40"
+args = ["-r", "r1:31-40", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-dot"
+args = ["-r", ".", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-star"
+args = ["-r", "*", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-zz"
+args = ["-r", "zz", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r1_1c0-1c5"
+args = ["-r", "r1:1,0-1,5", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdcram-r2_15-15"
+args = ["-r", "r2:15-15", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1"
+args = ["-r", "r1", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_5-15"
+args = ["-r", "r1:5-15", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_5"
+args = ["-r", "r1:5", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_3-"
+args = ["-r", "r1:3-", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r2_1-20"
+args = ["-r", "r2:1-20", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r2"
+args = ["-r", "r2", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r3"
+args = ["-r", "r3", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r3_2-10"
+args = ["-r", "r3:2-10", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_1-30"
+args = ["-r", "r1:1-30", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_1-100"
+args = ["-r", "r1:1-100", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_31-40"
+args = ["-r", "r1:31-40", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-dot"
+args = ["-r", ".", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-star"
+args = ["-r", "*", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-zz"
+args = ["-r", "zz", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_1c0-1c5"
+args = ["-r", "r1:1,0-1,5", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_2-2"
+args = ["-r", "r1:2-2", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r2_15-15"
+args = ["-r", "r2:15-15", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-mdgz-r1_4-8"
+args = ["-r", "{r1}:4-8", "{in:reference/md.sam.gz}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-region"
+args = ["--region", "r1:4-9", "{in:reference/md.bam}"]
+stdout = "text"
+flags = ["--region"]
+
+[[case]]
+id = "md-region-eq"
+args = ["--region=r2", "{in:reference/md.cram}"]
+stdout = "text"
+flags = ["--region"]
+
+[[case]]
+id = "md-r-noindex"
+args = ["-r", "r1", "{in:reference/md.sam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-unsorted-noindex"
+args = ["-r", "r1", "{in:reference/unsorted.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-m1bam-17_1000-1500"
+args = ["-r", "17:1000-1500", "{in:reference/m1.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-m1bam-17"
+args = ["-r", "17", "{in:reference/m1.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-m1bam-17_100-200"
+args = ["-r", "17:100-200", "{in:reference/m1.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "md-r-m1bam-17_4100"
+args = ["-r", "17:4100", "{in:reference/m1.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "e-m1e"
+args = ["-e", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-m1e31"
+args = ["-e", "{in:reference/m1e31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-m1earch"
+args = ["-e", "{in:reference/m1earch.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-m1ebz"
+args = ["-e", "{in:reference/m1ebz.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-m1eraw"
+args = ["-e", "{in:reference/m1eraw.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-m1efast"
+args = ["-e", "{in:reference/m1efast.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-m1esl"
+args = ["-e", "{in:reference/m1esl.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-m1e2"
+args = ["-e", "{in:reference/m1e2.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-ede"
+args = ["-e", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-unm"
+args = ["-e", "{in:reference/unm.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-long"
+args = ["--embedded", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["--embedded"]
+
+[[case]]
+id = "e-noembed"
+args = ["-e", "{in:reference/m1.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-noref"
+args = ["-e", "{in:reference/m1noref.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-trunc"
+args = ["-e", "{in:reference/trunc.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-q"
+args = ["-e", "-q", "{in:reference/m1esl.cram}"]
+stdout = "text"
+flags = ["-e", "-q"]
+
+[[case]]
+id = "e-o"
+args = ["-e", "-o", "{out:ref.fa}", "{in:reference/ede.cram}"]
+stdout = "none"
+files = [{ name = "ref.fa", compare = "text" }]
+flags = ["-e", "-o"]
+
+[[case]]
+id = "e-thr"
+args = ["-e", "-@2", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-@"]
+
+[[case]]
+id = "e-stdin"
+args = ["-e"]
+stdout = "text"
+stdin = "reference/m1e31.cram"
+flags = ["-e"]
+
+[[case]]
+id = "e-missing"
+args = ["-e", "/nonexistent/nope.cram"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "e-r-noindex"
+args = ["-e", "-r", "17", "{in:reference/m1e31.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-stdin"
+args = ["-e", "-r", "17"]
+stdout = "text"
+stdin = "reference/m1e.cram"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17_1000-1500"
+args = ["-e", "-r", "17:1000-1500", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17"
+args = ["-e", "-r", "17", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17_100-200"
+args = ["-e", "-r", "17:100-200", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17_1000"
+args = ["-e", "-r", "17:1000", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17_4000-4300"
+args = ["-e", "-r", "17:4000-4300", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17_4201-4300"
+args = ["-e", "-r", "17:4201-4300", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-dot"
+args = ["-e", "-r", ".", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-star"
+args = ["-e", "-r", "*", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-zz"
+args = ["-e", "-r", "zz", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17_1c000-1c100"
+args = ["-e", "-r", "17:1,000-1,100", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17_1150-1180"
+args = ["-e", "-r", "17:1150-1180", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1e-17_1-1"
+args = ["-e", "-r", "17:1-1", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1esl-17_1000-1500"
+args = ["-e", "-r", "17:1000-1500", "{in:reference/m1esl.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1esl-17_2000-2100"
+args = ["-e", "-r", "17:2000-2100", "{in:reference/m1esl.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1esl-17_1-50"
+args = ["-e", "-r", "17:1-50", "{in:reference/m1esl.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1esl-17_4100-4200"
+args = ["-e", "-r", "17:4100-4200", "{in:reference/m1esl.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1esl-17_3000"
+args = ["-e", "-r", "17:3000", "{in:reference/m1esl.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1esl-17"
+args = ["-e", "-r", "17", "{in:reference/m1esl.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-e1"
+args = ["-e", "-r", "e1", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-e2"
+args = ["-e", "-r", "e2", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-e3"
+args = ["-e", "-r", "e3", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-e4"
+args = ["-e", "-r", "e4", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-e1_5-10"
+args = ["-e", "-r", "e1:5-10", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-e2_3-"
+args = ["-e", "-r", "e2:3-", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-star"
+args = ["-e", "-r", "*", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-dot"
+args = ["-e", "-r", ".", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-ede-e3_2-5"
+args = ["-e", "-r", "e3:2-5", "{in:reference/ede.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-r-m1-17_100-200"
+args = ["-e", "-r", "17:100-200", "{in:reference/m1.cram}"]
+stdout = "text"
+flags = ["-e", "-r"]
+
+[[case]]
+id = "e-region"
+args = ["-e", "--region", "17:1000-1500", "-@3", "{in:reference/m1e.cram}"]
+stdout = "text"
+flags = ["-e", "--region", "-@"]
+
+# blocked-on-cram-write: MD:Z regenerated from a CRAM's embedded reference (the CRAM reader
+# on claude/cram-write-b3247f decodes these files as samtools does; enable after that merge).
+
+# [[case]]
+# id = "md-m1e_cram"
+# args = ["{in:reference/m1e.cram}"]
+# stdout = "text"
+# flags = []
+
+# [[case]]
+# id = "md-ede_cram"
+# args = ["{in:reference/ede.cram}"]
+# stdout = "text"
+# flags = []
+
+# [[case]]
+# id = "md-r-mdcram-r1"
+# args = ["-r", "r1", "{in:reference/md.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-mdcram-r1_3-"
+# args = ["-r", "r1:3-", "{in:reference/md.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-mdcram-r1_1-30"
+# args = ["-r", "r1:1-30", "{in:reference/md.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-mdcram-r1_1-100"
+# args = ["-r", "r1:1-100", "{in:reference/md.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-mdcram-r1_2-2"
+# args = ["-r", "r1:2-2", "{in:reference/md.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-mdcram-r1_4-8"
+# args = ["-r", "{r1}:4-8", "{in:reference/md.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-m1e-17_1000-1500"
+# args = ["-r", "17:1000-1500", "{in:reference/m1e.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-m1e-17"
+# args = ["-r", "17", "{in:reference/m1e.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-m1e-17_100-200"
+# args = ["-r", "17:100-200", "{in:reference/m1e.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-m1e-17_4100"
+# args = ["-r", "17:4100", "{in:reference/m1e.cram}"]
+# stdout = "text"
+# flags = ["-r"]
+
+# [[case]]
+# id = "md-r-thr"
+# args = ["-@2", "-r", "17:1000-1500", "{in:reference/m1e.cram}"]
+# stdout = "text"
+# flags = ["-@", "-r"]

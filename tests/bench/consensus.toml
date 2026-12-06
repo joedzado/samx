@@ -1,0 +1,56 @@
+# Benchmarks for `verify perf consensus` (gate: samx <= 1x samtools wall time on every entry).
+# Single-threaded samx runs with -@ 0 (perf.py DEFAULT_THREADED); -@ N switches consensus to its
+# block-parallel algorithm, so the threaded entry runs both tools with -@ 4 on an indexed BAM.
+# chr20_2M.* (scripts/fetch-large.sh): ~1.8M reads of HG002 chr20:30-31 Mb (300x, no index).
+
+[[bench]]
+id = "small-bam"
+args = ["{in:consensus/consen1.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-simple"
+args = ["-m", "simple", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-a-fastq-ins-del"
+args = ["-a", "--show-del", "yes", "--mark-ins", "-f", "fastq", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-pileup"
+args = ["-f", "pileup", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-hifi-homopoly"
+args = ["-X", "hifi", "-p", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram"
+args = ["--input-fmt-option", "reference={large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+# Region through the index of the full 300x chr20 BAM (the same 1 Mb as chr20_2M).
+[[bench]]
+id = "region-bam"
+args = ["-r", "chr20:30000000-31000000", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "region-bam-threads4"
+args = ["-r", "chr20:30000000-31000000", "{large:HG002.GRCh38.300x_chr20.bam}"]
+threads = 4
+check = "stdout"
