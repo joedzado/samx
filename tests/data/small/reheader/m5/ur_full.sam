@@ -1,0 +1,5 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:12000	UR:ref.fa	AS:t
+@SQ	SN:chr2	LN:6000	UR:ref.fa
+@RG	ID:rg1	SM:s1
+@CO	M5 from UR

@@ -69,3 +69,55 @@ fn bam<R: Read>(b: &mut BamIn<R>) {
     }
     while let Ok(Some(_)) = super::read_bgzf_block(&mut b.r) {}
 }
+
+/// Input layout for the `reheader_m5` fuzz target: one option byte, then header text, `.fai`
+/// text and FASTA bytes separated by `0xfe` bytes. The files go into a per-process scratch
+/// directory; `UR:@` in the header becomes the FASTA's path (option bit 0: as `file:<path>`;
+/// bit 1: no `.fai`, so it is built; bit 2: BGZF-looking FASTA name `x.fa.gz`). Then the CRAM
+/// header's @SQ M5 tags are filled in as `reheader` does. Must never panic.
+pub fn fuzz_m5(data: &[u8]) {
+    let (bits, rest) = match data {
+        [b, rest @ ..] => (*b, rest),
+        [] => return,
+    };
+    let mut parts = rest.splitn(3, |&b| b == 0xfe);
+    let (Some(hdr), Some(fai), Some(fasta)) = (parts.next(), parts.next(), parts.next()) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("samx-fuzz-m5-{}", std::process::id()));
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let fa = dir.join(if bits & 4 != 0 { "x.fa.gz" } else { "x.fa" });
+    let fa_s = fa.to_string_lossy().into_owned();
+    let fai_p = format!("{fa_s}.fai");
+    let _ = std::fs::remove_file(format!("{fa_s}.gzi"));
+    if std::fs::write(&fa, fasta).is_err() {
+        return;
+    }
+    if bits & 2 != 0 {
+        let _ = std::fs::remove_file(&fai_p);
+    } else if std::fs::write(&fai_p, fai).is_err() {
+        return;
+    }
+    let ur = if bits & 1 != 0 {
+        format!("UR:file:{fa_s}")
+    } else {
+        format!("UR:{fa_s}")
+    };
+    let mut text = Vec::with_capacity(hdr.len() + 64);
+    let mut i = 0;
+    while i < hdr.len() {
+        if hdr[i..].starts_with(b"UR:@") {
+            text.extend_from_slice(ur.as_bytes());
+            i += 4;
+        } else {
+            text.push(hdr[i]);
+            i += 1;
+        }
+    }
+    let Ok(mut h) = Header::from_text(text) else {
+        return;
+    };
+    let _ = super::m5::fill(&mut h);
+}

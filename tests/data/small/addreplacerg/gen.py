@@ -57,3 +57,8 @@ plain = [r.split("\t")[:11] for r in reads]
 (out / "dup_rg.sam").write_text("\n".join(["@HD\tVN:1.6", *SQ, "@RG\tID:grpA\tSM:first",
                                            "@RG\tID:grpA\tSM:second", "@RG\tID:grpB\tSM:b",
                                            *["\t".join(r) for r in plain[:5]]]) + "\n")
+# @SQ AN alt names in the input header (chr2 is also c1 and c2), for -r lines that add @SQ lines
+# whose SN or AN clash with them.
+an_sq = [SQ[0], SQ[1] + "\tAN:c1,c2"]
+(out / "an.sam").write_text("\n".join(["@HD\tVN:1.6\tSO:coordinate", *an_sq, *RG, *PG,
+                                     *reads[:10]]) + "\n")

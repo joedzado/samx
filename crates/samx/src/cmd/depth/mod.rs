@@ -14,6 +14,8 @@ mod cramp;
 pub mod fuzzing;
 pub(crate) mod getopt;
 pub(crate) mod input;
+#[cfg(test)]
+mod old_engine;
 
 use std::collections::HashMap;
 use std::io::{self, Write};
@@ -163,6 +165,14 @@ struct KStr {
     l: usize,
 }
 
+/// Two decimal digits per entry.
+const DIGITS2: &[u8; 200] = b"\
+0001020304050607080910111213141516171819\
+2021222324252627282930313233343536373839\
+4041424344454647484950515253545556575859\
+6061626364656667686970717273747576777879\
+8081828384858687888990919293949596979899";
+
 impl KStr {
     fn put(&mut self, b: &[u8]) {
         let end = self.l + b.len();
@@ -175,43 +185,130 @@ impl KStr {
     fn putc(&mut self, c: u8) {
         self.put(&[c]);
     }
-    fn put_num(&mut self, v: u64) {
-        let mut tmp = [0u8; 20];
-        let mut i = tmp.len();
-        let mut v = v;
-        loop {
-            i -= 1;
-            tmp[i] = b'0' + (v % 10) as u8;
-            v /= 10;
-            if v == 0 {
-                break;
-            }
+}
+
+/// The counts of one input file: a ring of depth changes (a difference array) and the running
+/// depth read off it as rows print. samtools keeps a count per base (`incr_hist_qual` adds one
+/// per aligned base); here a run of bases costs two updates.
+#[derive(Clone, Default)]
+struct FileHist {
+    /// Depth changes by position, in a ring of `DepthHist::size` slots.
+    diff: Vec<i32>,
+    /// The next position to read into `run`, and the depth at `next - 1`.
+    next: i64,
+    run: i32,
+    /// Slots from `next` (or the last record's start) up to `clean` hold changes; others are
+    /// stale. `i64::MIN` before the first record on a reference.
+    clean: i64,
+}
+
+impl FileHist {
+    /// The depth at `i` (`next <= i < clean`).
+    #[inline]
+    fn depth_at(&mut self, i: i64, mask: usize) -> i32 {
+        while self.next <= i {
+            self.run = self.run.wrapping_add(self.diff[slot(self.next, mask)]);
+            self.next += 1;
         }
-        self.put(&tmp[i..]);
+        self.run
     }
-    fn put_i64(&mut self, v: i64) {
-        if v < 0 {
-            self.putc(b'-');
+
+    /// Add `w` to the depth of `[a, b)`, cut at `vis` (`clean > vis`).
+    #[inline]
+    fn range(&mut self, a: i64, b: i64, w: i32, vis: i64, mask: usize) {
+        let b = b.min(vis);
+        if a < b {
+            let d = &mut self.diff;
+            d[slot(a, mask)] = d[slot(a, mask)].wrapping_add(w);
+            d[slot(b, mask)] = d[slot(b, mask)].wrapping_sub(w);
         }
-        self.put_num(v.unsigned_abs());
-    }
-    fn line(&self) -> &[u8] {
-        &self.mem[..self.l]
     }
 }
 
 struct DepthHist {
+    /// Slots in each `FileHist` ring.
     size: usize,
+    files: Vec<FileHist>,
+    /// samtools' ring of counts per base, used from the first record its quirks reach (see
+    /// [`Depth::needs_per_base`]), and its size, which follows samtools' growth throughout.
+    per_base: bool,
     hist: Vec<Vec<i32>>,
+    qsize: usize,
     end_pos: Vec<i64>,
     last_output: i64,
     last_ref: i32,
     nfiles: usize,
     ref_name: Vec<u8>,
     ks: KStr,
+    /// Rows formatted and not yet written: `rows[..rl]` (`rows` only grows).
+    rows: Vec<u8>,
+    rl: usize,
     beg: i64,
     end: i64,
     tid: i32,
+}
+
+/// `v` in decimal at `buf[at..]`; the end.
+#[inline]
+fn put_dec(buf: &mut [u8], at: usize, mut v: u64) -> usize {
+    let n = v.checked_ilog10().map_or(1, |l| l as usize + 1);
+    let mut e = at + n;
+    let end = e;
+    while v >= 100 {
+        let r = (v % 100) as usize * 2;
+        v /= 100;
+        buf[e - 2..e].copy_from_slice(&DIGITS2[r..r + 2]);
+        e -= 2;
+    }
+    if v >= 10 {
+        let r = v as usize * 2;
+        buf[e - 2..e].copy_from_slice(&DIGITS2[r..r + 2]);
+    } else {
+        buf[e - 1] = b'0' + v as u8;
+    }
+    end
+}
+
+impl DepthHist {
+    /// Start a row at 1-based `pos` after the line prefix `ks[..cur_l]` (the reference name and a
+    /// tab), writing out the rows waiting first if the buffer is full.
+    #[inline]
+    fn row_start<W: Write>(&mut self, out: &mut W, cur_l: usize, pos: i64) -> io::Result<()> {
+        let max = cur_l + 22 + 11 * self.nfiles;
+        if self.rl + max > self.rows.len() {
+            self.rows_out(out)?;
+            if max > self.rows.len() {
+                self.rows.resize(max.max(1 << 16), 0);
+            }
+        }
+        let rl = self.rl;
+        self.rows[rl..rl + cur_l].copy_from_slice(&self.ks.mem[..cur_l]);
+        let mut at = rl + cur_l;
+        if pos < 0 {
+            self.rows[at] = b'-';
+            at += 1;
+        }
+        self.rl = put_dec(&mut self.rows, at, pos.unsigned_abs());
+        Ok(())
+    }
+
+    /// A tab and a depth.
+    #[inline]
+    fn row_depth(&mut self, d: u32) {
+        self.rows[self.rl] = b'\t';
+        self.rl = put_dec(&mut self.rows, self.rl + 1, u64::from(d));
+    }
+
+    #[inline]
+    fn row_end(&mut self) {
+        self.rows[self.rl] = b'\n';
+        self.rl += 1;
+    }
+
+    fn rows_out<W: Write>(&mut self, out: &mut W) -> io::Result<()> {
+        let rl = std::mem::take(&mut self.rl);
+        out.write_all(&self.rows[..rl])
+    }
 }
 
 fn tid2name(h: &[RefSeq], tid: i32) -> &[u8] {
@@ -237,6 +334,42 @@ struct Depth<'a, W: Write> {
     opt: &'a Opt,
     out: W,
     dh: DepthHist,
+}
+
+impl<'a, W: Write> Depth<'a, W> {
+    fn new(opt: &'a Opt, out: W, nfiles: usize, itr: Option<input::Itr>) -> Self {
+        Depth {
+            opt,
+            out,
+            dh: DepthHist {
+                size: 0,
+                files: vec![
+                    FileHist {
+                        clean: i64::MIN,
+                        ..FileHist::default()
+                    };
+                    nfiles
+                ],
+                per_base: false,
+                hist: vec![Vec::new(); nfiles],
+                qsize: 0,
+                end_pos: vec![0; nfiles],
+                last_output: itr.map_or(0, |t| t.beg),
+                last_ref: -99,
+                nfiles,
+                ref_name: Vec::new(),
+                ks: KStr {
+                    mem: Vec::with_capacity(256),
+                    l: 0,
+                },
+                rows: Vec::new(),
+                rl: 0,
+                beg: itr.map_or(-1, |t| t.beg),
+                end: itr.map_or(-1, |t| t.end),
+                tid: itr.map_or(0, |t| t.tid),
+            },
+        }
+    }
 }
 
 /// Depth error: input not sorted, bad CIGAR, or I/O.
@@ -270,17 +403,15 @@ impl<W: Write> Depth<'_, W> {
                 i += 1;
                 continue;
             }
-            dh.ks.l = cur_l;
-            dh.ks.put_i64(i + 1);
+            dh.row_start(&mut self.out, cur_l, i + 1)?;
             for _ in 0..dh.nfiles {
-                dh.ks.put(b"\t0");
+                dh.row_depth(0);
             }
-            dh.ks.putc(b'\n');
-            self.out.write_all(dh.ks.line())?;
+            dh.row_end();
             i += 1;
         }
         dh.ks.l = cur_l;
-        Ok(())
+        dh.rows_out(&mut self.out)
     }
 
     /// Print rows from `last_output` up to (not including) `stop` while any file has data
@@ -304,22 +435,24 @@ impl<W: Write> Depth<'_, W> {
                 continue;
             }
             let dh = &mut self.dh;
-            dh.ks.l = cur_l;
-            dh.ks.put_i64(i + 1);
+            dh.row_start(&mut self.out, cur_l, i + 1)?;
             for n in 0..dh.nfiles {
-                dh.ks.putc(b'\t');
-                let d = if i < dh.end_pos[n] {
-                    dh.hist[n][slot(i, hmask)]
+                let d = if i >= dh.end_pos[n] {
+                    0
+                } else if dh.per_base {
+                    dh.hist[n][slot(i, dh.qsize - 1)]
+                } else if dh.files[n].clean != i64::MIN {
+                    dh.files[n].depth_at(i, hmask)
                 } else {
                     0
                 };
-                dh.ks.put_num(u64::from(d as u32));
+                dh.row_depth(d as u32);
             }
-            dh.ks.putc(b'\n');
-            self.out.write_all(dh.ks.line())?;
+            dh.row_end();
             i += 1;
         }
         self.dh.ks.l = cur_l;
+        self.dh.rows_out(&mut self.out)?;
         Ok(i)
     }
 
@@ -375,6 +508,9 @@ impl<W: Write> Depth<'_, W> {
                 return Ok(());
             };
             self.dh.end_pos.fill(0);
+            for fh in &mut self.dh.files {
+                fh.clean = i64::MIN;
+            }
             self.dh.last_output = if self.dh.beg >= 0 {
                 b.pos.max(self.dh.beg)
             } else {
@@ -410,32 +546,236 @@ impl<W: Write> Depth<'_, W> {
             return Err(Fail);
         }
 
-        // Grow the ring buffer if this record spans it.
-        let span = (end_pos + 1 - b.pos) as u64;
-        if span >= self.dh.size as u64 {
+        let p = b.pos;
+        // samtools' ring buffer size (`DepthHist::per_base` follows it).
+        let q_old = self.dh.qsize;
+        let span = (end_pos + 1 - p) as u64;
+        while span >= self.dh.qsize as u64 {
+            self.dh.qsize = if self.dh.qsize == 0 {
+                2048
+            } else {
+                2 * self.dh.qsize
+            };
+        }
+        if self.dh.per_base {
+            if self.dh.qsize != q_old {
+                self.grow_per_base(q_old);
+            }
+        } else if self.needs_per_base(b, file, end_pos) {
+            self.switch_to_per_base();
+        }
+        if self.dh.per_base {
+            self.add_per_base(b, overlap_clip, file, end_pos)?;
+        } else {
+            self.add_diff(b, overlap_clip, file, end_pos)?;
+        }
+
+        if self.dh.end >= 0 && end_pos > self.dh.end {
+            end_pos = self.dh.end;
+        }
+        if self.dh.end_pos[file] < end_pos {
+            self.dh.end_pos[file] = end_pos;
+        }
+        Ok(())
+    }
+
+    /// Whether samtools' ring buffer could give this record's bases to other positions than
+    /// its own: a zero-length match (`incr_hist_qual` then counts to the end of the buffer), or
+    /// positions read or written that span the whole buffer (unsorted input, or an unmapped
+    /// record with a CIGAR).
+    fn needs_per_base(&self, b: &Rec, file: usize, end_pos: i64) -> bool {
+        let mut walk = 0i64;
+        for &c in &b.cigar {
+            let len = i64::from(c >> 4);
+            match c & 0xf {
+                0 | 7 | 8 if len == 0 => return true,
+                0 | 2 | 3 | 7 | 8 => walk += len,
+                _ => {}
+            }
+        }
+        let lo = b.pos.min(self.dh.last_output);
+        let hi = self.dh.end_pos[file].max(end_pos).max(b.pos + walk);
+        hi - lo >= self.dh.qsize as i64
+    }
+
+    /// Switch to samtools' ring of counts per base, with the depths still to print.
+    fn switch_to_per_base(&mut self) {
+        let dh = &mut self.dh;
+        let (mask, qmask) = (dh.size.wrapping_sub(1), dh.qsize - 1);
+        for n in 0..dh.nfiles {
+            let mut h = vec![0i32; dh.qsize];
+            let fh = &mut dh.files[n];
+            if fh.clean != i64::MIN {
+                for y in dh.last_output.max(fh.next)..dh.end_pos[n].min(fh.clean) {
+                    h[slot(y, qmask)] = fh.depth_at(y, mask);
+                }
+            }
+            dh.hist[n] = h;
+        }
+        dh.files = Vec::new();
+        dh.per_base = true;
+    }
+
+    /// samtools' ring buffer growth (from `old` slots to `qsize`).
+    fn grow_per_base(&mut self, old: usize) {
+        let dh = &mut self.dh;
+        let (old_mask, mask) = (old.wrapping_sub(1), dh.qsize - 1);
+        let lo = dh.last_output;
+        for n in 0..dh.nfiles {
+            let mut nh = vec![0i32; dh.qsize];
+            if old > 0 {
+                let h = &dh.hist[n];
+                for i in lo..lo + old as i64 {
+                    nh[slot(i, mask)] = h[slot(i, old_mask)];
+                }
+            }
+            dh.hist[n] = nh;
+        }
+    }
+
+    /// The record's bases into the ring of changes (see [`FileHist`]).
+    fn add_diff(
+        &mut self,
+        b: &Rec,
+        overlap_clip: i64,
+        file: usize,
+        end_pos: i64,
+    ) -> Result<(), Fail> {
+        // samtools zeroes the counts this file hasn't reached yet (from its end position) and
+        // adds the record's bases; bases it adds past both ends, or before the positions still
+        // to print, are never printed, so the changes here stay in `[next, vis)`.
+        let file_end = self.dh.end_pos[file];
+        let vis = file_end.max(end_pos);
+        let p = b.pos;
+        let mut mask = self.dh.size.wrapping_sub(1);
+        {
+            let fh = &mut self.dh.files[file];
+            if p >= fh.clean {
+                // Every earlier change is behind `p`: the depth there is 0.
+                (fh.next, fh.run, fh.clean) = (p, 0, p);
+            } else if fh.next < p {
+                fh.depth_at(p - 1, mask);
+            }
+        }
+        let new_clean = self.dh.files[file].clean.max(vis + 1);
+        // Grow the ring buffer if the live changes don't fit.
+        if (new_clean - p) as u64 >= self.dh.size as u64 {
             let old_size = self.dh.size;
-            let old_mask = old_size.wrapping_sub(1);
-            while span >= self.dh.size as u64 {
+            while (new_clean - p) as u64 >= self.dh.size as u64 {
                 self.dh.size = if self.dh.size == 0 {
                     2048
                 } else {
                     2 * self.dh.size
                 };
             }
-            let mask = self.dh.size - 1;
-            let lo = self.dh.last_output;
-            for n in 0..self.dh.nfiles {
-                let mut nh = vec![0i32; self.dh.size];
-                if old_size > 0 {
-                    let old = &self.dh.hist[n];
-                    for i in lo..lo + old_size as i64 {
-                        nh[slot(i, mask)] = old[slot(i, old_mask)];
+            let new_mask = self.dh.size - 1;
+            for (n, fh) in self.dh.files.iter_mut().enumerate() {
+                let mut nd = vec![0i32; self.dh.size];
+                let lo = if n == file { p.max(fh.next) } else { fh.next };
+                if old_size > 0 && fh.clean != i64::MIN {
+                    for i in lo..fh.clean {
+                        nd[slot(i, new_mask)] = fh.diff[slot(i, mask)];
                     }
                 }
-                self.dh.hist[n] = nh;
+                fh.diff = nd;
+            }
+            mask = new_mask;
+        }
+        let skip_del = self.opt.skip_del;
+        let min_qual = self.opt.min_qual;
+        let fh = &mut self.dh.files[file];
+        let mut i = fh.clean;
+        while i < new_clean {
+            fh.diff[slot(i, mask)] = 0;
+            i += 1;
+        }
+        fh.clean = new_clean;
+        let first = fh.next;
+
+        let qual = &b.qual;
+        let qat = |k: usize| -> i32 { qual.get(k).map_or(0, |&q| i32::from(q)) };
+        let mut i = p;
+        let mut spos: usize = 0;
+        for &c in &b.cigar {
+            let op = c & 0xf;
+            let mut oplen = (c >> 4) as i64;
+            match op {
+                2 | 3 => {
+                    if op != 2 || skip_del {
+                        i += oplen;
+                    } else {
+                        let mut k = 0;
+                        if overlap_clip != 0 {
+                            if i + oplen <= overlap_clip {
+                                i += oplen;
+                                continue;
+                            } else if i < overlap_clip {
+                                k = overlap_clip - i;
+                                i = overlap_clip;
+                            }
+                        }
+                        let w = if spos < b.l_qseq {
+                            i32::from(qat(spos) >= min_qual)
+                        } else {
+                            1
+                        };
+                        fh.range(i.max(first), i + (oplen - k), w, vis, mask);
+                        i += oplen - k;
+                    }
+                }
+                0 | 7 | 8 => {
+                    if overlap_clip != 0 {
+                        if i + oplen <= overlap_clip {
+                            i += oplen;
+                            spos += oplen as usize;
+                            continue;
+                        } else if i < overlap_clip {
+                            oplen -= overlap_clip - i;
+                            spos += (overlap_clip - i) as usize;
+                            i = overlap_clip;
+                        }
+                    }
+                    if min_qual == 0 {
+                        fh.range(i.max(first), i + oplen, 1, vis, mask);
+                    } else {
+                        // One change per base: each adds its pass (0 or 1) minus the last's.
+                        let k0 = (first - i).max(0);
+                        let n = oplen.min(vis - i);
+                        if n > k0 {
+                            let mut prev = 0;
+                            for k in k0..n {
+                                let v = i32::from(qat(spos + k as usize) >= min_qual);
+                                let s = slot(i + k, mask);
+                                fh.diff[s] = fh.diff[s].wrapping_add(v - prev);
+                                prev = v;
+                            }
+                            let s = slot(i + n, mask);
+                            fh.diff[s] = fh.diff[s].wrapping_sub(prev);
+                        }
+                    }
+                    spos += oplen as usize;
+                    i += oplen;
+                }
+                1 | 4 => spos += oplen as usize,
+                5 | 6 => {}
+                _ => {
+                    err(format!("Unsupported cigar op '{op}'"));
+                    return Err(Fail);
+                }
             }
         }
-        let size = self.dh.size;
+        Ok(())
+    }
+
+    /// The record's bases into samtools' ring of counts per base, as `add_depth` adds them.
+    fn add_per_base(
+        &mut self,
+        b: &Rec,
+        overlap_clip: i64,
+        file: usize,
+        end_pos: i64,
+    ) -> Result<(), Fail> {
+        let size = self.dh.qsize;
         let hmask = size - 1;
         let skip_del = self.opt.skip_del;
         let min_qual = self.opt.min_qual;
@@ -481,19 +821,16 @@ impl<W: Write> Depth<'_, W> {
                                 i = overlap_clip;
                             }
                         }
-                        if spos < b.l_qseq {
-                            let pass = i32::from(qat(spos) >= min_qual);
-                            while k < oplen {
-                                hist[slot(i, hmask)] += pass;
-                                k += 1;
-                                i += 1;
-                            }
+                        let pass = if spos < b.l_qseq {
+                            i32::from(qat(spos) >= min_qual)
                         } else {
-                            while k < oplen {
-                                hist[slot(i, hmask)] += 1;
-                                k += 1;
-                                i += 1;
-                            }
+                            1
+                        };
+                        while k < oplen {
+                            let s = slot(i, hmask);
+                            hist[s] = hist[s].wrapping_add(pass);
+                            k += 1;
+                            i += 1;
                         }
                     }
                 }
@@ -530,13 +867,6 @@ impl<W: Write> Depth<'_, W> {
                 }
             }
         }
-
-        if self.dh.end >= 0 && end_pos > self.dh.end {
-            end_pos = self.dh.end;
-        }
-        if self.dh.end_pos[file] < end_pos {
-            self.dh.end_pos[file] = end_pos;
-        }
         Ok(())
     }
 }
@@ -545,30 +875,11 @@ impl<W: Write> Depth<'_, W> {
 #[inline]
 fn incr(hist: &mut [i32], at: usize, len: usize, qual: &[u8], spos: usize, min_qual: i32) {
     let n = hist.len();
-    if at + len <= n {
-        let h = &mut hist[at..at + len];
-        if min_qual == 0 {
-            for x in h {
-                *x += 1;
-            }
-        } else if spos + len <= qual.len() {
-            for (x, &q) in h.iter_mut().zip(&qual[spos..spos + len]) {
-                *x += i32::from(i32::from(q) >= min_qual);
-            }
-        } else {
-            for (k, x) in h.iter_mut().enumerate() {
-                let q = qual.get(spos + k).map_or(0, |&q| i32::from(q));
-                *x += i32::from(q >= min_qual);
-            }
-        }
-    } else {
-        // Only reachable with CIGARs longer than the record's span (e.g. on unmapped
-        // records); htslib would write past its buffer.
-        for k in 0..len {
-            let q = qual.get(spos + k).map_or(0, |&q| i32::from(q));
-            if min_qual == 0 || q >= min_qual {
-                hist[(at + k) % n] += 1;
-            }
+    for k in 0..len {
+        let q = qual.get(spos + k).map_or(0, |&q| i32::from(q));
+        if min_qual == 0 || q >= min_qual {
+            let s = (at + k) % n;
+            hist[s] = hist[s].wrapping_add(1);
         }
     }
 }
@@ -658,26 +969,7 @@ fn fastdepth_core<W: Write>(
 ) -> Result<(), Fail> {
     let nfiles = inputs.len();
     let itr = inputs.first().and_then(|i| i.itr);
-    let mut d = Depth {
-        opt,
-        out,
-        dh: DepthHist {
-            size: 0,
-            hist: vec![Vec::new(); nfiles],
-            end_pos: vec![0; nfiles],
-            last_output: itr.map_or(0, |t| t.beg),
-            last_ref: -99,
-            nfiles,
-            ref_name: Vec::new(),
-            ks: KStr {
-                mem: Vec::with_capacity(256),
-                l: 0,
-            },
-            beg: itr.map_or(-1, |t| t.beg),
-            end: itr.map_or(-1, |t| t.end),
-            tid: itr.map_or(0, |t| t.tid),
-        },
-    };
+    let mut d = Depth::new(opt, out, nfiles, itr);
     let io = |_e: io::Error| Fail;
     if opt.header {
         let mut line = b"#CHROM\tPOS".to_vec();
@@ -945,4 +1237,207 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
     };
     Ok(if result.is_ok() { 0 } else { 1 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::input::Itr;
+    use super::old_engine::OldDepth;
+    use super::*;
+
+    struct Rng(u64);
+    impl Rng {
+        fn n(&mut self, n: u64) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (self.0 >> 33) % n.max(1)
+        }
+    }
+
+    /// One random record on `tid` at `pos`.
+    fn record(r: &mut Rng, tid: i32, pos: i64, nref: i32, wild: bool) -> Rec {
+        let unmapped = wild && r.n(25) == 0;
+        let mut cigar = Vec::new();
+        for _ in 0..1 + r.n(6) {
+            let op = [0, 0, 0, 1, 2, 2, 3, 4, 5, 6, 7, 8][r.n(12) as usize];
+            // Now and then a long one, to grow the ring buffer, or an empty one.
+            let len = match r.n(40) {
+                0 => 1500 + r.n(3000),
+                1 | 2 if wild => 0,
+                _ => 1 + r.n(30),
+            };
+            cigar.push((len as u32) << 4 | op);
+        }
+        let mut b = Rec {
+            tid,
+            pos,
+            flag: [0u16, 1, 1, 1 | 8, 16][r.n(5) as usize] | if unmapped { 4 } else { 0 },
+            mapq: 60,
+            mtid: if r.n(8) == 0 { (tid + 1) % nref } else { tid },
+            mpos: if r.n(10) == 0 {
+                -1
+            } else {
+                pos + r.n(200) as i64 - 50
+            },
+            l_qseq: 0,
+            cigar,
+            qual: Vec::new(),
+            qname: format!("q{}", r.n(12)).into_bytes(),
+        };
+        let ql = b.qlen().max(0) as usize;
+        b.l_qseq = if r.n(10) == 0 { 0 } else { ql };
+        // QUAL as the input gives it: sometimes `*` (0xFF), sometimes short.
+        let nq = if r.n(15) == 0 { ql / 2 } else { b.l_qseq };
+        b.qual = (0..nq)
+            .map(|_| if r.n(20) == 0 { 0xff } else { r.n(41) as u8 })
+            .collect();
+        b
+    }
+
+    /// `fastdepth_core`'s merge of the inputs (overlap clipping included) over `add`.
+    fn drive(
+        opt: &Opt,
+        refs: &[RefSeq],
+        files: &[Vec<Rec>],
+        mut add: impl FnMut(&[RefSeq], Option<&Rec>, i64, usize) -> Result<(), Fail>,
+    ) -> Result<(), Fail> {
+        let nfiles = files.len();
+        let mut at = vec![0usize; nfiles];
+        let mut overlaps: Option<Vec<HashMap<Vec<u8>, i64>>> =
+            opt.remove_overlaps.then(|| vec![HashMap::new(); nfiles]);
+        loop {
+            let mut best: Option<usize> = None;
+            for (i, f) in files.iter().enumerate() {
+                let Some(b) = f.get(at[i]) else { continue };
+                match best {
+                    None => best = Some(i),
+                    Some(j) => {
+                        let c = &files[j][at[j]];
+                        if c.tid > b.tid || (c.tid == b.tid && c.pos > b.pos) {
+                            best = Some(i);
+                        }
+                    }
+                }
+            }
+            let Some(i) = best else { break };
+            let b = &files[i][at[i]];
+            at[i] += 1;
+            let mut clip = 0;
+            if let Some(ov) = overlaps.as_mut()
+                && b.flag & 1 != 0
+                && b.flag & 8 == 0
+            {
+                match ov[i].remove(&b.qname) {
+                    Some(e) => clip = e,
+                    None => {
+                        let endpos = b.endpos();
+                        if b.mpos == -1 || (b.tid == b.mtid && b.mpos <= endpos) {
+                            ov[i].insert(b.qname.clone(), endpos);
+                        }
+                    }
+                }
+            }
+            add(refs, Some(b), clip, i)?;
+        }
+        add(refs, None, 0, 0)
+    }
+
+    #[test]
+    fn engine_matches_the_per_base_engine() {
+        let mut r = Rng(17);
+        for case in 0..6000 {
+            let nref = 1 + r.n(3) as i32;
+            let refs: Vec<RefSeq> = (0..nref)
+                .map(|t| RefSeq {
+                    name: format!("c{t}").into_bytes(),
+                    len: 50 + r.n(400) as i64,
+                })
+                .collect();
+            let itr = (r.n(3) == 0).then(|| {
+                let tid = r.n(nref as u64) as i32;
+                let beg = r.n(200) as i64;
+                Itr {
+                    tid,
+                    beg,
+                    end: beg + 1 + r.n(300) as i64,
+                }
+            });
+            let mut bed = None;
+            if r.n(6) == 0 {
+                let mut b = Bed::default();
+                for _ in 0..1 + r.n(3) {
+                    let s = r.n(300);
+                    b.add(
+                        format!("c{}", r.n(nref as u64)).as_bytes(),
+                        s,
+                        s + 1 + r.n(80),
+                    );
+                }
+                b.finish();
+                bed = Some(b);
+            }
+            let opt = Opt {
+                header: false,
+                flag: 0,
+                incl_flag: 0,
+                require_flag: 0,
+                min_qual: [0, 0, 0, 20, -1][r.n(5) as usize],
+                min_mqual: 0,
+                min_len: 0,
+                skip_del: r.n(2) == 0,
+                all_pos: r.n(3) as u32,
+                remove_overlaps: r.n(3) == 0,
+                reg: itr.map(|_| "r".to_string()),
+                bed,
+            };
+            let nfiles = 1 + r.n(3) as usize;
+            // Inputs that put samtools' ring of counts per base to use, in a quarter of cases.
+            let wild = r.n(4) == 0;
+            let files: Vec<Vec<Rec>> = (0..nfiles)
+                .map(|_| {
+                    let mut recs = Vec::new();
+                    for _ in 0..r.n(40) {
+                        let tid = r.n(nref as u64) as i32;
+                        let pos = r.n(refs[tid as usize].len as u64 + 20) as i64;
+                        recs.push(record(&mut r, tid, pos, nref, wild));
+                    }
+                    recs.sort_by_key(|b| (b.tid, b.pos));
+                    // Unsorted neighbours now and then (samtools only notices some).
+                    for k in 1..recs.len() {
+                        if wild && r.n(25) == 0 {
+                            recs.swap(k - 1, k);
+                        }
+                    }
+                    if let Some(t) = itr {
+                        recs.retain(|b| b.tid == t.tid && b.pos < t.end && b.endpos() > t.beg);
+                    }
+                    recs
+                })
+                .collect();
+            let mut new = Depth::new(&opt, Vec::new(), nfiles, itr);
+            let rn = drive(&opt, &refs, &files, |h, b, c, f| new.add(h, b, c, f)).is_ok();
+            let mut old = OldDepth::new(&opt, Vec::new(), nfiles, itr);
+            let ro = drive(&opt, &refs, &files, |h, b, c, f| old.push(h, b, c, f)).is_ok();
+            let (a, b) = (new.out, old.into_out());
+            assert_eq!(rn, ro, "case {case}");
+            assert!(
+                a == b,
+                "case {case}: outputs differ\nnew:\n{}\nold:\n{}",
+                String::from_utf8_lossy(&a),
+                String::from_utf8_lossy(&b)
+            );
+        }
+    }
+
+    #[test]
+    fn put_dec_writes_decimal() {
+        let mut buf = [b'x'; 24];
+        for v in [0u64, 9, 10, 99, 100, 101, 999, 1000, 12345, u64::MAX] {
+            let end = put_dec(&mut buf, 2, v);
+            assert_eq!(&buf[2..end], v.to_string().as_bytes());
+            assert_eq!(buf[..2], *b"xx");
+        }
+    }
 }

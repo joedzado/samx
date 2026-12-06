@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use samx_core::header::Header;
-use samx_core::sort::record::from_bam_block;
+use samx_core::sort::record::{RawRecord, from_bam_block};
 
 use super::edits::{adjust_tags, from_raw, remove_b, to_raw};
 use super::pairs::RegHash;
@@ -67,6 +67,11 @@ pub fn fuzz_records(data: &[u8]) {
             let _ = remove_b(&mut rec);
         }
         if adjust_tags(keep, remove, &mut rec).is_err() {
+            continue;
+        }
+        // `-z` can soft-clip a deletion past the reference end, and `-B` then gives the record
+        // hundreds of millions of bases; the round trip is the same code on a short one.
+        if rec.l_seq() > 1 << 20 {
             continue;
         }
         if let Ok(buf) = from_raw(&rec) {

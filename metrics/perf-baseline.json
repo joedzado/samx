@@ -1211,6 +1211,13 @@
   "cpus": "40-47",
   "samtools_s": 0.0561
  },
+ "reheader/large-cram-m5": {
+  "at": "2026-12-06T09:10",
+  "cmd": "samtools reheader -P /data/small/reheader/m5/hdr_grch38_ur.sam /large/chr20_2M.cram",
+  "cpus": "40-47",
+  "md5": "e8e7cdc41d52f16d98e673286c06db74",
+  "samtools_s": 0.5427
+ },
  "reheader/small-bam": {
   "at": "2026-12-06T04:48",
   "cmd": "samtools reheader /data/small/reheader/hdr.sam /data/small/reheader/in.bam",

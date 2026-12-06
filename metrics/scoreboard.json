@@ -8,8 +8,8 @@
  "subcommands": {
   "addreplacerg": {
    "cases": {
-    "pass": 66,
-    "total": 66
+    "pass": 84,
+    "total": 84
    },
    "ci": {},
    "cross_read": "pass",
@@ -57,7 +57,7 @@
     "total": 14
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.553,
+   "perf_ratio": 0.872,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -303,8 +303,8 @@
     "missing": [],
     "total": 26
    },
-   "fuzz_minutes": 95.0,
-   "perf_ratio": 0.967,
+   "fuzz_minutes": 125.0,
+   "perf_ratio": 0.966,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -684,7 +684,7 @@
     "total": 70
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.887,
+   "perf_ratio": 0.84,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -730,8 +730,8 @@
   },
   "reheader": {
    "cases": {
-    "pass": 55,
-    "total": 55
+    "pass": 76,
+    "total": 76
    },
    "ci": {},
    "cross_read": "pass",
@@ -740,7 +740,7 @@
     "missing": [],
     "total": 8
    },
-   "fuzz_minutes": 90.0,
+   "fuzz_minutes": 150.0,
    "perf_ratio": 0.876,
    "platforms": {
     "linux": "green",
@@ -749,8 +749,8 @@
   },
   "reheader_xread": {
    "cases": {
-    "pass": 6,
-    "total": 6
+    "pass": 7,
+    "total": 7
    },
    "ci": {},
    "cross_read": "pass",
@@ -892,7 +892,7 @@
     "missing": [],
     "total": 43
    },
-   "fuzz_minutes": 628.6,
+   "fuzz_minutes": 658.6,
    "perf_ratio": 2.295,
    "platforms": {
     "linux": "green",

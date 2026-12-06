@@ -28,6 +28,14 @@ the case suites; each is listed here with samtools' behaviour:
 - `depad -u -s` or `depad -1 -s`: samtools aborts on `assert(compress_level == -1)` (exit 134).
   samx: `samx depad: -s cannot follow -u or -1 (samtools aborts on an assertion)`, exit 1.
   Tested in `crates/samx/tests/depad_s_after_u.rs`.
+- `addreplacerg -r` with an escape other than `\t` and `\\` (`\n`, an unknown one, or a trailing
+  `\`): samtools segfaults (`basic_unescape` returns NULL and `get_rg_id` dereferences it).
+- `reheader` to CRAM where an `@SQ` line without `M5` has a `UR` FASTA that lacks its sequence:
+  samtools segfaults while filling in `M5` (`cram_ref_load` passes a NULL file name to `strcmp`).
+- `reheader` to CRAM with a `UR` FASTA whose `.fai` gives a line width but 0 bases per line:
+  samtools dies of a division by zero (exit 136); with a negative length whose first base reads,
+  it segfaults; with a negative line width and no fewer bases per line, on a sequence whose lines
+  it must strip, it loops forever (or segfaults).
 
 ## Proposed (awaiting Ravi)
 
@@ -89,3 +97,18 @@ Status: proposed, not yet approved.
 with CRAM 2.1 or 4.0 inputs exits 1 with "CRAM version x.y is not supported". No case covers it.
 Status: proposed, not yet approved.
 
+### 3. Where samtools writes garbage or unreadable output, samx writes valid output
+Some inputs make samtools read past a record or write a file it cannot read back, often with
+exit 0. Proposed: samx writes well-defined, readable output there instead of exiting with an
+error (an extension of #2, which covers crashes and hangs). Cases so far:
+- `view -B` on a record with SEQ `*` and a `B` CIGAR operation: samtools reads past the record
+  (it prints bases and qualities from beyond it, or fails with "Corrupted aux data"); samx leaves
+  the record unchanged.
+- `view -z` with `-B` on a record with a `B` operation whose alignment runs past the reference end
+  through a deletion or skip: `-z` soft-clips the overhang, deletion included, so the CIGAR asks
+  for more bases than SEQ holds, and samtools' `-B` reads and writes past the record (it prints
+  bases and qualities from beyond it, or segfaults when the overhang is long); samx gives the
+  missing bases as `=` with quality 255.
+- `cat` renumbering read groups on CRAMs without a reference: samtools writes a CRAM it cannot
+  decode.
+Status: proposed, not yet approved. Until then these cases are left out of the suites.

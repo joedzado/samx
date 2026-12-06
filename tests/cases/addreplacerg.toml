@@ -2,7 +2,7 @@ subcommand = "addreplacerg"
 # samtools addreplacerg. Fixtures: tests/data/small/addreplacerg (gen.py + make.sh): reads with
 # RG tags for either of two header read groups, for a group the header lacks, of a non-string
 # type and without RG; the same reads without read groups; a header without @HD first; a header
-# @RG line without ID; a header with two @RG lines of the same ID.
+# @RG line without ID; a header with two @RG lines of the same ID; a header with @SQ AN alt names.
 # Index cases run with --no-PG: the @PG line changes the header size and so every offset. So do
 # the -r cases with a newline: samtools copies it into the @PG CL text, next to the input path.
 # Not covered: CRAM output (commented out, marked blocked-on-cram-write); an -r line with an
@@ -344,3 +344,115 @@ stdout = "none"
 # args = ["-O", "cram", "-R", "grpA", "-o", "{out:o.cram}", "{in:addreplacerg/reads.bam}"]
 # stdout = "none"
 # files = [{ name = "o.cram", compare = "bam" }]
+
+# @PG lines added through -r join the @PG chain samtools' own line goes after (the input is
+# copied in so the @PG CL text, which holds the newline and the input path, is the same).
+[[case]]
+id = "pg-from-r-chains"
+args = ["-r", "ID:x\tSM:y\n@PG\tID:tool\tPN:tool", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "pg-from-r-chain-of-two"
+args = ["-r", "ID:x\tSM:y\n@PG\tID:t1\n@PG\tID:t2\tPP:t1", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "pg-from-r-two-ends"
+args = ["-r", "ID:x\tSM:y\n@PG\tID:t1\tPP:bwa\n@PG\tID:t2\tPP:bwa", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "pg-from-r-duplicate-id"
+args = ["-r", "ID:x\tSM:y\n@PG\tID:bwa\tPN:dup", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "pg-from-r-unknown-pp"
+args = ["-r", "ID:x\tSM:y\n@PG\tID:t1\tPP:nosuch", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "pg-from-r-self-pp"
+args = ["-m", "overwrite_all", "-r", "ID:x\tSM:y\n@PG\tID:t1\tPP:t1", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "pg-from-r-takes-tool-id"
+args = ["-r", "ID:x\tSM:y\n@PG\tID:samtools\n@PG\tID:samx\tPP:samtools", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "pg-from-r-overwrite"
+args = ["-w", "-r", "ID:grpA\tSM:z\n@PG\tID:t1", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+# @SQ lines added through -r with AN alt names: names that clash with an SN or another AN are
+# accepted (htslib warns), so is an SN equal to an AN; only a repeated SN fails.
+[[case]]
+id = "sq-from-r-an"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr3\tLN:10\tAN:alt3", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-from-r-an-is-sn"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr3\tLN:10\tAN:chr1", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-from-r-an-list"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr3\tLN:10\tAN:a,,b", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-from-r-sn-is-an"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr3\tLN:10\tAN:a\n@SQ\tSN:a\tLN:5", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-from-r-shared-an"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr3\tLN:10\tAN:a\n@SQ\tSN:chr4\tLN:5\tAN:a", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-from-r-an-self"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr3\tLN:10\tAN:chr3\tAN:z", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-from-r-sn-repeated"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr3\tLN:10\tAN:a\n@SQ\tSN:chr3\tLN:10", "reads.sam"]
+copy = [{ from = "addreplacerg/reads.sam", to = "reads.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-an-input"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr3\tLN:10\tAN:c1", "an.sam"]
+copy = [{ from = "addreplacerg/an.sam", to = "an.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-an-input-sn-is-an"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:c2\tLN:10", "an.sam"]
+copy = [{ from = "addreplacerg/an.sam", to = "an.sam" }]
+stdout = "sam"
+
+[[case]]
+id = "sq-an-input-sn-repeated"
+args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr2\tLN:10\tAN:c9", "an.sam"]
+copy = [{ from = "addreplacerg/an.sam", to = "an.sam" }]
+stdout = "sam"

@@ -65,10 +65,10 @@
  },
  "depth": {
   "crashes": 12,
-  "last": "2026-12-05T07:13+05:30",
-  "minutes": 95.0,
+  "last": "2026-12-06T12:44+05:30",
+  "minutes": 125.0,
   "targets": {
-   "depth_records": 65.0,
+   "depth_records": 95.0,
    "sam_records": 30.0
   }
  },
@@ -170,10 +170,11 @@
  },
  "reheader": {
   "crashes": 0,
-  "last": "2026-12-06T05:02+05:30",
-  "minutes": 90.0,
+  "last": "2026-12-06T12:44+05:30",
+  "minutes": 150.0,
   "targets": {
-   "reheader_input": 90.0
+   "reheader_input": 90.0,
+   "reheader_m5": 60.0
   }
  },
  "sort": {
@@ -202,14 +203,14 @@
  },
  "view": {
   "crashes": 33,
-  "last": "2026-12-06T05:02+05:30",
-  "minutes": 628.6,
+  "last": "2026-12-06T12:42+05:30",
+  "minutes": 658.6,
   "targets": {
    "cram_raw": 210.0,
    "cram_write": 125.1,
    "parse_region": 30.0,
    "read_alignment": 150.0,
-   "view_edits": 53.5,
+   "view_edits": 83.5,
    "view_expr": 60.0
   }
  }
