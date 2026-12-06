@@ -180,8 +180,10 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         }
     };
 
+    // The last sequence `fix_header` fetched, kept for the first load of that reference.
+    let mut kept: Kept = None;
     let mut h_fix = match fai.as_mut() {
-        Some(f) => match fix_header(&h, f) {
+        Some(f) => match fix_header(&h, f, &mut kept) {
             Some(x) => x,
             None => {
                 eprintln!("[depad] failed to fix the header from");
@@ -206,11 +208,18 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
     let (_, threads) = io_threads(&ga, kind);
     let out_name = fn_out.as_deref().unwrap_or("-");
     let path = out_name.split_once("##idx##").map_or(out_name, |(f, _)| f);
+    // BGZF output arrives a block at a time: a buffer smaller than a block passes each one
+    // straight to the file instead of copying it once more.
+    let cap = if kind == OutKind::Sam {
+        1 << 16
+    } else {
+        1 << 12
+    };
     let out: samx_core::io::Output = if path == "-" {
-        Box::new(BufWriter::with_capacity(1 << 16, std::io::stdout()))
+        Box::new(BufWriter::with_capacity(cap, std::io::stdout()))
     } else {
         match File::create(path) {
-            Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
+            Ok(f) => Box::new(BufWriter::with_capacity(cap, f)),
             Err(e) => {
                 eprintln!(
                     "samtools depad: failed to open \"{}\" for writing: {}",
@@ -221,8 +230,13 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
             }
         }
     };
-    let mut w = RecordWriter::new(out, kind, level, threads);
-    w.set_pool(false);
+    let mut w = if kind == OutKind::Sam && !ga.write_index {
+        Out::Sam(out)
+    } else {
+        let mut w = RecordWriter::new(out, kind, level, threads);
+        w.set_pool(false);
+        Out::Rw(Box::new(w))
+    };
 
     let mut ret = 0u8;
     let mut index_name: Option<String> = None;
@@ -232,13 +246,19 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
             ret = 1;
             break 'run;
         }
-        if w.write_header(&h_fix).is_err() {
+        let header_written = match &mut w {
+            Out::Rw(w) => w.write_header(&h_fix),
+            Out::Sam(o) => o.write_all(h_fix.text()),
+        };
+        if header_written.is_err() {
             eprintln!("[depad] failed to write header.");
             ret = 1;
             break 'run;
         }
-        if ga.write_index {
-            match auto_index(&mut w, fn_out.as_deref(), &h_fix) {
+        if ga.write_index
+            && let Out::Rw(w) = &mut w
+        {
+            match auto_index(w, fn_out.as_deref(), &h_fix) {
                 Some(n) => index_name = Some(n),
                 None => {
                     ret = 1;
@@ -252,16 +272,23 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
             r: Vec::new(),
             q: Vec::new(),
             r_tid: -1,
-            posmap: Vec::new(),
+            ranks: Vec::new(),
+            map_len: 0,
+            map_bases: 0,
             cigar2: Vec::new(),
             cig_in: Vec::new(),
+            runs: Vec::new(),
+            kept,
         };
         if pad2unpad(&mut st, &mut input, &h_fix, &mut w) != 0 {
             ret = 1;
         }
     }
 
-    let closed = w.finish();
+    let closed = match w {
+        Out::Rw(w) => w.finish(),
+        Out::Sam(mut o) => o.flush().map(|()| None),
+    };
     match closed {
         Err(_) => {
             eprintln!("[depad] error on closing output file.");
@@ -366,16 +393,52 @@ static REF_CODE: [u8; 256] = {
     t
 };
 
-/// The first byte of `data` that is neither a gap nor a base.
+/// The first byte of `data` that is neither a gap nor a base. Most FASTA bytes are A, C, G,
+/// T, N or a gap, so each 64-byte chunk is tested for those first (a test that vectorises).
 fn invalid_base(data: &[u8]) -> Option<u8> {
-    data.iter()
-        .copied()
-        .find(|&b| REF_CODE[usize::from(b)] == INVALID)
+    let common = |b: u8| {
+        let l = b | 0x20;
+        l == b'a' || l == b'c' || l == b'g' || l == b't' || l == b'n' || b == b'*' || b == b'-'
+    };
+    data.chunks(64)
+        .filter(|c| !c.iter().fold(true, |a, &b| a & common(b)))
+        .find_map(|c| {
+            c.iter()
+                .copied()
+                .find(|&b| REF_CODE[usize::from(b)] == INVALID)
+        })
 }
 
+/// The number of bases (not gaps) in `data`, which [`invalid_base`] passed.
+fn count_bases(data: &[u8]) -> i64 {
+    let gaps: usize = data
+        .chunks(255)
+        .map(|c| {
+            usize::from(
+                c.iter()
+                    .fold(0u8, |a, &b| a + u8::from(b == b'*' || b == b'-')),
+            )
+        })
+        .sum();
+    (data.len() - gaps) as i64
+}
+
+/// A fetched FASTA sequence (name, bases) kept so the next load of it needs no second read.
+type Kept = Option<(Vec<u8>, Vec<u8>)>;
+
 /// `load_unpadded_ref`: `name`'s padded FASTA sequence as 4-bit codes, gaps as 0.
-fn load_unpadded_ref(fai: &mut Faidx, name: &[u8], ref_len: i64, seq: &mut Vec<u8>) -> bool {
-    let data = fai_fetch(fai, name);
+fn load_unpadded_ref(
+    fai: &mut Faidx,
+    name: &[u8],
+    ref_len: i64,
+    seq: &mut Vec<u8>,
+    kept: &mut Kept,
+) -> bool {
+    // A kept sequence already passed `invalid_base` in `get_unpadded_len`.
+    let (data, checked) = match kept.take() {
+        Some((n, d)) if n == name => (Some(d), true),
+        _ => (fai_fetch(fai, name), false),
+    };
     let got = data.as_ref().map_or(-2, |d| d.len() as i64);
     if got != ref_len {
         eprintln!(
@@ -385,7 +448,7 @@ fn load_unpadded_ref(fai: &mut Faidx, name: &[u8], ref_len: i64, seq: &mut Vec<u
         return false;
     }
     let data = data.unwrap_or_default();
-    if let Some(base) = invalid_base(&data) {
+    if let Some(base) = if checked { None } else { invalid_base(&data) } {
         eprintln!(
             "[depad] ERROR: Invalid character {} (ASCII {}) in FASTA sequence {}",
             base as char,
@@ -400,7 +463,7 @@ fn load_unpadded_ref(fai: &mut Faidx, name: &[u8], ref_len: i64, seq: &mut Vec<u
 }
 
 /// `get_unpadded_len`: the number of bases (not gaps) of `name`, or -1.
-fn get_unpadded_len(fai: &mut Faidx, name: &[u8], padded_len: i64) -> i64 {
+fn get_unpadded_len(fai: &mut Faidx, name: &[u8], padded_len: i64, kept: &mut Kept) -> i64 {
     let data = fai_fetch(fai, name);
     let got = data.as_ref().map_or(-2, |d| d.len() as i64);
     if got != padded_len {
@@ -420,18 +483,18 @@ fn get_unpadded_len(fai: &mut Faidx, name: &[u8], padded_len: i64) -> i64 {
         );
         return -1;
     }
-    data.iter()
-        .filter(|&&b| REF_CODE[usize::from(b)] != 0)
-        .count() as i64
+    let n = count_bases(&data);
+    *kept = Some((name.to_vec(), data));
+    n
 }
 
 /// `fix_header`: `@SQ` lengths without the FASTA's gaps. `None` when an update fails.
-fn fix_header(old: &Header, fai: &mut Faidx) -> Option<Header> {
+fn fix_header(old: &Header, fai: &mut Faidx, kept: &mut Kept) -> Option<Header> {
     let refs = old.parsed().reference_sequences().clone();
     let mut new_lens: Vec<(Vec<u8>, i64)> = Vec::new();
     for (name, map) in &refs {
         let len = usize::from(map.length()) as i64;
-        let un = get_unpadded_len(fai, name, len);
+        let un = get_unpadded_len(fai, name, len, kept);
         if un < 0 {
             eprintln!(
                 "[depad] ERROR getting unpadded length of '{}', padded length {len}",
@@ -503,35 +566,47 @@ struct Depad<'a> {
     r: Vec<u8>,
     q: Vec<u8>,
     r_tid: i32,
-    /// Padded position to unpadded position for `r`.
-    posmap: Vec<i32>,
+    /// samtools' `posmap` (padded position to unpadded position for `r`) as a rank table:
+    /// the bases of `r` before each 64-position block. `posmap[i]` is the block's rank plus
+    /// the bases of `r` from the block start to `i` (see [`Depad::pm`]).
+    ranks: Vec<u32>,
+    /// `r.len()` and its number of bases when `ranks` was built (`posmap`'s length and end).
+    map_len: usize,
+    map_bases: i64,
     cigar2: Vec<u32>,
     /// The input CIGAR (reused).
     cig_in: Vec<u32>,
+    /// Per-base operator runs of the read being depadded (reused).
+    runs: Vec<(u32, i64)>,
+    kept: Kept,
 }
 
 impl Depad<'_> {
     /// `update_posmap`
     fn update_posmap(&mut self) {
-        self.posmap.clear();
-        let mut k = 0i32;
-        self.posmap.extend(self.r.iter().map(|&c| {
-            let v = k;
-            k += i32::from(c != 0);
-            v
-        }));
+        self.ranks.clear();
+        let mut k = 0u32;
+        let mut total = 0i64;
+        for c in self.r.chunks(64) {
+            self.ranks.push(k);
+            let n = count_nonzero(c);
+            k = k.wrapping_add(n);
+            total += i64::from(n);
+        }
+        self.map_len = self.r.len();
+        self.map_bases = total;
     }
 
     /// `posmap[i]`. Positions past the reference (where samtools reads past its map) carry on
     /// one unpadded base per padded one.
     fn pm(&self, i: i64) -> i32 {
         match usize::try_from(i) {
-            Ok(u) if u < self.posmap.len() => self.posmap[u],
-            _ => {
-                let n = self.posmap.len() as i64;
-                let last = self.r.iter().filter(|&&c| c != 0).count() as i64;
-                (last + (i - n)) as i32
+            Ok(u) if u < self.map_len => {
+                let b = u / 64;
+                // An int in samtools: wraps past 2^31 bases.
+                self.ranks[b].wrapping_add(count_nonzero(&self.r[b * 64..u])) as i32
             }
+            _ => (self.map_bases + (i - self.map_len as i64)) as i32,
         }
     }
 
@@ -540,7 +615,13 @@ impl Depad<'_> {
             return false;
         };
         let name = tid2name(self.h, tid).unwrap_or_default().to_vec();
-        load_unpadded_ref(fai, &name, tid2len(self.h, tid), &mut self.r)
+        load_unpadded_ref(
+            fai,
+            &name,
+            tid2len(self.h, tid),
+            &mut self.r,
+            &mut self.kept,
+        )
     }
 }
 
@@ -681,6 +762,116 @@ fn endpos(rec: &[u8], cigar: &[u32]) -> i64 {
     }
 }
 
+/// Whether the read's 4-bit bases `j..j + n` are all non-zero (not `=`).
+fn bases_nonzero(seq: &[u8], mut j: usize, n: usize) -> bool {
+    let end = j + n;
+    if j & 1 == 1 && j < end {
+        if seq[j / 2] & 0xf == 0 {
+            return false;
+        }
+        j += 1;
+    }
+    let full = (end - j) / 2;
+    if !seq[j / 2..j / 2 + full]
+        .iter()
+        .all(|&b| b & 0xf0 != 0 && b & 0x0f != 0)
+    {
+        return false;
+    }
+    j += 2 * full;
+    j == end || seq[j / 2] >> 4 != 0
+}
+
+/// The bytes of `s` that are not 0 (a count that vectorises).
+fn count_nonzero(s: &[u8]) -> u32 {
+    s.iter().fold(0u32, |a, &x| a + u32::from(x != 0))
+}
+
+/// No byte of `s` is 0 (a whole-slice test without early exit, which vectorises).
+fn all_nonzero(s: &[u8]) -> bool {
+    s.iter().fold(true, |a, &x| a & (x != 0))
+}
+
+/// One pass of what `unpad_seq`, the per-base classification against the padded reference and
+/// its run-length encoding produce together: the runs of M/D/I/P per aligned base, merged. Only
+/// for CIGARs of M, =, X, S, H and D whose reference span `r[pos..]` and sequence are in range
+/// (no message `unpad_seq` would print); `false` otherwise, leaving the general path to run.
+fn fused_runs(rec: &[u8], cigar: &[u32], r: &[u8], pos: i64, runs: &mut Vec<(u32, i64)>) -> bool {
+    runs.clear();
+    let (mut len, mut qlen) = (0usize, 0usize);
+    for &c in cigar {
+        let ol = (c >> 4) as usize;
+        match c & 0xf {
+            BAM_CMATCH | BAM_CEQUAL | BAM_CDIFF => {
+                len += ol;
+                qlen += ol;
+            }
+            BAM_CSOFT_CLIP => qlen += ol,
+            BAM_CHARD_CLIP => {}
+            BAM_CDEL => len += ol,
+            _ => return false,
+        }
+    }
+    let seq = &rec[seq_off(rec).min(rec.len())..];
+    if qlen.div_ceil(2) > seq.len() {
+        return false;
+    }
+    let Some(rr) = usize::try_from(pos)
+        .ok()
+        .and_then(|p| r.get(p..p.checked_add(len)?))
+    else {
+        return false;
+    };
+    let mut push = |op: u32, n: usize| match runs.last_mut() {
+        Some(last) if last.0 == op => last.1 += n as i64,
+        _ => runs.push((op, n as i64)),
+    };
+    const CODE: [u32; 4] = [BAM_CPAD, BAM_CDEL, BAM_CINS, BAM_CMATCH];
+    let (mut i, mut j) = (0usize, 0usize);
+    for &c in cigar {
+        let ol = (c >> 4) as usize;
+        if ol == 0 {
+            continue; // no bases, so no run (an empty one would split the CIGAR)
+        }
+        match c & 0xf {
+            BAM_CMATCH | BAM_CEQUAL | BAM_CDIFF => {
+                let rs = &rr[i..i + ol];
+                if all_nonzero(rs) && bases_nonzero(seq, j, ol) {
+                    push(BAM_CMATCH, ol);
+                } else {
+                    for (t, &x) in rs.iter().enumerate() {
+                        let k = j + t;
+                        let b = if k & 1 == 0 {
+                            seq[k / 2] >> 4
+                        } else {
+                            seq[k / 2] & 0xf
+                        };
+                        push(CODE[usize::from(b != 0) << 1 | usize::from(x != 0)], 1);
+                    }
+                }
+                i += ol;
+                j += ol;
+            }
+            BAM_CSOFT_CLIP => j += ol,
+            BAM_CDEL => {
+                let rs = &rr[i..i + ol];
+                if rs.iter().all(|&x| x == 0) {
+                    push(BAM_CPAD, ol);
+                } else if all_nonzero(rs) {
+                    push(BAM_CDEL, ol);
+                } else {
+                    for &x in rs {
+                        push(if x != 0 { BAM_CDEL } else { BAM_CPAD }, 1);
+                    }
+                }
+                i += ol;
+            }
+            _ => {}
+        }
+    }
+    true
+}
+
 /// One record of `bam_pad2unpad`. `Err` is samtools' -1 (message printed).
 fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
     let h = st.h;
@@ -714,7 +905,7 @@ fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
         }
         if let Some(fai) = st.fai.as_deref_mut() {
             let name = tid2name(h, tid).unwrap_or_default();
-            if !load_unpadded_ref(fai, name, tid2len(h, tid), &mut st.q) {
+            if !load_unpadded_ref(fai, name, tid2len(h, tid), &mut st.q, &mut st.kept) {
                 eprintln!(
                     "[depad] ERROR: Failed to load embedded reference '{}' from FASTA",
                     lossy(name)
@@ -768,10 +959,13 @@ fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
             );
             return Err(());
         }
+        let pos = rec.pos() as i64;
+        let mut runs = std::mem::take(&mut st.runs);
+        let fused = fused_runs(rec, &cigar, &st.r, pos, &mut runs);
         let mut q = std::mem::take(&mut st.q);
-        let bad = unpad_seq(rec, &cigar, &mut q) != 0;
-        if bad {
+        if !fused && unpad_seq(rec, &cigar, &mut q) != 0 {
             st.q = q;
+            st.runs = runs;
             eprintln!(
                 "[depad] ERROR: Problem parsing SEQ and/or CIGAR in read {}",
                 lossy(qname)
@@ -790,7 +984,6 @@ fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
                 c2.push(cigar[1]);
             }
         }
-        let pos = rec.pos() as i64;
         let r = &st.r;
         let rk = |k: i64| -> bool {
             usize::try_from(k)
@@ -798,39 +991,48 @@ fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
                 .and_then(|k| r.get(k))
                 .is_some_and(|&c| c != 0)
         };
-        // The CIGAR operator for each base of the aligned read.
-        let span = usize::try_from(pos)
-            .ok()
-            .and_then(|p| r.get(p..p.checked_add(q.len())?));
-        if let Some(rr) = span {
-            const CODE: [u8; 4] = [
-                BAM_CPAD as u8,
-                BAM_CDEL as u8,
-                BAM_CINS as u8,
-                BAM_CMATCH as u8,
-            ];
-            for (c, &x) in q.iter_mut().zip(rr) {
-                *c = CODE[usize::from(*c != 0) << 1 | usize::from(x != 0)];
+        if !fused {
+            // The CIGAR operator for each base of the aligned read.
+            let span = usize::try_from(pos)
+                .ok()
+                .and_then(|p| r.get(p..p.checked_add(q.len())?));
+            if let Some(rr) = span {
+                const CODE: [u8; 4] = [
+                    BAM_CPAD as u8,
+                    BAM_CDEL as u8,
+                    BAM_CINS as u8,
+                    BAM_CMATCH as u8,
+                ];
+                for (c, &x) in q.iter_mut().zip(rr) {
+                    *c = CODE[usize::from(*c != 0) << 1 | usize::from(x != 0)];
+                }
             }
-        }
-        if span.is_none() {
-            // Past either end of the reference: htslib reads its buffer there; no base.
-            for (i, c) in q.iter_mut().enumerate() {
-                let k = pos + i as i64;
-                *c = if *c != 0 {
-                    if rk(k) {
-                        BAM_CMATCH as u8
+            if span.is_none() {
+                // Past either end of the reference: htslib reads its buffer there; no base.
+                for (i, c) in q.iter_mut().enumerate() {
+                    let k = pos + i as i64;
+                    *c = if *c != 0 {
+                        if rk(k) {
+                            BAM_CMATCH as u8
+                        } else {
+                            BAM_CINS as u8
+                        }
+                    } else if rk(k) {
+                        BAM_CDEL as u8
                     } else {
-                        BAM_CINS as u8
-                    }
-                } else if rk(k) {
-                    BAM_CDEL as u8
-                } else {
-                    BAM_CPAD as u8
-                };
+                        BAM_CPAD as u8
+                    };
+                }
+            }
+            runs.clear();
+            for &c in &q {
+                match runs.last_mut() {
+                    Some(last) if last.0 == u32::from(c) => last.1 += 1,
+                    _ => runs.push((u32::from(c), 1)),
+                }
             }
         }
-        let first = q.first().copied().unwrap_or(BAM_CMATCH as u8) as u32;
+        let first = runs.first().map_or(BAM_CMATCH, |r| r.0);
         let lead_pads = || -> i64 {
             let mut k = 0i64;
             while k + 1 < pos && !rk(pos - k - 1) {
@@ -838,7 +1040,7 @@ fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
             }
             k
         };
-        let mut k: i64 = if first == BAM_CINS {
+        let k: i64 = if first == BAM_CINS {
             let k = lead_pads();
             if k != 0 {
                 c2.push(cig_op(k as u32, BAM_CPAD));
@@ -849,18 +1051,17 @@ fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
         } else {
             0
         };
-        let mut op = first;
-        k += 1;
-        for &c in q.iter().skip(1) {
-            if op != c as u32 {
-                c2.push(cig_op(k as u32, op));
-                op = c as u32;
-                k = 1;
-            } else {
-                k += 1;
+        // The runs, the first one after any leading pads it absorbs (one M when there are none).
+        match runs.split_first() {
+            None => c2.push(cig_op((k + 1) as u32, first)),
+            Some((&(op0, n0), rest)) => {
+                c2.push(cig_op((k + n0) as u32, op0));
+                for &(op, n) in rest {
+                    c2.push(cig_op(n as u32, op));
+                }
             }
         }
-        c2.push(cig_op(k as u32, op));
+        st.runs = runs;
         if op_of(cigar[n - 1]) == BAM_CSOFT_CLIP {
             c2.push(cigar[n - 1]);
         } else if op_of(cigar[n - 1]) == BAM_CHARD_CLIP {
@@ -892,7 +1093,7 @@ fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
 
     // Even unmapped reads can have a POS value, e.g. if their mate was mapped.
     if rec.pos() != -1 {
-        if st.posmap.is_empty() && st.r.is_empty() {
+        if st.map_len == 0 && st.r.is_empty() {
             eprintln!(
                 "[depad] ERROR: No reference sequence for read {}",
                 lossy(qname)
@@ -955,9 +1156,18 @@ fn depad_record(st: &mut Depad, rec: &mut Vec<u8>) -> Result<(), ()> {
     Ok(())
 }
 
+/// The output. Plain SAM is formatted straight from the record bytes (`sam_format1`); the
+/// other formats, and an index request, go through the shared writer.
+enum Out {
+    Rw(Box<RecordWriter>),
+    Sam(samx_core::io::Output),
+}
+
 /// `bam_pad2unpad`: 0, 1 (truncated input) or -1.
-fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut RecordWriter) -> i32 {
+fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> i32 {
     let h = st.h;
+    let names = samx_core::raw::ref_names(h_out);
+    let mut line: Vec<u8> = Vec::new();
     let res = input.for_each(h, |rec| -> Result<(), i32> {
         // Cannot depad unmapped CRAM data
         if rec.flag() & BAM_FUNMAP == 0 {
@@ -965,7 +1175,15 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut RecordWr
         } else {
             rb::cg_last(rec);
         }
-        if let Err(e) = w.write_record(h_out, rec) {
+        let written = match w {
+            Out::Rw(w) => w.write_record(h_out, rec),
+            Out::Sam(o) => {
+                line.clear();
+                samx_core::raw::sam::format_record(&names, rec, &mut line)
+                    .and_then(|()| o.write_all(&line))
+            }
+        };
+        if let Err(e) = written {
             eprintln!(
                 "samtools depad: error writing to output: {}",
                 errno_text(&e)

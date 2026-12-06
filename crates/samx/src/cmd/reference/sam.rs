@@ -21,12 +21,22 @@ const NEED: Need = Need {
     qname: false,
 };
 
-/// The value of the first `MD:Z` field among a SAM line's optional fields (from the 12th on).
-fn md_field(line: &[u8]) -> Option<&[u8]> {
-    line.split(|&c| c == b'\t')
-        .skip(11)
-        .find(|f| f.starts_with(b"MD:"))
-        .and_then(|f| f.strip_prefix(b"MD:Z:"))
+/// SEQ (the 10th field) and the value of the first `MD:Z` field among the optional fields
+/// (from the 12th on; a first `MD:` of another type gives none), in one pass over the line.
+fn seq_and_md(line: &[u8]) -> (&[u8], Option<&[u8]>) {
+    let mut seq: &[u8] = &[];
+    let mut start = 0;
+    let ends = memchr::memchr_iter(b'\t', line).chain(std::iter::once(line.len()));
+    for (i, end) in ends.enumerate() {
+        let f = &line[start..end];
+        if i == 9 {
+            seq = f;
+        } else if i >= 11 && f.starts_with(b"MD:") {
+            return (seq, f.strip_prefix(b"MD:Z:"));
+        }
+        start = end + 1;
+    }
+    (seq, None)
 }
 
 /// `MD2ref` for the plain SAM file `path` (its header already read into `h`): 0 or -1.
@@ -71,11 +81,11 @@ pub(super) fn md2ref(path: &str, h: &Header, out: &mut dyn Write, verbose: bool)
         let text = line.strip_suffix(b"\n").unwrap_or(&line);
         seq_codes.clear();
         let md: Option<&[u8]> = if parser.parse(text, NEED, &mut rec).is_some() {
+            let (seq, md) = seq_and_md(text);
             if rec.l_qseq > 0 {
-                let seq = text.split(|&c| c == b'\t').nth(9).unwrap_or_default();
                 seq_codes.extend(seq.iter().map(|&c| SEQ_NT16_TABLE[usize::from(c)]));
             }
-            md_field(text)
+            md
         } else {
             let mut r = noodles::sam::io::Reader::new(&line[..]);
             match r.read_record_buf(h.parsed(), &mut rb) {

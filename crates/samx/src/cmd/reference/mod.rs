@@ -215,17 +215,25 @@ pub(crate) fn dump_ref(
     };
     line.push(b'\n');
     let seq = &buf[start..start + len];
-    let mut text = Vec::with_capacity(line.len() + len + len / 60 + 1);
-    text.extend_from_slice(&line);
-    for chunk in seq.chunks(60) {
-        text.extend_from_slice(chunk);
-        text.push(b'\n');
+    // 60 bases a line, written in blocks through one small buffer.
+    const BLOCK: usize = 60 * 1024;
+    let mut text = line;
+    text.reserve(BLOCK + BLOCK / 60);
+    for block in seq.chunks(BLOCK) {
+        for chunk in block.chunks(60) {
+            text.extend_from_slice(chunk);
+            text.push(b'\n');
+        }
+        if out.write_all(&text).is_err() {
+            return false;
+        }
+        text.clear();
     }
-    if out.write_all(&text).is_err() {
+    if !text.is_empty() && out.write_all(&text).is_err() {
         return false;
     }
     if verbose {
-        let n = seq.iter().filter(|&&c| c == b'N').count();
+        let n = count_n(seq);
         let cov = 100.0 - n as f64 * 100.0 / len as f64;
         let cov = if cov.is_nan() {
             "-nan".to_string()
@@ -235,6 +243,13 @@ pub(crate) fn dump_ref(
         eprintln!("Dump ref {ref_id} len {len}, coverage {cov}%");
     }
     true
+}
+
+/// The number of `N`s in `s` (a byte counter per block of 255, which vectorises).
+fn count_n(s: &[u8]) -> usize {
+    s.chunks(255)
+        .map(|c| usize::from(c.iter().fold(0u8, |a, &b| a + u8::from(b == b'N'))))
+        .sum()
 }
 
 /// `MIN(iter->end, sam_hdr_tid2len(h, iter->tid))` Ns for a region without data.
@@ -354,13 +369,14 @@ fn walk_md(
         op: 0,
         len: 0,
     };
-    let mut put = |iref: i32, c: u8| {
+    let put = |r: &mut [u8], iref: i32, c: u8| {
         if let Ok(i) = usize::try_from(iref)
             && i < r.len()
         {
             r[i] = c;
         }
     };
+    let r_len = r.len();
     let mut iseq: i32 = 0;
     let mut iref = pos as i32;
     let mut m = 0usize;
@@ -377,10 +393,38 @@ fn walk_md(
                 if op != BAM_CMATCH && op != BAM_CEQUAL {
                     return incompatible();
                 }
-                put(iref, SEQ_NT16[usize::from(seq(iseq) & 0xf)]);
+                put(r, iref, SEQ_NT16[usize::from(seq(iseq) & 0xf)]);
                 iseq = iseq.wrapping_add(1);
                 iref = iref.wrapping_add(1);
                 len = len.wrapping_sub(1);
+                // The rest of this M/= operator within the MD run and SEQ, without the
+                // per-base CIGAR step (same writes as the loop above).
+                // A negative count (an MD number past `int`) never reaches 0 within SEQ.
+                let room = if len >= 0 { i64::from(len) } else { i64::MAX };
+                let k = room
+                    .min(i64::from(cig.len))
+                    .min(i64::from(l_qseq) - i64::from(iseq))
+                    .max(0);
+                if k > 0 {
+                    let lo = i64::from(iref);
+                    if lo >= 0 && lo + k <= r_len as i64 && lo + k <= i64::from(i32::MAX) {
+                        for (j, d) in r[lo as usize..(lo + k) as usize].iter_mut().enumerate() {
+                            *d = SEQ_NT16[usize::from(seq(iseq + j as i32) & 0xf)];
+                        }
+                    } else {
+                        for j in 0..k as i32 {
+                            put(
+                                r,
+                                iref.wrapping_add(j),
+                                SEQ_NT16[usize::from(seq(iseq + j) & 0xf)],
+                            );
+                        }
+                    }
+                    cig.len -= k as u32;
+                    iseq += k as i32;
+                    iref = iref.wrapping_add(k as i32);
+                    len = len.wrapping_sub(k as i32);
+                }
             }
         } else if c == b'^' {
             m += 1;
@@ -392,7 +436,7 @@ fn walk_md(
                 if op != BAM_CDEL {
                     return incompatible();
                 }
-                put(iref, md[m]);
+                put(r, iref, md[m]);
                 m += 1;
                 iref = iref.wrapping_add(1);
             }
@@ -404,7 +448,7 @@ fn walk_md(
             if op != BAM_CMATCH && op != BAM_CDIFF {
                 return incompatible();
             }
-            put(iref, c);
+            put(r, iref, c);
             m += 1;
             iref = iref.wrapping_add(1);
             iseq = iseq.wrapping_add(1);
