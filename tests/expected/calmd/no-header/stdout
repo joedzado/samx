@@ -1,0 +1,4 @@
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools calmd /data/small/calmd/noheader.sam /data/small/calmd/ref.fa
+u0	4	*	0	0	*	*	0	0	TCCCGCCAGATGCATAGCCGCCGATCCAGG	5<FE?6+#$C-G6:6)HD+)'8<#.4>@5@
+u1	4	*	0	0	*	*	0	0	GGTCTAGTAACATGTCCAGGTAGATATGTA	:H*>/7-55&17?&0:%'158#25>B600%
+u2	4	*	0	0	*	*	0	0	TCCGAACTTAGACTACCGGGAACACCAGGT	@&*/,,'60&'4,3F>&=3*:%&%'?D?F:

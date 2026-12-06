@@ -1,10 +1,26 @@
 {
+ "addreplacerg": {
+  "crashes": 0,
+  "last": "2026-12-06T05:02+05:30",
+  "minutes": 90.0,
+  "targets": {
+   "addreplacerg_header": 90.0
+  }
+ },
  "bedcov": {
   "crashes": 0,
   "last": "2026-12-06T00:00+05:30",
   "minutes": 30.0,
   "targets": {
    "bedcov_records": 30.0
+  }
+ },
+ "calmd": {
+  "crashes": 2,
+  "last": "2026-12-06T05:02+05:30",
+  "minutes": 63.1,
+  "targets": {
+   "calmd_records": 63.1
   }
  },
  "cat": {
@@ -128,6 +144,14 @@
    "quickcheck_input": 60.0
   }
  },
+ "reheader": {
+  "crashes": 0,
+  "last": "2026-12-06T05:02+05:30",
+  "minutes": 90.0,
+  "targets": {
+   "reheader_input": 90.0
+  }
+ },
  "sort": {
   "crashes": 0,
   "last": "2026-12-05T03:34+05:30",
@@ -154,13 +178,14 @@
  },
  "view": {
   "crashes": 33,
-  "last": "2026-12-06T01:28+05:30",
-  "minutes": 575.1,
+  "last": "2026-12-06T05:02+05:30",
+  "minutes": 628.6,
   "targets": {
    "cram_raw": 210.0,
    "cram_write": 125.1,
    "parse_region": 30.0,
    "read_alignment": 150.0,
+   "view_edits": 53.5,
    "view_expr": 60.0
   }
  }

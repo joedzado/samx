@@ -1,0 +1,6 @@
+@SQ	SN:chr1	LN:12000
+@SQ	SN:chr2	LN:6000
+@RG	ID:rg1	SM:renamed	LB:lib
+@CO	replaced header
+@CO	second comment
+@HD	VN:1.6	SO:coordinate

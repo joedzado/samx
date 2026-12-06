@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -85,6 +86,8 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                 return CaseResult(c.id, False, "no expected output (run `verify gen`)")
             out_dir = Path(tmp) / c.id / "files"
             out_dir.mkdir(parents=True)
+            for src, dst in c.copy:
+                shutil.copyfile(casemod.data_file(src), out_dir / dst)
             argv = [str(bin_), subcommand, *c.render(str(DATA / "small"), str(out_dir), sep=os.sep)]
             stdin = open(casemod.data_file(c.stdin), "rb") if c.stdin else subprocess.DEVNULL
             try:

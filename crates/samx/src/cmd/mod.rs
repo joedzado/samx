@@ -1,6 +1,8 @@
+pub mod addreplacerg;
 pub mod bedcov;
 pub mod cat;
 pub mod collate;
+pub mod calmd;
 pub mod coverage;
 pub mod depth;
 pub mod faidx;
@@ -17,6 +19,7 @@ pub mod merge;
 pub mod mpileup;
 pub mod quickcheck;
 pub mod rawbam;
+pub mod reheader;
 pub mod sort;
 pub mod split;
 pub mod stats;

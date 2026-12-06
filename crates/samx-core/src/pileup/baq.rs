@@ -574,20 +574,26 @@ impl Baq {
         }
         // xb, xe, ... are `int` in htslib.
         let (mut xb, mut xe, yb, ye) = (xb as i32, xe as i32, yb as i32, ye as i32);
+        // C `int` arithmetic: a corrupt CIGAR can overflow it, which wraps (as the release
+        // build always did; spelled out so overflow-checked builds agree).
         let lq = l_qseq as i32;
         let mut bw = 7;
-        if ((xe - xb) - (ye - yb)).abs() > bw {
-            bw = ((xe - xb) - (ye - yb)).abs() + 3;
+        let diff = xe
+            .wrapping_sub(xb)
+            .wrapping_sub(ye.wrapping_sub(yb))
+            .wrapping_abs();
+        if diff > bw {
+            bw = diff.wrapping_add(3);
         }
         conf.bw = bw;
-        xb -= yb + bw / 2;
+        xb = xb.wrapping_sub(yb.wrapping_add(bw / 2));
         if xb < 0 {
             xb = 0;
         }
-        xe += lq - ye + bw / 2;
-        if xe - xb - lq > bw {
-            xb += (xe - xb - lq - bw) / 2;
-            xe -= (xe - xb - lq - bw) / 2;
+        xe = xe.wrapping_add(lq.wrapping_sub(ye).wrapping_add(bw / 2));
+        if xe.wrapping_sub(xb).wrapping_sub(lq) > bw {
+            xb = xb.wrapping_add(xe.wrapping_sub(xb).wrapping_sub(lq).wrapping_sub(bw) / 2);
+            xe = xe.wrapping_sub(xe.wrapping_sub(xb).wrapping_sub(lq).wrapping_sub(bw) / 2);
         }
         // glocal
         self.bq.clear();
@@ -609,7 +615,10 @@ impl Baq {
             self.tref.push(ref_code()[rf[i as usize] as usize]);
             i += 1;
         }
-        if xe - xb < 0 {
+        // `xe - xb < 0` in C `int` (wrapping). A span that only looks non-negative after
+        // wrapping, longer than the reference read, makes htslib read past its buffer: -4 here.
+        let span = xe.wrapping_sub(xb);
+        if span < 0 || span as usize > self.tref.len() {
             return -4;
         }
         let tref = std::mem::take(&mut self.tref);
@@ -617,7 +626,7 @@ impl Baq {
         let mut qual = std::mem::take(&mut self.qbuf);
         qual.clear();
         qual.extend_from_slice(b.qual());
-        let r = self.glocal(&tref[..(xe - xb) as usize], &tseq, &qual, &conf);
+        let r = self.glocal(&tref[..span as usize], &tseq, &qual, &conf);
         self.tref = tref;
         self.tseq = tseq;
         // htslib checks for INT_MIN, which a NaN likelihood also gives.
@@ -775,6 +784,31 @@ pub fn cap_mapq(b: &Bam, rf: &[u8], thres: i32) -> i32 {
         match op {
             BAM_CMATCH | BAM_CEQUAL | BAM_CDIFF => {
                 let mut j = 0;
+                // The bases up to the reference end (or a NUL), all inside the read: one tight
+                // loop over the slices. Anything else takes the base-by-base loop below.
+                let n = if x < 0 || x >= ref_len || l <= 0 {
+                    0
+                } else {
+                    let s = &rf[x as usize..][..(l.min(ref_len - x)) as usize];
+                    s.iter().position(|&c| c == 0).unwrap_or(s.len())
+                };
+                let y0 = y as usize;
+                if n > 0 && y0 + n <= b.l_qseq() {
+                    let (seq, qual) = (b.seq(), &b.qual()[y0..y0 + n]);
+                    for (k, (&r, &qz)) in rf[x as usize..][..n].iter().zip(qual).enumerate() {
+                        let z = y0 + k;
+                        let c1 = (seq[z >> 1] >> ((!z & 1) << 2)) & 0xf;
+                        let c2 = SEQ_NT16_TABLE[r as usize];
+                        if c2 != 15 && c1 != 15 && qz >= 13 {
+                            len = len.wrapping_add(1);
+                            if c1 != 0 && c1 != c2 {
+                                mm = mm.wrapping_add(1);
+                                q = q.wrapping_add(i32::from(qz.min(33)));
+                            }
+                        }
+                    }
+                    j = n as i64;
+                }
                 while j < l {
                     let z = (y + j) as usize;
                     if x + j >= ref_len || at(x + j) == 0 {
@@ -814,8 +848,11 @@ pub fn cap_mapq(b: &Bam, rf: &[u8], thres: i32) -> i32 {
                 x += l;
             }
             BAM_CSOFT_CLIP => {
-                for j in 0..l {
-                    clip_q = clip_q.wrapping_add(i32::from(b.qual_at((y + j) as usize)));
+                // Past the record every quality reads as 0: sum only the bytes that are there
+                // (a huge clip would otherwise loop hundreds of millions of times).
+                let stop = (y + l).min(b.qual_at_len() as i64);
+                for z in y..stop {
+                    clip_q = clip_q.wrapping_add(i32::from(b.qual_at(z as usize)));
                 }
                 y += l;
             }

@@ -196,6 +196,12 @@ impl Bam {
     pub fn qual_mut(&mut self) -> &mut [u8] {
         &mut self.data[self.qual_off..self.aux_off]
     }
+    /// How many of [`Self::qual_at`]'s indices are inside the record (qualities, then tags); it
+    /// gives 0 from there on.
+    #[inline]
+    pub fn qual_at_len(&self) -> usize {
+        self.data.len() - self.qual_off
+    }
     /// Base quality at `i`, reading past the qualities like htslib's `bam_get_qual(b)[i]` does
     /// (into the tags; 0 past the record).
     #[inline]

@@ -1,0 +1,8 @@
+ID:n\tSM:a\\b
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:3000
+@RG	ID:grpA	SM:sa	LB:la	PL:ILLUMINA
+@RG	ID:grpB	SM:sb
+@PG	ID:bwa	PN:bwa	VN:0.7
+@CO	comment line
