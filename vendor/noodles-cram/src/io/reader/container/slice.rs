@@ -58,8 +58,13 @@ impl<'c> Slice<'c> {
         let block = read_block_as(&mut src, ContentType::CoreData)?;
         let core_data_src = block.decode()?;
 
-        let external_data_block_count = self.header.block_count() - 1;
-        let mut external_data_srcs = Vec::with_capacity(external_data_block_count);
+        // samx patch: a slice header with no blocks (it needs the core block) is an error, not an
+        // underflow; the count comes from the data, so the reservation is bounded.
+        let external_data_block_count =
+            self.header.block_count().checked_sub(1).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "invalid slice block count")
+            })?;
+        let mut external_data_srcs = Vec::with_capacity(external_data_block_count.min(1024));
         for _ in 0..external_data_block_count {
             let block = read_block_as(&mut src, ContentType::ExternalData)?;
             if !skip.contains(&block.content_id) {
