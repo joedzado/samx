@@ -12,6 +12,9 @@ reads.sam  @SQ chr0 (not in the FASTA, so the default view starts on chr1), chr1
            a 30-base insertion, D-then-I, I next to soft clips, a 300-read column at 300-309
            (deeper than errmod's 255) and unmapped reads placed on chr1.
            chr2: reads running past the end of the reference.
+deep.fa/   chrD: 300 reads over 60-70 columns, each column a near-threshold mix of the reference
+deep.sam   base and one other, so the consensus depends on which 255 of the 300 bases htslib's
+           shuffle keeps (a wrong drand48 state changes the output; own generator, seed 1).
 """
 import random
 
@@ -183,3 +186,22 @@ with open("reads.sam", "w") as f:
 with open("norefs.sam", "w") as f:
     f.write("@HD\tVN:1.6\tSO:coordinate\n")
     f.write("u1\t4\t*\t0\t0\t*\t*\t0\t0\tACGT\tIIII\n")
+
+# Deeper than 255 everywhere, with calls that depend on the shuffled subset.
+D = random.Random(1)
+refD = "".join(D.choice("ACGT") for _ in range(100))
+with open("deep.fa", "w") as f:
+    f.write(">chrD\n" + refD[:60] + "\n" + refD[60:] + "\n")
+with open("deep.sam", "w") as f:
+    f.write("@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chrD\tLN:100\n")
+    minor = []
+    for c in range(70):
+        m = D.choice([b for b in "ACGT" if b != refD[c]])
+        minor.append((m, D.uniform(0.05, 0.35)))
+    starts = sorted(D.randrange(0, 6) for _ in range(300))
+    for r in range(300):
+        start = starts[r]
+        seq = "".join(minor[c][0] if D.random() < minor[c][1] else refD[c] for c in range(start, start + 60))
+        q = "".join(chr(33 + D.randrange(13, 41)) for _ in range(60))
+        flag = 16 if D.random() < 0.5 else 0
+        f.write(f"d{r:03d}\t{flag}\tchrD\t{start + 1}\t60\t60M\t*\t0\t0\t{seq}\t{q}\n")

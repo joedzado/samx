@@ -28,14 +28,10 @@ fn lfact(n: i32) -> f64 {
     unsafe { lgamma(f64::from(n + 1)) }
 }
 
-/// glibc `drand48` with its default state (htslib's `hts_drand48` on Linux).
+/// glibc `drand48` never seeded (htslib's `hts_drand48` on Linux): glibc's generator state is a
+/// zeroed static, so the first value is 11 / 2^48, not POSIX's documented `0x1234abcd330e` start.
+#[derive(Default)]
 pub struct Drand48(u64);
-
-impl Default for Drand48 {
-    fn default() -> Self {
-        Drand48(0x1234_abcd_330e)
-    }
-}
 
 impl Drand48 {
     pub fn next(&mut self) -> f64 {

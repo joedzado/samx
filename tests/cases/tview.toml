@@ -953,3 +953,23 @@ stdout = "text"
 id = "overlap"
 args = ["-d", "T", "-w", "200", "{in:mpileup/overlap.bam}"]
 stdout = "text"
+
+# More than 255 bases per column: htslib shuffles them with drand48 (never seeded, so glibc's
+# zero state) and keeps 255; these columns' calls depend on which bases are kept.
+[[case]]
+id = "deep-shuffle-t"
+args = ["-d", "T", "-p", "chrD:1", "-w", "80", "{in:tview/deep.bam}", "{in:tview/deep.fa}"]
+stdout = "text"
+flags = ["-d", "-p", "-w"]
+
+[[case]]
+id = "deep-shuffle-h"
+args = ["-d", "H", "-w", "100", "{in:tview/deep.bam}", "{in:tview/deep.fa}"]
+stdout = "text"
+flags = ["-d", "-w"]
+
+[[case]]
+id = "deep-shuffle-later"
+args = ["-d", "T", "-p", "chrD:30", "-w", "60", "{in:tview/deep.bam}", "{in:tview/deep.fa}"]
+stdout = "text"
+flags = ["-d", "-p", "-w"]
