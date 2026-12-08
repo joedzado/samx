@@ -93,6 +93,9 @@ pub struct AlignmentReader {
     /// CRAM: generate `MD`/`NM` on decode (htslib `CRAM_OPT_DECODE_MD`; off with
     /// [`Self::set_decode_md`]).
     cram_md: bool,
+    /// The input held no bytes at all (htslib's format detection then fails, so
+    /// `sam_hdr_read` does too).
+    empty: bool,
 }
 
 pub(crate) fn open_input(path: &str) -> io::Result<Input> {
@@ -187,6 +190,7 @@ impl AlignmentReader {
         // read.
         let mut input = peekable(input, PEEK)?;
         let head = input.fill_buf()?;
+        let empty = head.is_empty();
         let mut header_refs = None;
         let (inner, format) = if head.starts_with(b"CRAM") {
             let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
@@ -235,6 +239,7 @@ impl AlignmentReader {
             cram_skip_tags: false,
             eof_warning: true,
             cram_md: true,
+            empty,
         })
     }
 
@@ -265,7 +270,13 @@ impl AlignmentReader {
             cram_skip_tags: false,
             eof_warning: true,
             cram_md: true,
+            empty: false,
         })
+    }
+
+    /// Whether the input held no bytes at all (see [`Self::from_reader`]).
+    pub fn is_empty_input(&self) -> bool {
+        self.empty
     }
 
     fn fastx(input: Input, kind: crate::fastq::Kind, gz: bool) -> (Inner, Format) {

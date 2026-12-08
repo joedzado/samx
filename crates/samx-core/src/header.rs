@@ -350,10 +350,18 @@ impl Header {
     /// No re-parse when every length agrees.
     pub fn sync_ln(&mut self) -> io::Result<()> {
         let text = sync_ln(self.text.clone(), self.parsed.reference_sequences());
-        if text == self.text {
-            return Ok(());
+        if text != self.text {
+            return self.set_text(text);
         }
-        self.set_text(text)
+        // A BAM/CRAM header still written as read ([`Self::from_text_and_refs`] already put the
+        // list's lengths and stub `@SQ` lines into the parsed text): when it needed either,
+        // htslib's records are now dirty, so `sam_hdr_write` writes the rebuilt text.
+        if let Some(raw) = &self.bam_text
+            && with_binary_refs(raw, self.parsed.reference_sequences()) != *raw
+        {
+            self.bam_text = None;
+        }
+        Ok(())
     }
 
     /// Keep only lines for which `keep(line)` is true (`line` without `\n`).

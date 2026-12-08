@@ -504,7 +504,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         );
         Exit(1)
     };
-    if s.fn_in != "-" && std::fs::metadata(&s.fn_in).is_ok_and(|m| m.len() == 0) {
+    if reader.is_empty_input() {
         return Err(header_fail());
     }
     let mut header = reader.read_header().map_err(|_| header_fail())?;
