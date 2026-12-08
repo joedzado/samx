@@ -30,7 +30,8 @@ fn ampliconclip_records() {
     );
 }
 
-/// A read ending before position 0 (negative depth range) panicked here.
+/// A read ending before position 0 (negative depth range) panicked here; BED coordinates near the
+/// `i64` limits overflowed the coverage index and made the dump walk ~2^63 positions.
 #[test]
 fn ampliconstats_records() {
     each(

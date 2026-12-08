@@ -213,11 +213,51 @@ impl Stats {
 
     #[inline]
     fn cov(&self, anum: usize, off: i64) -> i64 {
-        let i = anum as i64 * i64::from(self.max_amp_len) + off;
-        if off < 0 || off >= i64::from(self.max_amp_len) || i < 0 {
+        let mal = i64::from(self.max_amp_len);
+        if off < 0 || off >= mal {
             return 0;
         }
-        self.coverage.get(i as usize).copied().unwrap_or(0)
+        let i = (anum as i64).saturating_mul(mal).saturating_add(off);
+        usize::try_from(i)
+            .ok()
+            .and_then(|i| self.coverage.get(i))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Over `j` in `[j0, stop)`: how many positions, and how many with
+    /// `cov(anum, j - offset) >= md` (wrapping), as samtools' loop counts them. Positions outside
+    /// the `max_amp_len` window have coverage 0, so a long span (BED coordinates near the `i64`
+    /// limits give ~2^63 positions, which samtools walks one by one) is counted from the window.
+    fn span_count(&self, anum: usize, j0: i64, stop: i64, offset: i64, md: i64) -> (i128, i128) {
+        if j0 >= stop {
+            return (0, 0);
+        }
+        let span = i128::from(stop) - i128::from(j0);
+        let mal = i64::from(self.max_amp_len).max(0);
+        let mut covered = 0i128;
+        if span <= i128::from(mal) {
+            for j in j0..stop {
+                if self.cov(anum, j.wrapping_sub(offset)) >= md {
+                    covered += 1;
+                }
+            }
+            return (span, covered);
+        }
+        let mut inside = 0i128;
+        for t in 0..mal {
+            let j = offset.wrapping_add(t);
+            if j >= j0 && j < stop {
+                inside += 1;
+                if self.cov(anum, t) >= md {
+                    covered += 1;
+                }
+            }
+        }
+        if md <= 0 {
+            covered += span - inside;
+        }
+        (span, covered)
     }
 }
 
@@ -987,15 +1027,12 @@ pub fn dump(d: &Dump<'_>, refs: &mut [Ref], local: bool, o: &mut Vec<u8>) -> Res
                     too_long_msg();
                     return Err(());
                 }
-                let mut j = start.max(a.max_left.wrapping_sub(1));
+                let j = start.max(a.max_left.wrapping_sub(1));
                 let stop = start.max(a.min_right);
-                while j < stop {
-                    if s.cov(i, j.wrapping_sub(offset)) >= i64::from(md) {
-                        covered += 1;
-                    }
-                    total += 1;
-                    j += 1;
-                }
+                let (n, c) = s.span_count(i, j, stop, offset, i64::from(md));
+                // int64_t counters: wrap as samtools' would.
+                total = total.wrapping_add(n as i64);
+                covered = covered.wrapping_add(c as i64);
                 start = start.max(a.min_right);
             }
             line_start(o, kind, "SS", &name_ref);
@@ -1193,14 +1230,10 @@ pub fn dump(d: &Dump<'_>, refs: &mut [Ref], local: bool, o: &mut Vec<u8>) -> Res
                         return Err(());
                     }
                     let offset = a.min_left.wrapping_sub(1);
-                    let mut covered: i32 = 0;
-                    let mut j = a.max_left.wrapping_sub(1);
-                    while j < a.min_right {
-                        if s.cov(i, j.wrapping_sub(offset)) >= i64::from(md) {
-                            covered += 1;
-                        }
-                        j += 1;
-                    }
+                    let j = a.max_left.wrapping_sub(1);
+                    let (_, c) = s.span_count(i, j, a.min_right, offset, i64::from(md));
+                    // samtools' `int covered`.
+                    let covered = c as i32;
                     let alen = a.min_right.wrapping_sub(a.max_left).wrapping_add(1);
                     let v = div(100.0 * f64::from(covered), alen as f64);
                     s.covered_perc[i][dd] = v;
