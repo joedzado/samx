@@ -91,7 +91,11 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
             argv = [str(bin_), subcommand, *c.render(str(DATA / "small"), str(out_dir), sep=os.sep)]
             stdin = open(casemod.data_file(c.stdin), "rb") if c.stdin else subprocess.DEVNULL
             try:
-                p = subprocess.run(argv, cwd=out_dir, stdin=stdin, capture_output=True, timeout=300)
+                # The reference container has no COLUMNS or LINES (tview reads COLUMNS).
+                env = {k: v for k, v in os.environ.items() if k not in ("COLUMNS", "LINES")}
+                env.update(c.env)
+                p = subprocess.run(argv, cwd=out_dir, stdin=stdin, capture_output=True,
+                                   timeout=300, env=env)
             finally:
                 if c.stdin:
                     stdin.close()

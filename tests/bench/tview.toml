@@ -1,0 +1,36 @@
+# Benchmarks for `verify perf tview` (gate: samx <= 1x samtools wall time on every entry).
+# samtools tview has no -@: the single-thread samx run is pinned to one CPU (perf.py
+# NO_THREAD_OPTION), and samx's default (decode threads) is timed too.
+# HG002.GRCh38.300x_chr20.bam is ~300x deep: -w 20000 draws ~20 kb of pileup and ~400 read rows.
+
+[[bench]]
+id = "small"
+args = ["-d", "T", "-p", "chr1:280", "-w", "300", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+check = "stdout"
+
+[[bench]]
+id = "300x-w1000"
+args = ["-d", "T", "-p", "chr20:30000000", "-w", "1000", "{large:HG002.GRCh38.300x_chr20.bam}", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}"]
+check = "stdout"
+
+[[bench]]
+id = "300x-w20000"
+args = ["-d", "T", "-p", "chr20:30000000", "-w", "20000", "{large:HG002.GRCh38.300x_chr20.bam}", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}"]
+check = "stdout"
+
+[[bench]]
+id = "300x-w20000-noref"
+args = ["-d", "T", "-p", "chr20:30000000", "-w", "20000", "{large:HG002.GRCh38.300x_chr20.bam}"]
+check = "stdout"
+
+# NA12878.final.cram: ~30x CRAM 3.0, with -i and a sample filter. samtools decodes CRAM with the
+# --reference FASTA (or the header's UR:), not tview's FASTA argument, so both are given.
+[[bench]]
+id = "cram-w50000-i-s"
+args = ["-d", "T", "-i", "-s", "NA12878", "-p", "chr20:30000000", "-w", "50000", "--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:NA12878.final.cram}", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}"]
+check = "stdout"
+
+[[bench]]
+id = "300x-w5000-html"
+args = ["-d", "H", "-p", "chr20:30000000", "-w", "5000", "{large:HG002.GRCh38.300x_chr20.bam}", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}"]
+check = "stdout"

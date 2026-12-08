@@ -44,7 +44,9 @@ def _script(suite: casemod.Suite, only: set[str] | None) -> str:
             continue
         d = f"/out/{c.id}"
         args = c.render("/data/small", f"{d}/files")
-        cmd = " ".join(shlex.quote(a) for a in ["samtools", suite.subcommand, *args])
+        env = [f"{k}={v}" for k, v in c.env.items()]
+        cmd = " ".join(shlex.quote(a) for a in [*(["env", *env] if env else []),
+                                                "samtools", suite.subcommand, *args])
         stdin = f" < {shlex.quote('/data/small/' + c.stdin)}" if c.stdin else " < /dev/null"
         lines.append(f"mkdir -p {d}/files")
         for src, dst in c.copy:

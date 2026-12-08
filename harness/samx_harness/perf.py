@@ -85,6 +85,8 @@ DEFAULT_THREADED |= {"flags", "quickcheck"}
 NO_THREAD_OPTION |= {"flags", "quickcheck"}
 DEFAULT_THREADED |= {"consensus", "reference", "depad"}
 NO_THREAD_OPTION |= {"depad"}
+DEFAULT_THREADED |= {"tview"}
+NO_THREAD_OPTION |= {"tview"}
 
 
 def _render(a: str) -> str:

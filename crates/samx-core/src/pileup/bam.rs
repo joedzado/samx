@@ -64,6 +64,12 @@ pub struct Bam {
     qual_off: usize,
     aux_off: usize,
     l_qseq: usize,
+    /// `pos`, `mpos` and `isize` as 64-bit values (htslib's `hts_pos_t`): from `data` when
+    /// parsed, or set by [`Bam::set_wide`] for a SAM/CRAM record whose positions do not fit
+    /// the 32-bit fields of the BAM layout.
+    pos: i64,
+    mpos: i64,
+    isize: i64,
 }
 
 #[inline]
@@ -126,7 +132,17 @@ impl Bam {
         }
         let q = &self.data[32..32 + l_qname];
         self.qname_len = q.iter().position(|&b| b == 0).unwrap_or(q.len());
+        self.pos = i64::from(le_i32(&self.data, 4));
+        self.mpos = i64::from(le_i32(&self.data, 24));
+        self.isize = i64::from(le_i32(&self.data, 28));
         Ok(())
+    }
+
+    /// Positions past the BAM layout's 32 bits (the record's own fields hold placeholders).
+    pub fn set_wide(&mut self, pos: i64, mpos: i64, isize: i64) {
+        self.pos = pos;
+        self.mpos = mpos;
+        self.isize = isize;
     }
 
     #[inline]
@@ -135,7 +151,7 @@ impl Bam {
     }
     #[inline]
     pub fn pos(&self) -> i64 {
-        i64::from(le_i32(&self.data, 4))
+        self.pos
     }
     #[inline]
     pub fn mapq(&self) -> u8 {
@@ -163,11 +179,11 @@ impl Bam {
     }
     #[inline]
     pub fn mpos(&self) -> i64 {
-        i64::from(le_i32(&self.data, 24))
+        self.mpos
     }
     #[inline]
     pub fn isize(&self) -> i64 {
-        i64::from(le_i32(&self.data, 28))
+        self.isize
     }
     /// `bam_get_qname` up to its NUL.
     #[inline]
