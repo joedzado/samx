@@ -250,3 +250,17 @@ path = "fuzz_targets/cram_codecs.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "tview_records"
+path = "fuzz_targets/tview_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tview_region"
+path = "fuzz_targets/tview_region.rs"
+test = false
+doc = false
+bench = false
