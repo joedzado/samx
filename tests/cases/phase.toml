@@ -379,3 +379,10 @@ stdout = "text"
 id = "missing-input"
 args = ["{in:phase/nosuch.bam}"]
 stdout = "text"
+
+# --input-fmt-option decode_md=0 on CRAM input (MD/NM show in the -b output).
+[[case]]
+id = "cram-decode-md0-b"
+args = ["--input-fmt-option", "reference={in:phase/ref.fa}", "--input-fmt-option", "decode_md=0", "-b", "{out:p}", "{in:phase/reads.cram}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]

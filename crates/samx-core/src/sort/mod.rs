@@ -61,6 +61,8 @@ pub enum SortOrder {
 pub struct SortConfig {
     pub input: String,
     pub reference: Option<PathBuf>,
+    /// htslib `CRAM_OPT_DECODE_MD` (`--input-fmt-option decode_md`): MD/NM generated for CRAM.
+    pub decode_md: bool,
     pub order: SortOrder,
     /// `-m` per thread.
     pub max_mem: usize,
@@ -193,6 +195,7 @@ pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
             )));
         }
     };
+    input.set_decode_md(cfg.decode_md);
     let large_pos = header
         .parsed()
         .reference_sequences()

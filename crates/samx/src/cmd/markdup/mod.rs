@@ -12,7 +12,7 @@ use std::io::{BufWriter, Write};
 
 use anyhow::Result;
 use samx_core::index::IdxFormat;
-use samx_core::sort::{Input, OpenError, OutKind, RecordWriter, errno_text};
+use samx_core::sort::{OpenError, OutKind, RecordWriter, errno_text};
 
 use self::core::{Fail, Params, mark_duplicates};
 use super::htsopts::{self, Ev, Global};
@@ -278,7 +278,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let letters = htsopts::mode_from_extension(out_fn).unwrap_or("b");
     let out_kind = ga.out_kind(letters, uncompressed.then_some(0));
     let (read_threads, threads) = ga.io_threads(out_kind.map_or(OutKind::Sam, |k| k.0));
-    let (mut input, mut header) = match Input::open(in_fn, ga.input_reference(), read_threads) {
+    let (mut input, mut header) = match ga.open_input(in_fn, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             return err(&format!(
@@ -288,6 +288,11 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
         Err(OpenError::Header) => return err("error reading header\n"),
     };
+    // Looking `SO` up builds htslib's header records from the reference list: an `@SQ` length the
+    // input reference sanitised is written as the list has it.
+    if header.sync_ln().is_err() {
+        return err("error reading header\n");
+    }
     let (kind, level) = match out_kind {
         Ok(k) => k,
         Err(m) => return err(&format!("error, {m}.\n")),

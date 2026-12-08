@@ -14,7 +14,7 @@ use std::io::{BufWriter, Write};
 use anyhow::Result;
 use samx_core::header::Header;
 use samx_core::sort::record::{RawRecord, ReadError};
-use samx_core::sort::{Input, OpenError, OutKind, RecordWriter, errno_text};
+use samx_core::sort::{OpenError, OutKind, RecordWriter, errno_text};
 
 use super::htsopts::{self, Ev, Global};
 use super::rawbam::{self as rb, *};
@@ -150,7 +150,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
     };
     let (read_threads, threads) = ga.io_threads(kind);
-    let (mut input, mut header) = match Input::open(in_fn, ga.input_reference(), read_threads) {
+    let (mut input, mut header) = match ga.open_input(in_fn, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             print_error(&format!("cannot open input file: {}", errno_text(&e)));
@@ -161,6 +161,12 @@ pub fn run(args: &[String]) -> Result<u8> {
             return Ok(1);
         }
     };
+    // Looking `SO` up builds htslib's header records from the reference list: an `@SQ` length the
+    // input reference sanitised is written as the list has it.
+    if header.sync_ln().is_err() {
+        eprintln!("[bam_mating_core] ERROR: Couldn't read header");
+        return Ok(1);
+    }
     let path = out_fn
         .split_once("##idx##")
         .map_or(out_fn.as_str(), |(f, _)| f);

@@ -657,7 +657,12 @@ fn bam_clip(
         return 1;
     };
     // sam_hdr_find_tag_hd parses the header, and htslib writes a parsed header from its records
-    // (the first @HD line on top).
+    // (the first @HD line on top), built from the reference list first: an `@SQ` length the input
+    // reference sanitised is written as the list has it.
+    if header.sync_ln().is_err() {
+        eprintln!("[ampliconclip] error: could not read header");
+        return 1;
+    }
     if htsopts::hd_so(&header).as_deref() == Some(b"coordinate") {
         let so = [(*b"SO", b"unknown".to_vec())];
         if samx_core::sort::update_hd(&mut header, &so, &[]).is_err() {

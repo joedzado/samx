@@ -24,7 +24,7 @@ use std::io::{BufWriter, IsTerminal, Write};
 
 use anyhow::Result;
 use samx_core::sort::record::{RawRecord, ReadError};
-use samx_core::sort::{Input, OpenError, OutKind, errno_text, strtol0};
+use samx_core::sort::{OpenError, OutKind, errno_text, strtol0};
 
 use super::fixmate::sanitize::{FIX_ALL, FIX_CIGARX, sanitize, sanitize_options};
 use super::htsopts::{self, Ev, Global};
@@ -294,7 +294,7 @@ fn checksum(ga: &Global, o: &mut Opts, ver: Version, fn_: &str, out: &mut dyn Wr
     };
 
     let (read_threads, _) = ga.io_threads(OutKind::Sam);
-    let (mut input, header) = match Input::open(fn_, ga.input_reference(), read_threads) {
+    let (mut input, header) = match ga.open_input(fn_, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             print_error(&format!(

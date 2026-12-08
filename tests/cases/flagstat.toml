@@ -1191,3 +1191,15 @@ stdout = "text"
 id = "cram-trunc-threads"
 args = ["-@", "2", "{in:cramw/trunc.samtools.cram}"]
 stdout = "text"
+
+# --input-fmt-option reference= on CRAM input: used to decode, and a reference that does not open
+# fails the open.
+[[case]]
+id = "cram-input-reference"
+args = ["--input-fmt-option", "reference={in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-reference-missing"
+args = ["--input-fmt-option", "reference={in:cramr/missing.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"

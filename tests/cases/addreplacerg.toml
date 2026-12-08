@@ -456,3 +456,14 @@ id = "sq-an-input-sn-repeated"
 args = ["-r", "ID:x\tSM:y\n@SQ\tSN:chr2\tLN:10\tAN:c9", "an.sam"]
 copy = [{ from = "addreplacerg/an.sam", to = "an.sam" }]
 stdout = "sam"
+
+# --input-fmt-option decode_md=0 and sanitise_SQ_lines on CRAM input (cramr/sqlen.cram).
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "-r", "@RG\tID:x", "-O", "sam", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "-r", "@RG\tID:x", "-O", "sam", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"

@@ -80,6 +80,7 @@ fn cfg(dir: &std::path::Path, fast: bool, n: u32, workers: usize, store_max: i32
         store_max,
         no_pg: true,
         reference: None,
+        decode_md: true,
         read_threads: 1,
         write_threads: 1,
         workers,

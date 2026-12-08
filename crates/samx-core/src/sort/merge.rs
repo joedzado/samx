@@ -37,6 +37,8 @@ pub struct MergeConfig {
     /// `-h`
     pub header_file: Option<String>,
     pub reference: Option<PathBuf>,
+    /// htslib `CRAM_OPT_DECODE_MD` (`--input-fmt-option decode_md`): MD/NM generated for CRAM.
+    pub decode_md: bool,
     pub order: SortOrder,
     /// Output name as given (`-` is stdout; may carry `##idx##<index>`).
     pub output: String,
@@ -127,6 +129,7 @@ fn reader_thread(
     path: String,
     index: Option<String>,
     reference: Option<PathBuf>,
+    decode_md: bool,
     threads: usize,
     hdr_tx: SyncSender<Result<Header, OpenError>>,
     start_rx: Receiver<Option<Query>>,
@@ -139,6 +142,7 @@ fn reader_thread(
             return;
         }
     };
+    input.set_decode_md(decode_md);
     if input.is_unrecognised() {
         let _ = hdr_tx.send(Err(OpenError::Header));
         return;
@@ -187,8 +191,13 @@ fn reader_thread(
                 threads: 0,
                 minimal: false,
             };
-            let mut ir = match IndexedReader::open(&path, index.as_deref(), &opts) {
-                Ok(ir) => ir,
+            let opened =
+                IndexedReader::open_with_header(&path, index.as_deref(), &opts, Some(&header));
+            let mut ir = match opened {
+                Ok(mut ir) => {
+                    ir.set_decode_md(decode_md);
+                    ir
+                }
                 Err(_) => {
                     let _ = tx.send(Msg::IndexFail);
                     return;
@@ -421,7 +430,9 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
 
     // -h: the header to start from.
     if let Some(h) = &cfg.header_file {
-        let hin = match Input::open(h, cfg.reference.clone(), 1) {
+        // samtools opens it with plain `sam_open`: no input options, so no reference and no
+        // `@SQ` length sanitising.
+        let mut hin = match Input::open(h, None, 1) {
             Ok((input, hdr)) if !input.is_unrecognised() => hdr,
             Ok(_) | Err(OpenError::Header) => {
                 return Err(SortError::sort(format!(
@@ -435,6 +446,10 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
                 )));
             }
         };
+        // `trans_tbl_init` looks the lines up through htslib's header records, built from the
+        // reference list (`sam_hdr_fill_hrecs`): `@SQ` lengths the list corrects are rewritten.
+        hin.sync_ln()
+            .map_err(|_| SortError::sort(format!("couldn't read headers from \"{h}\"")))?;
         merged
             .add_header(&hin, cfg.combine_rg, cfg.combine_pg, true, None)
             .map_err(SortError::sort)?;
@@ -462,9 +477,14 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
                 .filter(|s| !s.is_empty()),
             cfg.reference.clone(),
         );
+        let decode_md = cfg.decode_md;
         std::thread::Builder::new()
             .name(format!("merge-in-{i}"))
-            .spawn(move || reader_thread(p, idx, reference, in_threads, hdr_tx, start_rx, tx))
+            .spawn(move || {
+                reader_thread(
+                    p, idx, reference, decode_md, in_threads, hdr_tx, start_rx, tx,
+                )
+            })
             .map_err(|e| SortError::sort(format!("Out of memory: {e}")))?;
         pending.push(Pending {
             hdr_rx,
@@ -476,7 +496,7 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
     let mut reset_order = false;
     for (i, p) in pending.iter().enumerate() {
         let path = &cfg.inputs[i];
-        let header = match p.hdr_rx.recv() {
+        let mut header = match p.hdr_rx.recv() {
             Ok(Ok(h)) => h,
             Ok(Err(OpenError::Open(e))) => {
                 return Err(SortError::sort(format!(
@@ -490,6 +510,11 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
                 )));
             }
         };
+        // As for `-h`: a CRAM `@SQ` length the input reference sanitised, or a BAM text `LN`
+        // that differs from its binary list, comes out as the list has it.
+        header
+            .sync_ln()
+            .map_err(|_| SortError::sort(format!("failed to read header from \"{path}\"")))?;
         let rg = cfg.attach_rg.then(|| rg_from_name(path));
         let tbl = merged
             .add_header(&header, cfg.combine_rg, cfg.combine_pg, true, rg.as_deref())

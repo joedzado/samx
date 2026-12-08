@@ -302,3 +302,9 @@ args = ["--no-PG", "--keep-tag", "CG,XD", "{in:reset/cg.bam}"]
 id = "long-cigar-fastq-aux"
 args = ["--no-PG", "-O", "fastq", "--output-fmt-option", "fastq_aux", "--keep-tag", "CG,XD", "{in:reset/cg.bam}"]
 stdout = "text"
+
+# --input-fmt-option decode_md=0 on CRAM input (the kept MD/NM are not there).
+[[case]]
+id = "cram-decode-md0-keep-tag"
+args = ["--no-PG", "-O", "sam", "--keep-tag", "MD,NM", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"

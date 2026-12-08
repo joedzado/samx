@@ -344,6 +344,18 @@ impl Header {
         Ok(())
     }
 
+    /// htslib `sam_hdr_fill_hrecs`, run by the first lookup in a header (e.g.
+    /// `sam_hdr_find_tag_hd`): the records are built from the reference list first, so an `@SQ`
+    /// whose `LN` differs from the list gets the list's length, as on an edit ([`Self::set_text`]).
+    /// No re-parse when every length agrees.
+    pub fn sync_ln(&mut self) -> io::Result<()> {
+        let text = sync_ln(self.text.clone(), self.parsed.reference_sequences());
+        if text == self.text {
+            return Ok(());
+        }
+        self.set_text(text)
+    }
+
     /// Keep only lines for which `keep(line)` is true (`line` without `\n`).
     pub fn retain_lines<F: FnMut(&[u8]) -> bool>(&mut self, mut keep: F) -> io::Result<()> {
         let mut out = Vec::with_capacity(self.text.len());

@@ -194,7 +194,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
     let mut sparse = false;
     let mut has_index_file = false;
     let mut threads: Option<i32> = None;
-    let mut reference: Option<String> = None;
+    let mut in_opts: Vec<(String, String)> = Vec::new();
     let mut fai: Option<Box<dyn RefFetch>> = None;
     for (c, v) in p.opts {
         let v = v.unwrap_or_default();
@@ -252,7 +252,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
                 info.ref_chunksz = n.wrapping_mul(1024 * 1024);
             }
             opts::INPUT_FMT_OPTION => {
-                if !crate::cmd::flagstat::valid_fmt_option(&v) {
+                if !crate::cmd::htsopts::add_fmt_option(&mut in_opts, &v) {
                     return Err(unknown());
                 }
                 if crate::cmd::flagstat::is_filter_option(&v) {
@@ -260,7 +260,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
                     return Err(Exit::Code(1));
                 }
             }
-            opts::REFERENCE => reference = Some(v),
+            opts::REFERENCE => in_opts.push(("reference".into(), v)),
             c if c == '@' as u32 => match crate::cmd::flagstat::parse_int_value(&v) {
                 Some(n) => threads = Some(n),
                 None => {
@@ -300,7 +300,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
 
     let threads = threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize);
     let ropts = ReaderOptions {
-        reference: reference.map(Into::into),
+        reference: crate::cmd::htsopts::input_reference(&in_opts),
         fai_list: None,
         threads,
         minimal: false,
@@ -328,6 +328,8 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
         Ok(r) => r,
         Err(_) => return Err(header_failed()),
     };
+    let decode_md = crate::cmd::htsopts::decode_md(&in_opts);
+    reader.set_decode_md(decode_md);
     let header = match reader.read_header() {
         Ok(h) => h,
         Err(_) => return Err(header_failed()),
@@ -381,7 +383,10 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
             &ropts,
             Some(&header),
         ) {
-            Ok(i) => i,
+            Ok(mut i) => {
+                i.set_decode_md(decode_md);
+                i
+            }
             Err(_) => {
                 if let Some(i) = &bam_idx_fname {
                     eprintln!("Invalid index file '{i}'");

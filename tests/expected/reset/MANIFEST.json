@@ -8,6 +8,8 @@
   "bad-tag/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "bam-input-threads/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "bam-input-threads/stdout": "a08ec4accc213e8f67a2a6058ec24385aac8e31324887581d51665f391cabf8d",
+  "cram-decode-md0-keep-tag/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cram-decode-md0-keep-tag/stdout": "038366ac59c604e93a5928f61127221451f11828af0d6bcfc84b387650a27489",
   "cram-input-long/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "cram-input-long/stdout": "4b5ec2c7b5166ab0b07d99e29859191bc73b534c9088743d4a420e6d28d1081a",
   "cram-input/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",

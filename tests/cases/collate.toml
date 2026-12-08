@@ -979,3 +979,14 @@ id = "cram-n4-l1"
 args = ["--no-PG", "-n", "4", "-l", "1", "--output-fmt", "cram,version=3.0", "-o", "{out:o.cram}", "{in:collate/pairs.bam}"]
 stdout = "none"
 files = [{ name = "o.cram", compare = "bam" }]
+
+# --input-fmt-option decode_md=0 and sanitise_SQ_lines on CRAM input (cramr/sqlen.cram).
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "-O", "--output-fmt", "sam", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "-O", "--output-fmt", "sam", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"

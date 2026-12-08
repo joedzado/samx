@@ -349,7 +349,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         // The output kind is only known after the mode; threads only change speed.
         ga.io_threads(samx_core::sort::OutKind::Bam)
     };
-    let (mut input, header) = match Input::open(&in_name, ga.input_reference(), read_threads) {
+    let (mut input, header) = match ga.open_input(&in_name, read_threads) {
         Ok((i, h)) => (i, Some(h)),
         Err(OpenError::Open(e)) => {
             print_error(&format!("could not open \"{in_name}\": {}", errno_text(&e)));

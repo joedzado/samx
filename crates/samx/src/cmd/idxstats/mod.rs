@@ -10,7 +10,7 @@ use samx_core::region::find_index;
 use samx_core::stats::{OpenError, StatReader, load_index};
 
 use super::flagstat::getopt::{self, Ev, IDXSTATS, code};
-use super::flagstat::{errno_text, is_filter_option, parse_int_value, valid_fmt_option};
+use super::flagstat::{errno_text, is_filter_option, parse_int_value};
 
 const USAGE: &str = "\
 Usage: samtools idxstats [options] <in.bam>
@@ -54,11 +54,12 @@ pub fn run(args: &[String]) -> Result<u8> {
     let parsed = getopt::parse(args, &IDXSTATS);
     let mut has_index_file = false;
     let mut threads: Option<i32> = None;
+    let mut in_opts = Vec::new();
     for ev in parsed.events {
         match ev {
             Ev::Opt(c, None) if c == 'X' as u32 => has_index_file = true,
             Ev::Opt(code::INPUT_FMT_OPTION, Some(v)) => {
-                if !valid_fmt_option(&v) {
+                if !super::htsopts::add_fmt_option(&mut in_opts, &v) {
                     return usage_err();
                 }
                 if is_filter_option(&v) {
@@ -104,6 +105,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         input,
         threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize),
         true,
+        super::htsopts::input_reference(&in_opts),
     ) {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {

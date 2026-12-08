@@ -990,3 +990,36 @@ stdout = "none"
 id = "err-index-unsorted-pos-minus2"
 args = ["--write-index", "--no-PG", "-o", "{out:o.bam}", "{in:sort/posm2.bam}"]
 stdout = "none"
+
+# --input-fmt-option decode_md=0 (no MD/NM generated, cF still dropped) and htslib's
+# sanitise_SQ_lines (with a reference, an @SQ whose .fai length differs from LN takes the .fai
+# length) on CRAM input. cramr/sqlen.cram has chr1 at LN:650, cramr/ref.fa 600.
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "-O", "sam", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-decode-md0-n"
+args = ["--no-PG", "-n", "-O", "sam", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-decode-md0-threads"
+args = ["--no-PG", "-@", "2", "-O", "sam", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "-O", "sam", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len-pg"
+args = ["-O", "sam", "--input-fmt-option", "reference={in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+
+[[case]]
+id = "cram-sq-len-bam"
+args = ["--no-PG", "-o", "{out:o.bam}", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "gz" }]

@@ -1,5 +1,9 @@
 {
  "files": {
+  "cram-input-reference/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cram-input-reference/stdout": "21e2768d8cd10f8f1a1623a05de1e780c11267e70d7c898cca76b6cbbfd163cf",
+  "cram-reference-missing/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+  "cram-reference-missing/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "cram-trunc-threads/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "cram-trunc-threads/stdout": "f491c7a6feac5002fcd69dc0f57df7ce9cc3afa1e8c813d52c6523f4491c3310",
   "cram-trunc/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",

@@ -1876,3 +1876,16 @@ args = ["-f", "o_%#.fq", "--output-fmt-option", "fastq_umi=1x", "{in:split/rg.ba
 stdout = "text"
 files = [{ name = "o_0.fq", compare = "text" }, { name = "o_1.fq", compare = "text" }, { name = "o_2.fq", compare = "text" }]
 flags = ["--output-fmt-option", "-f"]
+
+# --input-fmt-option decode_md=0 and sanitise_SQ_lines on CRAM input (cramr/sqlen.cram).
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "--output-fmt", "sam", "-f", "%!.%.", "-u", "{out:noRG.sam}", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+files = [{ name = "g1.sam", compare = "text" }, { name = "noRG.sam", compare = "text" }]
+
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "--output-fmt", "sam", "-f", "%!.%.", "-u", "{out:noRG.sam}", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"
+files = [{ name = "g1.sam", compare = "text" }, { name = "noRG.sam", compare = "text" }]
