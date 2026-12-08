@@ -192,9 +192,10 @@ pub fn format_record(header: &Header, record: &RecordBuf, out: &mut Vec<u8>) -> 
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "reference id out of range"))
     };
 
+    // An empty name (SAM's empty QNAME, BAM's `l_read_name` 1) prints as nothing, as htslib.
     match record.name() {
-        Some(n) if !n.is_empty() => out.extend_from_slice(n),
-        _ => out.push(b'*'),
+        Some(n) => out.extend_from_slice(n),
+        None => out.push(b'*'),
     }
     out.push(b'\t');
     push_int(out, i64::from(record.flags().bits()));

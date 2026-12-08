@@ -22,8 +22,10 @@ impl fmt::Display for ParseError {
 }
 
 pub(super) fn parse_name(src: &[u8], name: &mut Option<BString>) -> Result<(), ParseError> {
+    // samx patch: htslib `sam_parse1` reads an empty name (with a warning), and names of any
+    // bytes but a tab (`[W::sam_parse1] empty query name`).
     if src.is_empty() {
-        return Err(ParseError::Empty);
+        eprintln!("[W::sam_parse1] empty query name");
     }
 
     if let Some(name) = name {
@@ -47,7 +49,8 @@ mod tests {
         parse_name(b"r0", &mut name)?;
         assert_eq!(name, Some(BString::from(b"r0")));
 
-        assert_eq!(parse_name(b"", &mut name), Err(ParseError::Empty));
+        parse_name(b"", &mut name)?;
+        assert_eq!(name, Some(BString::from(b"")));
 
         Ok(())
     }

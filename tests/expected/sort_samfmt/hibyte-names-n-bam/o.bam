@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:queryname	SS:queryname:natural
+@SQ	SN:chr1	LN:200
+@SQ	SN:chr2	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools sort -n -o /out/hibyte-names-n-bam/files/o.bam /data/small/samfmt/hibyte_names.sam
+read€x	4	*	0	0	*	*	0	0	ACGTACGTAC	IIIIIIIIII
+rÃ©ad1	0	chr1	10	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	NM:i:0
+ z	0	chr2	5	10	4M2I4M	*	0	0	ACGTACGTAC	IIIIIIIIII	XZ:Z:ok
+ÿþ€	16	chr1	20	40	10M	*	0	0	ACGTACGTAC	IIIIIIIIII

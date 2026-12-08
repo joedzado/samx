@@ -14,7 +14,7 @@ use samx_core::samline::{Need, Rec, SamParser};
 
 use super::{dump_ref, tid2len, walk_md};
 use crate::cmd::depad::HTS_NT16 as SEQ_NT16_TABLE;
-use crate::cmd::depth::input::{check_lengths, from_buf, refs_of};
+use crate::cmd::depth::input::{check_sam_lengths, from_buf, refs_of};
 
 const NEED: Need = Need {
     qual: false,
@@ -111,7 +111,7 @@ pub(super) fn md2ref(path: &str, h: &Header, out: &mut dyn Write, verbose: bool)
                 _ => None,
             }
         };
-        if check_lengths(&rec).is_err() {
+        if check_sam_lengths(&rec).is_err() {
             read_err = true;
             break;
         }

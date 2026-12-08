@@ -75,6 +75,9 @@ pub enum ParseError {
     InvalidQualityScores(quality_scores::ParseError),
     /// The data is invalid.
     InvalidData(data::ParseError),
+    /// samx patch: the CIGAR's query length differs from a non-empty SEQ (htslib `sam_parse1`
+    /// checks this whatever the flags say).
+    CigarSequenceLengthMismatch,
 }
 
 impl error::Error for ParseError {
@@ -92,6 +95,7 @@ impl error::Error for ParseError {
             Self::InvalidSequence(e) => Some(e),
             Self::InvalidQualityScores(e) => Some(e),
             Self::InvalidData(e) => Some(e),
+            Self::CigarSequenceLengthMismatch => None,
         }
     }
 }
@@ -113,6 +117,9 @@ impl fmt::Display for ParseError {
             Self::InvalidSequence(_) => write!(f, "invalid sequence"),
             Self::InvalidQualityScores(_) => write!(f, "invalid quality scores"),
             Self::InvalidData(_) => write!(f, "invalid data"),
+            Self::CigarSequenceLengthMismatch => {
+                write!(f, "CIGAR and query sequence are of different length")
+            }
         }
     }
 }
@@ -204,6 +211,22 @@ pub(crate) fn parse_record_buf(
 
     record.data_mut().clear();
     parse_data(src, record.data_mut()).map_err(ParseError::InvalidData)?;
+
+    // samx patch: htslib `sam_parse1` fails a record whose CIGAR query length differs from a
+    // non-empty SEQ, mapped or not.
+    let seq_len = record.sequence().len();
+    if seq_len > 0 && !record.cigar().as_ref().is_empty() {
+        let qlen: usize = record
+            .cigar()
+            .as_ref()
+            .iter()
+            .filter(|op| op.kind().consumes_read())
+            .map(|op| op.len())
+            .sum();
+        if qlen != seq_len {
+            return Err(ParseError::CigarSequenceLengthMismatch);
+        }
+    }
 
     Ok(())
 }

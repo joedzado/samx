@@ -360,6 +360,15 @@ args = ["-P", "{in:reheader/m5/ur_m5_kept.sam}", "{in:reheader/in30.cram}"]
 copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
 stdout = "text"
 
+# A UR that is not UTF-8 names those exact bytes ("\xff.fa", which doesn't exist); the file at the
+# name a lossy UTF-8 reading would give (U+FFFD ".fa") must not be used. (The positive case, a
+# non-UTF-8 path that exists, is the unit test `ur_bytes_need_not_be_utf8` in cmd/reheader/m5.rs.)
+[[case]]
+id = "cram-m5-nonutf8-ur"
+args = ["-P", "{in:reheader/m5/ur_nonutf8.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "�.fa" }, { from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
 [[case]]
 id = "cram-m5-remote-ur"
 args = ["-P", "{in:reheader/m5/ur_remote.sam}", "{in:reheader/in30.cram}"]

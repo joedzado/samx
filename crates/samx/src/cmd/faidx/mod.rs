@@ -443,7 +443,7 @@ fn write_index(out: &mut Out, output_file: &str, bgzf: bool) -> bool {
             && out
                 .w
                 .gzi()
-                .map(|g| write_file(&format!("{output_file}.gzi"), &gzi_bytes(g)).is_ok())
+                .map(|g| write_file(format!("{output_file}.gzi"), &gzi_bytes(g)).is_ok())
                 .unwrap_or(false);
         if !gzi_ok {
             eprintln!("[faidx] Failed to create index gzi file for output.");
