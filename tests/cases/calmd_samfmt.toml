@@ -1,0 +1,21 @@
+# SAM parsing parity (aux values, high-byte names).
+# Fixtures: tests/data/small/samfmt (gen.py).
+subcommand = "calmd"
+in_scope_flags = []
+
+[[case]]
+id = "aux-junk"
+args = ['{in:samfmt/aux_junk.sam}', '{in:samfmt/ref.fa}']
+
+[[case]]
+id = "aux-bytes"
+args = ['{in:samfmt/aux_bytes.sam}', '{in:samfmt/ref.fa}']
+
+[[case]]
+id = "hibyte-names"
+args = ['{in:samfmt/hibyte_names.sam}', '{in:samfmt/ref.fa}']
+
+[[case]]
+id = "unmapped-cigar-len"
+args = ['{in:samfmt/unmapped_cigar_len.sam}', '{in:samfmt/ref.fa}']
+

@@ -1,0 +1,7 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:200
+@RG	ID:g1	LB:libA
+@RG	ID:5	LB:libB
+@RG	ID:x	LB:libC
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools view -l libB -b -o /out/rg-odd-l-bam/files/o.bam /data/small/samfmt/rg_odd.sam
+z5	0	chr1	14	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	RG:Z:5	XF:f:-0.5	XT:Z:1

@@ -1,0 +1,147 @@
+# SAM parsing parity through a writer (names, aux values) and BAM header text handling.
+# Fixtures: tests/data/small/samfmt (gen.py).
+subcommand = "sort"
+in_scope_flags = []
+
+[[case]]
+id = "hibyte-names"
+args = ['-O', 'sam', '{in:samfmt/hibyte_names.sam}']
+
+[[case]]
+id = "hibyte-names-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/hibyte_names.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "hibyte-names-n"
+args = ['-n', '-O', 'sam', '{in:samfmt/hibyte_names.sam}']
+
+[[case]]
+id = "hibyte-names-n-bam"
+args = ['-n', '-o', '{out:o.bam}', '{in:samfmt/hibyte_names.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "empty-name-n"
+args = ['-n', '-O', 'sam', '{in:samfmt/empty_name.sam}']
+
+[[case]]
+id = "empty-name-n-bam"
+args = ['-n', '-o', '{out:o.bam}', '{in:samfmt/empty_name.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "aux-junk"
+args = ['-O', 'sam', '{in:samfmt/aux_junk.sam}']
+
+[[case]]
+id = "aux-junk-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/aux_junk.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "aux-bytes"
+args = ['-O', 'sam', '{in:samfmt/aux_bytes.sam}']
+
+[[case]]
+id = "aux-bytes-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/aux_bytes.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "rg-odd"
+args = ['-O', 'sam', '{in:samfmt/rg_odd.sam}']
+
+[[case]]
+id = "rg-odd-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/rg_odd.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "mapped-cigar-len"
+args = ['-O', 'sam', '{in:samfmt/mapped_cigar_len.sam}']
+
+[[case]]
+id = "unmapped-cigar-len"
+args = ['-O', 'sam', '{in:samfmt/unmapped_cigar_len.sam}']
+
+[[case]]
+id = "aux-overflow"
+args = ['-O', 'sam', '{in:samfmt/aux_overflow.sam}']
+
+[[case]]
+id = "partial-sq"
+args = ['-O', 'sam', '{in:samfmt/partial_sq.bam}']
+
+[[case]]
+id = "partial-sq-nopg"
+args = ['--no-PG', '-O', 'sam', '{in:samfmt/partial_sq.bam}']
+
+[[case]]
+id = "partial-sq-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/partial_sq.bam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "partial-sq-ln"
+args = ['-O', 'sam', '{in:samfmt/partial_sq_ln.bam}']
+
+[[case]]
+id = "partial-sq-ln-nopg"
+args = ['--no-PG', '-O', 'sam', '{in:samfmt/partial_sq_ln.bam}']
+
+[[case]]
+id = "partial-sq-ln-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/partial_sq_ln.bam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "extra-sq"
+args = ['-O', 'sam', '{in:samfmt/extra_sq.bam}']
+
+[[case]]
+id = "extra-sq-nopg"
+args = ['--no-PG', '-O', 'sam', '{in:samfmt/extra_sq.bam}']
+
+[[case]]
+id = "extra-sq-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/extra_sq.bam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "no-sq"
+args = ['-O', 'sam', '{in:samfmt/no_sq.bam}']
+
+[[case]]
+id = "no-sq-nopg"
+args = ['--no-PG', '-O', 'sam', '{in:samfmt/no_sq.bam}']
+
+[[case]]
+id = "no-sq-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/no_sq.bam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "hdr-pad"
+args = ['-O', 'sam', '{in:samfmt/hdr_pad.bam}']
+
+[[case]]
+id = "hdr-pad-nopg"
+args = ['--no-PG', '-O', 'sam', '{in:samfmt/hdr_pad.bam}']
+
+[[case]]
+id = "hdr-pad-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/hdr_pad.bam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+

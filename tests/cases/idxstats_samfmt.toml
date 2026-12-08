@@ -1,0 +1,40 @@
+# BAM headers whose text lists only some (or none, or extra) binary refs; SAM parsing.
+# Fixtures: tests/data/small/samfmt (gen.py).
+subcommand = "idxstats"
+in_scope_flags = []
+
+[[case]]
+id = "partial-sq-bam"
+args = ['{in:samfmt/partial_sq.bam}']
+stdout = "text"
+
+[[case]]
+id = "partial-sq-ln-bam"
+args = ['{in:samfmt/partial_sq_ln.bam}']
+stdout = "text"
+
+[[case]]
+id = "extra-sq-bam"
+args = ['{in:samfmt/extra_sq.bam}']
+stdout = "text"
+
+[[case]]
+id = "no-sq-bam"
+args = ['{in:samfmt/no_sq.bam}']
+stdout = "text"
+
+[[case]]
+id = "hdr-pad-bam"
+args = ['{in:samfmt/hdr_pad.bam}']
+stdout = "text"
+
+[[case]]
+id = "hibyte-names-sam"
+args = ['{in:samfmt/hibyte_names.sam}']
+stdout = "text"
+
+[[case]]
+id = "aux-junk-sam"
+args = ['{in:samfmt/aux_junk.sam}']
+stdout = "text"
+

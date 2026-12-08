@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:200
+@SQ	SN:chr2	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools sort -O sam /data/small/samfmt/aux_bytes.sam
+b1	0	chr1	10	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XZ:Z:cafÃ© 	XH:H:beef	CO:Z:ÿ
+b2	0	chr1	12	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XA:A:~

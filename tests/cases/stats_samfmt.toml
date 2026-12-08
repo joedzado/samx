@@ -1,0 +1,25 @@
+# SAM parsing parity (aux values, high-byte names, CIGAR vs SEQ length).
+# Fixtures: tests/data/small/samfmt (gen.py).
+subcommand = "stats"
+in_scope_flags = []
+
+[[case]]
+id = "aux-junk"
+args = ['{in:samfmt/aux_junk.sam}']
+stdout = "samstats"
+
+[[case]]
+id = "hibyte-names"
+args = ['{in:samfmt/hibyte_names.sam}']
+stdout = "samstats"
+
+[[case]]
+id = "empty-name"
+args = ['{in:samfmt/empty_name.sam}']
+stdout = "samstats"
+
+[[case]]
+id = "unmapped-cigar-len"
+args = ['{in:samfmt/unmapped_cigar_len.sam}']
+stdout = "samstats"
+
