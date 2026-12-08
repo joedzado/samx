@@ -6,7 +6,7 @@ Times are IST.
 PR #2 (scope 2-6) merged into main on 2026-12-06. Branch `view` (f69984c) since then has wave A
 (stats/flags/head/quickcheck, mpileup/bedcov, fastq/fasta/collate/cat/split, CRAM writing +
 `.crai`, CRAM 1.0-2.1 input for cat), calmd/reheader/addreplacerg + view `-B`/`-z`/`-P`, and
-consensus/reference/depad. Linux: **6236/6236 cases pass across 52 suites**, every in-scope flag
+consensus/reference/depad. Linux: **6416/6416 cases pass across 53 suites** (with tview, 2026-12-08), every in-scope flag
 covered, cross-read passes on every suite that writes SAM/BAM/CRAM. fmt, clippy and cargo test
 clean.
 
@@ -32,12 +32,14 @@ Gate status:
   mpileup default threads slower on `-s -O --output-extra`; head default threads 1.25-1.65x on
   tiny files; CRAM 4.0 input (htslib reads it, samx rejects it; no reference-made fixtures).
 
-Parity: **28 of samtools 1.25's 40 commands done** (excluding help/version): view index faidx sort
+Parity: **29 of samtools 1.25's 40 commands done** (excluding help/version): view index faidx sort
 flagstat idxstats depth coverage merge fixmate markdup mpileup bedcov stats flags head quickcheck
-fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad (plus the
+fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad tview (plus the
 `bam2fq` alias, CRAM writing and `.crai`). In progress (import-dict): import reset dict fqidx
 checksum samples cram-size. Started 2026-12-08 (own sessions from view 1811cb2): ampliconclip +
-ampliconstats, phase + targetcut, tview.
+ampliconstats, phase + targetcut. tview merged 2026-12-08 (3 terminal-mode differences
+awaiting Ravi: Ctrl-C exit 130 in raw mode, Ctrl-Z/Ctrl-\\/Ctrl-S/Q ignored, `-d C` without a
+terminal prints the text view).
 
 Faster checks (Ravi, 2026-12-05; HANDOFF.md "Keep checks fast"): parallel case runner, cached
 samtools bench times (`metrics/perf-baseline.json`), bench CPUs 40-47 reserved on helium, fuzz capped
