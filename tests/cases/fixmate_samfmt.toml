@@ -23,3 +23,6 @@ args = ['-O', 'sam', '{in:samfmt/unmapped_cigar_len.sam}', '-']
 id = "aux-overflow"
 args = ['-O', 'sam', '{in:samfmt/aux_overflow.sam}', '-']
 
+[[case]]
+id = "aux-double"
+args = ['-O', 'sam', '{in:samfmt/aux_double.sam}', '-']

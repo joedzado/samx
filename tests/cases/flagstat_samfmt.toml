@@ -48,3 +48,12 @@ id = "mapped-cigar-len"
 args = ['{in:samfmt/mapped_cigar_len.sam}']
 stdout = "text"
 
+[[case]]
+id = "aux-double"
+args = ['{in:samfmt/aux_double.sam}']
+stdout = "text"
+
+[[case]]
+id = "aux-hijunk-end"
+args = ['{in:samfmt/aux_hijunk_end.sam}']
+stdout = "text"

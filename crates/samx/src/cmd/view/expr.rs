@@ -373,6 +373,7 @@ impl Rec<'_> {
                 Value::Int32(n) => AuxVal::Num(f64::from(*n)),
                 Value::UInt32(n) => AuxVal::Num(f64::from(*n)),
                 Value::Float(f) => AuxVal::Num(f64::from(*f)),
+                Value::Double(f) => AuxVal::Num(*f),
                 Value::Array(_) => AuxVal::Unsupported,
             }),
             RecRef::Raw(_) => {

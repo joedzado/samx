@@ -121,6 +121,7 @@ fn encoded_value_len(value: &Value) -> io::Result<i32> {
         Value::Character(_) | Value::Int8(_) | Value::UInt8(_) => 1,
         Value::Int16(_) | Value::UInt16(_) => 2,
         Value::Int32(_) | Value::UInt32(_) | Value::Float(_) => 4,
+        Value::Double(_) => 8,
         Value::String(s) | Value::Hex(s) => s
             .len()
             .checked_add(1)

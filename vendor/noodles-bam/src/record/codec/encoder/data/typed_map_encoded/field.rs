@@ -11,6 +11,7 @@ const UINT16_TYPE_VALUE: u8 = b'S';
 const INT32_TYPE_VALUE: u8 = b'i';
 const UINT32_TYPE_VALUE: u8 = b'I';
 const FLOAT_TYPE_VALUE: u8 = b'f';
+const DOUBLE_TYPE_VALUE: u8 = b'd';
 const STRING_TYPE_VALUE: u8 = b'Z';
 const HEX_TYPE_VALUE: u8 = b'H';
 const ARRAY_TYPE_VALUE: u8 = b'B';
@@ -37,6 +38,11 @@ pub(super) fn write_field(dst: &mut Vec<u8>, src: &mut &[u8]) -> io::Result<()> 
         }
         INT32_TYPE_VALUE | UINT32_TYPE_VALUE | FLOAT_TYPE_VALUE => {
             src.split_off(..mem::size_of::<u32>())
+                .ok_or_else(unexpected_eof)?;
+        }
+        // samx patch: htslib's `d` (8-byte little-endian double).
+        DOUBLE_TYPE_VALUE => {
+            src.split_off(..mem::size_of::<f64>())
                 .ok_or_else(unexpected_eof)?;
         }
         STRING_TYPE_VALUE => {

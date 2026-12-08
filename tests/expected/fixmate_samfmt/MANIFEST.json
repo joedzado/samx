@@ -2,6 +2,8 @@
  "files": {
   "aux-bytes/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "aux-bytes/stdout": "ae7f3eee5116ae423d133ab492e0e3b11c2404474229515023a4cdcc48f10e1e",
+  "aux-double/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "aux-double/stdout": "8fb2b3e14cad6df00f33f9f518c679f5ea1d1afb9ec8d4e4a83835aec8b45e0c",
   "aux-junk/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "aux-junk/stdout": "a23eedff5c8b35ebc240de685c56f54b2a14003d57a14d258e1f7da3f80181ef",
   "aux-overflow/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",

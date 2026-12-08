@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:unsorted
+@SQ	SN:chr1	LN:200
+@SQ	SN:chr2	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools markdup -O sam /data/small/samfmt/aux_double.sam -
+d1	0	chr1	10	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XD:d:1.5
+d2	16	chr1	12	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XD:d:1e+300	XE:d:-0	NM:i:0

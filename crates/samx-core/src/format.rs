@@ -157,6 +157,10 @@ fn push_aux(out: &mut Vec<u8>, tag: [u8; 2], value: &Value) {
             out.extend_from_slice(b"f:");
             format_g(f64::from(*f), out);
         }
+        Value::Double(f) => {
+            out.extend_from_slice(b"d:");
+            format_g(*f, out);
+        }
         Value::String(s) => {
             out.extend_from_slice(b"Z:");
             out.extend_from_slice(s);

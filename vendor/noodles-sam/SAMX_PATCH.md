@@ -22,3 +22,11 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    htslib keeps them.
 7. `Data::shift_remove` (`alignment/record_buf/data.rs`): order-preserving removal of one field
    (noodles' `remove` swaps in the last field), for htslib-ordered tag edits.
+8. `d` (double) aux values, an htslib extension outside the SAM spec: new `Type::Double` and
+   `Value::Double(f64)` (record and record buf), read from SAM with `strtod` like htslib
+   `sam_parse1` (`io/reader/record_buf/data/field/{ty,value}.rs`), written as `d`. Needs the
+   matching noodles-bam and noodles-cram patches.
+9. A value followed by a byte that ends htslib's junk skip (`<= '\t'` as a signed `char`, so any
+   byte >= 0x80) is accepted when that byte is the last byte of the line, as htslib does (it
+   skips it and the line ends); elsewhere it still fails (`io/reader/record_buf/data/field.rs`
+   passes `last` to `parse_value`).

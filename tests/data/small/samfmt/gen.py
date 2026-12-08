@@ -14,7 +14,10 @@ empty_name.sam      an empty QNAME (htslib warns and keeps it)
 aux_bytes.sam       Z values with bytes outside ' '..'~'
 aux_char_hibyte.sam / aux_int_hijunk.sam
                     a byte >= 0x80 where htslib reads a signed char <= '\t' (it fails the record)
-aux_double.sam      a `d` aux value (no suite case yet: samx's noodles paths can't hold one)
+aux_hijunk_end.sam  such a byte (or a control byte) as the last byte of the line, after a numeric
+                    or character value (htslib keeps the record)
+aux_double.sam / aux_double.bam
+                    `d` (double) aux values, htslib's extension (edge values, junk)
 rg_odd.sam          RG tags of other types than Z, float tags before other tags (view -l / -d)
 hdr_pad.bam         header text followed by NUL padding counted in l_text
 partial_sq.bam      binary references chr1, chr2, chr3; the text has an @SQ line for chr2 only
@@ -147,8 +150,29 @@ sam("aux_int_hijunk.sam", H, [
     ("j1", 0, "chr1", 10, 30, "10M", "*", 0, 0, SB, QB),
     ("j2", 0, "chr1", 12, 30, "10M", "*", 0, 0, SB, QB, b"NM:i:5\xc3\xa9", b"XS:Z:x"),
 ])
+sam("aux_hijunk_end.sam", H, [
+    ("h1", 0, "chr1", 10, 30, "10M", "*", 0, 0, SB, QB, b"XS:Z:x", b"NM:i:5\xc3"),
+    ("h2", 0, "chr1", 12, 30, "10M", "*", 0, 0, SB, QB, b"XF:f:1.5x\xa9"),
+    ("h3", 0, "chr1", 14, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:2.5\xc3"),
+    ("h4", 0, "chr1", 16, 30, "10M", "*", 0, 0, SB, QB, b"XA:A:a\xc3"),
+    ("h5", 0, "chr1", 18, 30, "10M", "*", 0, 0, SB, QB, b"XB:i:7\x01"),
+])
+# `d` values as htslib reads them (strtod) and prints them (%g): signs of zero and NaN, inf,
+# denormals, hex, rounding at 6 digits, trailing junk, and 3.2e-322 (bytes "A\0\0...", which
+# `view -d XD:A` matches as a C string).
 sam("aux_double.sam", H, [
     ("d1", 0, "chr1", 10, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:1.5"),
+    ("d2", 16, "chr1", 12, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:1e300", b"XE:d:-0",
+     b"NM:i:0"),
+    ("d3", 0, "chr2", 3, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:-2.5e-10x", b"XF:f:1.5"),
+    ("d4", 0, "chr1", 5, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:nan", b"XE:d:-inf"),
+    ("d5", 0, "chr1", 30, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:0x1.8p1", b"XE:d:3.2e-322"),
+    ("d6", 0, "chr2", 50, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:123456.5",
+     b"XE:d:0.30000000000000004"),
+    ("d7", 0, "chr1", 40, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:-NaN", b"XE:d:INFINITY"),
+    ("d8", 4, "*", 0, 0, "*", "*", 0, 0, SB, QB, b"XD:d:  4.9e-324", b"XE:d:1e400"),
+    ("d9", 0, "chr1", 60, 30, "10M", "*", 0, 0, SB, QB, b"XD:d:100", b"XG:d:1e-5",
+     b"XH:d:999999.5", b"XI:d:-0.0001", b"XJ:d:+7."),
 ])
 RG = (b"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:200\n@RG\tID:g1\tLB:libA\n@RG\tID:5\tLB:libB\n"
       b"@RG\tID:x\tLB:libC\n")
@@ -176,6 +200,21 @@ bam("partial_sq_ln.bam", b"@HD\tVN:1.6\n@SQ\tSN:chr2\tLN:90\tAS:x\n@RG\tID:g\n",
 bam("extra_sq.bam", b"@HD\tVN:1.6\n@SQ\tSN:chr1\tLN:200\n@SQ\tSN:chrX\tLN:300\n"
     b"@SQ\tSN:chr2\tLN:100\n@SQ\tSN:chr3\tLN:50\n", REFS, RECS)
 bam("no_sq.bam", b"@HD\tVN:1.6\n@CO\tno SQ lines\n", REFS, RECS)
+
+
+def d(tag: bytes, v) -> bytes:
+    return tag + b"d" + (v if isinstance(v, bytes) else struct.pack("<d", v))
+
+
+bam("aux_double.bam", H, [(b"chr1", 200), (b"chr2", 100)], [
+    record(b"b1", 0, 0, 9, 30, [(10, 0)], S, Q, d(b"XD", 1.5) + b"NMC\x00"),
+    record(b"b2", 16, 0, 11, 30, [(10, 0)], S, Q, d(b"XD", 1e300) + d(b"XE", -0.0)),
+    record(b"b3", 0, 1, 2, 30, [(10, 0)], S, Q,
+           d(b"XD", float("nan")) + d(b"XE", b"\x00\x00\x00\x00\x00\x00\xf8\xff")),
+    record(b"b4", 0, 0, 4, 30, [(10, 0)], S, Q, d(b"XD", -3.0) + d(b"XE", float("-inf"))),
+    record(b"b5", 0, 0, 29, 30, [(10, 0)], S, Q, d(b"XD", 5e-324) + d(b"XE", 3.2e-322)),
+    record(b"b6", 4, -1, -1, 0, [], S, Q, d(b"XD", 123456.5) + b"XSZk\x00"),
+])
 
 fa, fai = b"", b""
 for n, ln in REFS:

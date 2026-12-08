@@ -23,3 +23,7 @@ id = "unmapped-cigar-len"
 args = ['{in:samfmt/unmapped_cigar_len.sam}']
 stdout = "samstats"
 
+[[case]]
+id = "aux-double"
+args = ['{in:samfmt/aux_double.sam}']
+stdout = "samstats"

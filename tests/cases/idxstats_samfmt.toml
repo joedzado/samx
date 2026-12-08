@@ -38,3 +38,7 @@ id = "aux-junk-sam"
 args = ['{in:samfmt/aux_junk.sam}']
 stdout = "text"
 
+[[case]]
+id = "aux-double-sam"
+args = ['{in:samfmt/aux_double.sam}']
+stdout = "text"

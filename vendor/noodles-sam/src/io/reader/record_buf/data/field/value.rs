@@ -60,7 +60,8 @@ impl fmt::Display for ParseError {
     }
 }
 
-pub(super) fn parse_value(src: &mut &[u8], ty: Type) -> Result<Value, ParseError> {
+/// `last`: the field ends the line (samx patch, see the junk check below).
+pub(super) fn parse_value(src: &mut &[u8], ty: Type, last: bool) -> Result<Value, ParseError> {
     // samx patch: htslib `aux_parse` fails a value that is empty or starts with a byte <= '\t'
     // as a (signed) `char`, so also any byte >= 0x80 ("incomplete aux field"), except for `Z`
     // and `H`.
@@ -74,6 +75,11 @@ pub(super) fn parse_value(src: &mut &[u8], ty: Type) -> Result<Value, ParseError
             let (v, used) = strtod(src);
             (Value::Float(v as f32), used)
         }
+        // samx patch: htslib stores `strtod`'s double as is.
+        Type::Double => {
+            let (v, used) = strtod(src);
+            (Value::Double(v), used)
+        }
         Type::String => return parse_string(src),
         Type::Hex => return parse_hex(src),
         Type::Array => {
@@ -83,10 +89,14 @@ pub(super) fn parse_value(src: &mut &[u8], ty: Type) -> Result<Value, ParseError
         }
         _ => return Err(ParseError::InvalidType(ty)),
     };
-    // samx patch: htslib skips the rest of the field (`while (*q > '\t') q++`). A byte that ends
-    // that skip early (<= '\t' as a signed `char`) makes it parse the rest of the line from the
-    // middle of the field, which fails on any line samx can tell apart; fail it here.
-    if src[used..].iter().any(|&b| stops_skip(b)) {
+    // samx patch: htslib skips the rest of the field (`while (*q > '\t') q++`), then one more
+    // byte, and reads the next field from there. A byte that ends that skip early (<= '\t' as a
+    // signed `char`) is harmless as the very last byte of the line (the skip ends the line);
+    // elsewhere htslib parses the rest of the line from the middle of the field, which fails on
+    // any line samx can tell apart; fail it here.
+    if let Some(k) = src[used..].iter().position(|&b| stops_skip(b))
+        && !(last && used + k + 1 == src.len())
+    {
         return Err(ParseError::InvalidCharacter);
     }
     Ok(value)
@@ -308,10 +318,10 @@ mod tests {
         use crate::alignment::record_buf::data::field::value::Array;
 
         fn t(mut src: &[u8], ty: Type, expected: Value) {
-            assert_eq!(parse_value(&mut src, ty), Ok(expected));
+            assert_eq!(parse_value(&mut src, ty, false), Ok(expected));
         }
         fn bad(mut src: &[u8], ty: Type) {
-            assert!(parse_value(&mut src, ty).is_err(), "{src:?}");
+            assert!(parse_value(&mut src, ty, false).is_err(), "{src:?}");
         }
 
         // As htslib `aux_parse` reads them (samx patch).
@@ -347,6 +357,12 @@ mod tests {
         t(b"INFINITY", Type::Float, Value::Float(f32::INFINITY));
         t(b"1e400", Type::Float, Value::Float(f32::INFINITY));
         bad(b"", Type::Float);
+
+        t(b"1.5", Type::Double, Value::Double(1.5));
+        t(b"1e300x", Type::Double, Value::Double(1e300));
+        t(b"0x1.8p1", Type::Double, Value::Double(3.0));
+        t(b"-inf", Type::Double, Value::Double(f64::NEG_INFINITY));
+        bad(b"", Type::Double);
 
         t(b"", Type::String, Value::from(""));
         t(b" ", Type::String, Value::from(" "));
