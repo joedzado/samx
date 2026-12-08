@@ -201,6 +201,15 @@
    "stats_records": 41.6
   }
  },
+ "tview": {
+  "crashes": 0,
+  "last": "2026-12-08T18:16+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "tview_records": 30.0,
+   "tview_region": 30.0
+  }
+ },
  "view": {
   "crashes": 38,
   "last": "2026-12-06T12:42+05:30",

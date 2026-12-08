@@ -1412,6 +1412,41 @@
   "md5": "55624fbdbf36e95da761d96f15efe40c",
   "samtools_s": 0.0408
  },
+ "tview/300x-w1000": {
+  "at": "2026-12-08T18:29",
+  "cmd": "samtools tview -d T -p chr20:30000000 -w 1000 /large/HG002.GRCh38.300x_chr20.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "57387a964a4efeaf6d1257cb91ce79bc",
+  "samtools_s": 0.1228
+ },
+ "tview/300x-w20000": {
+  "at": "2026-12-08T18:31",
+  "cmd": "samtools tview -d T -p chr20:30000000 -w 20000 /large/HG002.GRCh38.300x_chr20.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "01dd7b1fbaab67346bb0272d0301f781",
+  "samtools_s": 0.3168
+ },
+ "tview/300x-w20000-noref": {
+  "at": "2026-12-08T18:34",
+  "cmd": "samtools tview -d T -p chr20:30000000 -w 20000 /large/HG002.GRCh38.300x_chr20.bam",
+  "cpus": "40-47",
+  "md5": "89afc17559f54352fc69c6542fc7992d",
+  "samtools_s": 0.3253
+ },
+ "tview/300x-w5000-html": {
+  "at": "2026-12-08T18:34",
+  "cmd": "samtools tview -d H -p chr20:30000000 -w 5000 /large/HG002.GRCh38.300x_chr20.bam /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "f1342d9687a4eb2588d8455cd7420520",
+  "samtools_s": 0.1394
+ },
+ "tview/cram-w50000-i-s": {
+  "at": "2026-12-08T18:44",
+  "cmd": "samtools tview -d T -i -s NA12878 -p chr20:30000000 -w 50000 --reference /large/GRCh38_full_analysis_set_plus_decoy_hla.fa /large/NA12878.final.cram /large/GRCh38_full_analysis_set_plus_decoy_hla.fa",
+  "cpus": "40-47",
+  "md5": "ee4f53f446c518b5eb29cdcc88e76899",
+  "samtools_s": 0.4943
+ },
  "tview/small": {
   "at": "2026-12-08T17:45",
   "cmd": "samtools tview -d T -p chr1:280 -w 300 /data/small/tview/reads.bam /data/small/tview/ref.fa",

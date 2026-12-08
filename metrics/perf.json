@@ -1696,6 +1696,60 @@
   },
   "ratio": 0.678
  },
+ "tview": {
+  "at": "2026-12-08T18:44",
+  "benches": {
+   "300x-w1000": {
+    "default_threads_ratio": 0.238,
+    "ratio": 0.204,
+    "samtools_s": 0.1228,
+    "samx_default_threads_s": 0.0292,
+    "samx_s": 0.025,
+    "stdout_match": true
+   },
+   "300x-w20000": {
+    "default_threads_ratio": 0.666,
+    "ratio": 0.689,
+    "samtools_s": 0.3168,
+    "samx_default_threads_s": 0.2111,
+    "samx_s": 0.2183,
+    "stdout_match": true
+   },
+   "300x-w20000-noref": {
+    "default_threads_ratio": 0.648,
+    "ratio": 0.673,
+    "samtools_s": 0.3253,
+    "samx_default_threads_s": 0.2109,
+    "samx_s": 0.2188,
+    "stdout_match": true
+   },
+   "300x-w5000-html": {
+    "default_threads_ratio": 0.348,
+    "ratio": 0.332,
+    "samtools_s": 0.1394,
+    "samx_default_threads_s": 0.0485,
+    "samx_s": 0.0463,
+    "stdout_match": true
+   },
+   "cram-w50000-i-s": {
+    "default_threads_ratio": 0.671,
+    "ratio": 0.693,
+    "samtools_s": 0.4943,
+    "samx_default_threads_s": 0.3314,
+    "samx_s": 0.3426,
+    "stdout_match": true
+   },
+   "small": {
+    "default_threads_ratio": 0.074,
+    "ratio": 0.077,
+    "samtools_s": 0.1146,
+    "samx_default_threads_s": 0.0085,
+    "samx_s": 0.0088,
+    "stdout_match": true
+   }
+  },
+  "ratio": 0.693
+ },
  "view": {
   "at": "2026-12-06T12:19",
   "benches": {
