@@ -262,12 +262,36 @@ impl Encoder {
         } else {
             rb
         };
+        // Positions past the BAM layout's 32 bits (htslib keeps 64-bit positions in memory):
+        // encode with placeholders, then set the real values.
+        let pos0 = |p: Option<noodles::core::Position>| p.map_or(-1, |p| p.get() as i64 - 1);
+        let (pos, mpos) = (pos0(rb.alignment_start()), pos0(rb.mate_alignment_start()));
+        let wide = pos > i64::from(i32::MAX) || mpos > i64::from(i32::MAX);
+        let placeholder;
+        let rb = if wide {
+            let mut r = rb.clone();
+            let one = noodles::core::Position::MIN;
+            if pos >= 0 {
+                *r.alignment_start_mut() = Some(one);
+            }
+            if mpos >= 0 {
+                *r.mate_alignment_start_mut() = Some(one);
+            }
+            placeholder = r;
+            &placeholder
+        } else {
+            rb
+        };
         self.w.get_mut().clear();
         self.w.write_alignment_record(h, rb)?;
         let mut data = std::mem::take(&mut out.data);
         data.clear();
         data.extend_from_slice(&self.w.get_ref()[4..]);
-        load_checked(out, data, n_targets)
+        load_checked(out, data, n_targets)?;
+        if wide {
+            out.set_wide(pos, mpos, i64::from(rb.template_length()));
+        }
+        Ok(())
     }
 }
 

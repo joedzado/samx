@@ -1,0 +1,955 @@
+subcommand = "tview"
+# samtools tview -d T / -d H / -d C (non-interactive; the pinned samtools is built without curses, so
+# -d C and no -d print the -d T text). Fixtures: tests/data/small/tview (gen.py + make.sh) and the
+# mpileup fixtures. COLUMNS is set per case with env (unset otherwise).
+in_scope_flags = ["-d", "-p", "-s", "-w", "-X", "-i", "--input-fmt-option", "--reference", "--verbosity", "--write-index", "--input-fmt", "--output-fmt", "--output-fmt-option", "--threads"]
+
+[[case]]
+id = "t-default"
+args = ["-d", "T", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "h-default"
+args = ["-d", "H", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "c-default"
+args = ["-d", "C", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "no-d"
+args = ["{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "t-lower"
+args = ["-d", "t", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "h-lower"
+args = ["-d", "h", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "c-lower"
+args = ["-d", "c", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "d-other"
+args = ["-d", "X", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "d-empty"
+args = ["-d", "", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "d-twice"
+args = ["-d", "H", "-d", "T", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "d-long-word"
+args = ["-d", "Html", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "t-nofasta"
+args = ["-d", "T", "{in:tview/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "h-nofasta"
+args = ["-d", "H", "{in:tview/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "c-nofasta"
+args = ["-d", "C", "{in:tview/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "t-missing-fasta"
+args = ["-d", "T", "{in:tview/reads.bam}", "{in:tview/nope.fa}"]
+stdout = "text"
+
+[[case]]
+id = "t-fasta-gz"
+args = ["-d", "T", "-p", "chr1:30", "{in:tview/reads.bam}", "{in:tview/ref.fa.gz}"]
+stdout = "text"
+
+[[case]]
+id = "t-fai-build"
+args = ["-d", "T", "-p", "chr1:30", "-w", "50", "{in:tview/reads.bam}", "{out:ref.fa}"]
+stdout = "text"
+copy = [{ from = "tview/ref.fa", to = "ref.fa" }]
+
+[[case]]
+id = "t-extra-arg"
+args = ["-d", "T", "-w", "40", "{in:tview/reads.bam}", "{in:tview/ref.fa}", "ignored"]
+stdout = "text"
+
+[[case]]
+id = "p-00"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-01"
+args = ["-d", "T", "-p", "chr1:61", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-02"
+args = ["-d", "T", "-p", "chr1:1,000", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-03"
+args = ["-d", "T", "-p", "chr1:290", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-04"
+args = ["-d", "T", "-p", "chr1:295", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-05"
+args = ["-d", "T", "-p", "chr1:300", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-06"
+args = ["-d", "T", "-p", "chr1:150", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-07"
+args = ["-d", "T", "-p", "chr1:198", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-08"
+args = ["-d", "T", "-p", "chr1:380", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-09"
+args = ["-d", "T", "-p", "one:100", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-10"
+args = ["-d", "T", "-p", "uno:5", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-11"
+args = ["-d", "T", "-p", "{chr1}:50", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-12"
+args = ["-d", "T", "-p", "{chr1}", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-13"
+args = ["-d", "T", "-p", "chr1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-14"
+args = ["-d", "T", "-p", "chr1:0", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-15"
+args = ["-d", "T", "-p", "chr1:-", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-16"
+args = ["-d", "T", "-p", "chr1:-50", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-17"
+args = ["-d", "T", "-p", "chr1:", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-18"
+args = ["-d", "T", "-p", "chr1:1e2", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-19"
+args = ["-d", "T", "-p", "chr1:0.1k", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-20"
+args = ["-d", "T", "-p", "chr1:7.5", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-21"
+args = ["-d", "T", "-p", "chr1:50-", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-22"
+args = ["-d", "T", "-p", "chr1:50-60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-23"
+args = ["-d", "T", "-p", "chr1:50-60,", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-24"
+args = ["-d", "T", "-p", "chr2:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-25"
+args = ["-d", "T", "-p", "chr2:100", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-26"
+args = ["-d", "T", "-p", "chr2:115", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-27"
+args = ["-d", "T", "-p", "chr2:200", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-28"
+args = ["-d", "T", "-p", "chr0:1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-29"
+args = ["-d", "T", "-p", "chr1:400", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-30"
+args = ["-d", "T", "-p", "chr1:401", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "p-bad-00"
+args = ["-d", "T", "-p", "chr1:5-10", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-01"
+args = ["-d", "T", "-p", "nosuch:1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-02"
+args = ["-d", "T", "-p", "chr1:x", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-03"
+args = ["-d", "T", "-p", "chr1:10-5", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-04"
+args = ["-d", "T", "-p", "chr1:0-5", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-05"
+args = ["-d", "T", "-p", "chr1:5-x", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-06"
+args = ["-d", "T", "-p", "{chr1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-07"
+args = ["-d", "T", "-p", "{chr1}x", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-08"
+args = ["-d", "T", "-p", ".", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-09"
+args = ["-d", "T", "-p", "*", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-10"
+args = ["-d", "T", "-p", "chr1:-5-10", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-bad-11"
+args = ["-d", "T", "-p", " chr1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "p-chr0-nofasta"
+args = ["-d", "T", "-p", "chr0:3", "{in:tview/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "p-twice"
+args = ["-d", "T", "-p", "chr2:1", "-p", "chr1:200", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "h-p"
+args = ["-d", "H", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "h-p-deep"
+args = ["-d", "H", "-p", "chr1:290", "-w", "40", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "h-p-skip"
+args = ["-d", "H", "-p", "chr1:150", "-w", "60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "c-p"
+args = ["-d", "C", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "h-p-dash"
+args = ["-d", "H", "-p", "chr1:-", "-w", "30", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-00"
+args = ["-d", "T", "-w", "1", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-01"
+args = ["-d", "T", "-w", "5", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-02"
+args = ["-d", "T", "-w", "9", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-03"
+args = ["-d", "T", "-w", "10", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-04"
+args = ["-d", "T", "-w", "11", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-05"
+args = ["-d", "T", "-w", "20", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-06"
+args = ["-d", "T", "-w", "100", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-07"
+args = ["-d", "T", "-w", "300", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-08"
+args = ["-d", "T", "-w", " 40", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-09"
+args = ["-d", "T", "-w", "+40", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-10"
+args = ["-d", "T", "-w", "4294967297", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-11"
+args = ["-d", "T", "-w", "0012", "-p", "chr1:55", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-w"]
+
+[[case]]
+id = "w-bad-00"
+args = ["-d", "T", "-w", "0", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-bad-01"
+args = ["-d", "T", "-w", "-1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-bad-02"
+args = ["-d", "T", "-w", "abc", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-bad-03"
+args = ["-d", "T", "-w", "12x", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-bad-04"
+args = ["-d", "T", "-w", "", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-bad-05"
+args = ["-d", "T", "-w", "99999999999999999999", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-bad-06"
+args = ["-d", "T", "-w", "4294967296", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-h"
+args = ["-d", "H", "-w", "35", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-curses"
+args = ["-d", "C", "-w", "40", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-nodisp"
+args = ["-w", "40", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "w-curses-bad"
+args = ["-d", "C", "-w", "x", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "cols-0"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "100" }
+
+[[case]]
+id = "cols-1"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "9" }
+
+[[case]]
+id = "cols-2"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "10" }
+
+[[case]]
+id = "cols-3"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "abc" }
+
+[[case]]
+id = "cols-4"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "120x" }
+
+[[case]]
+id = "cols-5"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = " 50" }
+
+[[case]]
+id = "cols-6"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "-5" }
+
+[[case]]
+id = "cols-7"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "200" }
+
+[[case]]
+id = "cols-h"
+args = ["-d", "H", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "45" }
+
+[[case]]
+id = "cols-c"
+args = ["-d", "C", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "45" }
+
+[[case]]
+id = "cols-w"
+args = ["-d", "T", "-w", "30", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+env = { COLUMNS = "45" }
+
+[[case]]
+id = "i-hide"
+args = ["-d", "T", "-i", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "i-hide-h"
+args = ["-d", "H", "-i", "-p", "chr1:1", "-w", "200", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "i-hide-c"
+args = ["-d", "C", "-i", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "ins-wide"
+args = ["-d", "T", "-w", "400", "-p", "chr1:1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "ins-wide-h"
+args = ["-d", "H", "-w", "400", "-p", "chr1:1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "ins-wide-nofasta"
+args = ["-d", "T", "-w", "400", "-p", "chr1:1", "{in:tview/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "s-0"
+args = ["-d", "T", "-s", "grp1", "-p", "chr1:290", "-w", "120", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-s"]
+
+[[case]]
+id = "s-1"
+args = ["-d", "T", "-s", "sampA", "-p", "chr1:290", "-w", "120", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-s"]
+
+[[case]]
+id = "s-2"
+args = ["-d", "T", "-s", "sampB", "-p", "chr1:290", "-w", "120", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-s"]
+
+[[case]]
+id = "s-3"
+args = ["-d", "T", "-s", "other", "-p", "chr1:290", "-w", "120", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-s"]
+
+[[case]]
+id = "s-4"
+args = ["-d", "T", "-s", "grp3", "-p", "chr1:290", "-w", "120", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-s"]
+
+[[case]]
+id = "s-wide"
+args = ["-d", "H", "-s", "sampA", "-w", "400", "-p", "chr1:1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "s-missing"
+args = ["-d", "T", "-s", "nosuch", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "s-empty"
+args = ["-d", "T", "-s", "", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "s-norg"
+args = ["-d", "T", "-s", "grp1", "{in:tview/norefs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "X-t"
+args = ["-d", "T", "-X", "{in:tview/reads.bam}", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "X-h"
+args = ["-d", "H", "-X", "{in:tview/reads.bam}", "{in:tview/custom/idx.bai}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "X-c"
+args = ["-d", "C", "-X", "{in:tview/nope.bam}", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "X-nodisp"
+args = ["-X", "ignored", "{in:tview/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "X-one"
+args = ["-d", "T", "-X", "{in:tview/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "X-idx-syntax"
+args = ["-d", "T", "-X", "x", "{in:tview/reads.bam}##idx##{in:tview/custom/idx.bai}"]
+stdout = "text"
+
+[[case]]
+id = "idx-syntax"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.bam}##idx##{in:tview/custom/idx.bai}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "cram-ref"
+args = ["-d", "T", "-p", "chr1:60", "--reference", "{in:tview/ref.fa}", "{in:tview/reads.cram}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "cram-ref-fasta"
+args = ["-d", "T", "-p", "chr1:60", "--reference", "{in:tview/ref.fa}", "{in:tview/reads.cram}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "cram-fmt-opt"
+args = ["-d", "T", "-p", "chr1:60", "--input-fmt-option", "reference={in:tview/ref.fa}", "{in:tview/reads.cram}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "cram-noref"
+args = ["-d", "H", "-p", "chr1:290", "{in:tview/reads.cram}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "cram-default"
+args = ["-d", "T", "{in:tview/reads.cram}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "cram-chr0"
+args = ["-d", "T", "-p", "chr0:1", "{in:tview/reads.cram}"]
+stdout = "text"
+
+[[case]]
+id = "samgz"
+args = ["-d", "T", "-p", "chr1:60", "{in:tview/reads.sam.gz}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "samgz-h"
+args = ["-d", "H", "-p", "chr2:90", "{in:tview/reads.sam.gz}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "csi"
+args = ["-d", "T", "-p", "chr1:150", "{in:tview/reads_csi.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "noidx"
+args = ["-d", "T", "{in:tview/reads_noidx.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "sam-noidx"
+args = ["-d", "T", "{in:tview/reads.sam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "missing-file"
+args = ["-d", "T", "{in:tview/nope.bam}"]
+stdout = "text"
+
+[[case]]
+id = "stdin"
+args = ["-d", "T", "-"]
+stdout = "text"
+
+[[case]]
+id = "norefs"
+args = ["-d", "T", "{in:tview/norefs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "norefs-h"
+args = ["-d", "H", "{in:tview/norefs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "norefs-fasta"
+args = ["-d", "T", "{in:tview/norefs.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "fmt-opt-bad"
+args = ["-d", "T", "--input-fmt-option", "nosuchopt=1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "fmt-opt-md"
+args = ["-d", "T", "-p", "chr1:60", "--input-fmt-option", "decode_md=0", "{in:tview/reads.cram}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "ref-opt-fasta"
+args = ["-d", "T", "-p", "chr1:200", "--reference", "{in:tview/ref.fa}", "{in:tview/reads.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "ref-opt-override"
+args = ["-d", "T", "-p", "chr1:200", "--reference", "{in:tview/nope.fa}", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "large-pos"
+args = ["-d", "T", "-p", "CHROMOSOME_I:10000000000", "{in:tview/longref.sam.gz}"]
+stdout = "text"
+env = { COLUMNS = "80" }
+
+[[case]]
+id = "large-pos-h"
+args = ["-d", "H", "-p", "CHROMOSOME_I:10000000100", "-w", "120", "{in:tview/longref.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "large-pos-ten"
+args = ["-d", "T", "-p", "CHROMOSOME_I:999999950", "-w", "120", "{in:tview/longref.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "large-pos-end"
+args = ["-d", "T", "-p", "CHROMOSOME_I:10000000170", "-w", "200", "{in:tview/longref.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "verbosity"
+args = ["-d", "T", "--verbosity", "0", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-bad"
+args = ["-d", "T", "--verbosity", "x", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "write-index"
+args = ["-d", "T", "--write-index", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "input-fmt"
+args = ["-d", "T", "--input-fmt", "bam", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--input-fmt"]
+
+[[case]]
+id = "output-fmt"
+args = ["-d", "T", "--output-fmt", "sam", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "output-fmt-option"
+args = ["-d", "T", "--output-fmt-option", "level=1", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "threads"
+args = ["-d", "T", "--threads", "2", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--threads"]
+
+[[case]]
+id = "bad-opt"
+args = ["-d", "T", "-q", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "only-opts"
+args = ["-d", "T"]
+stdout = "text"
+
+[[case]]
+id = "long-abbrev"
+args = ["-d", "T", "--verb", "1", "-p", "chr1:60", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "double-dash"
+args = ["-d", "T", "-w", "30", "--", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "mp1"
+args = ["-d", "T", "{in:mpileup/mpileup.1.bam}", "{in:mpileup/mpileup.ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "mp1-h"
+args = ["-d", "H", "-p", "17:100", "{in:mpileup/mpileup.1.bam}", "{in:mpileup/mpileup.ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "mp1-wide"
+args = ["-d", "T", "-w", "500", "-p", "17:1", "{in:mpileup/mpileup.1.bam}", "{in:mpileup/mpileup.ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "mp1-nofasta"
+args = ["-d", "T", "-w", "300", "-p", "17:1", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "mp2"
+args = ["-d", "T", "-w", "300", "-p", "17:1", "{in:mpileup/mpileup.2.bam}", "{in:mpileup/mpileup.ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "mp3-h"
+args = ["-d", "H", "-w", "300", "-p", "17:1", "{in:mpileup/mpileup.3.bam}", "{in:mpileup/mpileup.ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "mp1-cram"
+args = ["-d", "T", "-w", "300", "-p", "17:1", "{in:mpileup/mpileup.1.cram}", "{in:mpileup/mpileup.ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "deep"
+args = ["-d", "T", "-p", "17:800", "-w", "40", "{in:mpileup/deep.bam}"]
+stdout = "text"
+
+[[case]]
+id = "deep-h"
+args = ["-d", "H", "-p", "17:790", "-w", "40", "{in:mpileup/deep.bam}", "{in:mpileup/mpileup.ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "xx-depth1"
+args = ["-d", "T", "-w", "120", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx.fa}"]
+stdout = "text"
+
+[[case]]
+id = "xx-depth2"
+args = ["-d", "T", "-w", "120", "{in:mpileup/xx#depth2.bam}", "{in:mpileup/xx.fa}"]
+stdout = "text"
+
+[[case]]
+id = "xx-depth3"
+args = ["-d", "T", "-w", "120", "{in:mpileup/xx#depth3.bam}", "{in:mpileup/xx.fa}"]
+stdout = "text"
+
+[[case]]
+id = "ce-large-seq"
+args = ["-d", "T", "-w", "200", "{in:mpileup/ce#large_seq.bam}"]
+stdout = "text"
+
+[[case]]
+id = "small"
+args = ["-d", "T", "-w", "200", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "overlap"
+args = ["-d", "T", "-w", "200", "{in:mpileup/overlap.bam}"]
+stdout = "text"

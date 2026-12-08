@@ -26,4 +26,5 @@ pub mod reheader;
 pub mod sort;
 pub mod split;
 pub mod stats;
+pub mod tview;
 pub mod view;

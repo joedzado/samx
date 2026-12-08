@@ -37,6 +37,7 @@ Commands:
   consensus      produce a consensus Pileup/FASTA/FASTQ
   reference      generate a reference from aligned data
   depad          convert padded BAM to unpadded BAM
+  tview          text alignment viewer
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -105,6 +106,7 @@ fn main() -> ExitCode {
         "consensus" => cmd::consensus::run(rest),
         "reference" => cmd::reference::run(rest),
         "depad" => cmd::depad::run(rest),
+        "tview" => cmd::tview::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)
