@@ -777,8 +777,10 @@ pub fn cap_mapq(b: &Bam, rf: &[u8], thres: i32) -> i32 {
             rf[p as usize]
         }
     };
+    // `mm`, `q`, `len`, `clip_q` and the query offset `y` are C `int`s: they wrap. A wrapped
+    // (negative) `y` indexes the bytes before the qualities, as htslib does.
     let (mut mm, mut q, mut len, mut clip_q) = (0i32, 0i32, 0i32, 0i32);
-    let (mut x, mut y) = (b.pos(), 0i64);
+    let (mut x, mut y) = (b.pos(), 0i32);
     'cig: for &c in &b.cigar {
         let (op, l) = (c & 0xf, i64::from(c >> 4));
         match op {
@@ -793,7 +795,7 @@ pub fn cap_mapq(b: &Bam, rf: &[u8], thres: i32) -> i32 {
                     s.iter().position(|&c| c == 0).unwrap_or(s.len())
                 };
                 let y0 = y as usize;
-                if n > 0 && y0 + n <= b.l_qseq() {
+                if n > 0 && y >= 0 && y0 + n <= b.l_qseq() {
                     let (seq, qual) = (b.seq(), &b.qual()[y0..y0 + n]);
                     for (k, (&r, &qz)) in rf[x as usize..][..n].iter().zip(qual).enumerate() {
                         let z = y0 + k;
@@ -810,13 +812,13 @@ pub fn cap_mapq(b: &Bam, rf: &[u8], thres: i32) -> i32 {
                     j = n as i64;
                 }
                 while j < l {
-                    let z = (y + j) as usize;
+                    let z = y.wrapping_add(j as i32);
                     if x + j >= ref_len || at(x + j) == 0 {
                         break;
                     }
-                    let c1 = b.seqi(z);
+                    let c1 = b.seqi_c(z);
                     let c2 = SEQ_NT16_TABLE[at(x + j) as usize];
-                    let qz = b.qual_at(z);
+                    let qz = b.qual_at_c(z);
                     // C `int` sums: they wrap.
                     if c2 != 15 && c1 != 15 && qz >= 13 {
                         len = len.wrapping_add(1);
@@ -831,7 +833,7 @@ pub fn cap_mapq(b: &Bam, rf: &[u8], thres: i32) -> i32 {
                     break 'cig;
                 }
                 x += l;
-                y += l;
+                y = y.wrapping_add(l as i32);
                 len = len.wrapping_add(l as i32);
             }
             BAM_CDEL => {
@@ -848,16 +850,24 @@ pub fn cap_mapq(b: &Bam, rf: &[u8], thres: i32) -> i32 {
                 x += l;
             }
             BAM_CSOFT_CLIP => {
-                // Past the record every quality reads as 0: sum only the bytes that are there
-                // (a huge clip would otherwise loop hundreds of millions of times).
-                let stop = (y + l).min(b.qual_at_len() as i64);
-                for z in y..stop {
-                    clip_q = clip_q.wrapping_add(i32::from(b.qual_at(z as usize)));
+                // `qual[y + j]` for j < l, `y + j` wrapping as a C `int`. Outside the record
+                // every quality reads as 0: sum only the bytes that are there (a huge clip
+                // would otherwise loop hundreds of millions of times).
+                let (lo, hi) = b.qual_c_range();
+                let (mut start, mut left) = (i64::from(y), l);
+                while left > 0 {
+                    // Up to i32::MAX, then on from i32::MIN.
+                    let seg = left.min(i64::from(i32::MAX) - start + 1);
+                    for z in start.max(lo)..(start + seg).min(hi) {
+                        clip_q = clip_q.wrapping_add(i32::from(b.qual_at_c(z as i32)));
+                    }
+                    left -= seg;
+                    start = i64::from(i32::MIN);
                 }
-                y += l;
+                y = y.wrapping_add(l as i32);
             }
             BAM_CHARD_CLIP => clip_q = clip_q.wrapping_add((l as i32).wrapping_mul(13)),
-            BAM_CINS => y += l,
+            BAM_CINS => y = y.wrapping_add(l as i32),
             BAM_CREF_SKIP => x += l,
             _ => {}
         }

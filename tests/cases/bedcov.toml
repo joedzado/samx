@@ -467,3 +467,174 @@ flags = ["-c", "-j"]
 id = "double-dash"
 args = ["--", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
 stdout = "text"
+
+# BED ends below 0 (beg <= end < 0): hts_itr_query gives no iterator and bedcov's sam_read1
+# reads on from where the last query left the file (to EOF); CRAM reads nothing.
+# neg-* run on BAM and BGZF SAM; a few on CRAM, two inputs, -X and a CSI index.
+[[case]]
+id = "neg-first-bam"
+args = ["-c", "{in:bedcov/neg_first.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-first-sam-gz"
+args = ["-c", "{in:bedcov/neg_first.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-mid-bam"
+args = ["-c", "{in:bedcov/neg_mid.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-mid-sam-gz"
+args = ["-c", "{in:bedcov/neg_mid.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-mix-bam"
+args = ["-c", "{in:bedcov/neg_mix.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-mix-sam-gz"
+args = ["-c", "{in:bedcov/neg_mix.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-back-bam"
+args = ["-c", "{in:bedcov/neg_back.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-back-sam-gz"
+args = ["-c", "{in:bedcov/neg_back.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-twice-bam"
+args = ["-c", "{in:bedcov/neg_twice.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-twice-sam-gz"
+args = ["-c", "{in:bedcov/neg_twice.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-chr3-bam"
+args = ["-c", "{in:bedcov/neg_chr3.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-chr3-sam-gz"
+args = ["-c", "{in:bedcov/neg_chr3.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-after-bam"
+args = ["-c", "{in:bedcov/neg_after.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-after-sam-gz"
+args = ["-c", "{in:bedcov/neg_after.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-edge-bam"
+args = ["-c", "{in:bedcov/neg_edge.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-edge-sam-gz"
+args = ["-c", "{in:bedcov/neg_edge.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-first-cram"
+args = ["-c", "--reference", "{in:bedcov/ref.fa}", "{in:bedcov/neg_first.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["-c", "--reference"]
+
+[[case]]
+id = "neg-mix-cram"
+args = ["-c", "--reference", "{in:bedcov/ref.fa}", "{in:bedcov/neg_mix.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["-c", "--reference"]
+
+[[case]]
+id = "neg-edge-cram"
+args = ["-c", "--reference", "{in:bedcov/ref.fa}", "{in:bedcov/neg_edge.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["-c", "--reference"]
+
+[[case]]
+id = "neg-first-two-d"
+args = ["-c", "-d", "1", "{in:bedcov/neg_first.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d"]
+
+[[case]]
+id = "neg-mix-two-d"
+args = ["-c", "-d", "1", "{in:bedcov/neg_mix.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d"]
+
+[[case]]
+id = "neg-after-two-d"
+args = ["-c", "-d", "1", "{in:bedcov/neg_after.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d"]
+
+[[case]]
+id = "neg-edge-two-d"
+args = ["-c", "-d", "1", "{in:bedcov/neg_edge.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d"]
+
+[[case]]
+id = "neg-mix-default"
+args = ["{in:bedcov/neg_mix.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "neg-mid-X"
+args = ["-c", "-X", "{in:bedcov/neg_mid.bed}", "{in:bedcov/x.bam}", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-c", "-X"]
+
+[[case]]
+id = "neg-mid-csi"
+args = ["-c", "{in:bedcov/neg_mid.bed}", "{in:bedcov/acsi.bam}"]
+stdout = "text"
+flags = ["-c"]
+# Region reads apply bam_read1's reference id checks against the file's own header (a tid
+# below -1, a mate id past n_targets): error after the records before.
+[[case]]
+id = "ids-tid-below-minus-1"
+args = ["-c", "{in:mpileup/ids.bed}", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "ids-mtid-past-targets"
+args = ["-c", "{in:mpileup/ids.bed}", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-c"]

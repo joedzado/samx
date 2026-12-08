@@ -212,17 +212,52 @@ impl Bam {
     pub fn qual_mut(&mut self) -> &mut [u8] {
         &mut self.data[self.qual_off..self.aux_off]
     }
-    /// How many of [`Self::qual_at`]'s indices are inside the record (qualities, then tags); it
-    /// gives 0 from there on.
-    #[inline]
-    pub fn qual_at_len(&self) -> usize {
-        self.data.len() - self.qual_off
-    }
     /// Base quality at `i`, reading past the qualities like htslib's `bam_get_qual(b)[i]` does
     /// (into the tags; 0 past the record).
     #[inline]
     pub fn qual_at(&self, i: usize) -> u8 {
         self.data.get(self.qual_off + i).copied().unwrap_or(0)
+    }
+    /// Offset of the name's end in htslib's in-memory `b->data`, which pads the name with NULs
+    /// to a multiple of 4 (`l_extranul`); `data` holds it unpadded after the 32-byte core.
+    #[inline]
+    fn c_shift(&self) -> i64 {
+        let lq = self.l_qname as i64;
+        ((lq + 3) & !3) - lq - 32
+    }
+    /// Byte `i` of htslib's `b->data` (index from the start of the name); 0 outside it.
+    fn c_byte(&self, i: i64) -> u8 {
+        let lq = self.l_qname as i64;
+        let padded = (lq + 3) & !3;
+        if i < 0 {
+            0
+        } else if i < lq {
+            self.data[32 + i as usize]
+        } else if i < padded {
+            0
+        } else {
+            self.data
+                .get((i - padded) as usize + 32 + self.l_qname)
+                .copied()
+                .unwrap_or(0)
+        }
+    }
+    /// `bam_get_qual(b)[z]` with a C `int` index: a negative one reads the bytes before the
+    /// qualities (sequence, CIGAR, name) as htslib does; outside the record it gives 0.
+    #[inline]
+    pub fn qual_at_c(&self, z: i32) -> u8 {
+        self.c_byte(self.qual_off as i64 + self.c_shift() + i64::from(z))
+    }
+    /// The `z` range (as `i64`) for which [`Self::qual_at_c`] reads inside the record.
+    pub fn qual_c_range(&self) -> (i64, i64) {
+        let q = self.qual_off as i64 + self.c_shift();
+        (-q, self.data.len() as i64 + self.c_shift() - q)
+    }
+    /// `bam_seqi(bam_get_seq(b), z)` with a C `int` index (see [`Self::qual_at_c`]).
+    #[inline]
+    pub fn seqi_c(&self, z: i32) -> u8 {
+        let b = self.c_byte(self.seq_off as i64 + self.c_shift() + i64::from(z >> 1));
+        (b >> ((!z & 1) << 2)) & 0xf
     }
     /// Write a quality byte at `i` (ignored past the record, where htslib would write into
     /// spare buffer space).

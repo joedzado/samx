@@ -1516,3 +1516,126 @@ id = "output-extra-float-tags-sep"
 args = ["--output-extra", "XF,QNAME", "--output-sep", "|", "--output-empty", "-", "{in:mpileup/ftag.sam}"]
 stdout = "text"
 flags = ["--output-extra", "--output-sep", "--output-empty"]
+
+# Region reads apply bam_read1's reference id checks against the file's own header too
+# (ids_tid: a tid of -5; ids_mtid: a mate id past n_targets).
+[[case]]
+id = "ids-tid-region"
+args = ["-r", "c1", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-tid-region-part"
+args = ["-r", "c1:1-25", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-tid-region-c2"
+args = ["-r", "c2", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-tid-region-dot"
+args = ["-r", ".", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "ids-tid-seq"
+args = ["{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+
+[[case]]
+id = "ids-mtid-region"
+args = ["-r", "c1", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-mtid-region-part"
+args = ["-r", "c1:1-25", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-mtid-region-c2"
+args = ["-r", "c2", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-mtid-region-dot"
+args = ["-r", ".", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "ids-mtid-seq"
+args = ["{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+
+# SAM inputs after the first are parsed with the first input's header (names missing from
+# their own header resolve; a first input without @SQ fails).
+[[case]]
+id = "sam-h0-nosq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.sam}", "{in:mpileup/nosq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-partsq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.sam}", "{in:mpileup/partsq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-nohdr-partsq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.sam}", "{in:mpileup/nohdr.sam}", "{in:mpileup/partsq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-first-nosq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/nosq.sam}", "{in:mpileup/hsq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-first-partsq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/partsq.sam}", "{in:mpileup/hsq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-bam-first"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.bam}", "{in:mpileup/nosq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-sam-gz"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.sam}", "{in:mpileup/nosq.sam.gz}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+# -C on reads past 2^31 query bases (SEQ *): cap_mapq's int arithmetic wraps like samtools'.
+[[case]]
+id = "capq-wrap"
+args = ["-B", "-C", "50", "-f", "{in:mpileup/capwrap.fa}", "--output-extra", "QNAME,MAPQ", "{in:mpileup/capwrap.sam}"]
+stdout = "text"
+flags = ["-B", "-C", "-f", "--output-extra"]
+
+[[case]]
+id = "capq-wrap-q44"
+args = ["-q", "44", "-B", "-C", "50", "-f", "{in:mpileup/capwrap.fa}", "--output-extra", "QNAME,MAPQ", "{in:mpileup/capwrap.sam}"]
+stdout = "text"
+flags = ["-q", "-B", "-C", "-f", "--output-extra"]
+
+[[case]]
+id = "capq-wrap-q51"
+args = ["-q", "51", "-B", "-C", "50", "-f", "{in:mpileup/capwrap.fa}", "--output-extra", "QNAME,MAPQ", "{in:mpileup/capwrap.sam}"]
+stdout = "text"
+flags = ["-q", "-B", "-C", "-f", "--output-extra"]

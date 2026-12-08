@@ -1,0 +1,9 @@
+d	5	N	0	*	*	*	*	*	*	1	^]A	I	r2	d	*	9
+d	6	N	1	^]A	I	r6	d	*	3	1	C	I	r2	d	*	9
+d	7	N	1	C	I	r6	d	*	3	1	G	I	r2	d	*	9
+d	8	N	1	G	I	r6	d	*	3	1	T	I	r2	d	*	9
+d	9	N	1	T	I	r6	d	*	3	1	A	I	r2	d	*	9
+d	10	N	1	A	I	r6	d	*	3	1	C	I	r2	d	*	9
+d	11	N	1	C	I	r6	d	*	3	1	G	I	r2	d	*	9
+d	12	N	1	G	I	r6	d	*	3	1	T$	I	r2	d	*	9
+d	13	N	1	T$	I	r6	d	*	3	0	*	*	*	*	*	*

@@ -157,6 +157,16 @@ write("huge.bed", [
 ])
 write("many.bed", [f"{n}\t{s}\t{s + 50}" for n, ln, _ in REFS for s in range(0, ln, 50)])
 write("empty.bed", [])
+# Ends below 0 (beg <= end < 0): htslib makes no iterator, and bedcov's sam_read1 goes on from
+# where the last query left the file (BAM, BGZF SAM; CRAM reads nothing).
+write("neg_first.bed", ["chr1\t-10\t-5"])
+write("neg_mid.bed", ["chr1\t100\t200", "chr1\t-10\t-5", "chr2\t-3\t-1"])
+write("neg_mix.bed", ["chr1\t-10\t-5", "chr1\t100\t200", "chr2\t-3\t-1", "chr3\t0\t50", "chr3\t-5\t-1"])
+write("neg_back.bed", ["chr2\t10\t20", "chr1\t-10\t-5"])
+write("neg_twice.bed", ["chr1\t-10\t-5", "chr1\t-10\t-5"])
+write("neg_chr3.bed", ["chr3\t-10\t-5"])
+write("neg_after.bed", ["chr2\t1400\t1500", "chr1\t-10\t-5"])
+write("neg_edge.bed", ["chr1\t-1\t-1", "chr1\t-5\t0", "chr1\t-5\t3"])
 
 # Benchmark regions (tests/bench/bedcov.toml) on GRCh38 chr20, where the large inputs are.
 write("chr20_win1k.bed", [f"chr20\t{s}\t{s + 1000}" for s in range(30000000, 31000000, 1000)])
