@@ -37,9 +37,8 @@ flagstat idxstats depth coverage merge fixmate markdup mpileup bedcov stats flag
 fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad tview (plus the
 `bam2fq` alias, CRAM writing and `.crai`). In progress (import-dict): import reset dict fqidx
 checksum samples cram-size. Started 2026-12-08 (own sessions from view 1811cb2): ampliconclip +
-ampliconstats, phase + targetcut. tview merged 2026-12-08 (3 terminal-mode differences
-awaiting Ravi: Ctrl-C exit 130 in raw mode, Ctrl-Z/Ctrl-\\/Ctrl-S/Q ignored, `-d C` without a
-terminal prints the text view).
+ampliconstats, phase + targetcut. tview merged 2026-12-08 (terminal-mode differences approved,
+KNOWN_DIFFERENCES #4).
 
 Faster checks (Ravi, 2026-12-05; HANDOFF.md "Keep checks fast"): parallel case runner, cached
 samtools bench times (`metrics/perf-baseline.json`), bench CPUs 40-47 reserved on helium, fuzz capped

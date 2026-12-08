@@ -113,3 +113,14 @@ error (an extension of #2, which covers crashes and hangs). Cases so far:
   decode.
 Status: approved by Ravi (2026-12-08). These inputs stay out of the suites, since samtools' output
 there is no valid expectation; new cases of this kind go in this list.
+
+### 4. `tview` interactive mode: terminal handling (Ravi, 2026-12-08)
+samx draws the same screens and takes the same keys as samtools' curses tview (checked cell by
+cell in `tests/interactive/tview/`), but drives the terminal with crossterm, which also runs on
+Windows:
+- Ctrl-C: samtools runs in cbreak mode and dies by SIGINT; samx runs in raw mode and exits 130.
+  A shell sees 130 either way.
+- Ctrl-Z, Ctrl-\ and Ctrl-S/Ctrl-Q: samtools gets job control, SIGQUIT and flow control from the
+  terminal; samx ignores these keys.
+- `-d C` with no terminal: samx prints the text view, as the pinned (no-curses) samtools does.
+Status: approved by Ravi (2026-12-08).
