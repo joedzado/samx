@@ -492,9 +492,10 @@ impl SamFast {
                     w.put(&[b'A', v[0]]);
                 }
                 b'i' => {
-                    // noodles' (and htslib's) smallest type: C/S/I, or c/s/i when negative.
+                    // htslib's smallest type: c/s/i when the text starts with `-` (so `-0` is
+                    // `c`), C/S/I otherwise.
                     let n = int32(v)?;
-                    if n >= 0 {
+                    if v[0] != b'-' {
                         if n <= 0xff {
                             w.put(&[b'C', n as u8]);
                         } else if n <= 0xffff {
