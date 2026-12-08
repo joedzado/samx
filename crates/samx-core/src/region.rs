@@ -628,7 +628,7 @@ impl IndexedReader {
                     None => {
                         let parsed = crate::io::read_cram_header(&mut reader)?;
                         refs.set(parsed.parsed());
-                        header = Some(parsed);
+                        header = Some(refs.sanitise(parsed)?);
                     }
                 }
                 Kind::Cram {

@@ -86,6 +86,8 @@
   "bam-view-sorted.bam/stdout": "924becb5601e9ecac3993fed70e0ac370b6a3f85e8df83b292889a023dcd907c",
   "cram-v21/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "cram-v21/stdout": "0f773d3ebf89b589cabd1d4b36b1970211ff074ed6b44336a7541c7ceb0a6c59",
+  "cram-v40/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+  "cram-v40/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "err-bad-sq-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "err-bad-sq-bam/stdout": "ec4e520de50a6debde4048d22bffa3f2ee39c8b20d3ffaa7b72152e750c27ccf",
   "err-badmtid/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",

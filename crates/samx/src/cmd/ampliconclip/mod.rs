@@ -362,11 +362,7 @@ fn apply_extension(letters: &mut &'static str, digit: &mut Option<i32>, name: &s
 
 /// `decode_md` from the input format options (htslib's CRAM decoder option; default on).
 pub(crate) fn decode_md(ga: &Global) -> bool {
-    !ga.in_opts
-        .iter()
-        .rev()
-        .find(|(n, _)| n.eq_ignore_ascii_case("decode_md"))
-        .is_some_and(|(_, v)| htsopts::atoi(v) == 0)
+    htsopts::decode_md(&ga.in_opts)
 }
 
 fn open_out(name: &str) -> std::io::Result<samx_core::io::Output> {

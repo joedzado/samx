@@ -1,0 +1,15 @@
+subcommand = "depth"
+# samtools depth on CRAM with a reference whose .fai lengths differ from the @SQ LN
+# (mpileup/ce.fa is cut down; ce#5b.cram is CRAM 2.0): htslib's sanitise_SQ_lines gives the
+# header the .fai lengths, so -a stops at them.
+in_scope_flags = []
+
+[[case]]
+id = "v20-a-end"
+args = ["-a", "-r", "CHROMOSOME_V:4990-", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v31-a-ref"
+args = ["-a", "-r", "CHROMOSOME_IV", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b3.cram}"]
+stdout = "text"

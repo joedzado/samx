@@ -86,6 +86,15 @@ id = "cram-in"
 args = ["--reference", "{in:amplicon/edge/ref.fa}", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.cram}"]
 flags = ["--reference"]
 
+# decode_md=0: no MD/NM generated, but the CRAM cF tag is still dropped (cramr/embed2.cram).
+[[case]]
+id = "cram-decode-md0-cf"
+args = ["--input-fmt-option", "decode_md=0", "-O", "sam", "-b", "{in:cramr/a.bed}", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "cram-decode-md-cf"
+args = ["-O", "sam", "-b", "{in:cramr/a.bed}", "{in:cramr/embed2.cram}"]
+
 [[case]]
 id = "samgz-in"
 args = ["-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam.gz}"]

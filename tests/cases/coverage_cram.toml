@@ -1,0 +1,20 @@
+subcommand = "coverage"
+# samtools coverage on CRAM with a reference whose .fai lengths differ from the @SQ LN
+# (mpileup/ce.fa is cut down; ce#5b.cram is CRAM 2.0): htslib's sanitise_SQ_lines gives the
+# header the .fai lengths, which the endpos and coverage columns use.
+in_scope_flags = []
+
+[[case]]
+id = "v20-reference"
+args = ["--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v31-reference-region"
+args = ["--reference", "{in:mpileup/ce.fa}", "-r", "CHROMOSOME_V", "{in:mpileup/ce#5b3.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v20-fmt-reference"
+args = ["--input-fmt-option", "reference={in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"

@@ -1,0 +1,19 @@
+{
+ "files": {
+  "v20-a-end/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v20-a-end/stdout": "301b9519ccad9ddbb70a09c480abcc3ecf53a79e21f99a2009846e3c4c4eebe7",
+  "v31-a-ref/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v31-a-ref/stdout": "94780bbec9367eb5fa0dd05083a5c8f00a74cefa3ef00b8662eb70d1c62f816e"
+ },
+ "reference": {
+  "htslib": "Using htslib 1.25",
+  "lock": {
+   "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+   "htslib_version": "1.25 (bundled in samtools tarball)",
+   "image_tag": "samx-reference:1.25",
+   "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+   "samtools_version": "1.25"
+  },
+  "samtools": "samtools 1.25"
+ }
+}

@@ -69,6 +69,45 @@ fn lenient_refs(text: &[u8]) -> Vec<(Vec<u8>, std::num::NonZero<usize>)> {
         .collect()
 }
 
+/// `text` with each `@SQ` `LN` that differs from `refs` (by name) set to the length in `refs`,
+/// in place (htslib `sam_hrecs_update`). Unchanged when every length agrees.
+fn sync_ln(text: Vec<u8>, refs: &sam::header::ReferenceSequences) -> Vec<u8> {
+    let differs = |l: &[u8]| -> Option<usize> {
+        let len = usize::from(refs.get(line_tag(l, b"SN")?)?.length());
+        let ln = line_tag(l, b"LN")?;
+        // htslib compares the `strtoll(.., 10)` value (leading digits).
+        let digits = ln.iter().take_while(|b| b.is_ascii_digit());
+        let v = digits.fold(0u64, |v, &b| {
+            v.saturating_mul(10).saturating_add(u64::from(b - b'0'))
+        });
+        (v != len as u64).then_some(len)
+    };
+    if refs.is_empty() || !lines(&text).any(|l| l.starts_with(b"@SQ\t") && differs(l).is_some()) {
+        return text;
+    }
+    let mut out = Vec::with_capacity(text.len() + 16);
+    for l in text.split_inclusive(|&b| b == b'\n') {
+        let body = l.strip_suffix(b"\n").unwrap_or(l);
+        match differs(body).filter(|_| body.starts_with(b"@SQ\t")) {
+            Some(len) => {
+                for (i, f) in body.split(|&b| b == b'\t').enumerate() {
+                    if i > 0 {
+                        out.push(b'\t');
+                    }
+                    if i > 0 && f.starts_with(b"LN:") {
+                        out.extend_from_slice(format!("LN:{len}").as_bytes());
+                    } else {
+                        out.extend_from_slice(f);
+                    }
+                }
+                out.extend_from_slice(&l[body.len()..]);
+            }
+            None => out.extend_from_slice(l),
+        }
+    }
+    out
+}
+
 /// Iterate `(type, line)` for each header line; `line` excludes the trailing `\n`.
 fn lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
     text.split_inclusive(|&b| b == b'\n')
@@ -172,6 +211,10 @@ impl Header {
     /// Replace the text (after an edit) and re-parse.
     pub fn set_text(&mut self, text: Vec<u8>) -> io::Result<()> {
         let refs = self.parsed.reference_sequences().clone();
+        // An edit makes htslib build its header records from the reference list first
+        // (`sam_hrecs_refs_from_targets_array`): an `@SQ` whose `LN` differs from the list
+        // (a CRAM length `-T` corrected, a BAM's binary list) gets the list's length.
+        let text = sync_ln(text, &refs);
         let parsed = parse(&text)?;
         self.text = text;
         self.parsed = parsed;
