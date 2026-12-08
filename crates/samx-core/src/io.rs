@@ -338,14 +338,16 @@ impl AlignmentReader {
                 sam_header(text, self.fai_list.as_deref())
             }
             Inner::Bam(r) => {
-                let mut hr = r.header_reader();
-                hr.read_magic_number()?;
-                {
-                    let mut raw = hr.raw_sam_header_reader()?;
-                    raw.read_to_end(&mut text)?;
-                    raw.discard_to_end()?;
-                }
-                let refs = hr.read_reference_sequences()?;
+                r.header_reader().read_magic_number()?;
+                // All `l_text` bytes, NUL padding included (`bam_hdr_read`; noodles' text
+                // reader stops at the padding).
+                let inner = r.get_mut();
+                let mut l_text = [0u8; 4];
+                inner.read_exact(&mut l_text)?;
+                inner
+                    .take(u64::from(u32::from_le_bytes(l_text)))
+                    .read_to_end(&mut text)?;
+                let refs = r.header_reader().read_reference_sequences()?;
                 Header::from_text_and_refs(text, refs)
             }
             Inner::Cram(r) => {
@@ -825,7 +827,7 @@ impl AlignmentWriter {
     pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
         match &mut self.sink {
             Sink::Fastx(_) => Ok(()),
-            Sink::Sam(w) => w.write_all(header.text()),
+            Sink::Sam(w) => w.write_all(&header.sam_text()),
             Sink::Bam(w) => w.get_mut().write_all(&header.to_bam_bytes()),
             Sink::BamMt(w) => w.get_mut().write_all(&header.to_bam_bytes()),
             Sink::Cram { w, .. } => w.write_header(header),

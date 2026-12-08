@@ -9,12 +9,22 @@ use std::io;
 use noodles::sam;
 
 /// A header as raw SAM text (`@`-lines, each ending in `\n`) and its parsed form.
+///
+/// A BAM header has two text forms in htslib. `bam_hdr_read` keeps the `l_text` bytes as they
+/// are (NUL padding included) and writes them back unchanged while nothing parses them
+/// (`h->hrecs` is NULL). The first edit parses them (`sam_hdr_fill_hrecs`): parsing stops at
+/// the padding, the binary reference list wins (an `@SQ` line's `LN` is corrected to the binary
+/// length, and a binary reference without an `@SQ` line gets one), and from then on the text is
+/// rebuilt from the parsed lines. `text` is the parsed form; `bam_text` the untouched bytes,
+/// written until the first edit.
 #[derive(Clone, Debug)]
 pub struct Header {
     text: Vec<u8>,
     parsed: sam::Header,
     /// htslib `hrecs->ID_cnt`: suffix counter for `@PG` ID collisions, starts at 1.
     pg_id_counter: u32,
+    /// The BAM header text exactly as read (`l_text` bytes), while the header is unedited.
+    bam_text: Option<Vec<u8>>,
 }
 
 fn parse(text: &[u8]) -> io::Result<sam::Header> {
@@ -69,6 +79,97 @@ fn lenient_refs(text: &[u8]) -> Vec<(Vec<u8>, std::num::NonZero<usize>)> {
         .collect()
 }
 
+/// The BAM header text as `sam_hdr_fill_hrecs` leaves it, given the binary references `refs`
+/// (`sam_hrecs_refs_from_targets_array`, `sam_hrecs_update_hashes`, `add_stub_ref_sq_lines`):
+/// the first `@SQ` line naming a binary reference gets that reference's length as its `LN`
+/// (in place) when the two differ, and each binary reference no `@SQ` line names gets
+/// `@SQ\tSN:<name>\tLN:<len>`, in reference order, after the last `@SQ` line (or at the end).
+fn with_binary_refs(text: &[u8], refs: &sam::header::ReferenceSequences) -> Vec<u8> {
+    let index: std::collections::HashMap<&[u8], usize> = refs
+        .keys()
+        .enumerate()
+        .map(|(i, n)| (n.as_slice(), i))
+        .collect();
+    let lens: Vec<usize> = refs.values().map(|m| usize::from(m.length())).collect();
+    let mut linked = vec![false; refs.len()];
+    let mut out = Vec::with_capacity(text.len() + 32 * refs.len());
+    let mut after_sq = None;
+    for line in text.split_inclusive(|&b| b == b'\n') {
+        let l = line.strip_suffix(b"\n").unwrap_or(line);
+        if !l.starts_with(b"@SQ\t") {
+            out.extend_from_slice(line);
+            continue;
+        }
+        let target = line_tag(l, b"SN").and_then(|n| index.get(n).copied());
+        match target {
+            Some(i) if !linked[i] => {
+                linked[i] = true;
+                out.extend_from_slice(&fix_ln(l, lens[i]));
+                if line.ends_with(b"\n") {
+                    out.push(b'\n');
+                }
+            }
+            _ => out.extend_from_slice(line),
+        }
+        after_sq = Some(out.len());
+    }
+    if linked.iter().all(|&l| l) {
+        return out;
+    }
+    if !out.is_empty() && !out.ends_with(b"\n") {
+        let sq_last = after_sq == Some(out.len());
+        out.push(b'\n');
+        if sq_last {
+            after_sq = Some(out.len());
+        }
+    }
+    let mut stubs = Vec::new();
+    for ((name, _), (&done, len)) in refs.iter().zip(linked.iter().zip(&lens)) {
+        if !done {
+            stubs.extend_from_slice(b"@SQ\tSN:");
+            stubs.extend_from_slice(name);
+            stubs.extend_from_slice(format!("\tLN:{len}\n").as_bytes());
+        }
+    }
+    let at = after_sq.unwrap_or(out.len());
+    out.splice(at..at, stubs);
+    out
+}
+
+/// `sam_hrecs_update(..., "LN", len)` when the line's first `LN` (read like `strtoll`) differs
+/// from `len`: that tag's value replaced, the rest of the line unchanged.
+fn fix_ln(line: &[u8], len: usize) -> std::borrow::Cow<'_, [u8]> {
+    let mut start = 0;
+    for f in line.split(|&b| b == b'\t') {
+        if start > 0 && f.len() >= 3 && f.starts_with(b"LN:") {
+            if strtoll(&f[3..]) == Some(len as i64) {
+                break;
+            }
+            let mut out = line[..start + 3].to_vec();
+            out.extend_from_slice(len.to_string().as_bytes());
+            out.extend_from_slice(&line[start + f.len()..]);
+            return std::borrow::Cow::Owned(out);
+        }
+        start += f.len() + 1;
+    }
+    std::borrow::Cow::Borrowed(line)
+}
+
+/// `strtoll(s, NULL, 10)` (leading white space, a sign, digits; `None` when it overflows).
+fn strtoll(s: &[u8]) -> Option<i64> {
+    let s = s.trim_ascii_start();
+    let (neg, digits) = match s.first() {
+        Some(b'-') => (true, &s[1..]),
+        Some(b'+') => (false, &s[1..]),
+        _ => (false, s),
+    };
+    let mut v: i64 = 0;
+    for &d in digits.iter().take_while(|d| d.is_ascii_digit()) {
+        v = v.checked_mul(10)?.checked_add(i64::from(d - b'0'))?;
+    }
+    Some(if neg { -v } else { v })
+}
+
 /// Iterate `(type, line)` for each header line; `line` excludes the trailing `\n`.
 fn lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
     text.split_inclusive(|&b| b == b'\n')
@@ -119,35 +220,50 @@ impl Header {
             text,
             parsed,
             pg_id_counter: 1,
+            bam_text: None,
         })
     }
 
-    /// Build from raw text plus binary reference sequences (BAM). If the text has no `@SQ`
-    /// lines, the binary ones are used for `parsed`.
+    /// Build from a BAM header: the `l_text` bytes as read plus the binary reference list. The
+    /// binary list is the one records use, whatever the text says (with no binary references,
+    /// the text's `@SQ` lines are). [`Self::text`] is the text as htslib parses it (see
+    /// [`Header`]); the bytes as read are written until the first edit.
     pub fn from_text_and_refs(
         text: Vec<u8>,
         refs: sam::header::ReferenceSequences,
     ) -> io::Result<Self> {
+        let raw = text.clone();
         let mut h = Self::from_text(text)?;
-        if !h.parsed.reference_sequences().is_empty() || refs.is_empty() {
-            // htslib uses the binary reference list for BAM records, whatever the text says.
-            if !refs.is_empty() {
-                *h.parsed.reference_sequences_mut() = refs;
-            }
-        } else {
-            // htslib adds @SQ lines for binary references missing from the text, at the end.
-            if !h.text.is_empty() && !h.text.ends_with(b"\n") {
-                h.text.push(b'\n');
-            }
-            for (name, map) in &refs {
-                h.text.extend_from_slice(b"@SQ\tSN:");
-                h.text.extend_from_slice(name);
-                h.text
-                    .extend_from_slice(format!("\tLN:{}\n", usize::from(map.length())).as_bytes());
-            }
+        if !refs.is_empty() {
+            h.text = with_binary_refs(&h.text, &refs);
             *h.parsed.reference_sequences_mut() = refs;
         }
+        h.bam_text = Some(raw);
         Ok(h)
+    }
+
+    /// The text `sam_hdr_write` writes to SAM: the BAM text as read while the header is unedited
+    /// (NUL padding included), followed by an `@SQ` line per binary reference when that text has
+    /// none (`no_sq`); otherwise the parsed text.
+    pub fn sam_text(&self) -> std::borrow::Cow<'_, [u8]> {
+        let Some(raw) = &self.bam_text else {
+            return std::borrow::Cow::Borrowed(&self.text);
+        };
+        // `strstr(text, "@SQ\t")` at the start of a line: a C string, so the search ends at
+        // the first NUL.
+        let c_str = &raw[..memchr::memchr(0, raw).unwrap_or(raw.len())];
+        let has_sq =
+            c_str.starts_with(b"@SQ\t") || memchr::memmem::find(c_str, b"\n@SQ\t").is_some();
+        if has_sq {
+            return std::borrow::Cow::Borrowed(raw);
+        }
+        let mut out = raw.clone();
+        for (name, map) in self.parsed.reference_sequences() {
+            out.extend_from_slice(b"@SQ\tSN:");
+            out.extend_from_slice(name);
+            out.extend_from_slice(format!("\tLN:{}\n", usize::from(map.length())).as_bytes());
+        }
+        std::borrow::Cow::Owned(out)
     }
 
     /// A header that has only a parsed form (e.g. synthesised): text is noodles' serialisation.
@@ -158,6 +274,7 @@ impl Header {
             text: w.into_inner(),
             parsed,
             pg_id_counter: 1,
+            bam_text: None,
         })
     }
 
@@ -175,6 +292,7 @@ impl Header {
         let parsed = parse(&text)?;
         self.text = text;
         self.parsed = parsed;
+        self.bam_text = None;
         // Text edits (`@PG`, `@RG`, `UR` removal) never change the reference list; keep the one
         // established at read time (it may come from BAM binary refs or a `-t` list).
         if !refs.is_empty() {
@@ -306,12 +424,14 @@ impl Header {
         self.insert_block(b"@PG", block)
     }
 
-    /// Serialise as a BAM header block (magic, l_text, text, n_ref, refs) into `out`.
+    /// Serialise as a BAM header block (magic, l_text, text, n_ref, refs) into `out`. The text
+    /// is the BAM text as read while the header is unedited (`bam_hdr_write`).
     pub fn to_bam_bytes(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(self.text.len() + 64);
+        let text = self.bam_text.as_deref().unwrap_or(&self.text);
+        let mut out = Vec::with_capacity(text.len() + 64);
         out.extend_from_slice(b"BAM\x01");
-        out.extend_from_slice(&(self.text.len() as u32).to_le_bytes());
-        out.extend_from_slice(&self.text);
+        out.extend_from_slice(&(text.len() as u32).to_le_bytes());
+        out.extend_from_slice(text);
         let refs = self.parsed.reference_sequences();
         out.extend_from_slice(&(refs.len() as u32).to_le_bytes());
         for (name, map) in refs {
