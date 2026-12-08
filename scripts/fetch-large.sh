@@ -96,6 +96,9 @@ derive chr20.fa.gz "gzip -6 -n -c /large/chr20.fa > /large/chr20.fa.gz"
 # consensus/reference/depad: chr20_2M as CRAM with embedded reference slices (reference -e), and
 # a padded chr20 with chr20_2M moved onto it (depad; scripts/pad-bench.pl, a pad every 10 bases).
 derive chr20_2M.embed.cram "samtools view -O cram,embed_ref=1 --no-PG -T /large/GRCh38_full_analysis_set_plus_decoy_hla.fa -o /large/chr20_2M.embed.cram /large/chr20_2M.bam && samtools index /large/chr20_2M.embed.cram"
+# ampliconclip/ampliconstats: an ARTIC-like primer scheme over chr20:30-31 Mb (400 bp amplicons
+# every 300 bp, 22/24 bp primers, two pools).
+derive chr20_amplicons.bed "awk 'BEGIN { for (i = 0; i < 3330; i++) { s = 30000000 + i * 300; p = i % 2 + 1; printf \"chr20\\t%d\\t%d\\tamp%d_LEFT\\t%d\\t+\\nchr20\\t%d\\t%d\\tamp%d_RIGHT\\t%d\\t-\\n\", s, s + 22, i + 1, p, s + 376, s + 400, i + 1, p } }' > /large/chr20_amplicons.bed"
 PAD="$(cd "$(dirname "$0")" && pwd)/pad-bench.pl"
 pad() { # name, command (pad-bench.pl is /pad.pl)
   local name=$1; shift

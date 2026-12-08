@@ -7,6 +7,23 @@
    "addreplacerg_header": 90.0
   }
  },
+ "ampliconclip": {
+  "crashes": 0,
+  "last": "2026-12-08T18:30+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "amplicon_bed": 30.0,
+   "ampliconclip_records": 30.0
+  }
+ },
+ "ampliconstats": {
+  "crashes": 0,
+  "last": "2026-12-08T21:28+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "ampliconstats_records": 30.0
+  }
+ },
  "bedcov": {
   "crashes": 0,
   "last": "2026-12-06T00:00+05:30",

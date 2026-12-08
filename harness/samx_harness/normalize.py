@@ -9,7 +9,8 @@ Rules (keep this list in sync with KNOWN_DIFFERENCES.md):
   /data/small in the reference container, tests/data/small locally) is replaced by `<data>`.
 - stats: markdup statistics (`-f`, text or `--json`): byte-identical except the value of the
   COMMAND line, which holds the tool's own command line ("samtools markdup ..." / "samx markdup ...").
-- samstats: `samtools stats` output: byte-identical except, on the "# The command line was:" line,
+- samstats: `samtools stats` / `ampliconstats` output: byte-identical except, on the
+  "# The command line was:" / "SS<tab>Command line:" line,
   the directories of input data files (`.../small/` -> `<in>/`) and of per-case output files
   (`.../files/` -> `<out>/`), which differ between the reference container and a local run.
 """
@@ -59,7 +60,7 @@ def stats(data: bytes) -> bytes:
     return _STATS_COMMAND.sub(lambda m: m.group(1) + b"<command>" + (b'",' if m.group(1).endswith(b'"') else b""), data)
 
 
-_SAMSTATS_CMD = re.compile(rb"^# The command line was:.*$", re.M)
+_SAMSTATS_CMD = re.compile(rb"^(?:# The command line was:|SS\tCommand line:).*$", re.M)
 _SAMSTATS_IN = re.compile(rb"/[^\s=]*?/small/")
 _SAMSTATS_OUT = re.compile(rb"/[^\s=]*?/files/")
 

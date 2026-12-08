@@ -47,6 +47,8 @@ Commands:
   tview          text alignment viewer
   phase          phase heterozygotes
   targetcut      cut fosmid regions (for fosmid pool only)
+  ampliconclip   clip oligos from the end of reads
+  ampliconstats  generate amplicon specific stats
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -125,6 +127,8 @@ fn main() -> ExitCode {
         "tview" => cmd::tview::run(rest),
         "phase" => cmd::phase::run(rest),
         "targetcut" => cmd::targetcut::run(rest),
+        "ampliconclip" => cmd::ampliconclip::run(rest),
+        "ampliconstats" => cmd::ampliconstats::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

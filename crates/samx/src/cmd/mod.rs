@@ -1,4 +1,6 @@
 pub mod addreplacerg;
+pub mod ampliconclip;
+pub mod ampliconstats;
 pub mod bedcov;
 pub mod calmd;
 pub mod cat;

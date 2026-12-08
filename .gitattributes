@@ -1,6 +1,9 @@
 * text=auto eol=lf
 # Test data and expected outputs are compared byte for byte: never convert line endings.
 tests/** -text
+# Fuzz seeds and regressions are raw inputs too (some test CRLF).
+fuzz/seeds/** -text
+fuzz/regressions/** -text
 *.bam binary
 *.cram binary
 *.bai binary

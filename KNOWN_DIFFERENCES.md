@@ -45,6 +45,14 @@ the case suites; each is listed here with samtools' behaviour:
   samx: for any `-k` outside 1..=30 it prints the `PS` line, then `samtools phase: Couldn't
   allocate memory for counts: Cannot allocate memory` and exits 1, as samtools itself does for
   `-k -1` and `-k 40` (those two are in the suite, `k-neg` and `k40`).
+- `ampliconclip --hard-clip` on a read with fewer bases than the clip removes (a read without
+  SEQ, `*`): samtools segfaults (exit 139). samx: `samx ampliconclip: read "<name>" has fewer bases than its
+  CIGAR clips, which samtools crashes on`, exit 1. Soft clipping such reads works in both.
+- `ampliconclip -f FILE` or `--primer-counts FILE` where FILE cannot be created: samtools prints
+  `[ampliconclip] warning: cannot write stats to FILE.` (or `count summary`) and then writes to
+  the NULL `FILE *` (exit 139). samx prints the same warning, then `samx ampliconclip: cannot
+  write stats to FILE: <reason>, which samtools crashes on`, exit 1 (after writing the reads, as
+  samtools does). Both tested in `crates/samx/tests/ampliconclip_crash.rs`.
 
 ## Proposed (awaiting Ravi)
 
@@ -55,8 +63,9 @@ misleading provenance. The harness replaces any `@PG` line added by the tool und
 marker, so the line's presence and position are still checked but its content is not.
 Status: proposed, not yet approved.
 
-### `stats`: input and output directories on the "command line was" line
-`samtools stats` prints its own (permuted) argv. samx prints the same argv, but the reference run
+### `stats` / `ampliconstats`: input and output directories on the command line line
+`samtools stats` and `samtools ampliconstats` print their own (permuted) argv ("# The command
+line was:" / "SS<tab>Command line:"). samx prints the same argv, but the reference run
 happens inside the container, so data paths differ. The `samstats` comparison replaces the
 directory part of input paths (`…/small/` → `<in>/`) and of per-case output paths
 (`…/files/` → `<out>/`) on that one line; everything else, including the program/version line, is

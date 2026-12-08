@@ -297,8 +297,22 @@ doc = false
 bench = false
 
 [[bin]]
+name = "amplicon_bed"
+path = "fuzz_targets/amplicon_bed.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "tview_region"
 path = "fuzz_targets/tview_region.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ampliconclip_records"
+path = "fuzz_targets/ampliconclip_records.rs"
 test = false
 doc = false
 bench = false
@@ -320,6 +334,13 @@ bench = false
 [[bin]]
 name = "targetcut_records"
 path = "fuzz_targets/targetcut_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ampliconstats_records"
+path = "fuzz_targets/ampliconstats_records.rs"
 test = false
 doc = false
 bench = false

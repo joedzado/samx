@@ -1,0 +1,480 @@
+subcommand = "ampliconstats"
+# samtools ampliconstats. Fixtures: tests/data/small/amplicon (samtools' own test data: the t-*
+# cases are its test.pl runs) and tests/data/small/amplicon/edge (gen.py + make.sh), see
+# ampliconclip.toml. Output is compared byte for byte except the input/output directories on the
+# "SS<tab>Command line:" line (samstats comparison). Errors after the summary compare stdout too.
+in_scope_flags = ["-f", "-F", "-a", "-l", "-d", "-m", "-o", "-s", "-t", "-b", "-c", "-D", "-S", "-h", "-I", "-@", "--flag-require", "--flag-filter", "--max-amplicons", "--max-amplicon-length", "--min-depth", "--pos-margin", "--output", "--use-sample-name", "--tlen-adjust", "--tcoord-bin", "--tcoord-min-count", "--depth-bin", "--single-ref", "--help", "--input-fmt", "--input-fmt-option", "--reference", "--threads", "--write-index", "--verbosity"]
+
+[[case]]
+id = "t-stats"
+args = ["-S", "-t", "50", "-d", "1,20,100", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_hard_clipped.expected.sam}", "{in:amplicon/1_soft_clipped.expected.sam}", "{in:amplicon/1_soft_clipped_strand.expected.sam}", "{in:amplicon/2_both_clipped.expected.sam}"]
+stdout = "samstats"
+flags = ["-S", "-t", "-d"]
+
+[[case]]
+id = "t-mixed"
+args = ["-c", "0", "{in:amplicon/multi_ref.bed}", "{in:amplicon/stats/mixed_clipped.sam}"]
+stdout = "samstats"
+flags = ["-c"]
+
+[[case]]
+id = "t-partial"
+args = ["-c", "0", "{in:amplicon/ac_test.bed}", "{in:amplicon/stats/mixed_clipped.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "t-one-file"
+args = ["{in:amplicon/ac_test.bed}", "{in:amplicon/1_soft_clipped.expected.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "t-multi-ref-one"
+args = ["-b", "5", "{in:amplicon/multi_ref.bed}", "{in:amplicon/1_hard_clipped.expected.sam}", "{in:amplicon/2_both_clipped.expected.sam}"]
+stdout = "samstats"
+flags = ["-b"]
+
+[[case]]
+id = "edge"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "edge-two"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "edge-two-c0"
+args = ["-c", "0", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "edge-bam"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "edge-cram"
+args = ["--reference", "{in:amplicon/edge/ref.fa}", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.cram}"]
+stdout = "samstats"
+flags = ["--reference"]
+
+[[case]]
+id = "edge-samgz"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam.gz}"]
+stdout = "samstats"
+
+[[case]]
+id = "edge-unsorted"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/unsorted.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "edge-mixed-formats"
+args = ["--reference", "{in:amplicon/edge/ref.fa}", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge.cram}", "{in:amplicon/edge/edge.bam}", "{in:amplicon/edge/edge2.bam}"]
+stdout = "samstats"
+
+[[case]]
+id = "sample-name"
+args = ["-s", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+flags = ["-s"]
+
+[[case]]
+id = "sample-name-long"
+args = ["--use-sample-name", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/norg.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+flags = ["--use-sample-name"]
+
+[[case]]
+id = "flag-require"
+args = ["-f", "0x2", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["-f"]
+
+[[case]]
+id = "flag-require-str"
+args = ["--flag-require", "PAIRED,READ1", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--flag-require"]
+
+[[case]]
+id = "flag-filter-0"
+args = ["-F", "0", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["-F"]
+
+[[case]]
+id = "flag-filter-multi"
+args = ["-F", "0x400", "-F", "UNMAP,SECONDARY", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "flag-filter-long"
+args = ["--flag-filter", "DUP", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--flag-filter"]
+
+[[case]]
+id = "err-flag-require-bad"
+args = ["-f", "bogus", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-flag-filter-bad"
+args = ["-F", "bogus", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "pos-margin-5"
+args = ["-m", "5", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["-m"]
+
+[[case]]
+id = "pos-margin-0"
+args = ["--pos-margin", "0", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--pos-margin"]
+
+[[case]]
+id = "pos-margin-60"
+args = ["-m", "60", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "min-depth-5"
+args = ["-d", "1,10,20,30,50", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "min-depth-6"
+args = ["-d", "1,2,3,4,5,6", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "min-depth-long"
+args = ["--min-depth", "3", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--min-depth"]
+
+[[case]]
+id = "min-depth-0"
+args = ["-d", "0,5", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "max-amplicons-ok"
+args = ["-a", "20", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["-a"]
+
+[[case]]
+id = "max-amplicons-small"
+args = ["-a", "5", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+stdout_on_error = true
+
+[[case]]
+id = "max-amplicons-long"
+args = ["--max-amplicons=12", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--max-amplicons"]
+
+[[case]]
+id = "max-amplicon-length-small"
+args = ["-l", "200", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+stdout_on_error = true
+flags = ["-l"]
+
+[[case]]
+id = "max-amplicon-length-ok"
+args = ["--max-amplicon-length", "400", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+flags = ["--max-amplicon-length"]
+
+[[case]]
+id = "tlen-adjust"
+args = ["-t", "10", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "tlen-adjust-neg"
+args = ["--tlen-adjust", "-5", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--tlen-adjust"]
+
+[[case]]
+id = "tcoord-min-count-2"
+args = ["-c", "2", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "tcoord-min-count-100"
+args = ["--tcoord-min-count", "100", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--tcoord-min-count"]
+
+[[case]]
+id = "tcoord-min-count-neg"
+args = ["-c", "-1", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "tcoord-bin-5"
+args = ["-b", "5", "-c", "1", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "tcoord-bin-0"
+args = ["-b", "0", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "tcoord-bin-long"
+args = ["--tcoord-bin", "20", "-c", "0", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--tcoord-bin"]
+
+[[case]]
+id = "depth-bin"
+args = ["-D", "0.1", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["-D"]
+
+[[case]]
+id = "depth-bin-0"
+args = ["-D", "0", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "depth-bin-long"
+args = ["--depth-bin", "0.5", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+flags = ["--depth-bin"]
+
+[[case]]
+id = "single-ref"
+args = ["-S", "{in:amplicon/edge/one_ref.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "single-ref-long"
+args = ["--single-ref", "-c", "0", "{in:amplicon/edge/one_ref.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+flags = ["--single-ref"]
+
+[[case]]
+id = "err-single-ref-multi"
+args = ["-S", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "one-ref-bed"
+args = ["{in:amplicon/edge/one_ref.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "bed-ref-not-in-header"
+args = ["{in:amplicon/edge/chrz.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "output"
+args = ["-o", "{out:o.txt}", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "samstats" }]
+flags = ["-o"]
+
+[[case]]
+id = "output-long"
+args = ["--output", "{out:o.txt}", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "samstats" }]
+flags = ["--output"]
+
+[[case]]
+id = "err-output-dir"
+args = ["-o", "{out:nodir/o.txt}", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "help"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "help-long"
+args = ["--help"]
+stdout = "text"
+flags = ["--help"]
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "err-unknown-option"
+args = ["--bogus", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-question"
+args = ["-?", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "stdin-implicit"
+args = ["{in:amplicon/edge/edge.bed}"]
+stdout = "samstats"
+stdin = "amplicon/edge/edge.bam"
+stdout_on_error = true
+
+[[case]]
+id = "stdin-dash"
+args = ["{in:amplicon/edge/edge.bed}", "-"]
+stdout = "samstats"
+stdin = "amplicon/edge/edge.sam"
+stdout_on_error = true
+
+[[case]]
+id = "threads"
+args = ["-@", "2", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+stdout = "samstats"
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["--threads", "3", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bam}"]
+stdout = "samstats"
+flags = ["--threads"]
+
+[[case]]
+id = "threads-bad"
+args = ["-@", "x", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "p-option"
+args = ["-p", "2", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "input-fmt"
+args = ["-I", "sam", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["-I"]
+
+[[case]]
+id = "input-fmt-long"
+args = ["--input-fmt", "cram", "--reference", "{in:amplicon/edge/ref.fa}", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.cram}"]
+stdout = "samstats"
+flags = ["--input-fmt"]
+
+[[case]]
+id = "input-fmt-bad"
+args = ["-I", "bogus", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "input-fmt-option"
+args = ["--input-fmt-option", "decode_md=0", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bam}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--write-index"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "1", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+flags = ["--verbosity"]
+
+[[case]]
+id = "err-output-fmt"
+args = ["--output-fmt", "sam", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-output-fmt-option"
+args = ["--output-fmt-option", "level=1", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "options-after-files"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "-c", "3", "-m", "10", "{in:amplicon/edge/edge2.sam}", "-s"]
+stdout = "samstats"
+
+[[case]]
+id = "double-dash"
+args = ["-c", "3", "--", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "clustered-short"
+args = ["-sSc0", "{in:amplicon/edge/one_ref.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "long-prefix"
+args = ["--use", "--single", "--tcoord-m=0", "{in:amplicon/edge/one_ref.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "err-bad-header-second"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/badhdr.sam}"]
+stdout = "samstats"
+stdout_on_error = true
+
+[[case]]
+id = "err-missing-input"
+args = ["{in:amplicon/edge/edge.bed}", "{out:missing.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-input-second"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{out:missing.bam}"]
+stdout = "samstats"
+stdout_on_error = true
+
+[[case]]
+id = "err-missing-bed"
+args = ["{out:missing.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-empty-bed"
+args = ["{in:amplicon/edge/empty.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-3col-bed"
+args = ["{in:amplicon/edge/edge3.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-strand-bed"
+args = ["{in:amplicon/edge/bad_strand.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-not-sam"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bed}"]
+stdout = "none"
+
+[[case]]
+id = "longcig"
+args = ["-l", "100000", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/longcig.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "noseq"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/noseq.sam}"]
+stdout = "samstats"
