@@ -11,6 +11,8 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 samx-core = { path = "../crates/samx-core" }
 samx = { path = "../crates/samx" }
+# cram_codecs calls the vendored codec entry point directly (patched to ../vendor below).
+noodles-cram = "0.104.0"
 
 # Keep the fuzz crate out of the main workspace (it needs nightly).
 [workspace]
