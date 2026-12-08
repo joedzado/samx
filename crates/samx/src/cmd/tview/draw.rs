@@ -7,13 +7,15 @@ use samx_core::faidx::Faidx;
 use samx_core::header::Header;
 use samx_core::pileup::bam::{
     BAM_CDEL, BAM_CHARD_CLIP, BAM_CINS, BAM_CPAD, BAM_CREF_SKIP, BAM_FPAIRED, BAM_FPROPER_PAIR,
-    SEQ_NT16_INT, SEQ_NT16_STR, SEQ_NT16_TABLE,
+    SEQ_NT16_INT, SEQ_NT16_STR,
 };
 use samx_core::pileup::input::Input;
 use samx_core::pileup::{Bam, Entry, Plp};
 
 use super::call::{CallRet, Caller};
 use super::lpl::Lpl;
+// htslib's table exactly (FASTA digits '0'..'3' are A, C, G, T for a read's `=` bases).
+use crate::cmd::depad::HTS_NT16 as SEQ_NT16_TABLE;
 
 const BAM_FSECONDARY: u16 = 256;
 /// Positions from here on get a scale mark every 20 columns instead of 10.

@@ -15,6 +15,8 @@ reads.sam  @SQ chr0 (not in the FASTA, so the default view starts on chr1), chr1
 deep.fa/   chrD: 300 reads over 60-70 columns, each column a near-threshold mix of the reference
 deep.sam   base and one other, so the consensus depends on which 255 of the 300 bases htslib's
            shuffle keeps (a wrong drand48 state changes the output; own generator, seed 1).
+digits.fa/ chrZ with '0'..'3' in the sequence (htslib reads them as A, C, G, T) and reads of
+digits.sam `=` bases, which take the reference base's code in the consensus.
 """
 import random
 
@@ -205,3 +207,11 @@ with open("deep.sam", "w") as f:
         q = "".join(chr(33 + D.randrange(13, 41)) for _ in range(60))
         flag = 16 if D.random() < 0.5 else 0
         f.write(f"d{r:03d}\t{flag}\tchrD\t{start + 1}\t60\t60M\t*\t0\t0\t{seq}\t{q}\n")
+
+# FASTA digits: seq_nt16_table maps '0'..'3' to A, C, G, T; a read's '=' base takes that code.
+with open("digits.fa", "w") as f:
+    f.write(">chrZ\nACGT0123ACGT0123GGCC3210\n")
+with open("digits.sam", "w") as f:
+    f.write("@HD\tVN:1.6\tSO:coordinate\n@SQ\tSN:chrZ\tLN:24\n")
+    for r in range(6):
+        f.write(f"z{r}\t{16 * (r % 2)}\tchrZ\t{1 + r}\t60\t18M\t*\t0\t0\t{'=' * 18}\t{'I' * 18}\n")

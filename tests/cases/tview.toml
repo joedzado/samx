@@ -973,3 +973,16 @@ id = "deep-shuffle-later"
 args = ["-d", "T", "-p", "chrD:30", "-w", "60", "{in:tview/deep.bam}", "{in:tview/deep.fa}"]
 stdout = "text"
 flags = ["-d", "-p", "-w"]
+
+# '0'..'3' in the FASTA are A, C, G, T to htslib's seq_nt16_table; `=` read bases take that code.
+[[case]]
+id = "fasta-digits-t"
+args = ["-d", "T", "{in:tview/digits.bam}", "{in:tview/digits.fa}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "fasta-digits-dot-h"
+args = ["-d", "H", "-p", "chrZ:3", "{in:tview/digits.bam}", "{in:tview/digits.fa}"]
+stdout = "text"
+flags = ["-d", "-p"]

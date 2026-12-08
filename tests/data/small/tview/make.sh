@@ -27,4 +27,6 @@ docker run --rm --network=none -v "$PWD:/o" samx-reference:1.25 sh -c '
   mkdir -p custom && cp reads.bam.bai custom/idx.bai
   samtools faidx deep.fa
   samtools view -b --no-PG -o deep.bam deep.sam && samtools index deep.bam
+  samtools faidx digits.fa
+  samtools view -b --no-PG -o digits.bam digits.sam && samtools index digits.bam
 '

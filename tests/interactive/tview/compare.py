@@ -243,6 +243,10 @@ def run_scenario(name: str, w: int, h: int, args: list[str], steps) -> int:
             compare(label)
         for t in targets:
             tmux("send-keys", "-t", t, "q")
+        # Both must have exited (pane dead) before the final screens are compared.
+        deadline = time.time() + 15
+        while time.time() < deadline and not all(screen(t)[1].endswith(",1") for t in targets):
+            time.sleep(0.2)
         compare("quit")
     finally:
         for t in targets:
