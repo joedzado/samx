@@ -6,7 +6,7 @@
 //! lines through `samfast`, or noodles and the BAM encoder for lines it leaves).
 
 mod acc;
-mod cfmt;
+pub(crate) mod cfmt;
 pub mod fuzzing;
 mod isize;
 mod opts;

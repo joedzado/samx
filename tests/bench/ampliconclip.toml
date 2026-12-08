@@ -1,0 +1,40 @@
+# Benchmarks for `verify perf ampliconclip` (gate: samx <= 1x samtools wall time on every entry).
+# --no-PG, so `check = "stdout"` also compares the output bytes (the stats go to stderr).
+# chr20_2M.bam (scripts/fetch-large.sh): ~2M coordinate-sorted HG002 reads of chr20:30-31 Mb;
+# chr20_amplicons.bed: an ARTIC-like scheme over the same Mb (3330 overlapping 400 bp amplicons).
+
+[[bench]]
+id = "small-edge"
+args = ["--no-PG", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-bam"
+args = ["--no-PG", "-b", "{large:chr20_amplicons.bed}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-bam-4t"
+args = ["--no-PG", "-b", "{large:chr20_amplicons.bed}", "{large:chr20_2M.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-sam"
+args = ["--no-PG", "-O", "sam", "-b", "{large:chr20_amplicons.bed}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-hard-both-strand-oa"
+args = ["--no-PG", "-O", "sam", "--hard-clip", "--both-ends", "--strand", "--original", "-b", "{large:chr20_amplicons.bed}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-filters-uncompressed"
+args = ["--no-PG", "-u", "--clipped", "--fail", "--filter-len", "50", "--tolerance", "10", "-b", "{large:chr20_amplicons.bed}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-cram-in"
+args = ["--no-PG", "-O", "sam", "--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-b", "{large:chr20_amplicons.bed}", "{large:chr20_2M.cram}"]
+check = "stdout"

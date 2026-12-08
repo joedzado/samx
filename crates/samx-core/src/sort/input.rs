@@ -143,6 +143,14 @@ impl Input {
         }
     }
 
+    /// htslib `CRAM_OPT_DECODE_MD` (`--input-fmt-option decode_md=0` turns it off): CRAM records
+    /// come without generated `MD`/`NM`. Other formats are unaffected. Call before reading.
+    pub fn set_decode_md(&mut self, on: bool) {
+        if let Inner::Other { reader, .. } = &mut self.inner {
+            reader.set_decode_md(on);
+        }
+    }
+
     /// The input is SAM text (plain or BGZF): htslib's SAM parser repairs a few inconsistencies.
     pub(super) fn is_sam_text(&self) -> bool {
         matches!(self.inner, Inner::Other { sam: true, .. })

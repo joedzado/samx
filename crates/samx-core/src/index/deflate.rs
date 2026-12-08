@@ -125,7 +125,9 @@ impl Drop for Compressor {
     }
 }
 
+/// CRC-32 (the gzip/BGZF one). crc32fast, not `libdeflate_crc32`: libdeflate-sys builds
+/// libdeflate without its PCLMUL path, which made the CRC about 4x slower than crc32fast's
+/// (a third of a level-0 BAM write). The values are the same.
 pub fn crc32(data: &[u8]) -> u32 {
-    // SAFETY: pointer and length describe a live slice.
-    unsafe { sys::libdeflate_crc32(0, data.as_ptr() as *const _, data.len()) }
+    crc32fast::hash(data)
 }

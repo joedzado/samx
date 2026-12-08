@@ -90,6 +90,9 @@ DEFAULT_THREADED |= {"tview"}
 NO_THREAD_OPTION |= {"tview"}
 DEFAULT_THREADED |= {"phase", "targetcut"}
 NO_THREAD_OPTION |= {"phase", "targetcut"}
+DEFAULT_THREADED |= {"ampliconclip", "ampliconstats"}
+# `ampliconstats` prints its own argv (samx's run has `-@ 0` added).
+STDOUT_FILTER["ampliconstats"] = "grep -v '^SS.Command line:'"
 
 
 def _render(a: str) -> str:

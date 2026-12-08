@@ -1,0 +1,35 @@
+# Benchmarks for `verify perf ampliconstats` (gate: samx <= 1x samtools wall time on every entry).
+# `check = "stdout"` compares the reports (without the command line, see STDOUT_FILTER in perf.py).
+# chr20_2M*.bam and chr20_amplicons.bed: see tests/bench/ampliconclip.toml (3330 amplicons, so
+# -a 4000).
+
+[[bench]]
+id = "small-edge"
+args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "{in:amplicon/edge/edge2.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "large"
+args = ["-a", "4000", "{large:chr20_amplicons.bed}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-4t"
+args = ["-a", "4000", "{large:chr20_amplicons.bed}", "{large:chr20_2M.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-four-samples"
+args = ["-a", "4000", "{large:chr20_amplicons.bed}", "{large:chr20_2M.chunk0.bam}", "{large:chr20_2M.chunk1.bam}", "{large:chr20_2M.chunk2.bam}", "{large:chr20_2M.chunk3.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-tcoord-all"
+args = ["-a", "4000", "-c", "0", "-b", "5", "-F", "0x904", "-d", "1,10,30", "{large:chr20_amplicons.bed}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-cram-in"
+args = ["-a", "4000", "--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_amplicons.bed}", "{large:chr20_2M.cram}"]
+check = "stdout"

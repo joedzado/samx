@@ -35,7 +35,8 @@ from .paths import CASES
 PLACEHOLDER = re.compile(r"\{(in|out):([^}]+)\}")
 COMPARE_KINDS = {"sam", "text", "bam", "gz", "stats", "samstats", "paths", "none"}  # gz: compare the decompressed bytes
 # stats: markdup statistics, byte-identical except the COMMAND line (the command line itself).
-# samstats: `samtools stats` output, byte-identical except data/output directories on its command line.
+# samstats: `samtools stats` / `ampliconstats` output, byte-identical except data/output directories
+# on its command line.
 # paths: text that prints input paths (samples, checksum, dict UR:file://): byte-identical once the
 # data directory ({in:} root) is replaced by a marker, as it differs between the reference
 # container (/data/small) and a local run.

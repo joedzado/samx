@@ -1,0 +1,14 @@
+# Summary statistics, used for scaling the plots.
+SS	Samtools version: 1.25
+SS	Command line: ampliconstats -l 200 /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam
+SS	Number of files:	1
+SS	Number of amplicons:	chr1	8
+SS	Reference length:	chr1	3000
+SS	Number of amplicons:	chr2	4
+SS	Reference length:	chr2	2500
+SS	End of summary
+# Amplicon locations from BED file.
+# LEFT/RIGHT are <start>-<end> format and comma-separated for alt-primers.
+#
+# AMPLICON	REF	NUMBER	LEFT	RIGHT
+AMPLICON	chr1	1	101-122

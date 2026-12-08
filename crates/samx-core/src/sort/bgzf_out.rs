@@ -24,6 +24,23 @@ const HEADER: [u8; 18] = [
 ];
 const EOF_BLOCK: &[u8; 28] = b"\x1f\x8b\x08\x04\x00\x00\x00\x00\x00\xff\x06\x00\x42\x43\x02\x00\x1b\x00\x03\x00\x00\x00\x00\x00\x00\x00\x00\x00";
 
+/// `out.extend_from_slice(data)` for a stored (level 0) block. A single large `memcpy` whose
+/// destination lies 1-15 bytes past the source modulo 4096 runs about 15x slower on AMD Zen 4
+/// (glibc's `rep movsb` path and 4K aliasing): 24 us instead of 1.5 us per 64 KiB block, a third
+/// of a whole `-u` BAM write. Copies in pieces below glibc's `rep movsb` threshold dodge it.
+fn copy_stored(out: &mut Vec<u8>, data: &[u8]) {
+    let dst = out.as_ptr() as usize + out.len();
+    let delta = dst.wrapping_sub(data.as_ptr() as usize) & 4095;
+    if (1..16).contains(&delta) {
+        out.reserve(data.len());
+        for piece in data.chunks(1024) {
+            out.extend_from_slice(piece);
+        }
+    } else {
+        out.extend_from_slice(data);
+    }
+}
+
 /// Compress one block like htslib's libdeflate `bgzf_compress`. `level` is htslib's (-1 = default).
 fn compress_block(
     comp: &mut Option<(i32, Compressor)>,
@@ -38,7 +55,7 @@ fn compress_block(
         let len = data.len() as u16;
         out.extend_from_slice(&len.to_le_bytes());
         out.extend_from_slice(&(!len).to_le_bytes());
-        out.extend_from_slice(data);
+        copy_stored(out, data);
     } else {
         const LVL_MAP: [i32; 10] = [0, 1, 2, 3, 5, 6, 7, 8, 10, 12];
         let lvl = LVL_MAP[if level > 0 { level.min(9) } else { 6 } as usize];
@@ -438,6 +455,22 @@ mod tests {
         for level in [-1, 0, 1, 9] {
             let one = run(1, level);
             assert_eq!(run(3, level), one, "level {level}");
+        }
+    }
+
+    #[test]
+    fn stored_copy_at_every_page_offset() {
+        let src: Vec<u8> = (0..BLOCK_SIZE + 4096)
+            .map(|i| (i * 31 + i / 257) as u8)
+            .collect();
+        let mut out = Vec::with_capacity(MAX_BLOCK_SIZE);
+        for skip in 0..4096 {
+            let data = &src[skip..skip + 3000 + skip % 7];
+            out.clear();
+            out.extend_from_slice(b"hdr");
+            copy_stored(&mut out, data);
+            assert_eq!(&out[..3], b"hdr");
+            assert_eq!(&out[3..], data, "skip {skip}");
         }
     }
 }

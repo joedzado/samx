@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip -f /out/stats-file-filters/files/st.txt --clipped --no-excluded --filter-len 50 --fail-len 80 -O sam -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam
+TOTAL READS: 561
+TOTAL CLIPPED: 480
+FORWARD CLIPPED: 247
+REVERSE CLIPPED: 233
+BOTH CLIPPED: 0
+NOT CLIPPED: 38
+EXCLUDED: 43
+FILTERED: 129
+FAILED: 72
+WRITTEN: 432
