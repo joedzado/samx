@@ -577,7 +577,7 @@ pub fn normalize_sequence(record: &mut noodles::sam::alignment::RecordBuf) {
 /// [`SamRecord::Raw`]: crate::io::SamRecord::Raw
 /// [`SamRecord::Buf`]: crate::io::SamRecord::Buf
 pub fn fuzz(data: &[u8]) {
-    use std::io::{self, BufRead, BufReader, Cursor, Read};
+    use std::io::{self, BufRead, BufReader, Read};
 
     use noodles::sam::alignment::RecordBuf;
     use noodles::sam::alignment::io::Write as _;
@@ -621,17 +621,15 @@ pub fn fuzz(data: &[u8]) {
     } else {
         data
     };
-    let open = |chunked: bool| -> Option<(AlignmentReader, Header)> {
-        let input: Box<dyn BufRead> = if chunked {
-            let c = Chunked {
-                data: data.to_vec(),
-                at: 0,
-                chunk,
-            };
-            Box::new(BufReader::with_capacity(chunk, c))
-        } else {
-            Box::new(Cursor::new(data.to_vec()))
+    // Both sides read the same chunked input (lines straddle reads): a corrupt plain-gzip stream
+    // yields more or fewer bytes before its error depending on how the compressed input arrives.
+    let open = || -> Option<(AlignmentReader, Header)> {
+        let c = Chunked {
+            data: data.to_vec(),
+            at: 0,
+            chunk,
         };
+        let input: Box<dyn BufRead> = Box::new(BufReader::with_capacity(chunk, c));
         let mut r = AlignmentReader::from_reader(input, &ReaderOptions::default()).ok()?;
         if !matches!(r.format(), Format::Sam | Format::SamGz) {
             return None;
@@ -639,7 +637,7 @@ pub fn fuzz(data: &[u8]) {
         let h = r.read_header().ok()?;
         Some((r, h))
     };
-    let (Some((mut fast, header)), Some((mut slow, _))) = (open(true), open(false)) else {
+    let (Some((mut fast, header)), Some((mut slow, _))) = (open(), open()) else {
         return;
     };
     let parsed = header.parsed();
