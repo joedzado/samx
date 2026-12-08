@@ -312,6 +312,9 @@ fn start_outputs(
         OutKind::Bam => "bam",
         OutKind::Cram => "cram",
         OutKind::Sam | OutKind::SamGz => "sam",
+        // htslib's `hts_format_file_extension`.
+        OutKind::Fastx(samx_core::fastq::Kind::Fastq, _) => "fq",
+        OutKind::Fastx(samx_core::fastq::Kind::Fasta, _) => "fa",
     };
     let cram = if kind == OutKind::Cram {
         Some(ga.cram_options(None).ok_or(Fail)?)

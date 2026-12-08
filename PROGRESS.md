@@ -2,13 +2,14 @@
 
 Times are IST.
 
-## Current step (2026-12-06 13:20)
-PR #2 (scope 2-6) merged into main on 2026-12-06. Branch `view` (f69984c) since then has wave A
+## Current step (2026-12-08)
+PR #2 (scope 2-6) merged into main on 2026-12-06. Branch `view` since then has wave A
 (stats/flags/head/quickcheck, mpileup/bedcov, fastq/fasta/collate/cat/split, CRAM writing +
-`.crai`, CRAM 1.0-2.1 input for cat), calmd/reheader/addreplacerg + view `-B`/`-z`/`-P`, and
-consensus/reference/depad. Linux: **6416/6416 cases pass across 53 suites** (with tview, 2026-12-08), every in-scope flag
-covered, cross-read passes on every suite that writes SAM/BAM/CRAM. fmt, clippy and cargo test
-clean.
+`.crai`, CRAM 1.0-2.1 input for cat), calmd/reheader/addreplacerg + view `-B`/`-z`/`-P`,
+consensus/reference/depad, tview, import/reset/dict/fqidx/checksum/samples/cram-size (with the
+shared raw SAM parser and FASTQ/FASTA input and output), and phase/targetcut. Linux:
+**7926/7926 cases pass across 65 suites**, every in-scope flag covered, cross-read passes on every
+suite that writes SAM/BAM/CRAM. fmt, clippy and cargo test clean.
 
 Gate status:
 - Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
@@ -18,8 +19,7 @@ Gate status:
   decoder got a hardening pass (noodles-cram patches 44-48: codec length checks, rANS/arith
   wrapping arithmetic, landmarks, empty slices) and a permanent `cram_codecs` target.
 - Perf (<=1x samtools on every bench at the same thread count, single-threaded): every command
-  passes except view on SAM text input: 2m-sam-to-sam 1.6x, `-z` on SAM 2.3x. The shared raw SAM
-  parser (import-dict branch) replaces that path; PR #2 claimed view <=1x before this bench existed.
+  passes. View on SAM input now uses the raw SAM parser (2m-sam-to-sam 0.80x, `-z` 0.70-0.97x).
   Benches run on CPUs 40-47; since 2026-12-06 builds and fuzz stay off their hyperthread siblings
   16-23 too (fuzz there had inflated single-threaded benches 1.2-1.8x).
   With default threads samx is 0.2-0.6x samtools on the large benches.
@@ -32,13 +32,12 @@ Gate status:
   mpileup default threads slower on `-s -O --output-extra`; head default threads 1.25-1.65x on
   tiny files; CRAM 4.0 input (htslib reads it, samx rejects it; no reference-made fixtures).
 
-Parity: **29 of samtools 1.25's 40 commands done** (excluding help/version): view index faidx sort
+Parity: **38 of samtools 1.25's 40 commands done** (excluding help/version): view index faidx sort
 flagstat idxstats depth coverage merge fixmate markdup mpileup bedcov stats flags head quickcheck
-fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad tview (plus the
-`bam2fq` alias, CRAM writing and `.crai`). In progress (import-dict): import reset dict fqidx
-checksum samples cram-size. Started 2026-12-08 (own sessions from view 1811cb2): ampliconclip +
-ampliconstats, phase + targetcut. tview merged 2026-12-08 (terminal-mode differences approved,
-KNOWN_DIFFERENCES #4).
+fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad tview import
+reset dict fqidx checksum samples cram-size phase targetcut (plus the `bam2fq` alias, CRAM writing
+and `.crai`). In progress: ampliconclip + ampliconstats (own session from view 1811cb2). tview's
+terminal-mode differences approved (KNOWN_DIFFERENCES #4).
 
 Faster checks (Ravi, 2026-12-05; HANDOFF.md "Keep checks fast"): parallel case runner, cached
 samtools bench times (`metrics/perf-baseline.json`), bench CPUs 40-47 reserved on helium, fuzz capped
