@@ -42,6 +42,17 @@ struct Cell {
 
 const BLANK: Cell = Cell { ch: b' ', attr: 0 };
 
+/// A `h` x `w` grid of cells resized to `nh` x `nw`, keeping the overlap.
+fn regrid(cells: &[Cell], h: i32, w: i32, nh: i32, nw: i32) -> Vec<Cell> {
+    let mut out = vec![BLANK; (nh.max(0) * nw.max(0)) as usize];
+    for y in 0..h.min(nh).max(0) {
+        for x in 0..w.min(nw).max(0) {
+            out[(y * nw + x) as usize] = cells[(y * w + x) as usize];
+        }
+    }
+    out
+}
+
 /// A curses `WINDOW`.
 struct Win {
     y0: i32,
@@ -76,6 +87,36 @@ impl Win {
         self.touched.fill(true);
         self.cy = 0;
         self.cx = 0;
+    }
+
+    /// `wresize`: keep the overlapping cells, blank the rest, touch every line.
+    fn resize(&mut self, h: i32, w: i32) {
+        if h == self.h && w == self.w {
+            return;
+        }
+        self.cells = regrid(&self.cells, self.h, self.w, h, w);
+        self.h = h;
+        self.w = w;
+        self.touched = vec![true; h.max(0) as usize];
+        self.cy = self.cy.min(h - 1).max(0);
+        self.cx = self.cx.min(w - 1).max(0);
+    }
+
+    /// ncurses' `adjust_window` during `resize_term`, from a `cur` to a `to` screen size.
+    fn adjust(&mut self, cur: (i32, i32), to: (i32, i32)) {
+        let (mut lines, mut cols) = (self.h, self.w);
+        if self.y0 >= cur.0 {
+            // Below the old screen: move up (or down) by what the screen lost (or gained).
+            self.y0 += to.0 - cur.0;
+        } else if lines == cur.0 && to.0 != cur.0 {
+            lines = to.0;
+        }
+        lines = lines.min(to.0);
+        cols = cols.min(to.1);
+        if cols == cur.1 && to.1 != cur.1 {
+            cols = to.1;
+        }
+        self.resize(lines, cols);
     }
 
     fn wmove(&mut self, y: i32, x: i32) -> bool {
@@ -224,9 +265,10 @@ fn screen_size() -> io::Result<(i32, i32)> {
     ))
 }
 
-/// `newwin`, which fails for a window that does not fit the screen.
-fn newwin(rows: i32, cols: i32, h: i32, w: i32, y: i32, x: i32) -> Option<Win> {
-    (y + h <= rows && x + w <= cols).then(|| Win::new(h, w, y, x))
+/// `newwin`: ncurses makes a window of any positive size, even one reaching past the screen
+/// (it is clipped when shown, so on a 24-line terminal the help window shows its top 19 lines).
+fn newwin(h: i32, w: i32, y: i32, x: i32) -> Option<Win> {
+    (h > 0 && w > 0 && y >= 0 && x >= 0).then(|| Win::new(h, w, y, x))
 }
 
 /// A key as curses' `getch` with `keypad` on reports it.
@@ -241,7 +283,7 @@ enum Key {
     SRight,
     Backspace,
     BTab,
-    Resize(u16, u16),
+    Resize,
     Interrupt,
     Other,
 }
@@ -259,7 +301,9 @@ fn colour(c: u8) -> Color {
     }
 }
 
-/// `curses_init_colors`: (foreground, background) of pairs 1-9 as curses colour numbers.
+/// `curses_init_colors`: (foreground, background) of pairs 0-9 as curses colour numbers. Pair 0
+/// is curses' default, white on black: samtools never calls `use_default_colors`, so its whole
+/// screen, blank cells included, is white on black.
 fn pair(n: u32, inverse: bool) -> Option<(u8, u8)> {
     const BLACK: u8 = 0;
     const RED: u8 = 1;
@@ -269,6 +313,9 @@ fn pair(n: u32, inverse: bool) -> Option<(u8, u8)> {
     const MAGENTA: u8 = 5;
     const CYAN: u8 = 6;
     const WHITE: u8 = 7;
+    if n == 0 {
+        return Some((WHITE, BLACK));
+    }
     Some(if inverse {
         match n {
             1 => (WHITE, BLUE),
@@ -315,9 +362,9 @@ impl Term {
             rows,
             cols,
             std: Win::new(rows, cols, 0, 0),
-            wgoto: newwin(rows, cols, 3, TV_MAX_GOTO + 10, 10, 5),
-            whelp: newwin(rows, cols, 30, 40, 5, 5),
-            wlistref: newwin(rows, cols, 8, TV_MAX_GOTO + 10, 3, 5),
+            wgoto: newwin(3, TV_MAX_GOTO + 10, 10, 5),
+            whelp: newwin(30, 40, 5, 5),
+            wlistref: newwin(8, TV_MAX_GOTO + 10, 3, 5),
             phys: vec![BLANK; n],
             shown: vec![None; n],
             cursor: (0, 0),
@@ -428,7 +475,16 @@ impl Term {
                 Err(_) => return Key::Interrupt,
             };
             match ev {
-                Event::Resize(w, h) => return Key::Resize(w, h),
+                Event::Resize(..) => {
+                    let Ok((rows, cols)) = screen_size() else {
+                        continue;
+                    };
+                    if (rows, cols) == (self.rows, self.cols) {
+                        continue;
+                    }
+                    self.resize_term(rows, cols);
+                    return Key::Resize;
+                }
                 Event::Key(k) => {
                     if k.kind == KeyEventKind::Release {
                         continue;
@@ -460,15 +516,35 @@ impl Term {
         Some(self.read_key())
     }
 
-    fn resize(&mut self, tv: &mut Tview, w: u16, h: u16) {
-        self.rows = i32::from(h);
-        self.cols = i32::from(w);
-        let n = (self.rows * self.cols).max(0) as usize;
-        self.phys = vec![BLANK; n];
-        self.shown = vec![None; n];
-        self.std = Win::new(self.rows, self.cols, 0, 0);
-        tv.mrow = self.rows;
-        tv.mcol = self.cols;
+    /// ncurses' `resize_term` on a size change (seen by `wgetch`): grow the lines, then the
+    /// columns, then shrink, adjusting every window (and the screen image, which keeps its
+    /// contents) at each step; the whole screen is repainted on the next refresh.
+    fn resize_term(&mut self, to_rows: i32, to_cols: i32) {
+        let mut cur = (self.rows, self.cols);
+        let step = |t: &mut Term, cur: (i32, i32), to: (i32, i32)| {
+            t.std.adjust(cur, to);
+            for w in [&mut t.wgoto, &mut t.whelp, &mut t.wlistref]
+                .into_iter()
+                .flatten()
+            {
+                w.adjust(cur, to);
+            }
+            t.phys = regrid(&t.phys, cur.0, cur.1, to.0, to.1);
+            t.rows = to.0;
+            t.cols = to.1;
+        };
+        if to_rows > cur.0 {
+            step(self, cur, (to_rows, cur.1));
+            cur.0 = to_rows;
+        }
+        if to_cols > cur.1 {
+            step(self, cur, (cur.0, to_cols));
+            cur.1 = to_cols;
+        }
+        if to_rows < cur.0 || to_cols < cur.1 {
+            step(self, cur, (to_rows, to_cols));
+        }
+        self.shown = vec![None; (self.rows * self.cols).max(0) as usize];
         let _ = self.out.queue(terminal::Clear(terminal::ClearType::All));
     }
 
@@ -486,18 +562,7 @@ impl Term {
                     t.end();
                     std::process::exit(130);
                 }
-                Key::Ch(b'/') | Key::Ch(b'g') => {
-                    if self.wgoto.is_none() {
-                        let t = std::mem::replace(self, Term::dead());
-                        t.end();
-                        eprintln!(
-                            "samx tview: the terminal is too small for the goto window \
-                             (samtools 1.25 hangs here)"
-                        );
-                        std::process::exit(1);
-                    }
-                    self.win_goto(tv, &mut tid, &mut pos);
-                }
+                Key::Ch(b'/') | Key::Ch(b'g') => self.win_goto(tv, &mut tid, &mut pos),
                 Key::Ch(b'm') => tv.color_for = TV_COLOR_MAPQ,
                 Key::Ch(b'b') => tv.color_for = TV_COLOR_BASEQ,
                 Key::Ch(b'n') => tv.color_for = TV_COLOR_NUCL,
@@ -526,7 +591,10 @@ impl Term {
                 Key::Down | Key::Ch(b'k') => tv.row_shift += 1,
                 Key::Ch(b'K') => tv.row_shift += 20,
                 Key::Backspace | Key::Ch(b'\x7f') => pos -= i64::from(tv.mcol),
-                Key::Resize(w, h) => self.resize(tv, w, h),
+                Key::Resize => {
+                    tv.mrow = self.std.h;
+                    tv.mcol = self.std.w;
+                }
                 _ => continue,
             }
             if pos < 0 {
@@ -775,14 +843,7 @@ impl Term {
                     t.end();
                     std::process::exit(130);
                 }
-                Key::Resize(w, h) => {
-                    // ncurses resizes stdscr; the view is redrawn when the goto box closes.
-                    self.rows = i32::from(h);
-                    self.cols = i32::from(w);
-                    let n = (self.rows * self.cols).max(0) as usize;
-                    self.phys = vec![BLANK; n];
-                    self.shown = vec![None; n];
-                }
+                // The screen was resized in wgetch; samtools treats the key as unknown.
                 _ => {}
             }
             if let Some(w) = self.wgoto.as_mut() {

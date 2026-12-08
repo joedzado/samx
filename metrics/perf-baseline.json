@@ -1412,6 +1412,13 @@
   "md5": "55624fbdbf36e95da761d96f15efe40c",
   "samtools_s": 0.0408
  },
+ "tview/small": {
+  "at": "2026-12-08T17:45",
+  "cmd": "samtools tview -d T -p chr1:280 -w 300 /data/small/tview/reads.bam /data/small/tview/ref.fa",
+  "cpus": "40-47",
+  "md5": "a7d45f9ce012fdf0c303e7441f000a9e",
+  "samtools_s": 0.1146
+ },
  "view/2m-bam-filter-count": {
   "at": "2026-12-06T07:14",
   "cmd": "samtools view -c -q 30 -F 0x904 -e 'length(seq) > 100 && [NM] < 3' /large/chr20_2M.bam",

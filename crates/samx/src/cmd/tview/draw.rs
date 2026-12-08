@@ -90,6 +90,21 @@ pub fn tid2name(h: &Header, tid: i32) -> Option<&[u8]> {
         .map(|(n, _)| n.as_ref())
 }
 
+/// The read-name character `r` mode draws at query position `q`, as samtools reads it from
+/// htslib's in-memory name: NUL-padded to a multiple of 4 bytes, so past the name's end it draws
+/// NULs (curses shows `^@`) until the last byte, then spaces.
+fn name_char(b: &Bam, q: i64) -> u8 {
+    let l = i64::from(b.data[8]);
+    let padded = (l + 3) & !3;
+    if q + 1 >= padded {
+        b' '
+    } else if q < l {
+        b.data[32 + q as usize]
+    } else {
+        0
+    }
+}
+
 fn toupper(c: u8) -> u8 {
     c.to_ascii_uppercase()
 }
@@ -532,12 +547,7 @@ impl Tview {
                                 chr = dot;
                             }
                         } else if self.show_name {
-                            let l_qname = i32::from(b.data[8]);
-                            chr = if p.qpos + 1 >= l_qname {
-                                b' '
-                            } else {
-                                b.data[32 + p.qpos as usize]
-                            };
+                            chr = name_char(b, i64::from(p.qpos));
                         } else {
                             chr = if (p.qpos as usize) < b.l_qseq() {
                                 SEQ_NT16_STR[b.seqi(p.qpos as usize) as usize]
@@ -562,13 +572,7 @@ impl Tview {
                         chr = b'*';
                     } else if self.base_for == TV_BASE_NUCL {
                         if self.show_name {
-                            let l_qname = i64::from(b.data[8]);
-                            let q = i64::from(p.qpos) + i64::from(j);
-                            chr = if q + 1 >= l_qname {
-                                b' '
-                            } else {
-                                b.data[32 + q as usize]
-                            };
+                            chr = name_char(b, i64::from(p.qpos) + i64::from(j));
                         } else {
                             chr = self.ins_seq[k][(j - 1) as usize];
                         }
