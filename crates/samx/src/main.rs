@@ -28,6 +28,9 @@ Commands:
   samples        list the samples in a set of SAM/BAM/CRAM files
   cram-size      list CRAM Content-ID and Data-Series sizes
   checksum       produce order-agnostic checksums of sequence content
+  calmd          recalculate MD/NM tags and '=' bases
+  reheader       replace BAM header
+  addreplacerg   adds or replaces RG tags
   mpileup        multi-way pileup
   bedcov         read depth per BED region
   flags          explain BAM flags
@@ -38,6 +41,9 @@ Commands:
   collate        shuffle and group alignments by name
   cat            concatenate BAMs
   split          splits a file by read group
+  consensus      produce a consensus Pileup/FASTA/FASTQ
+  reference      generate a reference from aligned data
+  depad          convert padded BAM to unpadded BAM
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -96,6 +102,9 @@ fn main() -> ExitCode {
         "samples" => cmd::samples::run(rest),
         "cram-size" => cmd::cram_size::run(rest),
         "checksum" => cmd::checksum::run(rest),
+        "calmd" | "fillmd" => cmd::calmd::run(rest),
+        "reheader" => cmd::reheader::run(rest),
+        "addreplacerg" => cmd::addreplacerg::run(rest),
         "mpileup" => cmd::mpileup::run(rest),
         "bedcov" => cmd::bedcov::run(rest),
         "flags" | "flag" => cmd::flags::run(rest),
@@ -107,6 +116,9 @@ fn main() -> ExitCode {
         "collate" => cmd::collate::run(rest),
         "cat" => cmd::cat::run(rest),
         "split" => cmd::split::run(rest),
+        "consensus" => cmd::consensus::run(rest),
+        "reference" => cmd::reference::run(rest),
+        "depad" => cmd::depad::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

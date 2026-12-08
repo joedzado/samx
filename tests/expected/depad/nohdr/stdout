@@ -1,0 +1,2 @@
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools depad -s /data/small/depad/nohdr.sam
+o1	4	*	0	0	*	*	0	0	ACGT	*

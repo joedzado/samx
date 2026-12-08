@@ -32,8 +32,9 @@ impl RangeCoder {
     }
 
     pub fn range_decode(&mut self, src: &mut &[u8], sym_low: u32, sym_freq: u32) -> io::Result<()> {
-        self.code -= sym_low * self.range;
-        self.range *= sym_freq;
+        // samx patch: unsigned 32-bit arithmetic that wraps, as htslib's `RC_Decode`.
+        self.code = self.code.wrapping_sub(sym_low.wrapping_mul(self.range));
+        self.range = self.range.wrapping_mul(sym_freq);
 
         while self.range < (1 << 24) {
             self.range <<= 8;

@@ -24,7 +24,9 @@ impl Decoder {
             .zip(alphabet.iter().copied())
             .collect();
 
-        if pairs.is_empty() {
+        // samx patch: as htslib (`max_code_bits`), code lengths past 31 bits make the codec
+        // invalid (decoding fails) instead of overflowing the code shifts.
+        if pairs.is_empty() || pairs.iter().any(|&(len, _)| len > 31) {
             return Self::default();
         }
 
@@ -54,7 +56,7 @@ impl Decoder {
             }
 
             symbols.push(symbol);
-            code += 1;
+            code = code.wrapping_add(1);
         }
 
         levels.push(Level {

@@ -1,0 +1,5 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr20	LN:64444167	UR:/large/GRCh38_full_analysis_set_plus_decoy_hla.fa
+@SQ	SN:chr21	LN:46709983	UR:/large/GRCh38_full_analysis_set_plus_decoy_hla.fa
+@SQ	SN:chr22	LN:50818468	UR:/large/GRCh38_full_analysis_set_plus_decoy_hla.fa
+@CO	bench: M5 from a large UR FASTA (in the perf container)

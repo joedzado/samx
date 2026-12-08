@@ -1,0 +1,26 @@
+subcommand = "view"
+# Cross-read of `samx calmd` output: samtools (expected) and samx read BAM that samx calmd wrote
+# (tests/data/small/calmd/*.samx.bam, made by make_samx.sh): BGZF and uncompressed BAM, BAQ
+# tags, a 70000-operation CIGAR stored as CG, a multi-threaded level-1 run.
+in_scope_flags = []
+
+[[case]]
+id = "xread-calmd-bam"
+args = ["-h", "{in:calmd/reads.samx.bam}"]
+
+[[case]]
+id = "xread-calmd-baq-ubam"
+args = ["-h", "{in:calmd/baq.samx.bam}"]
+
+[[case]]
+id = "xread-calmd-long-cigar"
+args = ["{in:calmd/long.samx.bam}"]
+
+[[case]]
+id = "xread-calmd-threads"
+args = ["-h", "{in:calmd/unsorted.samx.bam}"]
+
+[[case]]
+id = "xread-calmd-count"
+args = ["-c", "-F", "4", "{in:calmd/reads.samx.bam}"]
+stdout = "text"

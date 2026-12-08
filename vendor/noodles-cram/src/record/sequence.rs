@@ -1,9 +1,9 @@
+#[cfg(test)]
 mod iter;
 
 use noodles_core::Position;
 use noodles_sam as sam;
 
-use self::iter::Iter;
 use super::Feature;
 use crate::container::compression_header::preservation_map::{
     SubstitutionMatrix, substitution_matrix::Base,
@@ -34,12 +34,26 @@ impl<'r, 'c: 'r> Sequence<'r, 'c> {
         }
     }
 
+    /// The reference bases `start..start + len` (0-based), as htslib's `cram_decode_seq` gives
+    /// them: `N` past the end of the reference or with no reference at all.
+    fn extend_reference(&self, dst: &mut Vec<u8>, start: usize, len: usize) {
+        // samx patch: a read past the reference end, or with no reference, was an index or
+        // `expect` panic.
+        let reference = self.reference_sequence.unwrap_or_default();
+        let available = reference
+            .get(start.min(reference.len())..)
+            .unwrap_or_default();
+        let n = len.min(available.len());
+        dst.extend_from_slice(&available[..n]);
+        dst.resize(dst.len() + (len - n), b'N');
+    }
+
     fn clone_into_vec(&self, dst: &mut Vec<u8>) {
         dst.clear();
-        dst.reserve(self.read_length);
+        dst.reserve(self.read_length.min(1 << 16));
 
         let mut reference_position = usize::from(self.alignment_start) - 1;
-        let mut read_position = 1;
+        let mut read_position: usize = 1;
 
         for feature in self.features {
             if matches!(
@@ -49,37 +63,33 @@ impl<'r, 'c: 'r> Sequence<'r, 'c> {
                 continue;
             }
 
+            // samx patch: overlapping features (a position before the read position) were an
+            // underflow panic.
             let feature_position = usize::from(feature.position());
-            let match_len = feature_position - read_position;
+            let match_len = feature_position.saturating_sub(read_position);
 
             if match_len > 0 {
-                let reference_sequence =
-                    self.reference_sequence.expect("missing reference sequence");
-
-                let start = reference_position;
-                let end = start + match_len;
-                dst.extend(&reference_sequence[start..end]);
-
-                reference_position += match_len;
-                read_position += match_len;
+                self.extend_reference(dst, reference_position, match_len);
+                reference_position = reference_position.saturating_add(match_len);
+                read_position = read_position.saturating_add(match_len);
             }
 
             match feature {
                 Feature::Bases { bases, .. } => {
                     dst.extend_from_slice(bases);
-                    reference_position += bases.len();
-                    read_position += bases.len();
+                    reference_position = reference_position.saturating_add(bases.len());
+                    read_position = read_position.saturating_add(bases.len());
                 }
                 Feature::ReadBase { base, .. } => {
                     dst.push(*base);
-                    reference_position += 1;
-                    read_position += 1;
+                    reference_position = reference_position.saturating_add(1);
+                    read_position = read_position.saturating_add(1);
                 }
                 Feature::Substitution { code, .. } => {
-                    let reference_sequence =
-                        self.reference_sequence.expect("missing reference sequence");
-
-                    let raw_reference_base = reference_sequence[reference_position];
+                    let raw_reference_base = self
+                        .reference_sequence
+                        .and_then(|s| s.get(reference_position).copied())
+                        .unwrap_or(b'N');
                     let reference_base = Base::try_from(raw_reference_base).unwrap_or(Base::N);
 
                     let read_base = self.substitution_matrix.get(reference_base, *code);
@@ -92,19 +102,19 @@ impl<'r, 'c: 'r> Sequence<'r, 'c> {
 
                     dst.push(raw_read_base);
 
-                    reference_position += 1;
-                    read_position += 1;
+                    reference_position = reference_position.saturating_add(1);
+                    read_position = read_position.saturating_add(1);
                 }
                 Feature::Insertion { bases, .. } | Feature::SoftClip { bases, .. } => {
                     dst.extend_from_slice(bases);
-                    read_position += bases.len();
+                    read_position = read_position.saturating_add(bases.len());
                 }
                 Feature::Deletion { len, .. } | Feature::ReferenceSkip { len, .. } => {
-                    reference_position += *len;
+                    reference_position = reference_position.saturating_add(*len);
                 }
                 Feature::InsertBase { base, .. } => {
                     dst.push(*base);
-                    read_position += 1;
+                    read_position = read_position.saturating_add(1);
                 }
                 Feature::Padding { .. } | Feature::HardClip { .. } => {}
                 Feature::Scores { .. } | Feature::QualityScore { .. } => unreachable!(),
@@ -112,14 +122,8 @@ impl<'r, 'c: 'r> Sequence<'r, 'c> {
         }
 
         if read_position <= self.read_length {
-            let reference_sequence = self.reference_sequence.expect("missing reference sequence");
-
-            let start = reference_position;
             let len = self.read_length - read_position + 1;
-            let end = start + len;
-            dst.extend(&reference_sequence[start..end]);
-        } else if self.reference_sequence.is_none() && read_position != self.read_length + 1 {
-            panic!("missing reference sequence");
+            self.extend_reference(dst, reference_position, len);
         }
     }
 }
@@ -138,13 +142,11 @@ impl sam::alignment::record::Sequence for Sequence<'_, '_> {
     }
 
     fn iter(&self) -> Box<dyn Iterator<Item = u8> + '_> {
-        Box::new(Iter::new(
-            self.reference_sequence,
-            self.substitution_matrix,
-            self.features,
-            self.alignment_start,
-            self.read_length,
-        ))
+        // samx patch: the lazy `Iter` indexes the reference unchecked and panics without one;
+        // the bases come from the checked `clone_into_vec` instead.
+        let mut bases = Vec::new();
+        self.clone_into_vec(&mut bases);
+        Box::new(bases.into_iter())
     }
 
     fn clone_into_vec(&self, dst: &mut Vec<u8>) {

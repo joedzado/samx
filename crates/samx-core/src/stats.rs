@@ -87,6 +87,13 @@ fn sniff_bam(
 }
 
 impl StatReader {
+    /// See [`AlignmentReader::set_hts_thread_pool`].
+    pub fn set_hts_thread_pool(&mut self, pool: bool) {
+        if let Kind::Other { reader, .. } = &mut self.kind {
+            reader.set_hts_thread_pool(pool);
+        }
+    }
+
     /// Open `path` (`-` is stdin), detect its format and read the header. `threads` is `-@`;
     /// `minimal` decodes only the fields counting needs from CRAM.
     pub fn open(path: &str, threads: usize, minimal: bool) -> Result<Self, OpenError> {

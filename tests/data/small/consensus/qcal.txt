@@ -1,0 +1,7 @@
+# test calibration
+QUAL 0 0 0 0
+QUAL 5 4 3 2
+QUAL 10 12 9 8
+QUAL 20 22 15 14
+QUAL 30 33 25 20
+QUAL 40 38 28 24

@@ -1,0 +1,11 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:16	UR:@
+@SQ	SN:chr2	LN:8
+@SQ	SN:chr3	LN:5	UR:@
+þchr1	16	6	10	11
+chr2	8	30	8	9
+þ>chr1
+ACGTacgtNN
+ACGTAC
+>chr2
+GGGGCCCC

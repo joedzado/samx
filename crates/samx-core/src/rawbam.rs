@@ -458,6 +458,11 @@ impl RawBamQuery {
                 self.done = true;
                 break;
             }
+            // A record starting in the region overlaps it (its end is past its start); the
+            // caller checks its CIGAR as `cigar()` does here.
+            if pos >= self.beg {
+                return Ok(true);
+            }
             let cigar = r.cigar()?;
             let ep = endpos(pos, r.flag(), cigar);
             if ep > self.beg && self.end > pos {

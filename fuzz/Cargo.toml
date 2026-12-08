@@ -196,8 +196,22 @@ doc = false
 bench = false
 
 [[bin]]
+name = "calmd_records"
+path = "fuzz_targets/calmd_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "import"
 path = "fuzz_targets/import.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reheader_input"
+path = "fuzz_targets/reheader_input.rs"
 test = false
 doc = false
 bench = false
@@ -210,6 +224,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "reheader_m5"
+path = "fuzz_targets/reheader_m5.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "checksum"
 path = "fuzz_targets/checksum.rs"
 test = false
@@ -217,8 +238,50 @@ doc = false
 bench = false
 
 [[bin]]
+name = "view_edits"
+path = "fuzz_targets/view_edits.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "sam_fast"
 path = "fuzz_targets/sam_fast.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "addreplacerg_header"
+path = "fuzz_targets/addreplacerg_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "consensus_records"
+path = "fuzz_targets/consensus_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reference_records"
+path = "fuzz_targets/reference_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "depad_records"
+path = "fuzz_targets/depad_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cram_codecs"
+path = "fuzz_targets/cram_codecs.rs"
 test = false
 doc = false
 bench = false

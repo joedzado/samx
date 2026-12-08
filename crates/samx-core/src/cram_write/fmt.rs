@@ -95,9 +95,10 @@ pub(super) fn put_ltf8(buf: &mut Vec<u8>, v: i64) {
     }
 }
 
-/// One block (§ 8): method, content type, content id, sizes, data and CRC32.
+/// One block (§ 8): method, content type, content id, sizes, data and (CRAM 3) CRC32.
 pub(super) fn put_block(
     out: &mut Vec<u8>,
+    v3: bool,
     method: u8,
     ctype: u8,
     content_id: i32,
@@ -111,8 +112,10 @@ pub(super) fn put_block(
     put_itf8(out, data.len() as i32);
     put_itf8(out, raw_size as i32);
     out.extend_from_slice(data);
-    let crc = crc32(&out[start..]);
-    out.extend_from_slice(&crc.to_le_bytes());
+    if v3 {
+        let crc = crc32(&out[start..]);
+        out.extend_from_slice(&crc.to_le_bytes());
+    }
 }
 
 /// Container header fields (§ 7).
@@ -128,22 +131,29 @@ pub(super) struct ContainerHeader {
     pub landmarks: Vec<i32>,
 }
 
-pub(super) fn put_container_header(out: &mut Vec<u8>, h: &ContainerHeader) {
+/// A container header; CRAM 2 has an ITF8 record counter and no CRC32.
+pub(super) fn put_container_header(out: &mut Vec<u8>, v3: bool, h: &ContainerHeader) {
     let start = out.len();
     out.extend_from_slice(&h.length.to_le_bytes());
     put_itf8(out, h.ref_id);
     put_itf8(out, h.start as i32);
     put_itf8(out, h.span as i32);
     put_itf8(out, h.n_records);
-    put_ltf8(out, h.record_counter);
+    if v3 {
+        put_ltf8(out, h.record_counter);
+    } else {
+        put_itf8(out, h.record_counter as i32);
+    }
     put_ltf8(out, h.bases);
     put_itf8(out, h.n_blocks);
     put_itf8(out, h.landmarks.len() as i32);
     for &l in &h.landmarks {
         put_itf8(out, l);
     }
-    let crc = crc32(&out[start..]);
-    out.extend_from_slice(&crc.to_le_bytes());
+    if v3 {
+        let crc = crc32(&out[start..]);
+        out.extend_from_slice(&crc.to_le_bytes());
+    }
 }
 
 /// File definition (§ 6): magic, version and a 20-byte file id (htslib: the file name,
@@ -177,6 +187,7 @@ pub(super) fn header_container(text: &[u8], level: i32) -> Vec<u8> {
     let mut blocks = Vec::new();
     put_block(
         &mut blocks,
+        true,
         m,
         content_type::FILE_HEADER,
         0,
@@ -187,6 +198,7 @@ pub(super) fn header_container(text: &[u8], level: i32) -> Vec<u8> {
     let pad = ((first as f64 * 0.5) as usize).min(10000);
     put_block(
         &mut blocks,
+        true,
         method::RAW,
         content_type::FILE_HEADER,
         0,
@@ -196,6 +208,7 @@ pub(super) fn header_container(text: &[u8], level: i32) -> Vec<u8> {
     let mut out = Vec::new();
     put_container_header(
         &mut out,
+        true,
         &ContainerHeader {
             length: blocks.len() as i32,
             ref_id: 0,
@@ -211,6 +224,51 @@ pub(super) fn header_container(text: &[u8], level: i32) -> Vec<u8> {
     out.extend_from_slice(&blocks);
     out
 }
+
+/// The SAM header container as `cram_write_SAM_hdr` lays it out for CRAM 2: one uncompressed
+/// FILE_HEADER block (`int32` text length + text) padded with 10000 NULs, no CRC32s. (htslib
+/// computes the container length from the unpadded block's size fields; the length here is
+/// what is written, which is the same unless the sizes need longer ITF8s.)
+pub(super) fn header_container_v2(text: &[u8]) -> Vec<u8> {
+    let mut raw = Vec::with_capacity(4 + text.len() + 10000);
+    raw.extend_from_slice(&(text.len() as i32).to_le_bytes());
+    raw.extend_from_slice(text);
+    raw.resize(raw.len() + 10000, 0);
+    let mut block = Vec::new();
+    put_block(
+        &mut block,
+        false,
+        method::RAW,
+        content_type::FILE_HEADER,
+        0,
+        raw.len(),
+        &raw,
+    );
+    let mut out = Vec::new();
+    put_container_header(
+        &mut out,
+        false,
+        &ContainerHeader {
+            length: block.len() as i32,
+            ref_id: 0,
+            start: 0,
+            span: 0,
+            n_records: 0,
+            record_counter: 0,
+            bases: 0,
+            n_blocks: 1,
+            landmarks: vec![0],
+        },
+    );
+    out.extend_from_slice(&block);
+    out
+}
+
+/// The CRAM 2 EOF container (CRAM 2.0 files have one too when htslib writes them).
+pub(super) const EOF_V2: [u8; 30] = [
+    0x0b, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xe0, 0x45, 0x4f, 0x46, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x00, 0x00, 0x01, 0x00, 0x06, 0x06, 0x01, 0x00, 0x01, 0x00, 0x01, 0x00,
+];
 
 /// The CRAM 3 EOF container (§ 9).
 pub(super) const EOF_V3: [u8; 38] = [
@@ -314,6 +372,7 @@ mod tests {
         let mut h = Vec::new();
         put_container_header(
             &mut h,
+            true,
             &ContainerHeader {
                 length: 15,
                 ref_id: -1,
@@ -327,5 +386,26 @@ mod tests {
             },
         );
         assert_eq!(h, EOF_V3[..23]);
+        // CRAM 2: the same fields with an ITF8 counter and no CRC32s.
+        let mut h = Vec::new();
+        put_container_header(
+            &mut h,
+            false,
+            &ContainerHeader {
+                length: 11,
+                ref_id: -1,
+                start: 4542278,
+                span: 0,
+                n_records: 0,
+                record_counter: 0,
+                bases: 0,
+                n_blocks: 1,
+                landmarks: vec![],
+            },
+        );
+        assert_eq!(h, EOF_V2[..19]);
+        let mut b = Vec::new();
+        put_block(&mut b, false, 0, 1, 0, 6, &[1, 0, 1, 0, 1, 0]);
+        assert_eq!(b, EOF_V2[19..]);
     }
 }

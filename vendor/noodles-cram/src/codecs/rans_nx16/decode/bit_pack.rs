@@ -34,7 +34,12 @@ fn unpack(src: &[u8], mapping_table: &[u8], chunk_size: usize, dst: &mut [u8]) {
 
     for (mut s, chunk) in src.iter().copied().zip(dst.chunks_mut(chunk_size)) {
         for d in chunk {
-            *d = mapping_table[usize::from(s & mask)];
+            // samx patch: htslib's map has 16 zero-filled entries; a value past the stored
+            // symbols decodes as 0 instead of indexing out of bounds.
+            *d = mapping_table
+                .get(usize::from(s & mask))
+                .copied()
+                .unwrap_or(0);
             s >>= shift;
         }
     }

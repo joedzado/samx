@@ -1106,3 +1106,8 @@ args = ["-@", "2", "-"]
 stdout = "text"
 flags = ["-@"]
 stdin = "flagstat/mix.bam"
+
+[[case]]
+id = "cram-v21"
+args = ["{in:cramw/v21.samtools.cram}"]
+stdout = "text"

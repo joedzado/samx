@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Run on helium (via scripts/hx): fuzz every target for MINUTES each, in parallel, then record the
-# minutes against SUBCOMMAND in metrics/fuzz.json. Seeds come from tests/data/small.
-#   scripts/hx 'scripts/fuzz.sh view 30'            (all targets)
-#   scripts/fuzz.sh faidx 30 faidx                  (only the named targets)
+# Run on helium (via scripts/hx): fuzz the named targets for MINUTES each, in parallel, then record
+# the minutes against SUBCOMMAND in metrics/fuzz.json. Seeds come from tests/data/small.
+#   scripts/fuzz.sh faidx 30 faidx                  (one target)
+#   scripts/fuzz.sh view 30 view_edits parse_region (several; they share the JOBS cores)
+# Targets must be named: running all 31 at once overloads helium (2026-12-06).
 # A crash leaves fuzz/artifacts/<target>/crash-*: copy it to fuzz/regressions/<target>/ (run by
 # crates/samx-core/tests/fuzz_regressions.rs) and fix the bug.
 set -euo pipefail
@@ -11,7 +12,12 @@ MIN=${2:?minutes}
 JOBS=${JOBS:-4}  # helium: at most 4 fuzz cores per session (Ravi, 2026-12-05)
 cd "$(dirname "$0")/../fuzz"
 TARGETS=("${@:3}")
-[ ${#TARGETS[@]} -gt 0 ] || mapfile -t TARGETS < <(cargo +nightly fuzz list)
+if [ ${#TARGETS[@]} -eq 0 ]; then
+  echo "fuzz.sh: name the target(s) to fuzz (cargo +nightly fuzz list shows them)" >&2
+  exit 2
+fi
+# JOBS is the session's total: the named targets share it (at least one process each).
+PER=$(( JOBS / ${#TARGETS[@]} )); [ "$PER" -ge 1 ] || PER=1
 for t in "${TARGETS[@]}"; do rm -rf "artifacts/$t"; done
 for t in "${TARGETS[@]}"; do
   mkdir -p "corpus/$t"
@@ -42,7 +48,7 @@ BIN_DIR="${CARGO_TARGET_DIR:-$PWD/target}/x86_64-unknown-linux-gnu/release"
 for t in "${TARGETS[@]}"; do
   rm -rf "runs/$t"; mkdir -p "runs/$t" "artifacts/$t"
   (cd "runs/$t" && "$BIN_DIR/$t" -artifact_prefix="$PWD/../../artifacts/$t/" \
-    -max_total_time=$((MIN * 60)) -jobs="$JOBS" -workers="$JOBS" -rss_limit_mb=4096 -timeout=20 \
+    -max_total_time=$((MIN * 60)) -jobs="$PER" -workers="$PER" -rss_limit_mb=4096 -timeout=20 \
     -close_fd_mask=3 "$PWD/../../corpus/$t" > "../../fuzz-$t.log" 2>&1) &
   pids+=($!)
 done

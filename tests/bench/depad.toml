@@ -1,0 +1,24 @@
+# Benchmarks for `verify perf depad` (gate: samx <= 1x samtools wall time on every entry).
+# depad has no -@: samx's single-thread run is pinned to one CPU (perf.py NO_THREAD_OPTION).
+# chr20_2M.padded.bam and chr20_pad.fa (scripts/fetch-large.sh, scripts/pad-bench.pl): chr20 with
+# a pad after every 10th base and chr20_2M's reads moved onto it (a 1D over every pad they span).
+
+[[bench]]
+id = "small-sam"
+args = ["--no-PG", "-T", "{in:depad/p.fa}", "{in:depad/p.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam"
+args = ["--no-PG", "-T", "{large:chr20_pad.fa}", "{large:chr20_2M.padded.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-s"
+args = ["--no-PG", "-s", "-T", "{large:chr20_pad.fa}", "{large:chr20_2M.padded.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-u"
+args = ["--no-PG", "-u", "-T", "{large:chr20_pad.fa}", "{large:chr20_2M.padded.bam}"]
+check = "stdout"

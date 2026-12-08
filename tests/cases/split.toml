@@ -11,13 +11,8 @@ subcommand = "split"
 # matches @RG ID:5); a file name without a known extension is SAM text; --output-fmt sam.gz keeps
 # the "sam" extension for %.; duplicate @RG IDs drop the later line.
 #
-# blocked-on-cram-write: (CRAM output: samx exits 1 with "CRAM output is not supported yet")
-#   split --output-fmt cram {in:split/rg.bam}
-#   split --output-fmt cram,version=3.0 -d XS -u un.cram {in:split/rg.bam}
-#   split -f o_%#.cram {in:split/rg.bam}
-#   split -u un.cram {in:split/mixed.sam}
-#   split --write-index -f o_%#.cram {in:split/rg.bam}
-#   split --reference {in:split/ref.fa} --output-fmt cram {in:split/rg.cram}
+# CRAM output: the cram-* cases at the end (decoded comparison; --reference cases add embed_ref=1
+# so the outputs decode without the reference, and remove_ur=1: UR holds the reference path).
 # Not covered either: FASTQ/FASTA output names (-f o_%#.fq; samtools writes FASTQ, samx exits 1).
 
 in_scope_flags = ["-f", "-u", "-h", "-d", "-p", "-M", "--max-split", "--zero-pad", "-v", "--no-PG", "--output-fmt", "--output-fmt-option", "--input-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
@@ -1810,3 +1805,45 @@ args = ["{in:split/rg.bam}", "--no-PG", "-v"]
 stdout = "text"
 files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
 flags = ["--no-PG", "-v"]
+
+[[case]]
+id = "cram-output-fmt"
+args = ["--output-fmt", "cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "rg_0.cram", compare = "bam" }, { name = "rg_1.cram", compare = "bam" }, { name = "rg_2.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v30-tag-unaccounted"
+args = ["--no-PG", "--output-fmt", "cram,version=3.0", "-d", "XS", "-u", "un.cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "rg_a-b.cram", compare = "bam" }, { name = "rg_alpha.cram", compare = "bam" }, { name = "rg_beta.cram", compare = "bam" }, { name = "rg_delta.cram", compare = "bam" }, { name = "rg_gamma.cram", compare = "bam" }, { name = "rg_p%q.cram", compare = "bam" }, { name = "rg_x.y.cram", compare = "bam" }, { name = "un.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-f-ext"
+args = ["--no-PG", "-f", "o_%#.cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "o_0.cram", compare = "bam" }, { name = "o_1.cram", compare = "bam" }, { name = "o_2.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-u-only"
+args = ["--no-PG", "-u", "un.cram", "{in:split/mixed.sam}"]
+stdout = "none"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-write-index"
+args = ["--no-PG", "--write-index", "-f", "o_%#.cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "o_0.cram", compare = "bam" }, { name = "o_0.cram.crai", compare = "none" }, { name = "o_1.cram", compare = "bam" }, { name = "o_1.cram.crai", compare = "none" }, { name = "o_2.cram", compare = "bam" }, { name = "o_2.cram.crai", compare = "none" }]
+
+[[case]]
+id = "cram-ref-in-out"
+args = ["--no-PG", "--reference", "{in:split/ref.fa}", "--output-fmt", "cram", "--output-fmt-option", "embed_ref=1", "--output-fmt-option", "remove_ur=1", "{in:split/rg.cram}"]
+stdout = "none"
+files = [{ name = "rg_0.cram", compare = "bam" }, { name = "rg_1.cram", compare = "bam" }, { name = "rg_2.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-threads"
+args = ["--no-PG", "-@", "3", "--output-fmt", "cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "rg_0.cram", compare = "bam" }, { name = "rg_1.cram", compare = "bam" }, { name = "rg_2.cram", compare = "bam" }]

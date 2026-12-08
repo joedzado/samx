@@ -16,6 +16,30 @@ the case suites; each is listed here with samtools' behaviour:
   whose name is outside `0`..`z`: samtools loops forever (`hash_aux` never steps past the tag). samx
   prints `[checksum] Illegal tag name ...` and exits 1. (`-t '*'` and `-a` skip such tags, as
   samtools does.)
+- `consensus` on a read whose zero-length `D` or `N` CIGAR operation is reached inside the
+  position walk (the first operation, or one right after an `S`, `I`, `P` or `H`; e.g. `0D12M`,
+  `2S0N10M`): samtools never finishes (`cigar_len` steps from 0 to -1 and counts down through
+  every int, a column per step). samx: `samx consensus: read "<name>" has a zero-length D CIGAR
+  operation, which samtools never finishes on`, exit 1. A zero-length `D`/`N` between other
+  operations (`6M0D6M`) is passed over as in samtools. Tested in
+  `crates/samx/tests/consensus_stuck.rs`.
+- `consensus` on a read with a CIGAR operation past `X` (`B`, codes 9-15) of non-zero length, e.g.
+  `5M3B5M` or `3B10M` (also with `-r` ending before it, and with `-@`): samtools prints
+  `Unhandled cigar_op 9` at every later column and never finishes. samx: `samx consensus: read
+  "<name>" has CIGAR operation 9, which samtools never finishes on ("Unhandled cigar_op 9")`,
+  exit 1. A zero-length one (`5M0B5M`, `0B10M`) is passed over as in samtools (one `Unhandled
+  cigar_op` line where samtools prints one). Tested in `crates/samx/tests/consensus_stuck.rs`.
+- `depad -u -s` or `depad -1 -s`: samtools aborts on `assert(compress_level == -1)` (exit 134).
+  samx: `samx depad: -s cannot follow -u or -1 (samtools aborts on an assertion)`, exit 1.
+  Tested in `crates/samx/tests/depad_s_after_u.rs`.
+- `addreplacerg -r` with an escape other than `\t` and `\\` (`\n`, an unknown one, or a trailing
+  `\`): samtools segfaults (`basic_unescape` returns NULL and `get_rg_id` dereferences it).
+- `reheader` to CRAM where an `@SQ` line without `M5` has a `UR` FASTA that lacks its sequence:
+  samtools segfaults while filling in `M5` (`cram_ref_load` passes a NULL file name to `strcmp`).
+- `reheader` to CRAM with a `UR` FASTA whose `.fai` gives a line width but 0 bases per line:
+  samtools dies of a division by zero (exit 136); with a negative length whose first base reads,
+  it segfaults; with a negative line width and no fewer bases per line, on a sequence whose lines
+  it must strip, it loops forever (or segfaults).
 
 ## Proposed (awaiting Ravi)
 
@@ -61,3 +85,35 @@ Status: proposed, not yet approved.
 ### `quickcheck` / `head`: `-@` on a truncated BGZF file
 htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
 Status: proposed, not yet approved.
+
+### `cat` CRAM output: RG renumbering keeps the input's preservation map
+When `samtools cat` renumbers the read group of a single-`@RG` CRAM input (`cram_transcode_rg`),
+htslib re-encodes the compression header's preservation map from scratch: `RN` (read names stored)
+becomes 1 and the `RR` ("reference required: no") entry of `no_ref` / embedded-reference
+containers is dropped. Containers of `no_ref` or lossy-name inputs then no longer decode (samtools
+itself fails to read its output). samx rewrites only the RG entry of the data series map and keeps
+the rest of the compression header, so its output decodes to the inputs' records. Cases renumber
+only inputs with an embedded reference, where both decode the same.
+Status: proposed, not yet approved.
+
+### `cat` CRAM output: CRAM 2.1 and 4.0 inputs
+`cram_cat` writes the inputs' CRAM version; samx's CRAM writer writes 3.0 and 3.1 only, so `cat`
+with CRAM 2.1 or 4.0 inputs exits 1 with "CRAM version x.y is not supported". No case covers it.
+Status: proposed, not yet approved.
+
+### 3. Where samtools writes garbage or unreadable output, samx writes valid output
+Some inputs make samtools read past a record or write a file it cannot read back, often with
+exit 0. samx writes well-defined, readable output there instead of exiting with an
+error (an extension of #2, which covers crashes and hangs). Cases so far:
+- `view -B` on a record with SEQ `*` and a `B` CIGAR operation: samtools reads past the record
+  (it prints bases and qualities from beyond it, or fails with "Corrupted aux data"); samx leaves
+  the record unchanged.
+- `view -z` with `-B` on a record with a `B` operation whose alignment runs past the reference end
+  through a deletion or skip: `-z` soft-clips the overhang, deletion included, so the CIGAR asks
+  for more bases than SEQ holds, and samtools' `-B` reads and writes past the record (it prints
+  bases and qualities from beyond it, or segfaults when the overhang is long); samx gives the
+  missing bases as `=` with quality 255.
+- `cat` renumbering read groups on CRAMs without a reference: samtools writes a CRAM it cannot
+  decode.
+Status: approved by Ravi (2026-12-08). These inputs stay out of the suites, since samtools' output
+there is no valid expectation; new cases of this kind go in this list.

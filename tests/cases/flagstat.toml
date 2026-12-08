@@ -1164,3 +1164,19 @@ args = ["-@", "2", "-"]
 stdout = "text"
 flags = ["-@"]
 stdin = "flagstat/mix.bam"
+
+# CRAM 2.1 and a CRAM without its EOF container.
+[[case]]
+id = "cram-v21"
+args = ["{in:cramw/v21.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-trunc"
+args = ["{in:cramw/trunc.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-trunc-threads"
+args = ["-@", "2", "{in:cramw/trunc.samtools.cram}"]
+stdout = "text"

@@ -82,8 +82,11 @@ impl Source {
         })
     }
 
+    /// `CRAM_OPT_REQUIRED_FIELDS`: without `SAM_AUX` the CRAM tags are not decoded at all (the
+    /// read group still comes from the RG series); what is left is stripped as before.
     pub fn set_cram_aux(&mut self, a: CramAux) {
         self.cram_aux = a;
+        self.reader.set_cram_skip_tags(a != CramAux::All);
     }
 
     pub fn kind(&self) -> InKind {

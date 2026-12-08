@@ -1,0 +1,46 @@
+subcommand = "view"
+# Cross-read of `samx depad` output: samtools (expected) and samx view read BAM, BGZF SAM and
+# their CSI/BAI indexes that samx depad wrote (region queries go through the index; big.samx.bam
+# carries its depadded CIGAR in a CG tag). Fixtures: tests/data/small/depad/make_samx.sh.
+in_scope_flags = []
+
+[[case]]
+id = "xread-m-bam"
+args = ["-h", "{in:depad/m.samx.bam}"]
+
+[[case]]
+id = "xread-m-bam-region"
+args = ["{in:depad/m.samx.bam}", "refA:5-9", "refB:3"]
+
+[[case]]
+id = "xread-m-bam-count"
+args = ["-c", "{in:depad/m.samx.bam}", "refA"]
+
+[[case]]
+id = "xread-xm-bai"
+args = ["-h", "-X", "{in:depad/xm.samx.bam}", "{in:depad/xm.samx.bam.bai}", "refB", "refA:10-17"]
+
+[[case]]
+id = "xread-p-uncompressed"
+args = ["-h", "{in:depad/p.samx.bam}"]
+
+[[case]]
+id = "xread-m-sgz"
+args = ["-h", "{in:depad/m.samx.sam.gz}"]
+
+[[case]]
+id = "xread-m-sgz-region"
+args = ["{in:depad/m.samx.sam.gz}", "refB:1-6"]
+
+[[case]]
+id = "xread-big-cg"
+args = ["-h", "{in:depad/big.samx.bam}", "big:65000-65010"]
+
+[[case]]
+id = "xread-big-bam"
+args = ["-b", "--no-PG", "{in:depad/big.samx.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "xread-noemb-sam"
+args = ["-h", "{in:depad/noemb.samx.sam}"]

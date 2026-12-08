@@ -1,6 +1,8 @@
 use std::io;
 
-use super::{Symbols, read_states, state_cumulative_frequency, state_renormalize, state_step};
+use super::{
+    Symbols, next_symbol, read_states, state_cumulative_frequency, state_renormalize, state_step,
+};
 use crate::{
     codecs::rans_4x8::{LOWER_BOUND, STATE_COUNT},
     io::reader::num::{read_itf8_as, read_u8},
@@ -87,7 +89,8 @@ fn read_tables(src: &mut &[u8], symbols: &mut Symbols, entries: &mut Entries) ->
             for _ in 0..len {
                 let f = read_itf8_as(src)?;
                 fill_symbol(sym, f, &mut cumulative_frequency, symbols, entries)?;
-                sym += 1;
+                // samx patch: a run past 255 is an error (htslib), not an overflow panic.
+                sym = next_symbol(sym)?;
             }
         }
 

@@ -202,20 +202,24 @@ impl sam::alignment::Record for Record<'_> {
         if self.bam_flags.is_unmapped() || self.cram_flags.sequence_is_missing() {
             Box::new(Bases(self.sequence))
         } else {
-            let (reference_sequence, alignment_start) = match self.reference_sequence.as_ref() {
+            // samx patch: a mapped read with no alignment start, or one before the embedded
+            // reference, was an unwrap or underflow panic; its reference bases are `N`.
+            let located = match self.reference_sequence.as_ref() {
                 Some(ReferenceSequence::Embedded {
                     reference_start,
                     sequence,
-                }) => {
-                    let alignment_start = usize::from(self.alignment_start.unwrap());
-                    let offset = *reference_start;
-                    let offset_alignment_start =
-                        Position::new(alignment_start - offset + 1).unwrap();
-                    (Some(*sequence), offset_alignment_start)
-                }
+                }) => self
+                    .alignment_start
+                    .and_then(|start| usize::from(start).checked_sub(*reference_start))
+                    .and_then(|offset| Position::new(offset.checked_add(1)?))
+                    .map(|start| (*sequence, start)),
                 Some(ReferenceSequence::External { sequence, .. }) => {
-                    (Some(*sequence), self.alignment_start.unwrap())
+                    self.alignment_start.map(|start| (*sequence, start))
                 }
+                None => None,
+            };
+            let (reference_sequence, alignment_start) = match located {
+                Some((sequence, start)) => (Some(sequence), start),
                 None => (None, Position::MIN),
             };
 

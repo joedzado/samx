@@ -88,7 +88,7 @@ iterations stay cheap in tokens.
   rootless Docker data); source `/data/shared/samx-env/env.sh`.
 - **Docker on helium is rootless Docker as ravi** (`/data/shared/samx-env/start-dockerd.sh`, tmux session
   `samx-dockerd`, socket `/run/user/1002/samx-docker.sock`), because the system daemon stores data on the
-  full root disk. Docker Hub is pulled through `mirror.gcr.io` (helium's DNS returns only IPv6 for
+  full root disk. Linger is on for ravi (Ravi, 2026-12-08), so it survives logouts. Docker Hub is pulled through `mirror.gcr.io` (helium's DNS returns only IPv6 for
   auth.docker.io and there is no IPv6 route).
 - **Windows VM**: dockur/windows (Windows 11 Enterprise evaluation, downloaded from Microsoft — Ravi
   approved), 8 cores, 16 GB RAM, 96 GB disk, under `/data/shared/samx-win`. OpenSSH on helium's
@@ -138,7 +138,7 @@ Keep checks fast (Ravi, 2026-12-05: "stop going around in useless loops of testi
   the machine changes, and once before a PR to main.
 - helium CPUs 40-47 are for benches only (`SAMX_PERF_CPUS`), one bench at a time machine-wide (`verify perf`
   holds `/data/shared/samx-env/perf.lock` per bench); `env.sh` keeps every shell, build, test
-  and fuzz run on 0-39. Fuzz uses at most 4 cores per session (`scripts/fuzz.sh`, `JOBS`). Builds share
+  and fuzz run on 0-15 and 24-39 (16-23 share physical cores with 40-47). Fuzz uses at most 4 cores per session (`scripts/fuzz.sh`, `JOBS`, shared by the named targets; it refuses to run without target names). Builds share
   one sccache (`RUSTC_WRAPPER` in `env.sh`).
 - Fuzz runs alongside other work, not after it. One clean 30-minute run per new parser is the gate;
   don't repeat it unless that parser's code changed. Don't re-run a green suite or bench on unchanged

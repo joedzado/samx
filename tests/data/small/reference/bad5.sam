@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:r1	LN:30
+@SQ	SN:r2	LN:20
+@SQ	SN:r3	LN:15
+g1	0	r1	1	60	4M	*	0	0	ACGT	*	MD:Z:4
+x5	4	r1	6	60	*	*	0	0	ACGT	*	MD:Z:4

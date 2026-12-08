@@ -1,0 +1,35 @@
+{
+ "files": {
+  "xread-big-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-big-bam/stdout": "77f6f2d90c318aa07a4ce0467ab68b6641b054a60392d2102aa34476e1e338f4",
+  "xread-big-cg/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-big-cg/stdout": "ffa421efde7b894d410f383533b8a862f8ea578758c93dee1120fca4b8752bf3",
+  "xread-m-bam-count/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-m-bam-count/stdout": "7ee29791fc17e986b97128845622b077fb45e349fdb80523fac9dba879b4ad60",
+  "xread-m-bam-region/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-m-bam-region/stdout": "ad21553eb32dec37fe08cc74eb1337f5c7531f186ec0be84b24156cff0ad311a",
+  "xread-m-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-m-bam/stdout": "60a0f0336c2b878345a99c414d1cf1ab494af3fdfd95a8c04666dda77cbfbe7e",
+  "xread-m-sgz-region/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-m-sgz-region/stdout": "23c37bb6787d4c972179f95bbd57957351788c225f125c2bb7eba1f1179b862a",
+  "xread-m-sgz/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-m-sgz/stdout": "cf31001e46d1e39f9de3cdd2f518ec86aebc48c0a0e9185041bba00a19516319",
+  "xread-noemb-sam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-noemb-sam/stdout": "44338a0c5b9f51aff56abca1c0219fbeda50f10b0a01d3b01ea1b2bae8822c34",
+  "xread-p-uncompressed/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-p-uncompressed/stdout": "8dcccc1cd0f273e8ee17c9d9d87bc924de676720f71a24224400a243bafc8fa9",
+  "xread-xm-bai/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-xm-bai/stdout": "ecb4d5eef67ea2b164346be1430cb00885bc8e41a4eddbf2f2e0c22225a6a076"
+ },
+ "reference": {
+  "htslib": "Using htslib 1.25",
+  "lock": {
+   "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+   "htslib_version": "1.25 (bundled in samtools tarball)",
+   "image_tag": "samx-reference:1.25",
+   "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+   "samtools_version": "1.25"
+  },
+  "samtools": "samtools 1.25"
+ }
+}

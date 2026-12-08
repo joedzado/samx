@@ -1,4 +1,12 @@
 {
+ "addreplacerg": {
+  "crashes": 0,
+  "last": "2026-12-06T05:02+05:30",
+  "minutes": 90.0,
+  "targets": {
+   "addreplacerg_header": 90.0
+  }
+ },
  "bedcov": {
   "crashes": 0,
   "last": "2026-12-06T00:00+05:30",
@@ -7,12 +15,20 @@
    "bedcov_records": 30.0
   }
  },
+ "calmd": {
+  "crashes": 2,
+  "last": "2026-12-06T05:02+05:30",
+  "minutes": 63.1,
+  "targets": {
+   "calmd_records": 63.1
+  }
+ },
  "cat": {
   "crashes": 0,
-  "last": "2026-12-05T23:13+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-06T08:36+05:30",
+  "minutes": 60.0,
   "targets": {
-   "cat_records": 30.0
+   "cat_records": 60.0
   }
  },
  "checksum": {
@@ -31,6 +47,14 @@
    "collate_records": 30.0
   }
  },
+ "consensus": {
+  "crashes": 1,
+  "last": "2026-12-06T12:00+05:30",
+  "minutes": 130.0,
+  "targets": {
+   "consensus_records": 130.0
+  }
+ },
  "coverage": {
   "crashes": 0,
   "last": "2026-12-05T16:35+05:30",
@@ -47,12 +71,20 @@
    "cram_size": 30.0
   }
  },
+ "depad": {
+  "crashes": 1,
+  "last": "2026-12-06T07:12+05:30",
+  "minutes": 78.9,
+  "targets": {
+   "depad_records": 78.9
+  }
+ },
  "depth": {
   "crashes": 12,
-  "last": "2026-12-05T07:13+05:30",
-  "minutes": 95.0,
+  "last": "2026-12-06T12:44+05:30",
+  "minutes": 125.0,
   "targets": {
-   "depth_records": 65.0,
+   "depth_records": 95.0,
    "sam_records": 30.0
   }
  },
@@ -154,6 +186,23 @@
    "quickcheck_input": 60.0
   }
  },
+ "reference": {
+  "crashes": 2,
+  "last": "2026-12-06T07:26+05:30",
+  "minutes": 64.7,
+  "targets": {
+   "reference_records": 64.7
+  }
+ },
+ "reheader": {
+  "crashes": 0,
+  "last": "2026-12-06T12:44+05:30",
+  "minutes": 150.0,
+  "targets": {
+   "reheader_input": 90.0,
+   "reheader_m5": 60.0
+  }
+ },
  "samfast": {
   "crashes": 6,
   "last": "2026-12-08T17:49+05:30",
@@ -187,14 +236,16 @@
   }
  },
  "view": {
-  "crashes": 33,
-  "last": "2026-12-06T01:28+05:30",
-  "minutes": 575.1,
+  "crashes": 38,
+  "last": "2026-12-06T12:42+05:30",
+  "minutes": 866.8,
   "targets": {
-   "cram_raw": 210.0,
-   "cram_write": 125.1,
+   "cram_codecs": 30.0,
+   "cram_raw": 358.2,
+   "cram_write": 155.1,
    "parse_region": 30.0,
    "read_alignment": 150.0,
+   "view_edits": 83.5,
    "view_expr": 60.0
   }
  }

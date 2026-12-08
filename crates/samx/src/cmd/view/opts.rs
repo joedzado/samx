@@ -92,7 +92,8 @@ pub struct Settings {
     pub fn_counts: Option<String>,
     pub is_count: bool,
     pub fetch_pairs: bool,
-    pub sanitize: bool,
+    /// `-z` fix flags (`bam_sanitize_options`); 0 when off.
+    pub sanitize: u32,
     pub exclude_no_rg: bool,
     pub remove_ur: bool,
     pub is_header: bool,
@@ -142,7 +143,7 @@ impl Settings {
             fn_counts: None,
             is_count: false,
             fetch_pairs: false,
-            sanitize: false,
+            sanitize: 0,
             exclude_no_rg: false,
             remove_ur: false,
             is_header: false,
@@ -547,18 +548,13 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
                 s.fetch_pairs = true;
                 s.multi_region = true;
             }
-            _ if ch == 'z' => {
-                const KEYWORDS: &[&str] = &[
-                    "unmap", "pos", "mqual", "cigar", "cigdup", "cigarx", "aux", "off", "on", "all",
-                ];
-                for kw in optarg.split(',') {
-                    if !KEYWORDS.iter().any(|k| k.eq_ignore_ascii_case(kw)) {
-                        eprintln!("samtools sanitize: Unrecognised keyword {kw}");
-                        return Err(Exit(1));
-                    }
+            _ if ch == 'z' => match crate::cmd::fixmate::sanitize::sanitize_options(optarg) {
+                Ok(f) => s.sanitize = f,
+                Err(m) => {
+                    eprint!("samx sanitize: {m}");
+                    return Err(Exit(1));
                 }
-                s.sanitize = !optarg.split(',').all(|k| k.eq_ignore_ascii_case("off"));
-            }
+            },
             _ if ch == 'L' || c == code::REGION_FILE => {
                 if c == code::REGION_FILE {
                     s.multi_region = true;

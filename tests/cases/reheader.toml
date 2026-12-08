@@ -1,0 +1,449 @@
+subcommand = "reheader"
+# samtools reheader. Fixtures: tests/data/small/reheader (gen.py + make.sh): a BAM of ~1200 reads
+# (several BGZF blocks), the same reads as CRAM 3.0, 3.1 and 2.1 (no_ref, so output decodes
+# without a reference), and header sources (changed, short, large, without @SQ, CRLF, not SAM).
+# BAM and CRAM output is compared decoded, and byte for byte with -P (no @PG line, whose CL text
+# holds the case's paths): the new header is compressed with libdeflate as htslib does, CRAM
+# containers are re-encoded block by block (cram_reheader), BAM blocks after the first are copied.
+# CRAM output gets @SQ M5 from the UR FASTA as htslib adds it (fixtures in reheader/m5).
+# In-place cases copy the CRAM into the case directory first (`copy`). Output that cannot be decoded (no @SQ lines left for mapped
+# reads) is checked by exit code only, and so is CRAM 2.1 output: samx does not read CRAM 2.1
+# (the CRAM reader), so its 2.1 output was checked by decoding it with samtools instead
+# (see the calmd-reheader hand-over notes).
+in_scope_flags = ["-h", "--help", "-i", "--in-place", "-P", "--no-PG", "-c", "--command"]
+
+[[case]]
+id = "bam"
+args = ["{in:reheader/hdr.sam}", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-no-pg"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in.bam}"]
+stdout = "bam"
+flags = ["-P"]
+
+[[case]]
+id = "bam-no-pg-long"
+args = ["--no-PG", "{in:reheader/hdr.sam}", "{in:reheader/in.bam}"]
+stdout = "bam"
+flags = ["--no-PG"]
+
+[[case]]
+id = "bam-header-from-bam"
+args = ["{in:reheader/hdr.bam}", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-header-from-cram"
+args = ["-P", "{in:reheader/in30.cram}", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-header-from-samgz"
+args = ["{in:reheader/in.sam.gz}", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-small-header"
+args = ["{in:reheader/hdr_small.sam}", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-big-header"
+args = ["{in:reheader/hdr_big.sam}", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-crlf-header"
+args = ["{in:reheader/hdr_crlf.sam}", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-no-sq"
+args = ["{in:reheader/hdr_nosq.sam}", "{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "bam-not-a-header"
+args = ["{in:reheader/hdr_bad.sam}", "{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "bam-same-file"
+args = ["{in:reheader/in.bam}", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-truncated"
+args = ["{in:reheader/hdr.sam}", "{in:reheader/in_trunc.bam}"]
+stdout = "none"
+
+[[case]]
+id = "bam-stdin"
+args = ["{in:reheader/hdr.sam}", "-"]
+stdin = "reheader/in.bam"
+stdout = "bam"
+
+[[case]]
+id = "header-stdin"
+args = ["-", "{in:reheader/in.bam}"]
+stdin = "reheader/hdr.sam"
+stdout = "bam"
+
+[[case]]
+id = "bam-in-place"
+args = ["-i", "{in:reheader/hdr.sam}", "in.bam"]
+copy = [{ from = "reheader/in.bam", to = "in.bam" }]
+stdout = "none"
+files = [{ name = "in.bam", compare = "bam" }]
+
+[[case]]
+id = "cram30"
+args = ["{in:reheader/hdr.sam}", "{in:reheader/in30.cram}"]
+stdout = "bam"
+
+[[case]]
+id = "cram31"
+args = ["{in:reheader/hdr.sam}", "{in:reheader/in31.cram}"]
+stdout = "bam"
+
+[[case]]
+id = "cram21"
+args = ["{in:reheader/hdr.sam}", "{in:reheader/in21.cram}"]
+stdout = "none"
+
+[[case]]
+id = "bam-no-pg-bytes"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bam-big-header-bytes"
+args = ["-P", "{in:reheader/hdr_big.sam}", "{in:reheader/in.bam}"]
+stdout = "text"
+
+[[case]]
+id = "cram30-no-pg-bytes"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram31-big-header-bytes"
+args = ["-P", "{in:reheader/hdr_big.sam}", "{in:reheader/in31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram21-no-pg-bytes"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-truncated"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in30_trunc.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-trailing-junk"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in30_junk.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram30-no-pg"
+args = ["-P", "{in:reheader/hdr.sam}", "{in:reheader/in30.cram}"]
+stdout = "bam"
+
+[[case]]
+id = "cram30-big-header"
+args = ["{in:reheader/hdr_big.sam}", "{in:reheader/in30.cram}"]
+stdout = "bam"
+
+[[case]]
+id = "cram21-big-header"
+args = ["-P", "{in:reheader/hdr_big.sam}", "{in:reheader/in21.cram}"]
+stdout = "none"
+
+[[case]]
+id = "cram-header-from-bam"
+args = ["{in:reheader/in.bam}", "{in:reheader/in31.cram}"]
+stdout = "bam"
+
+[[case]]
+id = "cram-stdin"
+args = ["{in:reheader/hdr.sam}", "-"]
+stdin = "reheader/in30.cram"
+stdout = "bam"
+
+[[case]]
+id = "cram30-in-place"
+args = ["-i", "{in:reheader/hdr.sam}", "in.cram"]
+copy = [{ from = "reheader/in30.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "bam" }]
+flags = ["-i"]
+
+[[case]]
+id = "cram31-in-place"
+args = ["--in-place", "-P", "{in:reheader/hdr.sam}", "in.cram"]
+copy = [{ from = "reheader/in31.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "bam" }]
+flags = ["--in-place"]
+
+[[case]]
+id = "cram31-in-place-bytes"
+args = ["-i", "-P", "{in:reheader/hdr.sam}", "in.cram"]
+copy = [{ from = "reheader/in31.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "text" }]
+
+[[case]]
+id = "cram21-in-place-bytes"
+args = ["-i", "-P", "{in:reheader/hdr.sam}", "in.cram"]
+copy = [{ from = "reheader/in21.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "text" }]
+
+[[case]]
+id = "cram21-in-place"
+args = ["-i", "{in:reheader/hdr.sam}", "in.cram"]
+copy = [{ from = "reheader/in21.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "none" }]
+
+[[case]]
+id = "cram30-in-place-no-room"
+args = ["-i", "{in:reheader/hdr_big.sam}", "in.cram"]
+copy = [{ from = "reheader/in30.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "bam" }]
+
+[[case]]
+id = "cram21-in-place-no-room"
+args = ["-i", "{in:reheader/hdr_big.sam}", "in.cram"]
+copy = [{ from = "reheader/in21.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "none" }]
+
+[[case]]
+id = "command-bam"
+args = ["-c", "grep -v ^@CO", "{in:reheader/in.bam}"]
+stdout = "bam"
+flags = ["-c"]
+
+[[case]]
+id = "command-long-bam"
+args = ["--command", "sed 's/rg1/rgX/'", "{in:reheader/in.bam}"]
+stdout = "bam"
+flags = ["--command"]
+
+[[case]]
+id = "command-no-pg"
+args = ["-P", "-c", "awk '{print} END {print \"@CO\\tadded\"}'", "{in:reheader/in.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "command-cram"
+args = ["-c", "sed '/^@PG/d'", "{in:reheader/in30.cram}"]
+stdout = "bam"
+
+[[case]]
+id = "command-cram-in-place"
+args = ["-i", "-c", "sed 's/original/edited/'", "in.cram"]
+copy = [{ from = "reheader/in31.cram", to = "in.cram" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "bam" }]
+
+[[case]]
+id = "command-fails"
+args = ["-c", "false", "{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "command-empty"
+args = ["-c", "true", "{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "command-not-sam"
+args = ["-c", "echo nonsense", "{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "command-two-files"
+args = ["-c", "cat", "{in:reheader/hdr.sam}", "{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "help"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "help-long"
+args = ["--help"]
+stdout = "text"
+flags = ["--help"]
+
+[[case]]
+id = "err-no-args"
+args = []
+stdout = "none"
+
+[[case]]
+id = "err-one-arg"
+args = ["{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-option"
+args = ["-x", "{in:reheader/hdr.sam}", "{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-sam-input"
+args = ["{in:reheader/hdr.sam}", "{in:reheader/in.sam.gz}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-header"
+args = ["missing.sam", "{in:reheader/in.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-input"
+args = ["{in:reheader/hdr.sam}", "missing.bam"]
+stdout = "none"
+
+# CRAM output gets @SQ M5 the way cram_write_SAM_hdr adds it: from the UR FASTA (copied into the
+# case directory, as the UR is relative), its .fai built when missing. Compared byte for byte.
+[[case]]
+id = "cram30-m5-from-ur"
+args = ["-P", "{in:reheader/m5/ur.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram31-m5-from-ur"
+args = ["-P", "{in:reheader/m5/ur.sam}", "{in:reheader/in31.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram21-m5-from-ur"
+args = ["-P", "{in:reheader/m5/ur.sam}", "{in:reheader/in21.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram30-m5-with-pg"
+args = ["{in:reheader/m5/ur_full.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "bam"
+
+[[case]]
+id = "cram-m5-missing-ur"
+args = ["-P", "{in:reheader/m5/ur_missing.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-stops-at-no-ur"
+args = ["-P", "{in:reheader/m5/ur_stop.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-existing-kept"
+args = ["-P", "{in:reheader/m5/ur_m5_kept.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-remote-ur"
+args = ["-P", "{in:reheader/m5/ur_remote.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-odd-bases"
+args = ["-P", "{in:reheader/m5/ur_odd.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/m5/odd.fa", to = "odd.fa" }, { from = "reheader/m5/odd.fa.fai", to = "odd.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-builds-fai"
+args = ["-P", "{in:reheader/m5/ur_nofai.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/m5/nofai.fa", to = "nofai.fa" }, { from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+files = [{ name = "nofai.fa.fai", compare = "text" }]
+
+[[case]]
+id = "cram-m5-ur-names-fai"
+args = ["-P", "{in:reheader/m5/ur_fai_name.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-ur-idx"
+args = ["-P", "{in:reheader/m5/ur_idx.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-bgzf"
+args = ["-P", "{in:reheader/m5/ur_bgzf.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/m5/oddbg.fa.gz", to = "oddbg.fa.gz" }, { from = "reheader/m5/oddbg.fa.gz.fai", to = "oddbg.fa.gz.fai" }, { from = "reheader/m5/oddbg.fa.gz.gzi", to = "oddbg.fa.gz.gzi" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-bgzf-builds-gzi"
+args = ["-P", "{in:reheader/m5/ur_bgzf.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/m5/oddbg.fa.gz", to = "oddbg.fa.gz" }]
+stdout = "text"
+files = [{ name = "oddbg.fa.gz.fai", compare = "text" }, { name = "oddbg.fa.gz.gzi", compare = "text" }]
+
+[[case]]
+id = "cram-m5-first-fasta-wins"
+args = ["-P", "{in:reheader/m5/ur_first_wins.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }, { from = "reheader/m5/odd.fa", to = "odd.fa" }, { from = "reheader/m5/odd.fa.fai", to = "odd.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-keeps-loaded"
+args = ["-P", "{in:reheader/m5/ur_keep_loaded.sam}", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }, { from = "reheader/m5/odd.fa", to = "odd.fa" }, { from = "reheader/m5/odd.fa.fai", to = "odd.fa.fai" }]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-no-fasta"
+args = ["-P", "{in:reheader/m5/ur.sam}", "{in:reheader/in30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-m5-command"
+args = ["-P", "-c", "cat ur.sam", "{in:reheader/in30.cram}"]
+copy = [{ from = "reheader/m5/ur.sam", to = "ur.sam" }, { from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+# In place (cram_reheader_inplace*) and BAM output get no M5.
+[[case]]
+id = "cram30-in-place-no-m5"
+args = ["-i", "-P", "{in:reheader/m5/ur.sam}", "in.cram"]
+copy = [{ from = "reheader/in30.cram", to = "in.cram" }, { from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+files = [{ name = "in.cram", compare = "text" }]
+
+[[case]]
+id = "bam-no-m5"
+args = ["-P", "{in:reheader/m5/ur.sam}", "{in:reheader/in.bam}"]
+copy = [{ from = "reheader/ref.fa", to = "ref.fa" }, { from = "reheader/ref.fa.fai", to = "ref.fa.fai" }]
+stdout = "text"
+
+# A CRAM 2.x header container shorter than 128 bytes: htslib's container length counts the
+# ITF8 sizes of the unpadded block, 2 bytes less than it writes.
+[[case]]
+id = "cram21-small-header-bytes"
+args = ["-P", "{in:reheader/hdr_small.sam}", "{in:reheader/in21.cram}"]
+stdout = "text"

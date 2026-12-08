@@ -881,3 +881,29 @@ stdout = "text"
 id = "badtid-hi-threads"
 args = ["-@", "2", "-a", "{in:depth/badtid_hi.bam}"]
 stdout = "text"
+
+# CRAM 2.x and a CRAM without its EOF container.
+[[case]]
+id = "cram-v21"
+args = ["--reference", "{in:sort/ref.fa}", "{in:cramw/v21.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-v21-region"
+args = ["--reference", "{in:sort/ref.fa}", "-r", "chrB:100-900", "{in:cramw/v21.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-v20-noref"
+args = ["{in:cramw/v20noref.samx.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-trunc"
+args = ["--reference", "{in:sort/ref.fa}", "{in:cramw/trunc.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-trunc-threads"
+args = ["-@", "1", "--reference", "{in:sort/ref.fa}", "{in:cramw/trunc.samtools.cram}"]
+stdout = "text"

@@ -27,8 +27,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
-use md5::{Digest, Md5};
-
 use self::encode::{Consensus, EncOpts, Encoded, Job, RefMode, Shared};
 use crate::cram_ref::RefLoader;
 use crate::header::{Header, line_tag};
@@ -263,16 +261,13 @@ impl CramOptions {
             ));
         };
         match (major, minor) {
-            (3, 0) | (3, 1) => {
-                self.major = 3;
+            (1, 0) | (2, 0) | (2, 1) | (3, 0) | (3, 1) => {
+                self.major = major as u8;
                 self.minor = minor as u8;
-                self.use_rans = true;
-                self.use_tok = minor >= 1;
+                self.use_rans = major >= 3;
+                self.use_tok = major == 3 && minor >= 1;
                 Ok(())
             }
-            (1, 0) | (2, 0) | (2, 1) => Err(format!(
-                "samx: CRAM version {major}.{minor} output is not supported (use 3.0 or 3.1)"
-            )),
             _ => Err(
                 "[E::cram_set_voption] Unknown version string; use 1.0, 2.0, 2.1, 3.0 or 3.1"
                     .into(),
@@ -282,6 +277,7 @@ impl CramOptions {
 
     fn enc_opts(&self) -> EncOpts {
         EncOpts {
+            major: self.major,
             minor: self.minor,
             level: self.level,
             use_bzip2: self.use_bzip2,
@@ -611,10 +607,30 @@ impl CramWriter {
                 remove_tag(l, b"UR");
             }
         }
+        // "1.0 requires an UNKNOWN read-group": after the last @RG line, else at the end.
+        let mut unknown_rg = None;
+        if self.opts.major == 1
+            && !lines
+                .iter()
+                .any(|l| l.starts_with(b"@RG\t") && line_tag(l, b"ID") == Some(&b"UNKNOWN"[..]))
+        {
+            unknown_rg = Some(
+                lines
+                    .iter()
+                    .rposition(|l| l.starts_with(b"@RG\t"))
+                    .map_or(lines.len(), |i| i + 1),
+            );
+        }
         let mut text = Vec::with_capacity(header.text().len() + 64 * self.names.len());
-        for l in &lines {
+        for (li, l) in lines.iter().enumerate() {
+            if unknown_rg == Some(li) {
+                text.extend_from_slice(b"@RG\tID:UNKNOWN\tSM:UNKNOWN\n");
+            }
             text.extend_from_slice(l);
             text.push(b'\n');
+        }
+        if unknown_rg == Some(lines.len()) {
+            text.extend_from_slice(b"@RG\tID:UNKNOWN\tSM:UNKNOWN\n");
         }
         self.m5 = sq_of
             .iter()
@@ -637,8 +653,15 @@ impl CramWriter {
 
         let def = fmt::file_definition(self.opts.major, self.opts.minor, &self.file_id);
         self.emit(&def)?;
-        let hc = fmt::header_container(&text, self.opts.level);
-        self.emit(&hc)?;
+        match self.opts.major {
+            // CRAM 1: an `int32` length and the text, no container.
+            1 => {
+                self.emit(&(text.len() as i32).to_le_bytes())?;
+                self.emit(&text)?;
+            }
+            2 => self.emit(&fmt::header_container_v2(&text))?,
+            _ => self.emit(&fmt::header_container(&text, self.opts.level))?,
+        }
         Ok(())
     }
 
@@ -978,6 +1001,12 @@ impl CramWriter {
         c.close_slice();
         if c.ends.is_empty() {
             return Ok(());
+        }
+        if self.opts.major == 1 {
+            // htslib 1.25's `cram_encode_container` cannot encode CRAM 1: the record that
+            // starts a second container fails to write (the failed one is dropped), and records
+            // still in the first fail at close. Only the header is written.
+            return Err(io_err("CRAM 1.0 containers cannot be encoded"));
         }
         let first_tid = c.rec(0).tid();
         let mut failed_embed = self.st.no_ref_counter >= 5;
@@ -1353,6 +1382,29 @@ impl CramWriter {
         self.emit(&e.bytes)
     }
 
+    /// `cram_flush`: encode and write the container being filled, so the next record starts a
+    /// new one.
+    pub fn flush_container(&mut self) -> io::Result<()> {
+        if self.failed {
+            return Err(io_err("CRAM output failed"));
+        }
+        if let Some(c) = self.c.take() {
+            self.flush(c)?;
+        }
+        if self.pool.is_some() {
+            self.drain(true)?;
+        }
+        Ok(())
+    }
+
+    /// Write `bytes`, whole containers taken from another CRAM file of this version, after the
+    /// container being filled (`samtools cat` copies containers so: `cram_write_container` +
+    /// `cram_write_block`). They are not indexed.
+    pub fn write_raw_container(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.flush_container()?;
+        self.emit(bytes)
+    }
+
     /// Flush the last container and write the EOF container. Returns the `.crai` entries when
     /// indexing was enabled.
     pub fn finish(self) -> io::Result<Option<Vec<CraiEntry>>> {
@@ -1393,7 +1445,11 @@ impl CramWriter {
         if self.pool.is_some() {
             self.drain(true)?;
         }
-        self.emit(&fmt::EOF_V3)?;
+        match self.opts.major {
+            1 => {}
+            2 => self.emit(&fmt::EOF_V2)?,
+            _ => self.emit(&fmt::EOF_V3)?,
+        }
         self.out.flush()
     }
 }
@@ -1436,7 +1492,7 @@ fn full_path(p: &str) -> String {
 }
 
 fn md5_hex(seq: &[u8]) -> String {
-    let d: [u8; 16] = Md5::digest(seq).into();
+    let d = noodles::cram::md5::digest(seq);
     d.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -1508,6 +1564,12 @@ mod tests {
         assert!(o.use_rans && !o.use_tok && o.minor == 0);
         assert!(o.apply(&[("version".into(), "3".into())]).is_err());
         assert!(o.apply(&[("version".into(), "4.0".into())]).is_err());
+        // CRAM 2 turns rANS off; a later use_rans turns it back on (option order counts).
+        o.apply(&[("version".into(), "2.1".into())]).unwrap();
+        assert!(o.major == 2 && o.minor == 1 && !o.use_rans && !o.use_tok);
+        assert!(!o.enc_opts().ge31());
+        o.apply(&[("use_rans".into(), "1".into())]).unwrap();
+        assert!(o.use_rans);
         let mut o = CramOptions::new(None);
         o.apply(&[("archive".into(), "1".into())]).unwrap();
         assert_eq!((o.level, o.seqs_per_slice, o.use_arith), (7, 100000, true));

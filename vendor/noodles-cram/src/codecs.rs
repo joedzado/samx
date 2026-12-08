@@ -75,6 +75,18 @@ pub mod samx {
         super::bzip2::encode(::bzip2::Compression::new(level.clamp(1, 9)), src)
     }
 
+    /// Decode with one of CRAM's own codecs, `method % 5`: rANS 4x8, rANS Nx16, arithmetic
+    /// coding, fqzcomp, tok3 (for codec-level fuzzing and regression tests).
+    pub fn decode(method: u8, src: &[u8], uncompressed_size: usize) -> io::Result<Vec<u8>> {
+        match method % 5 {
+            0 => super::rans_4x8::decode(src),
+            1 => super::rans_nx16::decode(src, uncompressed_size),
+            2 => super::aac::decode(src, uncompressed_size),
+            3 => super::fqzcomp::decode(src),
+            _ => super::name_tokenizer::decode(src),
+        }
+    }
+
     /// LZMA (xz) at the given preset (0-9).
     pub fn lzma(level: u32, src: &[u8]) -> io::Result<Vec<u8>> {
         super::lzma::encode(level.min(9), src)

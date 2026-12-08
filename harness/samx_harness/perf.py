@@ -69,7 +69,7 @@ GATE = 1.0  # samx wall time / samtools wall time, per bench (Ravi, 2026-12-05)
 DEFAULT_THREADED = {
     "view", "index", "sort", "flagstat", "idxstats", "depth", "coverage", "merge", "fixmate", "markdup",
     "import", "reset", "checksum",
-    "mpileup", "bedcov",
+    "mpileup", "bedcov", "calmd", "addreplacerg",
     "stats",
     "fastq", "fasta", "collate", "cat", "split",
 }
@@ -84,14 +84,22 @@ NO_THREAD_OPTION = {"coverage", "mpileup", "bedcov", "cat"}
 DEFAULT_THREADED |= {"head"}
 DEFAULT_THREADED |= {"flags", "quickcheck"}
 NO_THREAD_OPTION |= {"flags", "quickcheck"}
+DEFAULT_THREADED |= {"consensus", "reference", "depad"}
+NO_THREAD_OPTION |= {"depad"}
 
 
 def _render(a: str) -> str:
     return a.replace("{in:", "/data/small/").replace("{large:", "/large/").replace("}", "")
 
 
-def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
+def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str | None = None) -> int:
     benches = tomllib.loads((ROOT / "tests" / "bench" / f"{sub}.toml").read_text()).get("bench", [])
+    if match:
+        # Only the matching benches run; the other entries in metrics/perf.json are kept.
+        import re
+
+        pat = re.compile(match)
+        benches = [b for b in benches if pat.search(b["id"])]
     if not benches:
         print(f"no benchmarks in tests/bench/{sub}.toml")
         return 2
@@ -124,7 +132,7 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
             # command and CPU set, and re-measured only with --refresh-baseline.
             cached = baseline.get(key)
             if refresh or not cached or cached.get("cmd") != st_cmd or cached.get("cpus") != CPUS \
-                    or (check and "md5" not in cached):
+                    or (check and not cached.get("md5")):
                 cached = None
             cmds = sx_cmds if cached else [st_cmd, *sx_cmds]
             out = f"/out/{b['id']}.json"
@@ -136,7 +144,7 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
             if LARGE.exists():
                 docker += ["-v", f"{LARGE}:/large:ro"]
             docker += [REFERENCE_IMAGE]
-            # Benches run on CPUs reserved for them (helium: 40-47; builds and fuzz use 0-39).
+            # Benches run on CPUs reserved for them (helium: 40-47; builds and fuzz use 0-15 and 24-39, off their hyperthread siblings 16-23).
             argv = [*docker, "taskset", "-c", CPUS, "hyperfine", "-N", "--warmup", "1",
                     "--runs", str(runs), "--style", "none", "--export-json", out, *cmds]
             with _bench_lock():
@@ -162,10 +170,15 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
                 entry["default_threads_ratio"] = round(dflt / st, 3)
                 note += f"  (default threads {dflt:.3f}s, ratio {dflt / st:.2f})"
             if check:
-                if "md5" not in cached:
-                    cached["md5"] = _md5s(docker, [st_cmd], STDOUT_FILTER.get(sub))[0]
+                if not cached.get("md5"):
+                    # A failed samtools run is not cached (None would never be re-measured).
+                    md5 = _md5s(docker, [st_cmd], STDOUT_FILTER.get(sub))[0]
+                    if md5:
+                        cached["md5"] = md5
+                    else:
+                        cached.pop("md5", None)
                 sums = _md5s(docker, sx_cmds, STDOUT_FILTER.get(sub))
-                same = None not in sums and set(sums) == {cached["md5"]}
+                same = bool(cached.get("md5")) and None not in sums and set(sums) == {cached["md5"]}
                 entry["stdout_match"] = same
                 note += "  stdout identical" if same else "  STDOUT DIFFERS"
             results[b["id"]] = entry
@@ -176,7 +189,14 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False) -> int:
     worst = max(ratios) if ratios else None
     p = METRICS / "perf.json"
     allp = json.loads(p.read_text()) if p.exists() else {}
-    allp[sub] = {"ratio": worst, "benches": results, "at": datetime.now().isoformat(timespec="minutes")}
+    if match and sub in allp:
+        merged = {**allp[sub].get("benches", {}), **results}
+        merged_ratios = [r["ratio"] for r in merged.values() if "ratio" in r]
+        allp[sub] = {"ratio": max(merged_ratios) if merged_ratios else None, "benches": merged,
+                     "at": datetime.now().isoformat(timespec="minutes")}
+    else:
+        allp[sub] = {"ratio": worst, "benches": results,
+                     "at": datetime.now().isoformat(timespec="minutes")}
     p.write_text(json.dumps(allp, indent=1, sort_keys=True) + "\n")
     print(f"{sub}: worst ratio {worst}")
     if mismatched:

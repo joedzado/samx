@@ -380,11 +380,13 @@ struct Out {
     w: RecordWriter,
     /// Index file name and whether the index was started.
     idx_name: Option<Vec<u8>>,
+    /// CRAM output (indexed as `.crai`).
+    cram: bool,
 }
 
 enum OpenErr {
     Io(io::Error),
-    /// A format samx cannot write (CRAM, FASTQ).
+    /// A format samx cannot write (FASTQ), or CRAM options it cannot apply.
     Unsupported(&'static str),
 }
 
@@ -516,9 +518,19 @@ impl Split<'_> {
         } else {
             1
         };
+        let cram = if kind == OutKind::Cram {
+            let digit = (level >= 0).then_some(level.min(9));
+            // `cram_options` printed htslib's message.
+            Some(
+                htsopts::cram_options(digit, &self.o.ga.out_opts)
+                    .ok_or(OpenErr::Unsupported("invalid CRAM output option"))?,
+            )
+        } else {
+            None
+        };
         let out = (self.open)(path).map_err(OpenErr::Io)?;
         self.threaded += 1;
-        let mut w = RecordWriter::new(out, kind, level, threads);
+        let mut w = RecordWriter::open(out, kind, level, threads, cram.as_ref(), &lossy(path));
         w.set_pool(self.o.ga.nthreads > 0);
         // hts_opt_apply; an invalid `fastq_*` value leaves the defaults.
         let _ = w.set_fastq_options(
@@ -533,6 +545,7 @@ impl Split<'_> {
             hdr,
             w,
             idx_name: None,
+            cram: kind == OutKind::Cram,
         })
     }
 
@@ -549,11 +562,16 @@ impl Split<'_> {
                 Some(i) => (i.to_vec(), if i.ends_with(b".bai") { 0 } else { 14 }),
                 None => {
                     let mut n = path.to_vec();
-                    n.extend_from_slice(b".csi");
+                    n.extend_from_slice(if out.cram { b".crai" } else { b".csi" });
                     (n, 14)
                 }
             };
-            if out.w.start_index(&out.hdr, min_shift).is_err() {
+            let started = if out.cram {
+                out.w.start_index_named(&out.hdr, min_shift, &lossy(&name))
+            } else {
+                out.w.start_index(&out.hdr, min_shift)
+            };
+            if started.is_err() {
                 warn(format!(
                     "[auto_index] failed to open index \"{}\" for writing",
                     lossy(&name)

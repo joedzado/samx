@@ -42,6 +42,8 @@
   "cg-long-cigar/stdout": "9c5d0a6fb62423ff705f1e5f3977a126825f6ca72ae34ceedbc4c60858d5e222",
   "cigar-len/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
   "cigar-len/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "cram-v21-trunc/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cram-v21-trunc/stdout": "9c9b15b32d48e04eaec7997abc8619fd2d32283f30405a1fabe938918d39ba11",
   "cram/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "cram/stdout": "20dd481e033eb831e44972de23496c31a8983c0fe82118012719fbe9113102b0",
   "d-neg/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",

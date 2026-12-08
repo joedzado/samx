@@ -331,16 +331,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "md-5"
-version = "0.11.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98"
-dependencies = [
- "cfg-if",
- "digest",
-]
-
-[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -408,7 +398,6 @@ dependencies = [
  "lexical-core",
  "libdeflate-sys",
  "lzma-rust2",
- "md-5",
  "memchr",
  "noodles-bam",
  "noodles-core",
@@ -432,8 +421,6 @@ dependencies = [
 [[package]]
 name = "noodles-fasta"
 version = "0.70.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f5b918d202f3242bbcb01829846fe4a18430f8ecf06c05977af7ddaf9306399e"
 dependencies = [
  "bstr",
  "memchr",
@@ -543,6 +530,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "flate2",
+ "libdeflate-sys",
  "lzma-rust2",
  "md-5",
  "memchr",
@@ -557,7 +545,6 @@ version = "0.0.1"
 dependencies = [
  "flate2",
  "libdeflate-sys",
- "md-5",
  "memchr",
  "noodles",
  "regex",
