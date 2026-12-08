@@ -13,8 +13,8 @@ subcommand = "collate"
 # - `-o 'out.bam##idx##out.bai'` without -T or a prefix: samtools derives the temporary prefix
 #   from the whole name, hts_open strips the ##idx## part again, so every temporary name opens
 #   out.bam itself (O_EXCL, EEXIST) and samtools loops forever. samx stops with exit 1.
-# - FASTQ/FASTA output (-o x.fq / x.fa: htslib's fastq_format1 writer, not implemented in samx
-#   for any command yet; samx exits 1 "FASTQ/FASTA output is not supported").
+# - FASTQ/FASTA output bodies (fastq_format1) are covered by the fastq/fasta suites; here only the
+#   fastq_* output options' open-time behaviour (err-fastq-*, fastq-*).
 #
 # CRAM output: the cram-* cases at the end (decoded comparison). With --reference the output gets
 # embed_ref=1, so it decodes without the reference (the harness decodes with a plain view), and
@@ -873,6 +873,38 @@ stdout = "none"
 id = "err-bad-fmt-option"
 args = ["--output-fmt-option", "nosuch=1", "-O", "{in:collate/pairs.bam}"]
 stdout = "none"
+
+# fastq_* output options are applied by hts_opt_apply when the output is opened: a
+# fastq_umi_regex that does not compile fails the open (exit 1); a bad UMI tag list only warns;
+# on non-FASTQ output they do nothing.
+[[case]]
+id = "err-fastq-bad-regex-stdout"
+args = ["-O", "--output-fmt", "fastq", "--output-fmt-option", "fastq_umi_regex=(", "{in:collate/pairs.bam}"]
+stdout = "none"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "err-fastq-bad-regex-o"
+args = ["-o", "{out:o.fq}", "--output-fmt-option", "fastq_umi_regex=(", "{in:collate/pairs.bam}"]
+stdout = "none"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "err-fastq-bad-regex-fast"
+args = ["-f", "-o", "{out:o.fa}", "--output-fmt-option", "fastq_umi_regex=[", "{in:collate/pairs.bam}"]
+stdout = "none"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "fastq-bad-regex-sam-output"
+args = ["--no-PG", "-O", "--output-fmt", "sam", "--output-fmt-option", "fastq_umi_regex=(", "{in:collate/pairs.bam}"]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "fastq-bad-umi-list-warns"
+args = ["-O", "--output-fmt", "fastq", "--output-fmt-option", "fastq_umi=1x", "{in:collate/pairs.bam}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
 
 [[case]]
 id = "err-bad-input-fmt-option"

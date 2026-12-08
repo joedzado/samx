@@ -19,18 +19,23 @@ def platform_name() -> str:
 
 
 def default_bin(prefer: str = "") -> Path:
+    """The samx binary to test. SAMX_BIN wins. Perf uses release. Otherwise the newest-built of
+    debug/release (a stale debug build must not shadow a fresh release build); prints the choice."""
     env = os.environ.get("SAMX_BIN")
     if env:
         return Path(env)
     exe = "samx.exe" if os.name == "nt" else "samx"
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-    # Correctness runs use the newest debug build unless only release exists; perf wants release.
     order = ("release",) if prefer == "release" else ("debug", "release")
-    for profile in order:
-        p = target / profile / exe
-        if p.exists():
-            return p
-    return target / "debug" / exe
+    found = [target / p / exe for p in order if (target / p / exe).exists()]
+    if not found:
+        return target / "debug" / exe
+    best = max(found, key=lambda p: p.stat().st_mtime)
+    if len(found) > 1:
+        other = [p for p in found if p != best][0]
+        print(f"note: using {best.parent.name} build (newer than {other.parent.name}); set SAMX_BIN to override")
+    return best
+
 
 # Scratch space inside the repo (gitignored): Docker on macOS (Colima) only mounts $HOME.
 SCRATCH = ROOT / ".tmp"

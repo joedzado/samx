@@ -239,6 +239,9 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
 }
 
+/// Below this many records `head` runs single-threaded unless `-@` is given.
+const THREADS_MIN_RECORDS: u64 = 5000;
+
 /// Open failures are reported here; header and record failures by the caller.
 fn head(fname: &str, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
     match quickcheck::hopen(fname) {
@@ -262,8 +265,13 @@ fn head_input<R: io::Read + 'static>(
         }
         Failure::Header
     };
+    // The default threads only pay for themselves on a long read: starting them (and the
+    // read-ahead/inflate batches they queue, which `Drop` then waits for) costs more than
+    // reading a header or a few thousand records single-threaded. `-@` is honoured as given.
     let threads = if o.ga.threads_given {
         o.ga.nthreads.max(0) as usize
+    } else if o.nrecords < THREADS_MIN_RECORDS {
+        0
     } else {
         samx_core::threads::default_extra()
     };
