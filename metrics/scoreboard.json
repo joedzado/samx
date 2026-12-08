@@ -69,7 +69,7 @@
     "total": 60
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 23,
     "missing": [],
@@ -259,7 +259,7 @@
     "total": 95
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 16,
     "missing": [],
@@ -875,6 +875,25 @@
    },
    "fuzz_minutes": 41.6,
    "perf_ratio": 0.678,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
+  "tview": {
+   "cases": {
+    "pass": 175,
+    "total": 175
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 14,
+    "missing": [],
+    "total": 14
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
