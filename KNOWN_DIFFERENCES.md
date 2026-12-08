@@ -142,3 +142,13 @@ Windows:
   terminal; samx ignores these keys.
 - `-d C` with no terminal: samx prints the text view, as the pinned (no-curses) samtools does.
 Status: approved by Ravi (2026-12-08).
+
+### 5. CRAM 4.0 containers without a length field (Ravi left it to the lead, 2026-12-09)
+htslib 1.25 cannot write CRAM 4.0, and cannot read the 4.0 files its own (version-check-opened)
+writer makes: its 4.0 container reader skips the length field the writer stores, so every such file
+fails at open with a CRC error. samx matches that (exit codes covered in `cram_read`). Only on files
+built by hand with the length fields removed and the CRCs recomputed does htslib get further: it
+reads the header (`view -H` and `head -n 0` exit 0, `quickcheck` exits 16) and then fails on the
+first record. No tool writes that layout, so samx fails it at open (exit 1) instead of copying a
+reader that half-works.
+Status: decided by the lead at Ravi's request (2026-12-09).
