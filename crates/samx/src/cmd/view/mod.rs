@@ -223,6 +223,9 @@ struct Ctx<'a> {
     count: u64,
     processed: u64,
     sam_input: bool,
+    /// SAM input with a filter whose raw and `RecordBuf` forms can disagree (see
+    /// [`sam_fast_ok`]) and nothing that needs a `RecordBuf`: every record is filtered raw.
+    sam_raw: bool,
     unmap: bool,
     /// Reference lengths by id (`-z`).
     ref_lens: Vec<i64>,
@@ -233,6 +236,9 @@ struct Ctx<'a> {
 impl Ctx<'_> {
     /// `process_one_record`.
     fn process(&mut self, rec: &RecordBuf) -> std::io::Result<()> {
+        if self.sam_raw {
+            return self.process_buf_raw(rec);
+        }
         let normalized;
         let rec = if self.sam_input {
             match normalize_sam_record(rec) {
@@ -364,6 +370,17 @@ impl Ctx<'_> {
         Ok(())
     }
 
+    /// [`Self::process_raw`] for a SAM line noodles read: the record as `sam_parse1` builds it
+    /// (htslib's repairs, then encoded).
+    fn process_buf_raw(&mut self, rec: &RecordBuf) -> std::io::Result<()> {
+        let normalized = normalize_sam_record(rec);
+        let mut raw = std::mem::take(&mut self.buf);
+        let r = edits::to_raw(self.header, normalized.as_ref().unwrap_or(rec), &mut raw)
+            .and_then(|()| self.process_raw(&raw));
+        self.buf = raw;
+        r
+    }
+
     /// [`Self::process`] for a raw BAM record (see [`raw_path`]).
     fn process_raw(&mut self, rec: &[u8]) -> std::io::Result<()> {
         if self.s.remove_b || self.s.sanitize != 0 {
@@ -400,9 +417,10 @@ fn raw_path(s: &Settings, format: Format, unmap: bool) -> bool {
 }
 
 /// [`raw_options`] for SAM input, where a line goes raw or through noodles line by line: also no
-/// filter whose raw and `RecordBuf` forms can disagree on the same record. `bam_get_library`
-/// (`-l`, an expression's `library`) reads an `RG` of any type as a C string, and `-d`/`-D` values
-/// read a float tag's bytes as one: both can run into the next tag, which a `RecordBuf` lacks.
+/// filter whose raw and `RecordBuf` forms can disagree on the same record (`-d`/`-D` values read
+/// a float tag's bytes as a C string, which can run into the next tag; `-l` and an expression's
+/// `library` look the `RG` up as htslib holds it). Without it, lines noodles reads are encoded
+/// and filtered raw too.
 fn sam_fast_ok(s: &Settings, unmap: bool) -> bool {
     raw_options(s, unmap)
         && s.library.is_none()
@@ -720,6 +738,7 @@ fn run_records(
         count: 0,
         processed: 0,
         sam_input,
+        sam_raw: sam_input && raw_options(s, unmap) && !sam_fast_ok(s, unmap),
         unmap,
         ref_lens: header
             .parsed()
@@ -830,7 +849,7 @@ fn run_records(
     {
     } else if sequential {
         // SAM lines `samfast` takes stay raw; the rest (and other formats) are `RecordBuf`s.
-        let fast = sam_fast_ok(s, unmap)
+        let fast = raw_options(s, unmap)
             && reader
                 .for_each_sam(header.parsed(), |rec| {
                     match rec {
