@@ -11,3 +11,5 @@ Ravi's OK).
 3. Duplicate aux tags are kept when decoding (`Data::push` from the noodles-sam patch).
 4. `record::codec::decoder::decode` is public: samx reads BAM records itself (a port of htslib
    `bam_read1`, with its validation and fix-ups) and decodes the bytes into a `RecordBuf`.
+5. `d` (double) aux values (see the noodles-sam patch): decoded and encoded as an 8-byte
+   little-endian double, as htslib stores them.

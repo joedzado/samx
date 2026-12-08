@@ -19,6 +19,7 @@ pub(crate) fn decode_value<'a>(src: &mut &'a [u8], ty: Type) -> io::Result<Value
         Type::Int32 => read_u32_le(src).map(|n| Value::Int32(n as i32)),
         Type::UInt32 => read_u32_le(src).map(Value::UInt32),
         Type::Float => read_f32_le(src).map(Value::Float),
+        Type::Double => read_f64_le(src).map(Value::Double),
         Type::String => read_string(src).map(Value::String),
         Type::Hex => read_string(src).map(Value::Hex),
         Type::Array => decode_array(src).map(Value::Array),
@@ -59,6 +60,16 @@ fn read_f32_le(src: &mut &[u8]) -> io::Result<f32> {
     *src = rest;
 
     Ok(f32::from_le_bytes(*buf))
+}
+
+fn read_f64_le(src: &mut &[u8]) -> io::Result<f64> {
+    let Some((buf, rest)) = src.split_first_chunk() else {
+        return Err(io::Error::from(io::ErrorKind::UnexpectedEof));
+    };
+
+    *src = rest;
+
+    Ok(f64::from_le_bytes(*buf))
 }
 
 fn read_string<'a>(src: &mut &'a [u8]) -> io::Result<&'a BStr> {

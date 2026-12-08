@@ -17,6 +17,7 @@ fn encode(ty: Type) -> u8 {
         Type::Character => b'A',
         Type::Int8 | Type::UInt8 | Type::Int16 | Type::UInt16 | Type::Int32 | Type::UInt32 => b'i',
         Type::Float => b'f',
+        Type::Double => b'd',
         Type::String => b'Z',
         Type::Hex => b'H',
         Type::Array => b'B',

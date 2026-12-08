@@ -1,5 +1,7 @@
 {
  "files": {
+  "aux-double/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+  "aux-double/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "aux-junk/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "aux-junk/stdout": "e4fa5449b1c721b703733c85a97a1c58a20d923b695d12e61dc989d64a694a79",
   "aux-overflow/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",

@@ -38,6 +38,8 @@ pub(crate) fn parse_type(src: &mut &[u8]) -> Result<Type, ParseError> {
         b'A' | b'a' | b'c' | b'C' => Ok(Type::Character),
         b'i' | b'I' => Ok(Type::Int32),
         b'f' => Ok(Type::Float),
+        // samx patch: htslib sam_parse1 reads `d` as a double (`strtod`).
+        b'd' => Ok(Type::Double),
         b'Z' => Ok(Type::String),
         b'H' => Ok(Type::Hex),
         b'B' => Ok(Type::Array),

@@ -61,7 +61,10 @@ impl fmt::Display for ParseError {
 pub(super) fn parse_field(src: &mut &[u8]) -> Result<(Tag, Value), ParseError> {
     use crate::io::reader::record_buf::next_field;
 
+    let line_len = src.len();
     let mut buf = next_field(src);
+    // samx patch: whether this field ends the line (no tab after it), for `parse_value`.
+    let last = buf.len() == line_len;
 
     let tag = parse_tag(&mut buf).map_err(ParseError::InvalidTag)?;
 
@@ -69,7 +72,7 @@ pub(super) fn parse_field(src: &mut &[u8]) -> Result<(Tag, Value), ParseError> {
     let ty = parse_type(&mut buf).map_err(|e| ParseError::InvalidType(tag, e))?;
 
     consume_delimiter(&mut buf)?;
-    let value = parse_value(&mut buf, ty).map_err(|e| ParseError::InvalidValue(tag, e))?;
+    let value = parse_value(&mut buf, ty, last).map_err(|e| ParseError::InvalidValue(tag, e))?;
 
     Ok((tag, value))
 }

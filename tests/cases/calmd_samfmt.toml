@@ -19,3 +19,6 @@ args = ['{in:samfmt/hibyte_names.sam}', '{in:samfmt/ref.fa}']
 id = "unmapped-cigar-len"
 args = ['{in:samfmt/unmapped_cigar_len.sam}', '{in:samfmt/ref.fa}']
 
+[[case]]
+id = "aux-double"
+args = ['{in:samfmt/aux_double.sam}', '{in:samfmt/ref.fa}']

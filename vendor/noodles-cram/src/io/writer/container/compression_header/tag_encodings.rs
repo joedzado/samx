@@ -81,6 +81,14 @@ pub(super) fn build_tag_encodings(tag_sets: &TagSets) -> TagEncodings {
                         value_encoding: Encoding::new(Byte::External { block_content_id }),
                     })
                 }
+                // samx patch: htslib's `d` (htslib itself cannot write it to CRAM).
+                Type::Double => Encoding::new(ByteArray::ByteArrayLength {
+                    len_encoding: Encoding::new(Integer::Huffman {
+                        alphabet: vec![8],
+                        bit_lens: vec![0],
+                    }),
+                    value_encoding: Encoding::new(Byte::External { block_content_id }),
+                }),
                 Type::String | Type::Hex => Encoding::new(ByteArray::ByteArrayStop {
                     stop_byte: TAB,
                     block_content_id,

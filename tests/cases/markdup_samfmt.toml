@@ -11,3 +11,6 @@ args = ['-O', 'sam', '{in:samfmt/aux_junk.sam}', '-']
 id = "hibyte-names"
 args = ['-O', 'sam', '{in:samfmt/hibyte_names.sam}', '-']
 
+[[case]]
+id = "aux-double"
+args = ['-O', 'sam', '{in:samfmt/aux_double.sam}', '-']

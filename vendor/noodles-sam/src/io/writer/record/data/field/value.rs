@@ -25,6 +25,8 @@ where
         Value::Int32(n) => num::write_i32(writer, *n),
         Value::UInt32(n) => num::write_u32(writer, *n),
         Value::Float(n) => write_float(writer, *n),
+        // samx patch: `d` (samx formats SAM itself; this is the plain value).
+        Value::Double(n) => write!(writer, "{n}"),
         Value::String(s) => write_string(writer, s),
         Value::Hex(s) => write_hex(writer, s),
         Value::Array(array) => write_array(writer, array),

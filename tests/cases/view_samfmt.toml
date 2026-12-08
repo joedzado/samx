@@ -339,3 +339,111 @@ id = "partial-sq-region-nopg"
 args = ['-h', '--no-PG', '{in:samfmt/partial_sq.bam}', 'chr1']
 stdout_on_error = true
 
+# `d` (double) aux values: htslib reads them in SAM (strtod) and BAM (8 bytes), prints them with
+# %g, keeps them in BAM, and refuses them in CRAM ("Unsupported SAM aux type 'd'", exit 1).
+[[case]]
+id = "aux-double"
+args = ['{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-h"
+args = ['-h', '--no-PG', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-bam"
+args = ['-b', '-o', '{out:o.bam}', '{in:samfmt/aux_double.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "aux-double-bam-t2"
+args = ['-@', '2', '-b', '-o', '{out:o.bam}', '{in:samfmt/aux_double.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "aux-double-cram"
+args = ['-C', '-T', '{in:samfmt/ref.fa}', '-o', '{out:o.cram}', '{in:samfmt/aux_double.sam}']
+stdout = "none"
+
+[[case]]
+id = "aux-double-count"
+args = ['-c', '{in:samfmt/aux_double.sam}']
+stdout = "text"
+
+[[case]]
+id = "aux-double-x"
+args = ['-x', 'XE', '-x', 'XF', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-keep"
+args = ['--keep-tag', 'XD', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-d"
+args = ['-d', 'XE', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-d-A"
+args = ['-d', 'XE:A', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-d-15"
+args = ['-d', 'XD:1.5', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-e-gt"
+args = ['-e', '[XD]>1', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-e-eq"
+args = ['-e', '[XD]==1.5 || [XE]==-0', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-e-neg"
+args = ['-e', '[XE]<0 || [XD]*2<-1e-10', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-e-nan"
+args = ['-e', '[XD]!=[XD]', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-e-exists"
+args = ['-e', '[XE] && ![XG]', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-bamin"
+args = ['{in:samfmt/aux_double.bam}']
+
+[[case]]
+id = "aux-double-bamin-bam"
+args = ['-b', '-o', '{out:o.bam}', '{in:samfmt/aux_double.bam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "aux-double-bamin-cram"
+args = ['-C', '-T', '{in:samfmt/ref.fa}', '-o', '{out:o.cram}', '{in:samfmt/aux_double.bam}']
+stdout = "none"
+
+[[case]]
+id = "aux-double-bamin-x"
+args = ['-x', 'XD', '{in:samfmt/aux_double.bam}']
+
+[[case]]
+id = "aux-double-bamin-d-A"
+args = ['-d', 'XE:A', '{in:samfmt/aux_double.bam}']
+
+[[case]]
+id = "aux-double-bamin-e"
+args = ['-e', '[XD]>1 || [XE]<0', '{in:samfmt/aux_double.bam}']
+
+[[case]]
+id = "aux-hijunk-end"
+args = ['{in:samfmt/aux_hijunk_end.sam}']
+
+[[case]]
+id = "aux-hijunk-end-bam"
+args = ['-b', '-o', '{out:o.bam}', '{in:samfmt/aux_hijunk_end.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]

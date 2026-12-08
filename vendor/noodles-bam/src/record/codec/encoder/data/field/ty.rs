@@ -17,6 +17,7 @@ pub fn encode(ty: Type) -> u8 {
         Type::Int32 => b'i',
         Type::UInt32 => b'I',
         Type::Float => b'f',
+        Type::Double => b'd',
         Type::String => b'Z',
         Type::Hex => b'H',
         Type::Array => b'B',

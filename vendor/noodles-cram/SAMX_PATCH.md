@@ -246,3 +246,6 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     `a + m[i] + K[i]` is kept off the dependency chain with an empty `asm!` barrier (x86, x86_64,
     aarch64; plain Rust elsewhere). Tested in samx-core `tests/md5.rs` (RFC 1321 vectors, a plain
     model, incremental splits).
+50. `d` (double) aux values from the noodles-sam patch: the (unused by samx) writer sizes and
+    encodes them as 8 bytes; the reader still rejects a `d` tag type (htslib cannot write one to
+    CRAM: "Unsupported SAM aux type 'd'").

@@ -49,3 +49,12 @@ args = ['-a', '-r', 'chr1', '{in:samfmt/unmapped_cigar_len.sam}']
 stdout = "text"
 stdout_on_error = true
 
+[[case]]
+id = "aux-double"
+args = ['-a', '{in:samfmt/aux_double.sam}']
+stdout = "text"
+
+[[case]]
+id = "aux-hijunk-end"
+args = ['-a', '{in:samfmt/aux_hijunk_end.sam}']
+stdout = "text"

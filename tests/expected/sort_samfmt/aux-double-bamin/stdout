@@ -1,0 +1,10 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:200
+@SQ	SN:chr2	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools sort -O sam /data/small/samfmt/aux_double.bam
+b4	0	chr1	5	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XD:d:-3	XE:d:-inf
+b1	0	chr1	10	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XD:d:1.5	NM:i:0
+b2	16	chr1	12	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XD:d:1e+300	XE:d:-0
+b5	0	chr1	30	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XD:d:4.94066e-324	XE:d:3.21143e-322
+b3	0	chr2	3	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	XD:d:nan	XE:d:-nan
+b6	4	*	0	0	*	*	0	0	ACGTACGTAC	IIIIIIIIII	XD:d:123456	XS:Z:k

@@ -145,3 +145,47 @@ args = ['-o', '{out:o.bam}', '{in:samfmt/hdr_pad.bam}']
 stdout = "none"
 files = [{ name = "o.bam", compare = "bam" }]
 
+[[case]]
+id = "aux-double"
+args = ['-O', 'sam', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/aux_double.sam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "aux-double-t-XD"
+args = ['-O', 'sam', '-t', 'XD', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-t-XE"
+args = ['-O', 'sam', '-t', 'XE', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-n-t-XD"
+args = ['-O', 'sam', '-n', '-t', 'XD', '{in:samfmt/aux_double.sam}']
+
+[[case]]
+id = "aux-double-bamin"
+args = ['-O', 'sam', '{in:samfmt/aux_double.bam}']
+
+[[case]]
+id = "aux-double-bamin-t-XE"
+args = ['-O', 'sam', '-t', 'XE', '{in:samfmt/aux_double.bam}']
+
+[[case]]
+id = "aux-double-bamin-bam"
+args = ['-o', '{out:o.bam}', '{in:samfmt/aux_double.bam}']
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "aux-double-cram"
+args = ['-O', 'cram', '--reference', '{in:samfmt/ref.fa}', '-o', '{out:o.cram}', '{in:samfmt/aux_double.sam}']
+stdout = "none"
+
+[[case]]
+id = "aux-hijunk-end"
+args = ['-O', 'sam', '{in:samfmt/aux_hijunk_end.sam}']
