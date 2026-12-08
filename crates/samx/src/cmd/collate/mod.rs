@@ -8,7 +8,7 @@
 
 mod bins;
 mod fast;
-mod ksort;
+pub(crate) mod ksort;
 mod out;
 
 use std::fs::File;

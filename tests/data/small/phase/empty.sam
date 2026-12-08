@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:30000
+@SQ	SN:chr2	LN:6000	AN:alt2,chr2b
+@SQ	SN:chr3	LN:2000
+@RG	ID:g1	SM:s1
+@CO	synthetic diploid sample for samx phase/targetcut

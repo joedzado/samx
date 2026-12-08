@@ -1,0 +1,649 @@
+CC
+CC	Descriptions:
+CC
+CC	  CC      comments
+CC	  PS      start of a phase set
+CC	  FL      filtered region
+CC	  M[012]  markers; 0 for singletons, 1 for phased and 2 for filtered
+CC	  EV      supporting reads; SAM format
+CC	  //      end of a phase set
+CC
+CC	Formats of PS, FL and M[012] lines (1-based coordinates):
+CC
+CC	  PS  chr  phaseSetStart  phaseSetEnd
+CC	  FL  chr  filterStart    filterEnd
+CC	  M?  chr  PS  pos  allele0  allele1  hetIndex  #supports0  #errors0  #supp1  #err1
+CC
+CC
+PS	chr1	1035	5864
+M1	chr1	1035	1035	T	C	1	3	0	4	0
+M1	chr1	1035	1244	G	T	2	5	0	8	0
+M1	chr1	1035	1559	A	T	3	7	0	9	0
+M1	chr1	1035	1688	A	C	4	8	0	15	0
+M1	chr1	1035	1901	T	A	5	9	0	8	0
+M1	chr1	1035	2061	T	A	6	8	0	9	0
+M1	chr1	1035	2237	C	G	7	3	0	10	1
+M1	chr1	1035	2461	A	C	8	7	0	10	0
+M1	chr1	1035	2501	X	X	9	1	0	0	0
+M1	chr1	1035	2615	T	C	10	6	0	5	1
+M1	chr1	1035	2701	X	X	11	1	0	0	0
+M1	chr1	1035	2869	G	A	12	7	0	2	0
+M1	chr1	1035	3082	C	T	13	3	0	6	1
+M1	chr1	1035	3281	C	G	14	9	0	7	1
+M1	chr1	1035	3540	T	G	15	8	0	10	0
+M1	chr1	1035	3790	C	A	16	11	0	10	1
+M1	chr1	1035	4035	C	T	17	6	0	7	1
+M1	chr1	1035	4168	C	A	18	7	0	8	0
+M1	chr1	1035	4324	T	G	19	6	0	9	0
+M1	chr1	1035	4578	T	C	20	4	0	12	1
+M1	chr1	1035	4794	G	A	21	5	0	12	1
+M1	chr1	1035	5006	G	T	22	3	0	16	1
+M1	chr1	1035	5177	A	G	23	5	0	8	0
+M1	chr1	1035	5328	T	G	24	8	0	14	1
+M1	chr1	1035	5504	T	C	25	12	0	16	1
+M1	chr1	1035	5712	G	A	26	7	0	6	0
+M1	chr1	1035	5864	G	T	27	7	0	5	0
+EV	0	chr1	1	40	2M	*	0	0	CT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:921
+EV	0	chr1	1	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:955
+EV	0	chr1	1	40	2M	*	0	0	CT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:989
+EV	0	chr1	1	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:943
+EV	0	chr1	1	40	2M	*	0	0	CT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:979
+EV	0	chr1	1	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1002
+EV	0	chr1	1	40	2M	*	0	0	CT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:956
+EV	0	chr1	2	40	2M	*	0	0	GA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1181
+EV	0	chr1	2	40	3M	*	0	0	TNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1144
+EV	0	chr1	2	40	3M	*	0	0	TTC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1158
+EV	0	chr1	2	40	2M	*	0	0	TT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1218
+EV	0	chr1	2	40	3M	*	0	0	GAA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:1206
+EV	0	chr1	2	40	2M	*	0	0	TT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1216
+EV	0	chr1	3	40	2M	*	0	0	AA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1436
+EV	0	chr1	3	40	3M	*	0	0	ANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1436
+EV	0	chr1	3	40	2M	*	0	0	TC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1415
+EV	0	chr1	3	40	2M	*	0	0	TC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1421
+EV	0	chr1	3	40	3M	*	0	0	ANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1464
+EV	0	chr1	3	40	2M	*	0	0	AA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1488
+EV	0	chr1	3	40	3M	*	0	0	TCA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1539
+EV	0	chr1	3	40	2M	*	0	0	TC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1455
+EV	0	chr1	3	40	2M	*	0	0	AA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1482
+EV	0	chr1	3	40	2M	*	0	0	TC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1554
+EV	0	chr1	3	40	3M	*	0	0	TNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1435
+EV	0	chr1	4	40	3M	*	0	0	CNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1654
+EV	0	chr1	4	40	3M	*	0	0	CNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1667
+EV	0	chr1	4	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1654
+EV	0	chr1	4	40	4M	*	0	0	CNNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1677
+EV	0	chr1	4	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1610
+EV	0	chr1	4	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1583
+EV	0	chr1	4	40	2M	*	0	0	AT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1622
+EV	0	chr1	4	40	2M	*	0	0	AT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1621
+EV	0	chr1	4	40	3M	*	0	0	CNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1556
+EV	0	chr1	4	40	3M	*	0	0	CNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1661
+EV	0	chr1	4	40	3M	*	0	0	ANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1655
+EV	0	chr1	4	40	3M	*	0	0	ANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1573
+EV	0	chr1	5	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1752
+EV	0	chr1	5	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1755
+EV	0	chr1	5	40	4M	*	0	0	TNNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1900
+EV	0	chr1	5	40	3M	*	0	0	ANG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1809
+EV	0	chr1	5	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1804
+EV	0	chr1	5	40	3M	*	0	0	TNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1843
+EV	0	chr1	5	40	3M	*	0	0	ANG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1805
+EV	0	chr1	5	40	3M	*	0	0	ANG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1876
+EV	0	chr1	6	40	2M	*	0	0	AG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1985
+EV	0	chr1	6	40	2M	*	0	0	AG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1935
+EV	0	chr1	6	40	3M	*	0	0	ANC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1930
+EV	0	chr1	6	40	3M	*	0	0	TNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2017
+EV	0	chr1	6	40	3M	*	0	0	ANC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1989
+EV	0	chr1	6	40	3M	*	0	0	TNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1954
+EV	0	chr1	6	40	2M	*	0	0	TC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2001
+EV	0	chr1	6	40	3M	*	0	0	ANC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2038
+EV	0	chr1	7	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2129
+EV	0	chr1	7	40	4M	*	0	0	CNNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2112
+EV	0	chr1	7	40	2M	*	0	0	CC	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:2147
+EV	0	chr1	7	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2133
+EV	0	chr1	7	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2120
+EV	0	chr1	7	40	4M	*	0	0	GNNT	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:2170
+EV	0	chr1	8	40	3M	*	0	0	ANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2417
+EV	0	chr1	8	40	3M	*	0	0	CNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2316
+EV	0	chr1	8	40	5M	*	0	0	ANNNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2453
+EV	0	chr1	8	40	3M	*	0	0	CNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2314
+EV	0	chr1	8	40	3M	*	0	0	ANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2332
+EV	0	chr1	8	40	3M	*	0	0	CNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2321
+EV	0	chr1	8	40	5M	*	0	0	ANNNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2455
+EV	0	chr1	9	40	2M	*	0	0	AT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2484
+EV	0	chr1	10	40	4M	*	0	0	CNNC	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:2600
+EV	0	chr1	10	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2504
+EV	0	chr1	10	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2484
+EV	0	chr1	10	40	4M	*	0	0	CNNT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2559
+EV	0	chr1	11	40	3M	*	0	0	ANC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2695
+EV	0	chr1	12	40	2M	*	0	0	GC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2789
+EV	0	chr1	12	40	3M	*	0	0	ANG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2791
+EV	0	chr1	12	40	3M	*	0	0	ANG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2855
+EV	0	chr1	12	40	3M	*	0	0	GNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2831
+EV	0	chr1	12	40	3M	*	0	0	GNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2821
+EV	0	chr1	13	40	2M	*	0	0	TG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2995
+EV	0	chr1	13	40	2M	*	0	0	CC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2946
+EV	0	chr1	13	40	2M	*	0	0	TG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2966
+EV	0	chr1	13	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:2996
+EV	0	chr1	13	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3034
+EV	0	chr1	13	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3010
+EV	0	chr1	14	40	2M	*	0	0	CT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3148
+EV	0	chr1	14	40	2M	*	0	0	GG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3278
+EV	0	chr1	14	40	3M	*	0	0	CNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3235
+EV	0	chr1	14	40	2M	*	0	0	GG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3190
+EV	0	chr1	14	40	3M	*	0	0	CNA	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:3237
+EV	0	chr1	14	40	3M	*	0	0	GNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3235
+EV	0	chr1	14	40	2M	*	0	0	CT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3180
+EV	0	chr1	14	40	2M	*	0	0	CT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3242
+EV	0	chr1	14	40	2M	*	0	0	CT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3195
+EV	0	chr1	14	40	2M	*	0	0	CT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3216
+EV	0	chr1	15	40	2M	*	0	0	TC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3455
+EV	0	chr1	15	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3447
+EV	0	chr1	15	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3444
+EV	0	chr1	15	40	2M	*	0	0	TC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3451
+EV	0	chr1	15	40	2M	*	0	0	TC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3494
+EV	0	chr1	15	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3402
+EV	0	chr1	15	40	3M	*	0	0	GNT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3495
+EV	0	chr1	15	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3451
+EV	0	chr1	16	40	3M	*	0	0	CNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3676
+EV	0	chr1	16	40	3M	*	0	0	CNA	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:3722
+EV	0	chr1	16	40	3M	*	0	0	CNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3689
+EV	0	chr1	16	40	3M	*	0	0	ANA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3690
+EV	0	chr1	16	40	2M	*	0	0	AC	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:3712
+EV	0	chr1	16	40	2M	*	0	0	AT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3678
+EV	0	chr1	16	40	3M	*	0	0	ATA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:3713
+EV	0	chr1	16	40	3M	*	0	0	CNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3681
+EV	0	chr1	16	40	2M	*	0	0	CC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3711
+EV	0	chr1	16	40	3M	*	0	0	CNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3777
+EV	0	chr1	16	40	2M	*	0	0	CC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3645
+EV	0	chr1	16	40	2M	*	0	0	CC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3713
+EV	0	chr1	17	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3929
+EV	0	chr1	17	40	3M	*	0	0	CNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3899
+EV	0	chr1	17	40	3M	*	0	0	CNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3918
+EV	0	chr1	17	40	2M	*	0	0	TA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4032
+EV	0	chr1	17	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3986
+EV	0	chr1	17	40	3M	*	0	0	CCT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:4035
+EV	0	chr1	17	40	2M	*	0	0	TA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4021
+EV	0	chr1	18	40	3M	*	0	0	ANC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4145
+EV	0	chr1	18	40	2M	*	0	0	AG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4073
+EV	0	chr1	18	40	2M	*	0	0	CT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4044
+EV	0	chr1	18	40	3M	*	0	0	ANC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4143
+EV	0	chr1	18	40	3M	*	0	0	CNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4143
+EV	0	chr1	19	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4204
+EV	0	chr1	19	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4176
+EV	0	chr1	19	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4296
+EV	0	chr1	19	40	3M	*	0	0	GNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4315
+EV	0	chr1	19	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4249
+EV	0	chr1	19	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4319
+EV	0	chr1	19	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4198
+EV	0	chr1	19	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4221
+EV	0	chr1	20	40	3M	*	0	0	TNT	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:4527
+EV	0	chr1	20	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4437
+EV	0	chr1	20	40	3M	*	0	0	CNT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4516
+EV	0	chr1	20	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4502
+EV	0	chr1	20	40	3M	*	0	0	CNT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4553
+EV	0	chr1	20	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4436
+EV	0	chr1	20	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4494
+EV	0	chr1	20	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4454
+EV	0	chr1	21	40	2M	*	0	0	GG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4672
+EV	0	chr1	21	40	2M	*	0	0	AT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4764
+EV	0	chr1	21	40	3M	*	0	0	ANG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4768
+EV	0	chr1	21	40	2M	*	0	0	AT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4724
+EV	0	chr1	21	40	2M	*	0	0	AT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4647
+EV	0	chr1	21	40	2M	*	0	0	AG	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:4782
+EV	0	chr1	21	40	3M	*	0	0	ANG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4709
+EV	0	chr1	21	40	4M	*	0	0	ANNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4754
+EV	0	chr1	21	40	3M	*	0	0	GNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4776
+EV	0	chr1	21	40	2M	*	0	0	AT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4648
+EV	0	chr1	21	40	2M	*	0	0	GT	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:4646
+EV	0	chr1	22	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5002
+EV	0	chr1	22	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4998
+EV	0	chr1	22	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4940
+EV	0	chr1	22	40	3M	*	0	0	GNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4989
+EV	0	chr1	22	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4877
+EV	0	chr1	22	40	4M	*	0	0	TNNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4918
+EV	0	chr1	22	40	3M	*	0	0	TNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4934
+EV	0	chr1	22	40	2M	*	0	0	GA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:4906
+EV	0	chr1	22	40	2M	*	0	0	TG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4917
+EV	0	chr1	22	40	2M	*	0	0	TG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:4888
+EV	0	chr1	23	40	3M	*	0	0	GNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5072
+EV	0	chr1	23	40	3M	*	0	0	ANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5038
+EV	0	chr1	23	40	2M	*	0	0	AT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5139
+EV	0	chr1	23	40	3M	*	0	0	GNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5068
+EV	0	chr1	23	40	3M	*	0	0	ANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5087
+EV	0	chr1	23	40	3M	*	0	0	GNT	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:5136
+EV	0	chr1	23	40	3M	*	0	0	GNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5149
+EV	0	chr1	24	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5195
+EV	0	chr1	24	40	4M	*	0	0	TNNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5284
+EV	0	chr1	24	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5183
+EV	0	chr1	24	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5285
+EV	0	chr1	24	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5295
+EV	0	chr1	24	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5258
+EV	0	chr1	24	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5212
+EV	0	chr1	24	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5315
+EV	0	chr1	24	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5239
+EV	0	chr1	24	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5232
+EV	0	chr1	24	40	3M	*	0	0	GNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5302
+EV	0	chr1	24	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5272
+EV	0	chr1	24	40	3M	*	0	0	GNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5197
+EV	0	chr1	24	40	2M	*	0	0	GC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5196
+EV	0	chr1	24	40	2M	*	0	0	TC	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:5267
+EV	0	chr1	25	40	3M	*	0	0	CNT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5434
+EV	0	chr1	25	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5397
+EV	0	chr1	25	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5421
+EV	0	chr1	25	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5396
+EV	0	chr1	25	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5402
+EV	0	chr1	25	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5478
+EV	0	chr1	25	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5413
+EV	0	chr1	25	40	3M	*	0	0	CNT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5415
+EV	0	chr1	25	40	3M	*	0	0	TNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5497
+EV	0	chr1	25	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5416
+EV	0	chr1	25	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5423
+EV	0	chr1	25	40	3M	*	0	0	CNT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5433
+EV	0	chr1	26	40	2M	*	0	0	AT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5622
+EV	0	chr1	26	40	2M	*	0	0	GG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5588
+EV	0	chr1	26	40	2M	*	0	0	AT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:5615
+EV	0	chr1	26	40	2M	*	0	0	GG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:5588
+//
+PS	chr1	10021	13949
+FL	chr1	11065	11976
+M1	chr1	10021	10021	C	T	28	7	0	4	0
+M1	chr1	10021	10108	C	A	29	10	0	5	0
+M1	chr1	10021	10177	T	A	30	7	0	5	0
+M1	chr1	10021	10267	C	T	31	10	0	11	1
+M1	chr1	10021	10322	A	C	32	9	0	12	1
+M1	chr1	10021	10414	T	A	33	12	0	16	0
+M1	chr1	10021	10498	A	G	34	10	0	12	2
+M1	chr1	10021	10579	G	C	35	12	0	11	1
+M1	chr1	10021	10646	A	G	36	10	0	17	1
+M1	chr1	10021	10734	G	A	37	9	0	16	1
+M1	chr1	10021	10809	C	T	38	12	0	9	1
+M1	chr1	10021	10896	A	G	39	9	0	9	0
+M1	chr1	10021	10986	A	T	40	7	0	12	0
+M2	chr1	10021	11065	A	T	41	9	0	7	2
+M2	chr1	10021	11152	A	C	42	8	1	3	2
+M2	chr1	10021	11255	G	T	43	10	1	6	2
+M2	chr1	10021	11344	T	G	44	7	0	13	2
+M2	chr1	10021	11425	A	C	45	5	0	9	2
+M2	chr1	10021	11516	G	T	46	8	0	6	1
+M2	chr1	10021	11584	C	G	47	10	0	6	1
+M2	chr1	10021	11664	T	A	48	6	0	2	1
+M2	chr1	10021	11718	C	A	49	6	0	12	1
+M2	chr1	10021	11797	G	C	50	5	0	15	1
+M2	chr1	10021	11895	C	A	51	10	1	14	0
+M2	chr1	10021	11976	A	T	52	11	1	9	1
+M1	chr1	10021	12078	T	A	53	12	0	9	1
+M1	chr1	10021	12169	T	A	54	11	0	14	1
+M1	chr1	10021	12252	A	C	55	8	0	10	0
+M1	chr1	10021	12344	A	T	56	11	0	7	2
+M1	chr1	10021	12430	T	C	57	10	0	8	1
+M1	chr1	10021	12496	G	C	58	12	0	10	0
+M1	chr1	10021	12574	C	G	59	8	0	11	0
+M1	chr1	10021	12661	T	G	60	8	0	10	1
+M1	chr1	10021	12731	T	G	61	13	0	8	1
+M1	chr1	10021	12810	C	A	62	11	0	5	1
+M1	chr1	10021	12903	G	C	63	9	1	5	1
+M1	chr1	10021	12999	G	A	64	12	0	6	0
+M1	chr1	10021	13078	A	T	65	12	0	7	0
+M1	chr1	10021	13161	G	C	66	9	0	8	2
+M1	chr1	10021	13254	T	C	67	13	0	12	1
+M1	chr1	10021	13345	C	T	68	14	0	6	2
+M1	chr1	10021	13436	C	A	69	15	0	10	1
+M1	chr1	10021	13542	C	A	70	9	0	11	1
+M1	chr1	10021	13630	A	G	71	12	0	14	1
+M1	chr1	10021	13692	A	T	72	14	0	11	0
+M1	chr1	10021	13770	C	T	73	12	0	7	0
+M1	chr1	10021	13822	A	T	74	11	0	9	0
+M1	chr1	10021	13903	G	T	75	8	0	7	0
+M1	chr1	10021	13949	T	G	76	4	0	3	0
+EV	0	chr1	28	40	5M	*	0	0	CCNCA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:9982
+EV	0	chr1	28	40	5M	*	0	0	CCNCA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:9999
+EV	0	chr1	28	40	5M	*	0	0	CCNCA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10005
+EV	0	chr1	28	40	6M	*	0	0	TANNNA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:9976
+EV	0	chr1	28	40	7M	*	0	0	TANNNNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:1	YS:i:10017
+EV	0	chr1	28	40	5M	*	0	0	CNNCA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:9929
+EV	0	chr1	28	40	7M	*	0	0	TANNNAG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:9996
+EV	0	chr1	28	40	4M	*	0	0	CNTC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:9916
+EV	0	chr1	28	40	6M	*	0	0	TNNNNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:9950
+EV	0	chr1	28	40	7M	*	0	0	CCNNNTA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10003
+EV	0	chr1	28	40	4M	*	0	0	CCTC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:9999
+EV	0	chr1	29	40	5M	*	0	0	CTNNT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10062
+EV	0	chr1	29	40	6M	*	0	0	CTNNTA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10050
+EV	0	chr1	29	40	6M	*	0	0	CNNNTA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10026
+EV	0	chr1	29	40	6M	*	0	0	CTNNTA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10048
+EV	0	chr1	29	40	4M	*	0	0	AACA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:10036
+EV	0	chr1	29	40	6M	*	0	0	CNNNTA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10022
+EV	0	chr1	29	40	8M	*	0	0	AANNNNCG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10106
+EV	0	chr1	30	40	5M	*	0	0	ATNAG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10145
+EV	0	chr1	30	40	5M	*	0	0	TCNTA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10133
+EV	0	chr1	30	40	8M	*	0	0	ATNNNNGA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10143
+EV	0	chr1	30	40	4M	*	0	0	ATCA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10150
+EV	0	chr1	30	40	7M	*	0	0	TCNNNGA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10150
+EV	0	chr1	31	40	7M	*	0	0	TCNNNGA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10187
+EV	0	chr1	31	40	5M	*	0	0	CANAG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10253
+EV	0	chr1	31	40	7M	*	0	0	TCNNNGA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10237
+EV	0	chr1	31	40	8M	*	0	0	TCANNNAT	*	YP:i:1	YF:i:0	YI:i:5	YO:i:0	YS:i:10266
+EV	0	chr1	31	40	5M	*	0	0	TCNGC	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10190
+EV	0	chr1	31	40	6M	*	0	0	TCNGCG	*	YP:i:1	YF:i:0	YI:i:5	YO:i:0	YS:i:10205
+EV	0	chr1	31	40	5M	*	0	0	TCNAG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:10240
+EV	0	chr1	31	40	4M	*	0	0	TCAG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10185
+EV	0	chr1	31	40	6M	*	0	0	CANNGA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10250
+EV	0	chr1	31	40	5M	*	0	0	TCNGC	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10248
+EV	0	chr1	32	40	6M	*	0	0	CANNNA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10298
+EV	0	chr1	32	40	7M	*	0	0	ATNNNGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10280
+EV	0	chr1	32	40	5M	*	0	0	CANCG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10280
+EV	0	chr1	32	40	7M	*	0	0	CANNNAT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10276
+EV	0	chr1	32	40	5M	*	0	0	ATNGA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10314
+EV	0	chr1	32	40	6M	*	0	0	ATNNAG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10290
+EV	0	chr1	33	40	5M	*	0	0	AGNGA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10400
+EV	0	chr1	33	40	4M	*	0	0	ANNG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:10347
+EV	0	chr1	33	40	6M	*	0	0	TANNGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10351
+EV	0	chr1	33	40	6M	*	0	0	AGNNGC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:10388
+EV	0	chr1	33	40	4M	*	0	0	AGNG	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10396
+EV	0	chr1	33	40	6M	*	0	0	TNGAGC	*	YP:i:0	YF:i:0	YI:i:5	YO:i:0	YS:i:10346
+EV	0	chr1	33	40	6M	*	0	0	AGNNAT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10414
+EV	0	chr1	33	40	5M	*	0	0	AGNGA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10376
+EV	0	chr1	34	40	5M	*	0	0	AGNGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10492
+EV	0	chr1	34	40	6M	*	0	0	GCNNTG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10432
+EV	0	chr1	34	40	6M	*	0	0	AGNNNA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10454
+EV	0	chr1	35	40	4M	*	0	0	CGAT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10512
+EV	0	chr1	35	40	4M	*	0	0	CGAT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10509
+EV	0	chr1	35	40	4M	*	0	0	CGAT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10536
+EV	0	chr1	35	40	4M	*	0	0	GAGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10519
+EV	0	chr1	35	40	7M	*	0	0	GANNNAA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10571
+EV	0	chr1	35	40	6M	*	0	0	CGNNGT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10545
+EV	0	chr1	35	40	6M	*	0	0	CGNNGT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10518
+EV	0	chr1	35	40	4M	*	0	0	GANC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10562
+EV	0	chr1	35	40	6M	*	0	0	GANNAA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10509
+EV	0	chr1	35	40	5M	*	0	0	GANCA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10517
+EV	0	chr1	36	40	5M	*	0	0	ANNNT	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:10509
+EV	0	chr1	36	40	6M	*	0	0	GANNTT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10626
+EV	0	chr1	36	40	4M	*	0	0	GATG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10594
+EV	0	chr1	37	40	4M	*	0	0	GCAA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10716
+EV	0	chr1	37	40	5M	*	0	0	ATNNT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10698
+EV	0	chr1	37	40	4M	*	0	0	ANNT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:10654
+EV	0	chr1	37	40	5M	*	0	0	GCNNA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10725
+EV	0	chr1	37	40	6M	*	0	0	GCNNNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:10663
+EV	0	chr1	38	40	5M	*	0	0	CANAA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10805
+EV	0	chr1	38	40	5M	*	0	0	CANAA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10769
+EV	0	chr1	39	40	5M	*	0	0	GNNNG	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:10812
+EV	0	chr1	39	40	6M	*	0	0	GTNNNG	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10874
+EV	0	chr1	39	40	4M	*	0	0	ANAA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10833
+EV	0	chr1	39	40	3M	*	0	0	GNA	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:10831
+EV	0	chr1	39	40	5M	*	0	0	ANNAG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10876
+EV	0	chr1	39	40	6M	*	0	0	AANNGT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:10858
+EV	0	chr1	39	40	4M	*	0	0	GNTC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10815
+EV	0	chr1	39	40	6M	*	0	0	GTNNTG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10866
+EV	0	chr1	40	40	4M	*	0	0	AANG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10968
+EV	0	chr1	40	40	6M	*	0	0	TNNNGC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10905
+EV	0	chr1	40	40	4M	*	0	0	TTNT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10917
+EV	0	chr1	40	40	5M	*	0	0	TTNTG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:10941
+EV	0	chr1	40	40	7M	*	0	0	TNNNNCT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10938
+EV	0	chr1	40	40	4M	*	0	0	AANG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:10968
+EV	0	chr1	40	40	4M	*	0	0	TTNT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:10967
+EV	0	chr1	40	40	4M	*	0	0	AANT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:10956
+EV	0	chr1	41	40	5M	*	0	0	AANGC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:11043
+EV	0	chr1	41	40	5M	*	0	0	TCNNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:1	YS:i:11037
+EV	0	chr1	41	40	5M	*	0	0	AANTA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11047
+EV	0	chr1	42	40	5M	*	0	0	ANNAG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11091
+EV	0	chr1	42	40	6M	*	0	0	AGNNGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11124
+EV	0	chr1	42	40	4M	*	0	0	AGTA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11137
+EV	0	chr1	42	40	5M	*	0	0	CTNAG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:11145
+EV	0	chr1	42	40	3M	*	0	0	ATG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:1	YS:i:11075
+EV	0	chr1	43	40	5M	*	0	0	GNNGC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11179
+EV	0	chr1	43	40	8M	*	0	0	GTNNNNAC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:11209
+EV	0	chr1	43	40	6M	*	0	0	GTNNCT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11225
+EV	0	chr1	43	40	3M	*	0	0	GTA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11162
+EV	0	chr1	43	40	7M	*	0	0	GTNNNTC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11203
+EV	0	chr1	44	40	7M	*	0	0	GCNNNAC	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11317
+EV	0	chr1	44	40	6M	*	0	0	GNNNNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:11256
+EV	0	chr1	44	40	6M	*	0	0	TANNNC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11340
+EV	0	chr1	44	40	4M	*	0	0	GCTG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11290
+EV	0	chr1	44	40	4M	*	0	0	TNNG	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:11256
+EV	0	chr1	44	40	7M	*	0	0	GNNNNAC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11275
+EV	0	chr1	44	40	7M	*	0	0	GCNNNNC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11291
+EV	0	chr1	44	40	6M	*	0	0	GCNNNA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11296
+EV	0	chr1	44	40	6M	*	0	0	GNNNNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:11270
+EV	0	chr1	45	40	7M	*	0	0	CTNNNCA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11386
+EV	0	chr1	45	40	7M	*	0	0	CTNNNCA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11378
+EV	0	chr1	46	40	7M	*	0	0	GCNNNNA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11502
+EV	0	chr1	46	40	8M	*	0	0	TGNNNNTA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11511
+EV	0	chr1	46	40	8M	*	0	0	GCNNNNAT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11510
+EV	0	chr1	46	40	5M	*	0	0	GCNCG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11456
+EV	0	chr1	46	40	5M	*	0	0	TGAAC	*	YP:i:1	YF:i:0	YI:i:5	YO:i:0	YS:i:11487
+EV	0	chr1	46	40	6M	*	0	0	GNNNGC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11431
+EV	0	chr1	46	40	7M	*	0	0	GCNNNCA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11468
+EV	0	chr1	47	40	6M	*	0	0	GANNAT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11566
+EV	0	chr1	47	40	8M	*	0	0	GNNNNTNA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11558
+EV	0	chr1	47	40	6M	*	0	0	CTCNAT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:2	YS:i:11573
+EV	0	chr1	47	40	7M	*	0	0	CTNNNAT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11536
+EV	0	chr1	47	40	5M	*	0	0	CTNNC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11527
+EV	0	chr1	47	40	6M	*	0	0	CTNNAT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:11554
+EV	0	chr1	48	40	6M	*	0	0	TCNNAT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11604
+EV	0	chr1	49	40	7M	*	0	0	CGNNNAC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:11689
+EV	0	chr1	49	40	6M	*	0	0	ACNNNA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11717
+EV	0	chr1	49	40	6M	*	0	0	ACNNAA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11650
+EV	0	chr1	49	40	4M	*	0	0	CGNA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11674
+EV	0	chr1	49	40	3M	*	0	0	ANA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:11593
+EV	0	chr1	49	40	4M	*	0	0	ACAT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11668
+EV	0	chr1	49	40	3M	*	0	0	ACA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11591
+EV	0	chr1	50	40	4M	*	0	0	CANA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11763
+EV	0	chr1	50	40	6M	*	0	0	CANNAC	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11774
+EV	0	chr1	50	40	4M	*	0	0	CANA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11752
+EV	0	chr1	50	40	4M	*	0	0	GCNT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11782
+EV	0	chr1	50	40	5M	*	0	0	GCNNT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11758
+EV	0	chr1	50	40	4M	*	0	0	CATA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:11760
+EV	0	chr1	51	40	6M	*	0	0	ANNNCT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11801
+EV	0	chr1	51	40	5M	*	0	0	CANTA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11841
+EV	0	chr1	51	40	4M	*	0	0	CNTT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11810
+EV	0	chr1	51	40	5M	*	0	0	CNNNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:11818
+EV	0	chr1	51	40	3M	*	0	0	CNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:11818
+EV	0	chr1	51	40	5M	*	0	0	CNNTA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11821
+EV	0	chr1	51	40	6M	*	0	0	ATNNNT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11850
+EV	0	chr1	51	40	3M	*	0	0	ANA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:11806
+EV	0	chr1	52	40	7M	*	0	0	ATNNNTG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:11952
+EV	0	chr1	52	40	4M	*	0	0	TNAC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11901
+EV	0	chr1	52	40	4M	*	0	0	ANTA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11911
+EV	0	chr1	52	40	5M	*	0	0	ANNCT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:1	YS:i:11920
+EV	0	chr1	52	40	7M	*	0	0	TNNNNCC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:11922
+EV	0	chr1	52	40	6M	*	0	0	ANNNAT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11919
+EV	0	chr1	52	40	4M	*	0	0	ANTA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:11917
+EV	0	chr1	53	40	5M	*	0	0	TTNAT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12074
+EV	0	chr1	53	40	5M	*	0	0	AANAT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:12052
+EV	0	chr1	53	40	6M	*	0	0	TTNNCC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:12078
+EV	0	chr1	53	40	7M	*	0	0	TTNNNGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12058
+EV	0	chr1	53	40	6M	*	0	0	TTNNTG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12064
+EV	0	chr1	53	40	7M	*	0	0	TTNNNGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12054
+EV	0	chr1	53	40	5M	*	0	0	AANTC	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12043
+EV	0	chr1	53	40	7M	*	0	0	AANNNCG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12076
+EV	0	chr1	53	40	4M	*	0	0	TTNA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12042
+EV	0	chr1	54	40	7M	*	0	0	ACNNNGG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12120
+EV	0	chr1	54	40	5M	*	0	0	ANNCC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:12088
+EV	0	chr1	54	40	6M	*	0	0	ACNNCG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12121
+EV	0	chr1	54	40	6M	*	0	0	ANNNCG	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:12094
+EV	0	chr1	54	40	5M	*	0	0	ANNCC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:12090
+EV	0	chr1	55	40	7M	*	0	0	CNNNNGG	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:12176
+EV	0	chr1	55	40	7M	*	0	0	CNNNNGG	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:12193
+EV	0	chr1	55	40	5M	*	0	0	AANGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12195
+EV	0	chr1	55	40	5M	*	0	0	AANGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12228
+EV	0	chr1	55	40	5M	*	0	0	CTNCG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12250
+EV	0	chr1	55	40	5M	*	0	0	AANGC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12204
+EV	0	chr1	56	40	6M	*	0	0	ANNNGG	*	YP:i:1	YF:i:0	YI:i:2	YO:i:1	YS:i:12279
+EV	0	chr1	56	40	6M	*	0	0	ATNNTT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12313
+EV	0	chr1	56	40	5M	*	0	0	TCNGG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12282
+EV	0	chr1	56	40	5M	*	0	0	TCNGG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12306
+EV	0	chr1	56	40	7M	*	0	0	ANNNNTC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12277
+EV	0	chr1	56	40	6M	*	0	0	ANNNTT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12264
+EV	0	chr1	56	40	7M	*	0	0	ATNNNTC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12301
+EV	0	chr1	56	40	6M	*	0	0	ANNNTT	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12262
+EV	0	chr1	57	40	7M	*	0	0	TGNNNNG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12392
+EV	0	chr1	57	40	7M	*	0	0	TGNNNCG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12383
+EV	0	chr1	57	40	6M	*	0	0	TGNNTC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12401
+EV	0	chr1	57	40	5M	*	0	0	TGNTT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12422
+EV	0	chr1	57	40	6M	*	0	0	CCNNGA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12374
+EV	0	chr1	58	40	7M	*	0	0	CGNNNCA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12473
+EV	0	chr1	58	40	6M	*	0	0	GCNNCG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12465
+EV	0	chr1	59	40	7M	*	0	0	GGNNNNT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:12558
+EV	0	chr1	59	40	6M	*	0	0	GNNNCA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:12508
+EV	0	chr1	59	40	4M	*	0	0	CNNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:12508
+EV	0	chr1	59	40	5M	*	0	0	CTNCG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12567
+EV	0	chr1	59	40	7M	*	0	0	GGNNNAT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12565
+EV	0	chr1	60	40	4M	*	0	0	TTNG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12609
+EV	0	chr1	60	40	6M	*	0	0	TTNNGA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12650
+EV	0	chr1	60	40	5M	*	0	0	GGNCA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12640
+EV	0	chr1	60	40	5M	*	0	0	GGNCA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12591
+EV	0	chr1	60	40	6M	*	0	0	TTNNGA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12651
+EV	0	chr1	60	40	7M	*	0	0	TTNNNTC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:12641
+EV	0	chr1	61	40	4M	*	0	0	TCNG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12714
+EV	0	chr1	61	40	7M	*	0	0	GANNNCC	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12715
+EV	0	chr1	61	40	6M	*	0	0	TCNNNG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12672
+EV	0	chr1	61	40	5M	*	0	0	TCNGA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12674
+EV	0	chr1	61	40	7M	*	0	0	GANNNCC	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12699
+EV	0	chr1	62	40	5M	*	0	0	CGNTC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:12766
+EV	0	chr1	62	40	6M	*	0	0	ANNNNC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:12793
+EV	0	chr1	62	40	6M	*	0	0	ACNNNC	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:12787
+EV	0	chr1	62	40	4M	*	0	0	CGGA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12785
+EV	0	chr1	63	40	6M	*	0	0	GNNNTC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12847
+EV	0	chr1	63	40	6M	*	0	0	GNNNTC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12833
+EV	0	chr1	63	40	5M	*	0	0	CNNGT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:12825
+EV	0	chr1	63	40	4M	*	0	0	GNNG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:12842
+EV	0	chr1	64	40	5M	*	0	0	ATNCT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:12998
+EV	0	chr1	64	40	7M	*	0	0	GANNNCC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12964
+EV	0	chr1	64	40	4M	*	0	0	GAGT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12995
+EV	0	chr1	64	40	5M	*	0	0	GANTC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12978
+EV	0	chr1	64	40	6M	*	0	0	GANNCC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:12993
+EV	0	chr1	64	40	6M	*	0	0	GANNNC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:12997
+EV	0	chr1	64	40	4M	*	0	0	GNNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:12907
+EV	0	chr1	64	40	4M	*	0	0	GNNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:12920
+EV	0	chr1	65	40	6M	*	0	0	AGNNCC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13041
+EV	0	chr1	65	40	5M	*	0	0	AGNCC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13028
+EV	0	chr1	65	40	4M	*	0	0	ANNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:13033
+EV	0	chr1	65	40	5M	*	0	0	TCNNA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:13026
+EV	0	chr1	65	40	6M	*	0	0	TGNNAA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:1	YS:i:13015
+EV	0	chr1	66	40	7M	*	0	0	CCNNNGT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13131
+EV	0	chr1	66	40	6M	*	0	0	CCNNAG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13110
+EV	0	chr1	66	40	6M	*	0	0	GNNNCA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13104
+EV	0	chr1	66	40	7M	*	0	0	GTNNNAA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13108
+EV	0	chr1	66	40	7M	*	0	0	GTNNNGT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:13143
+EV	0	chr1	66	40	7M	*	0	0	CCNNNGT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13158
+EV	0	chr1	66	40	4M	*	0	0	GTNC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13108
+EV	0	chr1	67	40	6M	*	0	0	CNNNGT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:13180
+EV	0	chr1	67	40	3M	*	0	0	CNA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:13176
+EV	0	chr1	67	40	6M	*	0	0	TNNNAA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13171
+EV	0	chr1	67	40	7M	*	0	0	TCNNNAC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13223
+EV	0	chr1	67	40	6M	*	0	0	TNNNAA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13190
+EV	0	chr1	67	40	4M	*	0	0	CTAA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13208
+EV	0	chr1	67	40	4M	*	0	0	CTAA	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13242
+EV	0	chr1	67	40	4M	*	0	0	TCNC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13244
+EV	0	chr1	68	40	6M	*	0	0	CCNNAC	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13341
+EV	0	chr1	68	40	3M	*	0	0	CNC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:13260
+EV	0	chr1	68	40	5M	*	0	0	CNNAA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13316
+EV	0	chr1	68	40	6M	*	0	0	CNNGTT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:1	YS:i:13278
+EV	0	chr1	68	40	7M	*	0	0	TANNNTT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13331
+EV	0	chr1	68	40	7M	*	0	0	CNNNACA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13281
+EV	0	chr1	68	40	4M	*	0	0	TACA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:13321
+EV	0	chr1	68	40	8M	*	0	0	CCNNNNAG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13345
+EV	0	chr1	68	40	5M	*	0	0	CCNGT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:2	YS:i:13312
+EV	0	chr1	68	40	7M	*	0	0	CCNNNCA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13335
+EV	0	chr1	68	40	6M	*	0	0	TANGTT	*	YP:i:1	YF:i:0	YI:i:5	YO:i:0	YS:i:13321
+EV	0	chr1	69	40	8M	*	0	0	CNNNNAGT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13391
+EV	0	chr1	69	40	7M	*	0	0	CNNNNAG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13364
+EV	0	chr1	69	40	4M	*	0	0	CNAA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13347
+EV	0	chr1	69	40	6M	*	0	0	CNNNCA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13363
+EV	0	chr1	69	40	4M	*	0	0	CCAA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13412
+EV	0	chr1	69	40	5M	*	0	0	CNNAC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13378
+EV	0	chr1	69	40	7M	*	0	0	AANNNTT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13416
+EV	0	chr1	69	40	6M	*	0	0	ANNNTT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:13383
+EV	0	chr1	70	40	5M	*	0	0	AGNTT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13528
+EV	0	chr1	70	40	5M	*	0	0	CNNCA	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13446
+EV	0	chr1	70	40	7M	*	0	0	ANNNTTG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13469
+EV	0	chr1	70	40	6M	*	0	0	AGNNTT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13517
+EV	0	chr1	70	40	4M	*	0	0	ANTT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:13446
+EV	0	chr1	70	40	6M	*	0	0	ANNNTT	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:13452
+EV	0	chr1	70	40	5M	*	0	0	CANCA	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13497
+EV	0	chr1	70	40	6M	*	0	0	CNNCAG	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13470
+EV	0	chr1	70	40	5M	*	0	0	AGNTT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13487
+EV	0	chr1	71	40	6M	*	0	0	AANNGT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13599
+EV	0	chr1	71	40	3M	*	0	0	AAC	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13544
+EV	0	chr1	71	40	2M	*	0	0	AA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:13602
+EV	0	chr1	71	40	6M	*	0	0	GTNNTG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13555
+EV	0	chr1	71	40	6M	*	0	0	GTNNTG	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13594
+EV	0	chr1	71	40	5M	*	0	0	GTNTT	*	YP:i:1	YF:i:0	YI:i:4	YO:i:0	YS:i:13569
+EV	0	chr1	71	40	5M	*	0	0	AANNG	*	YP:i:0	YF:i:0	YI:i:3	YO:i:0	YS:i:13567
+EV	0	chr1	73	40	4M	*	0	0	CAGT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13767
+EV	0	chr1	73	40	4M	*	0	0	CAGT	*	YP:i:0	YF:i:0	YI:i:4	YO:i:0	YS:i:13693
+//
+PS	chr1	16097	16097
+M0	chr1	16097	16097	G	C	77	0	0	0	0
+//
+PS	chr1	19253	19566
+M1	chr1	19253	19253	G	C	78	1	0	2	0
+M1	chr1	19253	19566	G	C	79	1	0	2	0
+EV	0	chr1	78	40	2M	*	0	0	GG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:19226
+EV	0	chr1	78	40	2M	*	0	0	CC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:19187
+EV	0	chr1	78	40	2M	*	0	0	CC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:19250
+//
+PS	chr1	20018	20727
+M1	chr1	20018	20018	C	A	80	0	0	0	0
+M1	chr1	20018	20317	X	X	81	0	0	0	0
+M1	chr1	20018	20727	C	A	82	0	0	0	0
+//
+PS	chr1	21168	21168
+M0	chr1	21168	21168	G	C	83	0	0	0	0
+//
+PS	chr1	21544	21544
+M0	chr1	21544	21544	G	C	84	0	0	0	0
+//
+PS	chr1	21792	22576
+M1	chr1	21792	21792	G	C	85	1	0	1	0
+M1	chr1	21792	22244	T	A	86	2	0	1	0
+M1	chr1	21792	22576	C	A	87	1	0	0	0
+EV	0	chr1	85	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:21770
+EV	0	chr1	85	40	2M	*	0	0	GT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:21785
+EV	0	chr1	86	40	2M	*	0	0	TC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:22152
+//
+PS	chr1	22963	23425
+M1	chr1	22963	22963	T	G	88	1	0	0	0
+M1	chr1	22963	23425	T	G	89	1	0	0	0
+EV	0	chr1	88	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:22944
+//
+PS	chr1	23828	23828
+M0	chr1	23828	23828	G	A	1	0	0	0	0
+//
+PS	chr2	705	4137
+M1	chr2	705	705	X	X	2	0	0	0	0
+M1	chr2	705	917	T	G	3	1	0	2	0
+M1	chr2	705	1282	G	A	4	2	0	2	0
+M1	chr2	705	1483	T	C	5	2	0	1	0
+M1	chr2	705	1657	C	T	6	2	0	3	0
+M1	chr2	705	1925	T	C	7	1	0	4	0
+M1	chr2	705	2282	C	A	8	0	0	2	0
+M1	chr2	705	2483	X	X	9	0	0	0	0
+M1	chr2	705	2788	T	C	10	1	0	0	0
+M1	chr2	705	3001	X	X	11	0	0	0	0
+M1	chr2	705	3101	X	X	12	0	0	0	0
+M1	chr2	705	3136	A	T	13	1	0	2	0
+M1	chr2	705	3498	C	A	14	1	0	4	0
+M1	chr2	705	3877	A	C	15	2	0	3	0
+M1	chr2	705	4137	C	A	16	1	0	1	0
+EV	0	chr2	3	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:850
+EV	0	chr2	3	40	2M	*	0	0	TG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:910
+EV	0	chr2	3	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:815
+EV	0	chr2	4	40	2M	*	0	0	GT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1193
+EV	0	chr2	5	40	2M	*	0	0	TC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1440
+EV	0	chr2	5	40	2M	*	0	0	CT	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1390
+EV	0	chr2	6	40	2M	*	0	0	CT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1633
+EV	0	chr2	6	40	2M	*	0	0	TC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1644
+EV	0	chr2	6	40	2M	*	0	0	TC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1577
+EV	0	chr2	7	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1919
+EV	0	chr2	7	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1910
+EV	0	chr2	10	40	4M	*	0	0	TNNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:2727
+EV	0	chr2	13	40	2M	*	0	0	TA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3033
+EV	0	chr2	13	40	2M	*	0	0	TA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3103
+EV	0	chr2	14	40	2M	*	0	0	CA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3496
+EV	0	chr2	14	40	2M	*	0	0	AC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3449
+EV	0	chr2	14	40	2M	*	0	0	AC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3466
+EV	0	chr2	15	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:3812
+EV	0	chr2	15	40	2M	*	0	0	AC	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:3822
+//
+PS	chr2	4452	4452
+M0	chr2	4452	4452	T	G	17	0	0	0	0
+//

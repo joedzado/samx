@@ -50,7 +50,7 @@ pub(crate) fn scratch() -> Option<&'static PathBuf> {
 
 /// A FASTA with one sequence per reference of the BAM header (bases from `seed`, some `N` and
 /// lower case).
-fn fasta(z: &[u8], seed: u8) -> Option<Vec<u8>> {
+pub(crate) fn fasta(z: &[u8], seed: u8) -> Option<Vec<u8>> {
     let mut r = RawBamReader::new(io::Cursor::new(z), 0);
     let (_, refs) = r.read_header().ok()?;
     let mut fa = Vec::new();
