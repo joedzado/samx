@@ -1,6 +1,6 @@
 {
  "addreplacerg": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -47,7 +47,7 @@
   "total": 84
  },
  "addreplacerg_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -55,8 +55,160 @@
   "pass": 6,
   "total": 6
  },
+ "ampliconclip": {
+  "at": "2026-12-08T20:54+05:30",
+  "cross_read": "pass",
+  "failed": [],
+  "flags_covered": [
+   "--both-ends",
+   "--clipped",
+   "--fail",
+   "--fail-len",
+   "--filter-len",
+   "--hard-clip",
+   "--input-fmt-option",
+   "--keep-tag",
+   "--no-PG",
+   "--no-excluded",
+   "--original",
+   "--output-fmt",
+   "--output-fmt-option",
+   "--primer-counts",
+   "--reference",
+   "--rejects-file",
+   "--soft-clip",
+   "--strand",
+   "--threads",
+   "--tolerance",
+   "--unmap-len",
+   "--verbosity",
+   "--write-index",
+   "-@",
+   "-O",
+   "-b",
+   "-f",
+   "-o",
+   "-u"
+  ],
+  "flags_total": [
+   "-b",
+   "-o",
+   "-O",
+   "-f",
+   "-u",
+   "-@",
+   "--threads",
+   "--soft-clip",
+   "--hard-clip",
+   "--both-ends",
+   "--strand",
+   "--clipped",
+   "--fail",
+   "--filter-len",
+   "--fail-len",
+   "--unmap-len",
+   "--no-excluded",
+   "--rejects-file",
+   "--primer-counts",
+   "--original",
+   "--keep-tag",
+   "--tolerance",
+   "--no-PG",
+   "--output-fmt",
+   "--output-fmt-option",
+   "--input-fmt-option",
+   "--reference",
+   "--write-index",
+   "--verbosity"
+  ],
+  "pass": 104,
+  "total": 104
+ },
+ "ampliconstats": {
+  "at": "2026-12-08T20:54+05:30",
+  "cross_read": "not-run",
+  "failed": [],
+  "flags_covered": [
+   "--depth-bin",
+   "--flag-filter",
+   "--flag-require",
+   "--help",
+   "--input-fmt",
+   "--input-fmt-option",
+   "--max-amplicon-length",
+   "--max-amplicons",
+   "--min-depth",
+   "--output",
+   "--pos-margin",
+   "--reference",
+   "--single-ref",
+   "--tcoord-bin",
+   "--tcoord-min-count",
+   "--threads",
+   "--tlen-adjust",
+   "--use-sample-name",
+   "--verbosity",
+   "--write-index",
+   "-@",
+   "-D",
+   "-F",
+   "-I",
+   "-S",
+   "-a",
+   "-b",
+   "-c",
+   "-d",
+   "-f",
+   "-h",
+   "-l",
+   "-m",
+   "-o",
+   "-s",
+   "-t"
+  ],
+  "flags_total": [
+   "-f",
+   "-F",
+   "-a",
+   "-l",
+   "-d",
+   "-m",
+   "-o",
+   "-s",
+   "-t",
+   "-b",
+   "-c",
+   "-D",
+   "-S",
+   "-h",
+   "-I",
+   "-@",
+   "--flag-require",
+   "--flag-filter",
+   "--max-amplicons",
+   "--max-amplicon-length",
+   "--min-depth",
+   "--pos-margin",
+   "--output",
+   "--use-sample-name",
+   "--tlen-adjust",
+   "--tcoord-bin",
+   "--tcoord-min-count",
+   "--depth-bin",
+   "--single-ref",
+   "--help",
+   "--input-fmt",
+   "--input-fmt-option",
+   "--reference",
+   "--threads",
+   "--write-index",
+   "--verbosity"
+  ],
+  "pass": 86,
+  "total": 86
+ },
  "bedcov": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -95,7 +247,7 @@
   "total": 81
  },
  "calmd": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -152,7 +304,7 @@
   "total": 60
  },
  "calmd_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -161,7 +313,7 @@
   "total": 5
  },
  "cat": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -208,7 +360,7 @@
   "total": 240
  },
  "cat_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -217,7 +369,7 @@
   "total": 27
  },
  "checksum": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -312,7 +464,7 @@
   "total": 372
  },
  "collate": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -357,7 +509,7 @@
   "total": 168
  },
  "collate_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -366,7 +518,7 @@
   "total": 9
  },
  "consensus": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -515,7 +667,7 @@
   "total": 1084
  },
  "coverage": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -594,7 +746,7 @@
   "total": 115
  },
  "cram_read": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -603,7 +755,7 @@
   "total": 30
  },
  "cram_size": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -632,7 +784,7 @@
   "total": 451
  },
  "cram_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -641,7 +793,7 @@
   "total": 72
  },
  "depad": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -684,7 +836,7 @@
   "total": 95
  },
  "depad_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -693,7 +845,7 @@
   "total": 10
  },
  "depth": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -756,7 +908,7 @@
   "total": 159
  },
  "dict": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -801,7 +953,7 @@
   "total": 35
  },
  "faidx": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -856,7 +1008,7 @@
   "total": 224
  },
  "fasta": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -953,7 +1105,7 @@
   "total": 35
  },
  "fastq": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1050,7 +1202,7 @@
   "total": 190
  },
  "fixmate": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1095,7 +1247,7 @@
   "total": 77
  },
  "fixmate_cram": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1104,7 +1256,7 @@
   "total": 6
  },
  "fixmate_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1113,7 +1265,7 @@
   "total": 6
  },
  "flags": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
@@ -1122,7 +1274,7 @@
   "total": 52
  },
  "flagstat": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1147,7 +1299,7 @@
   "total": 217
  },
  "fqidx": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1166,7 +1318,7 @@
   "total": 27
  },
  "head": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1199,7 +1351,7 @@
   "total": 199
  },
  "idxstats": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1222,7 +1374,7 @@
   "total": 205
  },
  "import": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1303,7 +1455,7 @@
   "total": 100
  },
  "import_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1312,7 +1464,7 @@
   "total": 7
  },
  "index": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1345,7 +1497,7 @@
   "total": 102
  },
  "index_cram": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
@@ -1354,7 +1506,7 @@
   "total": 34
  },
  "index_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1363,7 +1515,7 @@
   "total": 5
  },
  "markdup": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1442,7 +1594,7 @@
   "total": 94
  },
  "markdup_cram": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1460,7 +1612,7 @@
   "total": 11
  },
  "merge": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1527,7 +1679,7 @@
   "total": 212
  },
  "merge_cram": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1536,7 +1688,7 @@
   "total": 7
  },
  "merge_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1545,7 +1697,7 @@
   "total": 14
  },
  "mpileup": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1696,7 +1848,7 @@
   "total": 252
  },
  "phase": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1743,7 +1895,7 @@
   "total": 61
  },
  "quickcheck": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1760,7 +1912,7 @@
   "total": 167
  },
  "reference": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1822,7 +1974,7 @@
   "total": 76
  },
  "reheader_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1831,7 +1983,7 @@
   "total": 7
  },
  "reset": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1874,7 +2026,7 @@
   "total": 63
  },
  "reset_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1883,7 +2035,7 @@
   "total": 5
  },
  "samples": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1910,7 +2062,7 @@
   "total": 270
  },
  "sort": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1959,7 +2111,7 @@
   "total": 158
  },
  "sort_cram": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1968,7 +2120,7 @@
   "total": 15
  },
  "sort_xread": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -1977,7 +2129,7 @@
   "total": 9
  },
  "split": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2033,7 +2185,7 @@
   "total": 178
  },
  "stats": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2098,7 +2250,7 @@
   "total": 226
  },
  "targetcut": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2129,7 +2281,7 @@
   "total": 33
  },
  "tview": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2168,7 +2320,7 @@
   "total": 180
  },
  "view": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2265,7 +2417,7 @@
   "total": 210
  },
  "view_bzp": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2288,7 +2440,7 @@
   "total": 75
  },
  "view_core": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -2297,7 +2449,7 @@
   "total": 209
  },
  "view_cram": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
@@ -2306,7 +2458,7 @@
   "total": 71
  },
  "view_expr": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2319,7 +2471,7 @@
   "total": 154
  },
  "view_fastq": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2336,7 +2488,7 @@
   "total": 86
  },
  "view_review": {
-  "at": "2026-12-08T20:05+05:30",
+  "at": "2026-12-08T20:54+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],

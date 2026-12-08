@@ -44,6 +44,44 @@
     "windows": "deferred"
    }
   },
+  "ampliconclip": {
+   "cases": {
+    "pass": 104,
+    "total": 104
+   },
+   "ci": {},
+   "cross_read": "pass",
+   "flags": {
+    "covered": 29,
+    "missing": [],
+    "total": 29
+   },
+   "fuzz_minutes": 30.0,
+   "perf_ratio": 0.95,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
+  "ampliconstats": {
+   "cases": {
+    "pass": 86,
+    "total": 86
+   },
+   "ci": {},
+   "cross_read": "not-run",
+   "flags": {
+    "covered": 36,
+    "missing": [],
+    "total": 36
+   },
+   "fuzz_minutes": 30.0,
+   "perf_ratio": 0.778,
+   "platforms": {
+    "linux": "green",
+    "windows": "deferred"
+   }
+  },
   "bedcov": {
    "cases": {
     "pass": 81,

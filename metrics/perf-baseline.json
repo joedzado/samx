@@ -41,6 +41,97 @@
   "md5": "cb31c24b31e47fe81fc9ec84c84a255a",
   "samtools_s": 0.0065
  },
+ "ampliconclip/large-bam": {
+  "at": "2026-12-08T19:03",
+  "cmd": "samtools ampliconclip --no-PG -b /large/chr20_amplicons.bed /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "29268414c1b9c9174b7de2105c5b0126",
+  "samtools_s": 18.1539
+ },
+ "ampliconclip/large-bam-4t": {
+  "at": "2026-12-08T19:08",
+  "cmd": "samtools ampliconclip -@ 4 --no-PG -b /large/chr20_amplicons.bed /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "29268414c1b9c9174b7de2105c5b0126",
+  "samtools_s": 4.4916
+ },
+ "ampliconclip/large-cram-in": {
+  "at": "2026-12-08T19:19",
+  "cmd": "samtools ampliconclip --no-PG -O sam --reference /large/GRCh38_full_analysis_set_plus_decoy_hla.fa -b /large/chr20_amplicons.bed /large/chr20_2M.cram",
+  "cpus": "40-47",
+  "md5": "dab0491a5c46e73dbdc2ef31398ec631",
+  "samtools_s": 3.8253
+ },
+ "ampliconclip/large-filters-uncompressed": {
+  "at": "2026-12-08T19:18",
+  "cmd": "samtools ampliconclip --no-PG -u --clipped --fail --filter-len 50 --tolerance 10 -b /large/chr20_amplicons.bed /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "b9129c228f23f16e66167ae877764dd3",
+  "samtools_s": 1.2462
+ },
+ "ampliconclip/large-hard-both-strand-oa": {
+  "at": "2026-12-08T19:15",
+  "cmd": "samtools ampliconclip --no-PG -O sam --hard-clip --both-ends --strand --original -b /large/chr20_amplicons.bed /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "b8cae6853b266bebb33f9a3c86480563",
+  "samtools_s": 2.3846
+ },
+ "ampliconclip/large-sam": {
+  "at": "2026-12-08T19:13",
+  "cmd": "samtools ampliconclip --no-PG -O sam -b /large/chr20_amplicons.bed /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "43801dfdaa113ecae6f6b970dbe78552",
+  "samtools_s": 1.6976
+ },
+ "ampliconclip/small-edge": {
+  "at": "2026-12-08T18:59",
+  "cmd": "samtools ampliconclip --no-PG -O sam -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam",
+  "cpus": "40-47",
+  "md5": "3afd7dd9aa5f5cbbe73731fee47c29fa",
+  "samtools_s": 0.0065
+ },
+ "ampliconstats/large": {
+  "at": "2026-12-08T18:14",
+  "cmd": "samtools ampliconstats -a 4000 /large/chr20_amplicons.bed /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "92937e906fd7c09e35543996176a13e7",
+  "samtools_s": 3.1701
+ },
+ "ampliconstats/large-4t": {
+  "at": "2026-12-08T18:16",
+  "cmd": "samtools ampliconstats -@ 4 -a 4000 /large/chr20_amplicons.bed /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "92937e906fd7c09e35543996176a13e7",
+  "samtools_s": 2.2403
+ },
+ "ampliconstats/large-cram-in": {
+  "at": "2026-12-08T18:31",
+  "cmd": "samtools ampliconstats -a 4000 --reference /large/GRCh38_full_analysis_set_plus_decoy_hla.fa /large/chr20_amplicons.bed /large/chr20_2M.cram",
+  "cpus": "40-47",
+  "md5": "92937e906fd7c09e35543996176a13e7",
+  "samtools_s": 5.3624
+ },
+ "ampliconstats/large-four-samples": {
+  "at": "2026-12-08T18:19",
+  "cmd": "samtools ampliconstats -a 4000 /large/chr20_amplicons.bed /large/chr20_2M.chunk0.bam /large/chr20_2M.chunk1.bam /large/chr20_2M.chunk2.bam /large/chr20_2M.chunk3.bam",
+  "cpus": "40-47",
+  "md5": "64c5f5129cb2957618e1269aeb0d1c9f",
+  "samtools_s": 3.9977
+ },
+ "ampliconstats/large-tcoord-all": {
+  "at": "2026-12-08T18:24",
+  "cmd": "samtools ampliconstats -a 4000 -c 0 -b 5 -F 0x904 -d 1,10,30 /large/chr20_amplicons.bed /large/chr20_2M.bam",
+  "cpus": "40-47",
+  "md5": "a2bb948662ae94ae02eb4eb22daff0e5",
+  "samtools_s": 3.2254
+ },
+ "ampliconstats/small-edge": {
+  "at": "2026-12-08T18:13",
+  "cmd": "samtools ampliconstats /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam /data/small/amplicon/edge/edge2.sam",
+  "cpus": "40-47",
+  "md5": "91a0df82110f872a1c4625690fa48566",
+  "samtools_s": 0.0183
+ },
  "bedcov/2m-big-c-d-j": {
   "at": "2026-12-06T00:32",
   "cmd": "samtools bedcov -c -j -d 10 -X /data/small/bedcov/chr20_big.bed /large/chr20_2M.bam /data/small/bedcov/chr20_2M.bam.bai",
