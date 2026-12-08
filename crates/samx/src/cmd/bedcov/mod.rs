@@ -175,7 +175,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
     let mut inputs = Vec::with_capacity(n);
     for (i, f) in names.iter().enumerate() {
         let index = has_index_file.then(|| pos[1 + n + i].as_str());
-        match Input::open(f, index, true, &opts) {
+        match Input::open_logged(f, index, true, &opts) {
             Ok(x) => inputs.push(x),
             Err(OpenError::Header) => {
                 eprintln!("ERROR: failed to read header for '{f}'");

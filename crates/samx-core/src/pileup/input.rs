@@ -66,6 +66,12 @@ enum Cmd {
     },
     /// Every record of the file.
     All,
+    /// Every record of a SAM file, its reference names looked up in this header instead of its
+    /// own (`sam_read1(fp, h, b)` with another file's header).
+    AllAs(Box<Header>),
+    /// `sam_read1` from where htslib's file position stands to the end of the file (an
+    /// indexed BAM or BGZF SAM whose `sam_itr_queryi` gave no iterator).
+    Rest,
 }
 
 // `Ready` is sent once per input; boxing it would only add an allocation.
@@ -311,10 +317,120 @@ enum Src {
         index: Box<dyn BinningIndex>,
         /// Virtual offset of the first record.
         first: u64,
+        /// Where htslib's file position would be: just past the last record its iterators
+        /// read (the cache serves records without moving `reader`).
+        pos: u64,
         cache: RecCache,
     },
-    /// An indexed CRAM or BGZF SAM.
-    Idx(Box<IndexedReader>),
+    /// An indexed CRAM or BGZF SAM (with its htslib file position).
+    Idx(Box<IndexedReader>, Option<Box<SamGzPos>>),
+}
+
+/// [`SamGzPos::next`] at the end of the file.
+const AT_EOF: u64 = u64::MAX;
+
+/// Where htslib's file position stands in an indexed BGZF SAM, for `sam_read1` after a query
+/// that gave no iterator: just past the last line an iterator read. Worked out only when asked
+/// (`bedcov` with a negative BED end), by replaying the last query that read anything.
+struct SamGzPos {
+    path: String,
+    index: Box<dyn BinningIndex>,
+    /// Virtual offset of the next line `sam_read1` reads; `None` before any iterator read,
+    /// when that is the first record (`sam_hdr_read` keeps its line).
+    next: Option<u64>,
+    /// The last query with chunks to read (`tid`, `beg`, `end`), not yet replayed.
+    pending: Option<(usize, i64, i64)>,
+}
+
+impl SamGzPos {
+    fn reader(&self) -> io::Result<BgzfReader<BufReader<File>>> {
+        Ok(BgzfReader::new(BufReader::new(File::open(&self.path)?)))
+    }
+
+    /// Note a query (`hts_itr_query`): one whose index chunks are not empty reads lines.
+    fn query(&mut self, tid: i32, beg: i64, end: i64) {
+        let Ok(t) = usize::try_from(tid) else {
+            return;
+        };
+        if end <= beg.max(0) {
+            return;
+        }
+        let chunks = rawbam::query_chunks(self.index.as_ref(), t, beg.max(0) as u64, end as u64);
+        if chunks.is_ok_and(|c| !c.is_empty()) {
+            self.pending = Some((t, beg, end));
+        }
+    }
+
+    /// The file position after `hts_itr_next` ran the query to its end: past the first record
+    /// off the reference or at or after `end` (read, then dropped), else past the last line of
+    /// the last chunk.
+    fn replay(&self, header: &Header, tid: usize, beg: i64, end: i64) -> io::Result<u64> {
+        let chunks = rawbam::query_chunks(self.index.as_ref(), tid, beg.max(0) as u64, end as u64)?;
+        let refs = header.parsed().reference_sequences();
+        let mut r = self.reader()?;
+        let mut line = Vec::new();
+        'chunks: for (start, stop) in chunks {
+            r.seek_virtual(start)?;
+            while r.tell() < stop {
+                if !r.getline(&mut line)? {
+                    break 'chunks;
+                }
+                let mut f = line.split(|&c| c == b'\t').skip(2);
+                let t = f.next().and_then(|n| refs.get_index_of(n));
+                let p = f
+                    .next()
+                    .and_then(|v| std::str::from_utf8(v).ok()?.parse::<i64>().ok());
+                match (t, p) {
+                    (Some(t), Some(p)) if t == tid && p - 1 < end => {}
+                    _ => break 'chunks,
+                }
+            }
+        }
+        Ok(r.tell())
+    }
+
+    /// `sam_read1` to the end of the file from htslib's position.
+    fn rest(&mut self, header: &Header, out: &mut Out) -> io::Result<()> {
+        if let Some((tid, beg, end)) = self.pending.take() {
+            self.next = Some(self.replay(header, tid, beg, end)?);
+        }
+        let mut r = self.reader()?;
+        match self.next {
+            Some(AT_EOF) => return Ok(()),
+            Some(v) => r.seek_virtual(v)?,
+            None => {
+                // The first record: past the header lines.
+                let mut line = Vec::new();
+                loop {
+                    let at = r.tell();
+                    if !r.getline(&mut line)? || line.first() != Some(&b'@') {
+                        r.seek_virtual(at)?;
+                        break;
+                    }
+                }
+            }
+        }
+        if r.peek()?.is_none() {
+            self.next = Some(r.tell());
+            return Ok(());
+        }
+        // The header text first, so the reader takes the rest as SAM whatever its first bytes.
+        let mut text = header.text().to_vec();
+        if text.last().is_some_and(|&c| c != b'\n') {
+            text.push(b'\n');
+        }
+        let input: Box<dyn BufRead> = Box::new(BufReader::with_capacity(
+            1 << 16,
+            io::Cursor::new(text).chain(r),
+        ));
+        let mut reader = AlignmentReader::from_reader(input, &ReaderOptions::default())?;
+        reader.read_header()?;
+        self.next = None;
+        stream_seq(SeqSrc::Other(Box::new(reader), true), header, out)?;
+        // At the end of the file now: nothing more for another `sam_read1`.
+        self.next = Some(AT_EOF);
+        Ok(())
+    }
 }
 
 // One per input, never moved in a loop.
@@ -366,7 +482,88 @@ fn index_refs(index: &dyn BinningIndex, n: usize) -> Vec<bool> {
 /// covers.
 type Opened = (Src, Header, Format, Option<Vec<bool>>);
 
-fn open_idx(path: &str, index: Option<&str>, opts: &InputOpts) -> Result<Opened, OpenError> {
+/// When the data file `path` is newer than its index, htslib's `hts_idx_load3` warns (not for
+/// CRAM, whose index `cram_index_load` loads).
+fn warn_old_index(path: &str, index: Option<&str>, fmt: Format) {
+    fn mtime(p: &std::path::Path) -> Option<i64> {
+        let t = std::fs::metadata(p).ok()?.modified().ok()?;
+        Some(match t.duration_since(std::time::UNIX_EPOCH) {
+            Ok(d) => d.as_secs() as i64,
+            Err(e) => -(e.duration().as_secs_f64().ceil() as i64),
+        })
+    }
+    if fmt == Format::Cram {
+        return;
+    }
+    let idx = index
+        .map(PathBuf::from)
+        .or_else(|| crate::region::find_index(path, ".bai"));
+    if let Some(idx) = idx
+        && let (Some(data), Some(i)) = (mtime(std::path::Path::new(path)), mtime(&idx))
+        && i < data
+    {
+        eprintln!(
+            "[W::hts_idx_load3] The index file is older than the data file: {}",
+            idx.display()
+        );
+    }
+}
+
+/// The line htslib logs when the index of `path` (`index` if named) cannot be loaded:
+/// `idx_find_and_load` when there is none, `hts_idx_load3` when it does not read (`strerror` of
+/// the open error, `EINVAL` for an unknown magic number, else the `ENOENT` left over from the
+/// search), `cram_index_load` for CRAM (nothing for an unreadable `.crai`).
+fn index_error(path: &str, index: Option<&str>, fmt: Format) -> Option<String> {
+    let ext = if fmt == Format::Cram { ".crai" } else { ".bai" };
+    let found = index
+        .map(PathBuf::from)
+        .or_else(|| crate::region::find_index(path, ext));
+    let Some(idx) = found else {
+        let func = if fmt == Format::Cram {
+            "cram_index_load"
+        } else {
+            "idx_find_and_load"
+        };
+        return Some(format!(
+            "[E::{func}] Could not retrieve index file for '{path}'"
+        ));
+    };
+    if fmt == Format::Cram {
+        return File::open(&idx).is_err().then(|| {
+            format!(
+                "[E::cram_index_load] Could not open index file '{}'",
+                idx.display()
+            )
+        });
+    }
+    let mut magic = [0u8; 4];
+    let read = File::open(&idx).and_then(|mut f| {
+        let n = read_full(&mut f, &mut magic)?;
+        if n >= 2 && magic[..2] == [0x1f, 0x8b] {
+            let f = File::open(&idx)?;
+            return read_full(&mut flate2::read::MultiGzDecoder::new(f), &mut magic);
+        }
+        Ok(n)
+    });
+    let why = match read {
+        Err(e) => errno_text(&e),
+        Ok(4) if !matches!(&magic, b"CSI\x01" | b"BAI\x01" | b"TBI\x01") => {
+            "Invalid argument".to_string()
+        }
+        Ok(_) => "No such file or directory".to_string(),
+    };
+    Some(format!(
+        "[E::hts_idx_load3] Could not load local index file '{}' : {why}",
+        idx.display()
+    ))
+}
+
+fn open_idx(
+    path: &str,
+    index: Option<&str>,
+    opts: &InputOpts,
+    log: bool,
+) -> Result<Opened, OpenError> {
     let (path, index) = match path.split_once("##idx##") {
         Some((p, i)) => (p.to_string(), Some(i.to_string())),
         None => (path.to_string(), index.map(str::to_string)),
@@ -374,11 +571,20 @@ fn open_idx(path: &str, index: Option<&str>, opts: &InputOpts) -> Result<Opened,
     let mut stream = open_stream(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
     let (fmt, _) = detect(&mut stream).map_err(|_| OpenError::Header)?;
     drop(stream);
+    if log {
+        warn_old_index(&path, index.as_deref(), fmt);
+    }
+    let no_index = || {
+        if log && let Some(line) = index_error(&path, index.as_deref(), fmt) {
+            eprintln!("{line}");
+        }
+        OpenError::Index
+    };
     if path == "-" {
-        return Err(OpenError::Index);
+        return Err(no_index());
     }
     if fmt == Format::Bam {
-        let idx = rawbam::load_index(&path, index.as_deref()).map_err(|_| OpenError::Index)?;
+        let idx = rawbam::load_index(&path, index.as_deref()).map_err(|_| no_index())?;
         let file = File::open(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
         let mut reader = RawBamReader::new(BufReader::new(file), opts.threads);
         let (text, refs) = reader.read_header().map_err(|_| OpenError::Header)?;
@@ -390,6 +596,7 @@ fn open_idx(path: &str, index: Option<&str>, opts: &InputOpts) -> Result<Opened,
                 reader,
                 index: idx,
                 first,
+                pos: first,
                 cache: RecCache::default(),
             },
             header,
@@ -398,7 +605,7 @@ fn open_idx(path: &str, index: Option<&str>, opts: &InputOpts) -> Result<Opened,
         ));
     }
     if fmt == Format::Sam {
-        return Err(OpenError::Index);
+        return Err(no_index());
     }
     let ropts = ReaderOptions {
         reference: opts.reference.clone(),
@@ -406,22 +613,34 @@ fn open_idx(path: &str, index: Option<&str>, opts: &InputOpts) -> Result<Opened,
         threads: opts.threads,
         minimal: false,
     };
-    let mut r =
-        IndexedReader::open(&path, index.as_deref(), &ropts).map_err(|_| OpenError::Index)?;
+    let mut r = IndexedReader::open(&path, index.as_deref(), &ropts).map_err(|_| no_index())?;
     r.set_decode_md(opts.decode_md);
     let header = r.read_header().map_err(|_| OpenError::Header)?;
-    let refs = if fmt == Format::SamGz {
+    let (refs, pos) = if fmt == Format::SamGz {
         // BGZF SAM uses a BAI/CSI index like BAM.
         let ip = match &index {
             Some(i) => Some(PathBuf::from(i)),
             None => crate::region::find_index(&path, ".bai"),
         };
-        ip.and_then(|p| crate::region::read_binning_index(&p).ok())
-            .map(|i| index_refs(i.as_ref(), header.parsed().reference_sequences().len()))
+        match ip.and_then(|p| crate::region::read_binning_index(&p).ok()) {
+            Some(i) => (
+                Some(index_refs(
+                    i.as_ref(),
+                    header.parsed().reference_sequences().len(),
+                )),
+                Some(Box::new(SamGzPos {
+                    path: path.clone(),
+                    index: i,
+                    next: None,
+                    pending: None,
+                })),
+            ),
+            None => (None, None),
+        }
     } else {
-        None
+        (None, None)
     };
-    Ok((Src::Idx(Box::new(r)), header, fmt, refs))
+    Ok((Src::Idx(Box::new(r), pos), header, fmt, refs))
 }
 
 /// Stream every record of a sequential source.
@@ -528,17 +747,22 @@ fn raw_endpos(rec: &[u8]) -> i64 {
 
 /// htslib `hts_itr_next` over BAM chunks: stop at another reference or at a record starting at
 /// or past `end`; skip records not overlapping `[beg, end)`. Every record read is checked
-/// (`bam_read1`) before those tests, as htslib reads it in full first.
+/// before those tests, as htslib reads it in full first (`sam_readrec`: `sam_read1` with the
+/// file's own header, `n_targets` references, so its reference range check too). `pos`
+/// follows htslib's file position: past the last record read (unchanged when nothing is read).
+#[allow(clippy::too_many_arguments)]
 fn stream_bam_query(
     reader: &mut RawBamReader<BufReader<File>>,
     index: &dyn BinningIndex,
     cache: &mut RecCache,
+    pos: &mut u64,
+    n_targets: i32,
     tid: i32,
     beg: i64,
     end: i64,
     out: &mut Out,
 ) -> io::Result<()> {
-    if tid < 0 || end <= beg {
+    if tid < 0 || end <= beg.max(0) {
         return Ok(());
     }
     let chunks = rawbam::query_chunks(index, tid as usize, beg.max(0) as u64, end as u64)?;
@@ -567,6 +791,7 @@ fn stream_bam_query(
                 if c.off >= e {
                     break;
                 }
+                *pos = cache.recs.get(i + 1).map_or(cache.end, |n| n.off);
                 if take(c, &cache.data[c.at..c.at + c.len], out)?.is_some() {
                     return Ok(());
                 }
@@ -590,9 +815,10 @@ fn stream_bam_query(
                     break;
                 }
                 let got = reader.read_record(&mut buf);
+                *pos = reader.tell();
                 let r = got.and_then(|more| {
                     if more {
-                        from_bam_block(&mut buf, i32::MAX)
+                        from_bam_block(&mut buf, n_targets)
                             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.0))?;
                     }
                     Ok(more)
@@ -639,21 +865,28 @@ fn stream_bam_query(
     Ok(())
 }
 
-/// `HTS_IDX_START`: every record from the first one.
-fn stream_bam_all(
+/// Every record from virtual offset `from` to the end, each `sam_read1` with the file's own
+/// header (`n_targets` references): `HTS_IDX_START` (`from` = the first record), or reading on
+/// from htslib's file position (bedcov does that where `sam_itr_queryi` gives no iterator).
+/// `pos` ends at the end of the file.
+fn stream_bam_from(
     reader: &mut RawBamReader<BufReader<File>>,
-    first: u64,
+    from: u64,
+    n_targets: i32,
+    pos: &mut u64,
     out: &mut Out,
 ) -> io::Result<()> {
-    reader.seek(first)?;
+    reader.seek(from)?;
     loop {
         let slot = out.slot();
         let mut data = std::mem::take(&mut slot.data);
-        if !reader.read_record(&mut data)? {
+        let more = reader.read_record(&mut data);
+        *pos = reader.tell();
+        if !more? {
             slot.data = data;
             return Ok(());
         }
-        load_checked(slot, data, i32::MAX)?;
+        load_checked(slot, data, n_targets)?;
         if !out.commit() {
             return Ok(());
         }
@@ -698,12 +931,13 @@ fn reader_thread(
     path: String,
     index: Option<String>,
     indexed: bool,
+    log: bool,
     opts: InputOpts,
     cmds: Receiver<Cmd>,
     mut out: Out,
 ) {
     let opened = if indexed {
-        open_idx(&path, index.as_deref(), &opts)
+        open_idx(&path, index.as_deref(), &opts, log)
     } else {
         open_seq(&path, &opts).map(|(s, h, f)| (Src::Seq(s), h, f, None))
     };
@@ -724,10 +958,15 @@ fn reader_thread(
             return;
         }
     };
+    let n_targets = header.parsed().reference_sequences().len() as i32;
     while let Ok(cmd) = cmds.recv() {
         let r = match (cmd, &mut src) {
             (Cmd::All, s @ Some(Src::Seq(_))) => match s.take() {
                 Some(Src::Seq(seq)) => stream_seq(seq, &header, &mut out),
+                _ => Ok(()),
+            },
+            (Cmd::AllAs(h), s @ Some(Src::Seq(_))) => match s.take() {
+                Some(Src::Seq(seq)) => stream_seq(seq, &h, &mut out),
                 _ => Ok(()),
             },
             (
@@ -736,25 +975,65 @@ fn reader_thread(
                     reader,
                     index,
                     cache,
+                    pos,
                     ..
                 }),
-            ) => stream_bam_query(reader, index.as_ref(), cache, tid, beg, end, &mut out),
+            ) => stream_bam_query(
+                reader,
+                index.as_ref(),
+                cache,
+                pos,
+                n_targets,
+                tid,
+                beg,
+                end,
+                &mut out,
+            ),
             (
                 Cmd::All,
                 Some(Src::BamIdx {
                     reader,
                     first,
                     cache,
+                    pos,
                     ..
                 }),
             ) => {
                 cache.clear();
-                stream_bam_all(reader, *first, &mut out)
+                stream_bam_from(reader, *first, n_targets, pos, &mut out)
             }
-            (Cmd::All, Some(Src::Idx(r))) => stream_idx(r, &header, &Region::All, &mut out),
-            (Cmd::Query { region, .. }, Some(Src::Idx(r))) => {
+            (
+                Cmd::Rest,
+                Some(Src::BamIdx {
+                    reader, cache, pos, ..
+                }),
+            ) => {
+                cache.clear();
+                let from = *pos;
+                stream_bam_from(reader, from, n_targets, pos, &mut out)
+            }
+            (Cmd::All, Some(Src::Idx(r, pos))) => {
+                if let Some(p) = pos {
+                    p.pending = None;
+                    p.next = Some(AT_EOF);
+                }
+                stream_idx(r, &header, &Region::All, &mut out)
+            }
+            (
+                Cmd::Query {
+                    tid,
+                    beg,
+                    end,
+                    region,
+                },
+                Some(Src::Idx(r, pos)),
+            ) => {
+                if let Some(p) = pos {
+                    p.query(tid, beg, end);
+                }
                 stream_idx(r, &header, &region, &mut out)
             }
+            (Cmd::Rest, Some(Src::Idx(_, Some(p)))) => p.rest(&header, &mut out),
             _ => Ok(()),
         };
         if !out.finish(r) {
@@ -786,30 +1065,6 @@ impl Input {
         Ok(())
     }
 
-    /// `sam_parse1` with another header: a SAM record's reference names resolved in `h0`
-    /// instead of this input's own header (unknown names become unmapped, as htslib warns).
-    pub fn rebase_sam(&self, b: &mut Bam, h0: &Header) {
-        if !matches!(self.format, Format::Sam | Format::SamGz) {
-            return;
-        }
-        let own = self.header.parsed().reference_sequences();
-        let refs0 = h0.parsed().reference_sequences();
-        let map = |t: i32| -> i32 {
-            usize::try_from(t)
-                .ok()
-                .and_then(|t| own.get_index(t))
-                .and_then(|(n, _)| refs0.get_index_of(n.as_slice()))
-                .map_or(-1, |x| x as i32)
-        };
-        let (tid, mtid) = (map(b.tid()), map(b.mtid()));
-        b.data[0..4].copy_from_slice(&tid.to_le_bytes());
-        b.data[20..24].copy_from_slice(&mtid.to_le_bytes());
-        if tid < 0 {
-            let f = b.flag() | super::bam::BAM_FUNMAP;
-            b.data[14..16].copy_from_slice(&f.to_le_bytes());
-        }
-    }
-
     /// Open `path` (`-` is stdin) and read its header. With `indexed`, its index is loaded too
     /// (`index` names the index file, for `-X`) and records come from [`Input::query`];
     /// otherwise from [`Input::stream_all`].
@@ -818,6 +1073,27 @@ impl Input {
         index: Option<&str>,
         indexed: bool,
         opts: &InputOpts,
+    ) -> Result<Input, OpenError> {
+        Self::open_with(path, index, indexed, opts, false)
+    }
+
+    /// [`Input::open`], also printing what htslib logs while loading the index (a missing or
+    /// unreadable index, one older than the data file), as `mpileup` and `bedcov` show it.
+    pub fn open_logged(
+        path: &str,
+        index: Option<&str>,
+        indexed: bool,
+        opts: &InputOpts,
+    ) -> Result<Input, OpenError> {
+        Self::open_with(path, index, indexed, opts, true)
+    }
+
+    fn open_with(
+        path: &str,
+        index: Option<&str>,
+        indexed: bool,
+        opts: &InputOpts,
+        log: bool,
     ) -> Result<Input, OpenError> {
         let (tx, rx) = sync_channel::<Msg>(4);
         let (rtx, rrx) = sync_channel::<Vec<Bam>>(8);
@@ -835,7 +1111,7 @@ impl Input {
         );
         std::thread::Builder::new()
             .name("samx-input".into())
-            .spawn(move || reader_thread(p, i, indexed, o, crx, out))
+            .spawn(move || reader_thread(p, i, indexed, log, o, crx, out))
             .map_err(|e| OpenError::Open(e.to_string()))?;
         match rx.recv() {
             Ok(Msg::Ready(Ok(r))) => Ok(Input {
@@ -860,9 +1136,38 @@ impl Input {
         self.done = self.cmd.send(Cmd::All).is_err();
     }
 
+    /// [`Self::stream_all`] read as `sam_read1(fp, h, b)` with another file's header `h`: SAM
+    /// records resolve their reference names in `h` (unknown ones become unmapped, as htslib
+    /// warns; any name is an error when `h` has none). BAM and CRAM records keep their ids.
+    pub fn stream_all_as(&mut self, h: &Header) {
+        self.drain();
+        let cmd = if matches!(self.format, Format::Sam | Format::SamGz) {
+            Cmd::AllAs(Box::new(h.clone()))
+        } else {
+            Cmd::All
+        };
+        self.done = self.cmd.send(cmd).is_err();
+    }
+
     /// `sam_itr_queryi(idx, tid, beg, end)` and start streaming its records.
     pub fn query(&mut self, tid: i32, beg: i64, end: i64) {
         self.drain();
+        // `hts_itr_query` on a reference the index covers clamps `beg` to 0 and then gives no
+        // iterator when `end < beg`; the caller's `sam_itr_next` falls back to `sam_read1`,
+        // which goes on reading the file from where the last query left it.
+        // CRAM's iterator then reads nothing. So does any query with `end <= beg` after the
+        // clamp (`reg2bins` finds no bins).
+        let covered = usize::try_from(tid)
+            .ok()
+            .and_then(|t| self.index_refs.as_ref()?.get(t).copied())
+            .unwrap_or(false);
+        if end < beg.max(0) && covered && matches!(self.format, Format::Bam | Format::SamGz) {
+            self.done = self.cmd.send(Cmd::Rest).is_err();
+            return;
+        }
+        if tid >= 0 && end <= beg.max(0) {
+            return;
+        }
         let region = match usize::try_from(tid)
             .ok()
             .and_then(|t| self.header.parsed().reference_sequences().get_index(t))

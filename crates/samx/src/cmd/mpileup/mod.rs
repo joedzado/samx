@@ -327,6 +327,75 @@ fn read_rg_file(path: &str) -> Option<HashSet<Vec<u8>>> {
     Some(set)
 }
 
+/// `bam_sample_t` as `bam_smpl_add` fills it: read-group keys and the distinct sample names.
+#[derive(Default)]
+struct Samples {
+    rg: HashSet<Vec<u8>>,
+    sm: HashSet<Vec<u8>>,
+}
+
+impl Samples {
+    /// `add_pair`: a key already seen is ignored.
+    fn add_pair(&mut self, key: &[u8], val: &[u8]) {
+        if self.rg.contains(key) {
+            return;
+        }
+        if !self.sm.contains(val) {
+            self.sm.insert(val.to_vec());
+        }
+        self.rg.insert(key.to_vec());
+    }
+
+    /// `bam_smpl_add(sm, fn, txt)`: `@RG` matched anywhere in the header text (a C string),
+    /// `ID:` and `SM:` searched from there on (on any later line too).
+    fn add(&mut self, name: &str, txt: Option<&[u8]>) {
+        let name = name.as_bytes();
+        let Some(txt) = txt else {
+            self.add_pair(name, name);
+            return;
+        };
+        let txt = &txt[..txt.iter().position(|&c| c == 0).unwrap_or(txt.len())];
+        let find = |from: usize, pat: &[u8]| -> Option<usize> {
+            txt[from..]
+                .windows(pat.len())
+                .position(|w| w == pat)
+                .map(|i| from + i)
+        };
+        let value = |at: usize| -> &[u8] {
+            let s = &txt[at..];
+            &s[..s
+                .iter()
+                .position(|&c| c == b'\t' || c == b'\n')
+                .unwrap_or(s.len())]
+        };
+        let (mut p, mut n) = (0, 0);
+        let mut first_sm: Option<Vec<u8>> = None;
+        while let Some(at) = find(p, b"@RG") {
+            p = at + 3;
+            let (Some(q), Some(r)) = (find(p, b"\tID:"), find(p, b"\tSM:")) else {
+                break;
+            };
+            let (q, r) = (q + 4, r + 4);
+            let mut key = name.to_vec();
+            key.push(b'/');
+            key.extend_from_slice(value(q));
+            self.add_pair(&key, value(r));
+            if first_sm.is_none() {
+                first_sm = Some(value(r).to_vec());
+            }
+            p = q.max(r);
+            n += 1;
+        }
+        if n == 0 {
+            self.add_pair(name, name);
+        } else if n == 1
+            && let Some(s) = first_sm
+        {
+            self.add_pair(name, &s);
+        }
+    }
+}
+
 pub fn run(args: &[String]) -> Result<u8> {
     run_threads(args, samx_core::threads::default_extra())
 }
@@ -564,12 +633,10 @@ impl Reader<'_> {
             if !self.inputs[i].next(b)? {
                 return Ok(false);
             }
-            // `sam_read1(fp, h0, b)`: every input is read with the first input's header.
+            // `sam_read1(fp, h0, b)`: every input is read with the first input's header (SAM
+            // names are looked up in it as they are parsed, see `stream_all_as`).
             if !self.indexed {
                 self.inputs[i].check_range(b, self.n0)?;
-                if i > 0 {
-                    self.inputs[i].rebase_sam(b, self.h0);
-                }
             }
             let flag = i32::from(b.flag());
             if b.tid() < 0 || flag & i32::from(BAM_FUNMAP) != 0 {
@@ -917,11 +984,12 @@ fn mpileup(
         threads,
         decode_md: false,
     };
-    let mut inputs = Vec::with_capacity(n);
+    let mut inputs: Vec<Input> = Vec::with_capacity(n);
+    let mut samples = Samples::default();
     let (mut tid0, mut beg0, mut end0) = (0i32, 0i64, i64::MAX);
     for (i, f) in files.iter().enumerate() {
         let index = idx.map(|v| v[i].as_str());
-        let mut inp = match Input::open(f, index, conf.reg.is_some(), &opts) {
+        let mut inp = match Input::open_logged(f, index, conf.reg.is_some(), &opts) {
             Ok(x) => x,
             Err(OpenError::Open(m)) => {
                 eprintln!("[mpileup] failed to open {f}: {m}");
@@ -947,11 +1015,19 @@ fn mpileup(
             if i == 0 {
                 (tid0, beg0, end0) = (itr.tid, itr.beg, itr.end);
             }
-        } else {
+        } else if i == 0 {
             inp.stream_all();
+        } else {
+            inp.stream_all_as(&inputs[0].header);
         }
+        samples.add(f, (conf.flag & IGNORE_RG == 0).then(|| inp.header.text()));
         inputs.push(inp);
     }
+    eprintln!(
+        "[mpileup] {} samples in {} input files",
+        samples.sm.len(),
+        n
+    );
     let h0 = inputs[0].header.clone();
     let w: Box<dyn Write> = match &conf.output {
         Some(p) => match File::create(p) {
@@ -987,7 +1063,8 @@ fn mpileup(
         eprintln!("[mpileup] Max depth set to maximum value ({})", i32::MAX);
         i32::MAX
     } else {
-        if i64::from(conf.max_depth) * n as i64 > 1 << 20 {
+        // C `int` product (it wraps).
+        if conf.max_depth.wrapping_mul(n as i32) > 1 << 20 {
             eprintln!("[mpileup] Combined max depth is above 1M. Potential memory hog!");
         }
         conf.max_depth
