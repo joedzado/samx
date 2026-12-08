@@ -573,6 +573,13 @@
   "md5": "5aa78ee444627014b0b870eb812c60bc",
   "samtools_s": 5.1799
  },
+ "fixmate/large-sam-mate-score": {
+  "at": "2026-12-06T15:53",
+  "cmd": "samtools fixmate --no-PG -m /large/chr20_2M.byname.sam -",
+  "cpus": "40-47",
+  "md5": "5aa78ee444627014b0b870eb812c60bc",
+  "samtools_s": 19.9825
+ },
  "fixmate/large-sanitize-off": {
   "at": "2026-12-06T04:43",
   "cmd": "samtools fixmate --no-PG -z off /large/chr20_2M.byname.bam -",
@@ -887,6 +894,13 @@
   "md5": "3a64a3ee1835ba704286a5916efe5c3c",
   "samtools_s": 19.0212
  },
+ "markdup/large-sam-default": {
+  "at": "2026-12-06T16:09",
+  "cmd": "samtools markdup --no-PG /large/chr20_2M.markdup-in.sam -",
+  "cpus": "40-47",
+  "md5": "5e0de99fcc06bcc730ae2cc8a7f569bf",
+  "samtools_s": 19.6246
+ },
  "markdup/large-supplementary": {
   "at": "2026-12-06T05:12",
   "cmd": "samtools markdup --no-PG -S -T /tmp/mdbench /large/chr20_2M.markdup-in.bam -",
@@ -1164,6 +1178,12 @@
   "cmd": "samtools sort -@ 4 -n -T /tmp/sortbench /large/chr20_2M.bam",
   "cpus": "40-47",
   "samtools_s": 6.6004
+ },
+ "sort/large-sam-byname-to-coord": {
+  "at": "2026-12-06T17:05",
+  "cmd": "samtools sort -T /tmp/sortbench /large/chr20_2M.byname.sam",
+  "cpus": "40-47",
+  "samtools_s": 18.6675
  },
  "sort/large-spill-coord": {
   "at": "2026-12-06T06:22",

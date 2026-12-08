@@ -380,7 +380,7 @@
     "total": 7
    },
    "fuzz_minutes": 90.0,
-   "perf_ratio": 0.916,
+   "perf_ratio": null,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -437,7 +437,7 @@
     "total": 6
    },
    "fuzz_minutes": 90.0,
-   "perf_ratio": 0.922,
+   "perf_ratio": 0.904,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
