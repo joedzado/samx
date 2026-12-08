@@ -88,7 +88,7 @@ iterations stay cheap in tokens.
   rootless Docker data); source `/data/shared/samx-env/env.sh`.
 - **Docker on helium is rootless Docker as ravi** (`/data/shared/samx-env/start-dockerd.sh`, tmux session
   `samx-dockerd`, socket `/run/user/1002/samx-docker.sock`), because the system daemon stores data on the
-  full root disk. Docker Hub is pulled through `mirror.gcr.io` (helium's DNS returns only IPv6 for
+  full root disk. Linger is on for ravi (Ravi, 2026-12-08), so it survives logouts. Docker Hub is pulled through `mirror.gcr.io` (helium's DNS returns only IPv6 for
   auth.docker.io and there is no IPv6 route).
 - **Windows VM**: dockur/windows (Windows 11 Enterprise evaluation, downloaded from Microsoft — Ravi
   approved), 8 cores, 16 GB RAM, 96 GB disk, under `/data/shared/samx-win`. OpenSSH on helium's

@@ -99,7 +99,7 @@ Status: proposed, not yet approved.
 
 ### 3. Where samtools writes garbage or unreadable output, samx writes valid output
 Some inputs make samtools read past a record or write a file it cannot read back, often with
-exit 0. Proposed: samx writes well-defined, readable output there instead of exiting with an
+exit 0. samx writes well-defined, readable output there instead of exiting with an
 error (an extension of #2, which covers crashes and hangs). Cases so far:
 - `view -B` on a record with SEQ `*` and a `B` CIGAR operation: samtools reads past the record
   (it prints bases and qualities from beyond it, or fails with "Corrupted aux data"); samx leaves
@@ -111,4 +111,5 @@ error (an extension of #2, which covers crashes and hangs). Cases so far:
   missing bases as `=` with quality 255.
 - `cat` renumbering read groups on CRAMs without a reference: samtools writes a CRAM it cannot
   decode.
-Status: proposed, not yet approved. Until then these cases are left out of the suites.
+Status: approved by Ravi (2026-12-08). These inputs stay out of the suites, since samtools' output
+there is no valid expectation; new cases of this kind go in this list.

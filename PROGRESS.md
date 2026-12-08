@@ -24,8 +24,8 @@ Gate status:
   16-23 too (fuzz there had inflated single-threaded benches 1.2-1.8x).
   With default threads samx is 0.2-0.6x samtools on the large benches.
 - Where samtools crashes or hangs, samx exits 1 with a clear error (Ravi, 2026-12-06;
-  KNOWN_DIFFERENCES #2). Those inputs are not in the suites. Proposed #3 (awaiting Ravi): where
-  samtools writes garbage or a file it can't read back, samx writes valid output.
+  KNOWN_DIFFERENCES #2). Those inputs are not in the suites. Where samtools writes garbage
+  or a file it can't read back, samx writes valid output (Ravi, 2026-12-08; #3).
 - Known parity gaps (to fix, listed in the shared notes `lead-parity-gaps.md`): depth/coverage skip
   samtools' CIGAR-vs-SEQ length check for unmapped SAM reads; `NM:i:abc` read as 0 by samtools,
   rejected by samx; view -h NUL padding; SAM names with bytes >= 0x80; some mpileup quirks;
@@ -36,7 +36,8 @@ Parity: **28 of samtools 1.25's 40 commands done** (excluding help/version): vie
 flagstat idxstats depth coverage merge fixmate markdup mpileup bedcov stats flags head quickcheck
 fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad (plus the
 `bam2fq` alias, CRAM writing and `.crai`). In progress (import-dict): import reset dict fqidx
-checksum samples cram-size. Not started: ampliconclip ampliconstats phase targetcut tview.
+checksum samples cram-size. Started 2026-12-08 (own sessions from view 1811cb2): ampliconclip +
+ampliconstats, phase + targetcut, tview.
 
 Faster checks (Ravi, 2026-12-05; HANDOFF.md "Keep checks fast"): parallel case runner, cached
 samtools bench times (`metrics/perf-baseline.json`), bench CPUs 40-47 reserved on helium, fuzz capped
