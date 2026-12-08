@@ -25,5 +25,7 @@ docker run --rm --network=none -v "$PWD:/d" samx-reference:1.25 sh -c '
   $V -o noseq.cram noseq.sam 2>/dev/null
   $V -o pos0.cram pos0.sam 2>/dev/null
   $V -T ref.fa -O cram,remove_ur=1 -o pos0-ext.cram pos0.sam
+  samtools index embed2.cram
 '
+# a.bed (hand-made): ampliconclip primers for in.sam. CRAM 4.0 files: make_v40.sh.
 ls -l *.cram

@@ -331,6 +331,12 @@ id = "slow-htslib-ce_5b_java.cram"
 args = ["{in:htslib/ce#5b_java.cram}"]
 stdout = "text"
 
+# CRAM 4.0 (cramr/make_v40.sh): htslib 1.25 cannot read it (exit status only).
+[[case]]
+id = "cram-v40"
+args = ["{in:cramr/v40emb.cram}"]
+stdout = "text"
+
 [[case]]
 id = "slow-samtools-test_input_1_a.sam"
 args = ["{in:samtools/test_input_1_a.sam}"]

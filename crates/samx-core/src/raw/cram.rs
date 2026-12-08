@@ -58,7 +58,10 @@ impl<'a> CramRaw<'a> {
         }
     }
 
-    /// Leaves out MD/NM generation (and the `cF` drop), for callers that read no tags.
+    /// Leaves out MD/NM generation: htslib `CRAM_OPT_DECODE_MD = 0` (`--input-fmt-option
+    /// decode_md=0`; `samtools mpileup` and `fastq` set it). As in htslib's `cram_decode_aux`,
+    /// `cF` is still dropped. (htslib would still fill in `MD*`/`NM*` placeholder tags, which
+    /// htslib 1.25 never writes.)
     pub fn without_md_nm(mut self) -> Self {
         self.md_nm = false;
         self
@@ -93,7 +96,11 @@ impl<'a> CramRaw<'a> {
         if flag & BAM_FUNMAP != 0 && rec[9] == 255 {
             rec[9] = 0;
         }
-        if self.core_only || !self.md_nm {
+        if self.core_only {
+            return Ok(());
+        }
+        if !self.md_nm {
+            drop_cf(rec, &self.scratch);
             return Ok(());
         }
         fill_md(
@@ -106,6 +113,26 @@ impl<'a> CramRaw<'a> {
         );
         Ok(())
     }
+}
+
+/// `cram_decode_aux`'s `cF` drop without MD/NM generation (`decode_md=0`).
+fn drop_cf(rec: &mut Vec<u8>, scratch: &BamScratch) {
+    let fields = &scratch.fields;
+    // htslib drops a `cF:C` (one byte) tag only.
+    let Some(i) = fields
+        .iter()
+        .position(|f| f.0 == *b"cF")
+        .filter(|&i| rec[fields[i].1 + 2] == b'C')
+    else {
+        return;
+    };
+    // An overflowing CIGAR's CG tag follows the stored tags (it is not among `fields`).
+    let end = match fields.get(i + 1) {
+        Some(f) => f.1,
+        None if scratch.cigar.len() > 0xffff => rec.len() - (8 + 4 * scratch.cigar.len()),
+        None => rec.len(),
+    };
+    rec.drain(fields[i].1..end);
 }
 
 /// A record's slice reference: its bases, the 1-based position of `bases[0]`, and the indices

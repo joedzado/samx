@@ -113,6 +113,19 @@ fuzz_target!(|data: &[u8]| {
         );
     }
 
+    // decode_md=0 (`--input-fmt-option decode_md=0`, mpileup): no MD/NM generation, `cF` still
+    // dropped. Must never panic.
+    if let Some(mut r) = reader(data.to_vec(), false)
+        && let Ok(h) = r.read_header()
+    {
+        r.set_decode_md(false);
+        let mut n = 0;
+        let _ = r.for_each_raw_cram(h.parsed(), |_| {
+            n += 1;
+            Ok(n < MAX_RECORDS)
+        });
+    }
+
     // Minimal decoding through the raw path, in order and on worker threads.
     let minimal = raw_records(data, true, 0);
     for rec in &minimal.0 {

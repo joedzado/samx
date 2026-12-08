@@ -211,6 +211,16 @@ pub fn parse_int_value(s: &str) -> Option<i32> {
     i32::try_from(if neg { -v } else { v }).ok()
 }
 
+/// htslib `CRAM_OPT_DECODE_MD` from `--input-fmt-option decode_md=N` (the last one wins; on
+/// unless it is 0). Off, CRAM records come without generated `MD`/`NM`.
+pub fn decode_md(in_opts: &[(String, String)]) -> bool {
+    !in_opts
+        .iter()
+        .rev()
+        .find(|(n, _)| n.eq_ignore_ascii_case("decode_md"))
+        .is_some_and(|(_, v)| atoi(v) == 0)
+}
+
 /// C `atoi` (glibc: `(int) strtol(s, NULL, 10)`, the `long` truncated to 32 bits).
 pub fn atoi(s: &str) -> i32 {
     let b = s.as_bytes();

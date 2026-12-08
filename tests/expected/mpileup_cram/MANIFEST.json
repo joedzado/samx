@@ -1,0 +1,31 @@
+{
+ "files": {
+  "cf-dropped/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cf-dropped/stdout": "426b054b11e6555de1709036b70746e2da46300aa7499bdfd48cb058ced3e14f",
+  "v20-a-ref/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v20-a-ref/stdout": "62c462e07144579b8f9548ccf05678b0ca7bc2145a4a2af504fde367d05fd889",
+  "v20-aa-end/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v20-aa-end/stdout": "958d17bdec3405bb09009ca326b715cc6afdc0901b627314ad35db7b69444350",
+  "v20-l/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v20-l/stdout": "8a75eced3fb70d35bcc387b45c6f6bf3b3272f04ea8993fec4eb29930a30e1b8",
+  "v20-noref/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+  "v20-noref/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "v20-reference-aa-end/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v20-reference-aa-end/stdout": "958d17bdec3405bb09009ca326b715cc6afdc0901b627314ad35db7b69444350",
+  "v31-aa-end/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v31-aa-end/stdout": "958d17bdec3405bb09009ca326b715cc6afdc0901b627314ad35db7b69444350",
+  "v31-v20-a/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v31-v20-a/stdout": "d74ae9ad3ac06a810d74f3cbb3d3fe473869a1508fce1f80bf3d9e02b21a2628"
+ },
+ "reference": {
+  "htslib": "Using htslib 1.25",
+  "lock": {
+   "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+   "htslib_version": "1.25 (bundled in samtools tarball)",
+   "image_tag": "samx-reference:1.25",
+   "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+   "samtools_version": "1.25"
+  },
+  "samtools": "samtools 1.25"
+ }
+}

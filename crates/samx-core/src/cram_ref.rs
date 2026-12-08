@@ -17,6 +17,8 @@ use std::sync::{Arc, OnceLock};
 use noodles::fasta;
 use noodles::sam;
 
+use crate::header::Header;
+
 type Fasta = fasta::io::IndexedReader<fasta::io::BufReader<File>>;
 
 #[derive(Clone, Debug, Default)]
@@ -26,11 +28,46 @@ struct Sq {
 }
 
 /// The `@SQ` `M5`/`UR` fields of a CRAM file's header, filled in once the header has been read
-/// (the repository is created before that).
+/// (the repository is created before that), and the `(name, length)` entries of `-T`'s index.
 #[derive(Clone, Default)]
-pub(crate) struct HeaderRefs(Arc<OnceLock<HashMap<Vec<u8>, Sq>>>);
+pub(crate) struct HeaderRefs(
+    Arc<OnceLock<HashMap<Vec<u8>, Sq>>>,
+    Arc<HashMap<Vec<u8>, usize>>,
+);
 
 impl HeaderRefs {
+    /// htslib `sanitise_SQ_lines` (run when `-T` is loaded, before the caller gets the
+    /// header): an `@SQ` whose length in `-T`'s index differs from its `LN` takes the index's
+    /// length, with htslib's warning. Only the reference list changes (htslib's `target_len`,
+    /// which `-a`, region ends and BAM output use); the text keeps its `LN`.
+    pub(crate) fn sanitise(&self, header: Header) -> io::Result<Header> {
+        let mut refs = header.parsed().reference_sequences().clone();
+        let mut changed = false;
+        for (name, rs) in refs.iter_mut() {
+            let Some(&len) = self.1.get(name.as_slice()) else {
+                continue;
+            };
+            let Some(len) = std::num::NonZero::new(len) else {
+                continue;
+            };
+            if len != rs.length() {
+                eprintln!(
+                    "[W::sanitise_SQ_lines] Header @SQ length mismatch for ref {}, {} vs {}",
+                    String::from_utf8_lossy(name),
+                    rs.length(),
+                    // htslib prints the index length as an `int`.
+                    len.get() as i32
+                );
+                *rs.length_mut() = len;
+                changed = true;
+            }
+        }
+        if !changed {
+            return Ok(header);
+        }
+        Header::from_text_and_refs(header.text().to_vec(), refs)
+    }
+
     pub(crate) fn set(&self, header: &sam::Header) {
         use sam::header::record::value::map::reference_sequence::tag;
         let map = header
@@ -414,7 +451,16 @@ pub fn repository_for(
 /// [`HeaderRefs`] must be [set](HeaderRefs::set) from the file's header before records are read.
 pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Repository, HeaderRefs)> {
     let primary = reference.map(open_fasta).transpose()?;
-    let refs = HeaderRefs::default();
+    let mut lengths = HashMap::new();
+    if let Some(r) = &primary {
+        for rec in r.index().as_ref() {
+            let name: &[u8] = rec.name().as_ref();
+            lengths
+                .entry(name.to_vec())
+                .or_insert(rec.length() as usize);
+        }
+    }
+    let refs = HeaderRefs(Arc::default(), Arc::new(lengths));
     let adapter = Adapter {
         primary,
         refs: refs.clone(),

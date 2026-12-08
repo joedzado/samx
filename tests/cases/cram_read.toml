@@ -129,3 +129,92 @@ args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/pos0.cram}"]
 [[case]]
 id = "pos0-ext-T"
 args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/pos0-ext.cram}"]
+
+# --input-fmt-option decode_md=0 (htslib CRAM_OPT_DECODE_MD off): no MD/NM generated whatever is
+# stored, but cF is still dropped (embed2: embed_ref=2 stores cF on reads without MD/NM).
+[[case]]
+id = "dmd0-embed1"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/embed1.cram}"]
+
+[[case]]
+id = "dmd0-embed2"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "dmd0-embed2-threads"
+args = ["--no-PG", "-@", "2", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "dmd0-embed2-region"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}", "chr1:100-300", "chr2"]
+
+[[case]]
+id = "dmd0-embed2-bam"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "-b", "-o", "{out:o.bam}", "{in:cramr/embed2.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "dmd1-embed2"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "--input-fmt-option", "decode_md=1", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "dmd0-ext-T"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "-T", "{in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+
+[[case]]
+id = "dmd0-noref"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/noref.cram}"]
+
+[[case]]
+id = "dmd0-auto-T"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "-T", "{in:cramr/ref.fa}", "{in:cramr/auto.cram}"]
+
+[[case]]
+id = "dmd0-lossy"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/lossy.cram}"]
+
+# CRAM 4.0 (make_v40.sh): htslib 1.25 cannot read the files its own (disabled) 4.0 writer makes,
+# so these check the exit status only.
+[[case]]
+id = "v40-ext-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/v40ext.cram}"]
+
+[[case]]
+id = "v40-noref"
+args = ["--no-PG", "{in:cramr/v40noref.cram}"]
+
+[[case]]
+id = "v40-embed-header"
+args = ["-H", "--no-PG", "{in:cramr/v40emb.cram}"]
+
+[[case]]
+id = "v40-count"
+args = ["-c", "{in:cramr/v40emb.cram}"]
+stdout = "text"
+
+# A reference whose .fai lengths differ from the @SQ LN (mpileup/ce.fa is a cut-down copy;
+# ce#5b.cram is CRAM 2.0, ce#5b3.cram 3.1): htslib's sanitise_SQ_lines gives the header the .fai
+# lengths, which region ends and BAM output use; the text keeps its LN until the header is
+# edited (@PG, -r read group filtering).
+[[case]]
+id = "sq-len-T-pg"
+args = ["-h", "-T", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+
+[[case]]
+id = "sq-len-T-nopg"
+args = ["-h", "--no-PG", "-T", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+
+[[case]]
+id = "sq-len-T-bam"
+args = ["--no-PG", "-b", "-T", "{in:mpileup/ce.fa}", "-o", "{out:o.bam}", "{in:mpileup/ce#5b.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "sq-len-T-region"
+args = ["-h", "-T", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b3.cram}", "CHROMOSOME_V:4000-"]
+
+[[case]]
+id = "sq-len-reference-rg"
+args = ["-h", "--no-PG", "-r", "nonexistent", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b3.cram}"]

@@ -349,9 +349,10 @@ impl AlignmentReader {
                 Header::from_text_and_refs(text, refs)
             }
             Inner::Cram(r) => {
-                let header = read_cram_header(r)?;
+                let mut header = read_cram_header(r)?;
                 if let Some(refs) = &self.header_refs {
                     refs.set(header.parsed());
+                    header = refs.sanitise(header)?;
                 }
                 Ok(header)
             }

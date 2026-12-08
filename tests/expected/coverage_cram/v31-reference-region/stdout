@@ -1,0 +1,2 @@
+#rname	startpos	endpos	numreads	covbases	coverage	meandepth	meanbaseq	meanmapq
+CHROMOSOME_V	1	5000	2	101	2.02	0.0346	255	1

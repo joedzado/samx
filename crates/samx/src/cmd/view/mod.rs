@@ -476,6 +476,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         error(format!("failed to open \"{}\" for reading", s.fn_in));
         return Err(Exit(1));
     }
+    reader.set_decode_md(super::htsopts::decode_md(&s.ga.in_opts));
     reader.set_hts_thread_pool(s.ga.threads_given && s.ga.nthreads > 0);
     let sam_input = matches!(reader.format(), Format::Sam | Format::SamGz);
     let header_fail = || {
@@ -695,7 +696,10 @@ fn run_records(
     let mut indexed = None;
     if need_index {
         match IndexedReader::open_with_header(&s.fn_in, idx_file.as_deref(), ropts, Some(header)) {
-            Ok(ir) => indexed = Some(ir),
+            Ok(mut ir) => {
+                ir.set_decode_md(super::htsopts::decode_md(&s.ga.in_opts));
+                indexed = Some(ir);
+            }
             Err(_) => {
                 error(NO_INDEX_MSG);
                 return Err(Exit(1));
