@@ -93,7 +93,7 @@ impl Source {
         match self.reader.format() {
             Format::Bam => InKind::Bam,
             Format::Cram => InKind::Cram,
-            Format::Sam | Format::SamGz => InKind::Sam,
+            Format::Sam | Format::SamGz | Format::Fastq | Format::Fasta => InKind::Sam,
         }
     }
 
@@ -144,6 +144,14 @@ impl Source {
                     return Err(e);
                 }
                 res.map_err(read_err)?;
+                Ok(())
+            }
+            Format::Fastq | Format::Fasta => {
+                let r = self.reader.fastx_reader().ok_or(Fail::Read(None))?;
+                let mut rec = Vec::new();
+                while r.read(&mut rec).map_err(read_err)? {
+                    f(RawIn::Owned(&mut rec))?;
+                }
                 Ok(())
             }
             Format::Sam | Format::SamGz => {

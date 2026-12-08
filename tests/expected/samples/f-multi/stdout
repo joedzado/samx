@@ -1,0 +1,4 @@
+onA	/data/small/samples/m_A.bam	/data/small/samples/refA.fa
+onB	/data/small/samples/m_B.bam	/data/small/samples/refB.fa
+onC	/data/small/samples/m_C.bam	.
+onD	/data/small/samples/m_D.bam	.

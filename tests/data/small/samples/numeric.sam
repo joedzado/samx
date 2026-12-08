@@ -1,0 +1,10 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chrA	LN:1000
+@SQ	SN:chrB	LN:500
+@RG	ID:rg0	SM:10
+@RG	ID:rg1	SM:9
+@RG	ID:rg2	SM:100
+@RG	ID:rg3	SM:1
+@RG	ID:rg4	SM:0
+@RG	ID:rg5	SM:99
+@RG	ID:rg6	SM:5

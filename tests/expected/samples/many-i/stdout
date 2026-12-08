@@ -1,0 +1,16 @@
+alpha	/data/small/samples/s1.bam	N
+alpha	/data/small/samples/s2.bam	N
+zeta	/data/small/samples/s2.bam	N
+idxd	/data/small/samples/idx.bam	Y
+sample_000	/data/small/samples/s5.sam	N
+sample_003	/data/small/samples/s5.sam	N
+sample_001	/data/small/samples/s5.sam	N
+sample_004	/data/small/samples/s5.sam	N
+sample_002	/data/small/samples/s5.sam	N
+cram	/data/small/samples/idx.cram	Y
+.	/data/small/samples/none.sam	N
+sample_000	/data/small/samples/s5.cram	N
+sample_003	/data/small/samples/s5.cram	N
+sample_001	/data/small/samples/s5.cram	N
+sample_004	/data/small/samples/s5.cram	N
+sample_002	/data/small/samples/s5.cram	N

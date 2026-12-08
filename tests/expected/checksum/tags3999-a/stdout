@@ -1,0 +1,7 @@
+# Checksum 2.0 for file: /data/small/checksum/tags3999.bam
+# Aux tags:          *,cF,MD,NM
+# BAM flags:         PAIRED,PROPER_PAIR,UNMAP,MUNMAP,REVERSE,MREVERSE,READ1,READ2,SECONDARY,QCFAIL,DUP,SUPPLEMENTARY
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      +chr/pos  +cigar    +mate     combined
+all        all             2  03a9abbd  4542d14d  6422fadd  59b01ead  64cb70ac  5c84d1b4  68622fab  6e711449
+-          all             2  03a9abbd  4542d14d  6422fadd  59b01ead  64cb70ac  5c84d1b4  68622fab  6e711449

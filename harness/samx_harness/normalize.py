@@ -5,6 +5,8 @@ Rules (keep this list in sync with KNOWN_DIFFERENCES.md):
   is replaced by a fixed marker plus its PP tag, so ID/VN/CL differences don't count but the
   number of added lines, their position and what they chain to do. Everything else is byte-identical.
 - text: byte-identical.
+- paths: byte-identical after the data directory the case paths point into (`{in:}` root:
+  /data/small in the reference container, tests/data/small locally) is replaced by `<data>`.
 - stats: markdup statistics (`-f`, text or `--json`): byte-identical except the value of the
   COMMAND line, which holds the tool's own command line ("samtools markdup ..." / "samx markdup ...").
 - samstats: `samtools stats` output: byte-identical except, on the "# The command line was:" line,
@@ -44,6 +46,10 @@ def sam(data: bytes) -> bytes:
 
 def text(data: bytes) -> bytes:
     return data
+
+
+def paths(data: bytes, root: bytes) -> bytes:
+    return data.replace(root.rstrip(b"/") + b"/", b"<data>/")
 
 
 _STATS_COMMAND = re.compile(rb'^(COMMAND: |    "COMMAND": ").*?("?,?)$', re.M)

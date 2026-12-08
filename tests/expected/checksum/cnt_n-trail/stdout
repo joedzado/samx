@@ -1,0 +1,9 @@
+# Checksum 2.0 for file: /data/small/checksum/mix.bam
+# Aux tags:          BC,FI,QT,RT,TC
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      combined
+all        all             5  0ef2405d  4d06252d  18bd2528  4f99c178  3df73bd5
+rg10       all             2  7557fc5e  7ee845e0  4e266135  18699bc7  06fe6b3f
+rg2        all             1  38dadd82  0faf4d86  1cff3bf7  38dadd82  1909eb47
+rgB        all             2  6a762feb  3e7ee1a0  3c43d698  0498594a  54665155

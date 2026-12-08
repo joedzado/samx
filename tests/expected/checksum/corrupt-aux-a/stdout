@@ -1,0 +1,8 @@
+# Checksum 2.0 for file: /data/small/checksum/corrupt_aux.bam
+# Aux tags:          *,cF,MD,NM
+# BAM flags:         PAIRED,PROPER_PAIR,UNMAP,MUNMAP,REVERSE,MREVERSE,READ1,READ2,SECONDARY,QCFAIL,DUP,SUPPLEMENTARY
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      +chr/pos  +cigar    +mate     combined
+all        all            13  35df174b  5b058d46  3869fcb2  213642bf  0818b382  0880a882  65649be2  76fcf3a2
+-          all            11  4eba697a  256d49c1  4fb0051f  50d7a2af  03cf445f  14acd5dc  3955ddc8  40953fa6
+g          all             2  03a9abbd  70b4d3aa  6422fadd  1a64929c  055f9ca8  5c84d1b4  68622fab  41b66f4f

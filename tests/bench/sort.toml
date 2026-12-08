@@ -40,3 +40,9 @@ args = ["-O", "cram", "--reference", "{large:GRCh38_full_analysis_set_plus_decoy
 id = "large-byname-to-coord-cram-4t"
 args = ["-O", "cram", "--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "-T", "/tmp/sortbench", "{large:chr20_2M.byname.bam}"]
 threads = 4
+
+# SAM input (the shared fast SAM parser, samx_core::samfast; chr20_2M.byname.sam is
+# chr20_2M.byname.bam as SAM).
+[[bench]]
+id = "large-sam-byname-to-coord"
+args = ["-T", "/tmp/sortbench", "{large:chr20_2M.byname.sam}"]

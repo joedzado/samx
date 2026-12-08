@@ -8,6 +8,10 @@ pub enum Ext {
     Sam,
     Bam,
     Cram,
+    /// FASTQ (`hts_format_file_extension`: "fq").
+    Fq,
+    /// FASTA ("fa").
+    Fa,
 }
 
 impl Ext {
@@ -16,6 +20,8 @@ impl Ext {
             Ext::Sam => b"sam",
             Ext::Bam => b"bam",
             Ext::Cram => b"cram",
+            Ext::Fq => b"fq",
+            Ext::Fa => b"fa",
         }
     }
 }

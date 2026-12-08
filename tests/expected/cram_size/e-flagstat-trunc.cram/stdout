@@ -1,0 +1,37 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	EXTERNAL(id=16)
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	NF	EXTERNAL(id=24)
+	RL	HUFFMAN(codes={50},lengths={0})
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={0},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK       11         1898          813  42.83% n       RN
+BLOCK       12        19700            7   0.04% 2       QS
+BLOCK       14          168           70  41.67% 0       SC
+BLOCK       15          772          661  85.62% _       BF
+BLOCK       16          394           28   7.11% 2       CF
+BLOCK       17          394          262  66.50% g       AP
+BLOCK       19          240          105  43.75% 0       MQ
+BLOCK       20          828          188  22.71% 1       NS
+BLOCK       21          388           78  20.10% 0       MF
+BLOCK       22          388            6   1.55% 2       TS

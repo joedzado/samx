@@ -1,0 +1,18 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:c1	LN:1000
+@RG	ID:g1	SM:s1
+@RG	ID:g2	SM:s2	LB:l
+@PG	ID:aln	PN:aligner
+@PG	ID:sort	PN:sorter	PP:aln
+@PG	ID:other	PN:x
+@PG	ID:mark	PN:md	PP:sort
+@CO	comment kept? no
+r1	99	c1	10	60	4M	=	50	44	ACGT	ABCD	RG:Z:g1	NM:i:0	MD:Z:4	AS:i:4	XS:i:0	MC:Z:4M	MQ:i:60	X0:i:1
+r1	147	c1	50	60	2M1I1M	=	10	-44	ACGG	EFGH	RG:Z:g1	NM:i:1	BQ:B:c,1,2	SA:Z:c1,5,+,4M,0,0;
+r2	1040	c1	100	0	5M	*	0	0	RYKMN	!#%')	RG:Z:g2	H0:i:1	H1:i:0	H2:i:2	TS:A:+	CC:Z:=	CP:i:5	HI:i:1	IH:i:2	CG:Z:x	XA:Z:alt
+r3	256	c1	200	0	4M	*	0	0	ACGT	IIII	RG:Z:g1
+r4	2048	c1	300	0	4M	*	0	0	ACGT	IIII
+r5	1129	c1	400	3	3M	=	400	0	ACT	*	OQ:Z:III
+r6	4	*	0	0	*	*	0	0	*	*	RG:Z:g2
+r7	49	c1	500	1	1S3M	c1	600	0	acgu	-./0	RG:Z:nosuch
+r8	1555	c1	700	1	2M	=	700	0	AC	II

@@ -452,6 +452,8 @@ pub(crate) fn split_core<R: Records>(
         None | Some(htsopts::OutFmt::Bam) => Ext::Bam,
         Some(htsopts::OutFmt::Sam { .. }) => Ext::Sam,
         Some(htsopts::OutFmt::Cram) => Ext::Cram,
+        Some(htsopts::OutFmt::Fastx(samx_core::fastq::Kind::Fastq)) => Ext::Fq,
+        Some(htsopts::OutFmt::Fastx(samx_core::fastq::Kind::Fasta)) => Ext::Fa,
     };
     let sorted = {
         let want = format!("unsorted:{}:", o.tag.as_deref().map_or("RG".into(), lossy));
@@ -530,6 +532,14 @@ impl Split<'_> {
         self.threaded += 1;
         let mut w = RecordWriter::open(out, kind, level, threads, cram.as_ref(), &lossy(path));
         w.set_pool(self.o.ga.nthreads > 0);
+        // hts_opt_apply; an invalid `fastq_*` value leaves the defaults.
+        let _ = w.set_fastq_options(
+            self.o
+                .ga
+                .out_opts
+                .iter()
+                .map(|(n, v)| (n.as_str(), v.as_str())),
+        );
         Ok(Out {
             name,
             hdr,

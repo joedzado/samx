@@ -12,7 +12,6 @@ mod isize;
 mod opts;
 mod output;
 mod rec;
-mod samfast;
 mod split;
 
 use std::io::{self, IsTerminal, Write};
@@ -25,6 +24,7 @@ use samx_core::faidx::index::Format as FaiFormat;
 use samx_core::header::Header;
 use samx_core::io::{AlignmentReader, Format, ReaderOptions};
 use samx_core::region::{self, IndexedReader, Region};
+use samx_core::samfast;
 use samx_core::sort::record::from_bam_block;
 
 use acc::{Fatal, Info, Pairs, RefFetch, RefStats, Regions, Stats};
@@ -670,6 +670,17 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
             }
             if res.is_err() {
                 return Err(read_failure("Failure while decoding file"));
+            }
+        }
+        Format::Fastq | Format::Fasta => {
+            let r = reader.fastx_reader().expect("FASTQ/FASTA input");
+            let mut rec = Vec::new();
+            loop {
+                match r.read(&mut rec) {
+                    Ok(true) => run.record(&rec)?,
+                    Ok(false) => break,
+                    Err(_) => return Err(read_failure("Failure while decoding file")),
+                }
             }
         }
         Format::Sam | Format::SamGz => {

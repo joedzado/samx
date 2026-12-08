@@ -1,0 +1,122 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	EXTERNAL(id=16)
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	NF	EXTERNAL(id=24)
+	RL	HUFFMAN(codes={50},lengths={0})
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={0},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	EXTERNAL(id=16)
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	NF	EXTERNAL(id=24)
+	RL	HUFFMAN(codes={50},lengths={0})
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={1},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	EXTERNAL(id=16)
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	EXTERNAL(id=19)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	NF	EXTERNAL(id=24)
+	RL	HUFFMAN(codes={50},lengths={0})
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	BS	EXTERNAL(id=31)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={3},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	HUFFMAN(codes={0},lengths={0})
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	HUFFMAN(codes={0},lengths={0})
+	NS	HUFFMAN(codes={-1},lengths={0})
+	MF	EXTERNAL(id=21)
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	HUFFMAN(codes={0},lengths={0})
+	RL	HUFFMAN(codes={50},lengths={0})
+	BA	EXTERNAL(id=30)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={-1},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK       10         6061         1546  25.51% 2       embedded_ref
+BLOCK       11         5654         2506  44.32% _n      RN
+BLOCK       12        59450           27   0.05% 2       QS
+BLOCK       14          420          184  43.81% 02      SC
+BLOCK       15         2292         1986  86.65% _.      BF
+BLOCK       16         1164           97   8.33% 20      CF
+BLOCK       17         1164          656  56.36% g0      AP
+BLOCK       19          739          323  43.71% 0       MQ
+BLOCK       20         2464          568  23.05% 10      NS
+BLOCK       21         1165          251  21.55% 0       MF
+BLOCK       22         1140           18   1.58% 2       TS
+BLOCK       23         1878         1665  88.66% _       NP
+BLOCK       24           12           12 100.00% .       NF
+BLOCK       26          604          415  68.71% g0      FN
+BLOCK       27        22303           84   0.38% 02      FC
+BLOCK       28        22303         3068  13.76% 0       FP
+BLOCK       30        29250         7354  25.14% 2       BA
+BLOCK       31        22283         4487  20.14% 0       BS
+
+Number of containers                   4
+Number of slices                       4
+Number of sequences                 1189
+Number of bases                    59450
+Total file size                    27324
+Format overhead size                2077

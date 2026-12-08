@@ -123,6 +123,8 @@ pub struct Config {
     pub write_threads: usize,
     /// Helper threads for spilling and sorting buckets (0 = all on the main thread).
     pub workers: usize,
+    /// `--output-fmt-option` settings (the `fastq_*` ones apply to FASTQ/FASTA output).
+    pub out_opts: Vec<(String, String)>,
 }
 
 /// `generate_prefix`
@@ -238,6 +240,9 @@ pub fn parse(args: &[String]) -> Result<Config, u8> {
             None | Some(OutFmt::Bam) => "bam",
             Some(OutFmt::Sam { .. }) => "sam",
             Some(OutFmt::Cram) => "cram",
+            // hts_format_file_extension
+            Some(OutFmt::Fastx(samx_core::fastq::Kind::Fastq)) => "fq",
+            Some(OutFmt::Fastx(samx_core::fastq::Kind::Fasta)) => "fa",
         };
         (format!("{prefix}.{ext}"), "b")
     };
@@ -285,6 +290,7 @@ pub fn parse(args: &[String]) -> Result<Config, u8> {
         read_threads,
         write_threads,
         workers,
+        out_opts: ga.out_opts.clone(),
     })
 }
 
@@ -377,14 +383,19 @@ fn set_hd(header: &mut Header) -> std::io::Result<()> {
 fn open_out<'h>(out: samx_core::io::Output, cfg: &Config) -> Out<'h> {
     match cfg.out_kind {
         OutKind::Sam => Out::Sam(SamOut::new(out, cfg.workers)),
-        kind => Out::Rec(Box::new(RecordWriter::open(
-            out,
-            kind,
-            cfg.level,
-            cfg.write_threads,
-            cfg.cram.as_ref(),
-            &cfg.out_path,
-        ))),
+        kind => {
+            let mut w = RecordWriter::open(
+                out,
+                kind,
+                cfg.level,
+                cfg.write_threads,
+                cfg.cram.as_ref(),
+                &cfg.out_path,
+            );
+            // hts_opt_apply; an invalid `fastq_*` value leaves the defaults.
+            let _ = w.set_fastq_options(cfg.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())));
+            Out::Rec(Box::new(w))
+        }
     }
 }
 
@@ -510,6 +521,7 @@ pub fn fuzz(data: &[u8]) {
             read_threads: 1,
             write_threads: 1,
             workers: (b2 & 1) as usize * 2,
+            out_opts: Vec::new(),
         };
         let mut w = open_out(Box::new(std::io::sink()), &cfg);
         let _ = w.write_header(&header);

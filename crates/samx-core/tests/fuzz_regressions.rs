@@ -200,3 +200,12 @@ fn stats_regressions() {
         stats(&data);
     }
 }
+
+#[test]
+fn sam_fast_regressions() {
+    let all = inputs("sam_fast");
+    assert!(!all.is_empty());
+    for data in all {
+        samx_core::samfast::fuzz(&data);
+    }
+}

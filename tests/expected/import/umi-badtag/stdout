@@ -1,0 +1,4 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -n -o paired.fastq -U --UMI-tag 1X
+A:1:F:1:1:1:2:ACGT	4	*	0	0	*	*	0	0	AC	II
+A:1:F:1:1:1:3:AC+GT	4	*	0	0	*	*	0	0	GT	II

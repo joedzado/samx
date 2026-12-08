@@ -184,6 +184,12 @@ pub fn run(args: &[String]) -> Result<u8> {
         None
     };
     let mut w = RecordWriter::open(out, kind, level, threads, cram.as_ref(), out_fn);
+    // `--output-fmt-option fastq_*` settings for FASTQ/FASTA output (hts_opt_apply).
+    if let Err(m) = w.set_fastq_options(ga.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str()))) {
+        let _ = std::io::stdout().flush();
+        eprintln!("{m}");
+        return Ok(1);
+    }
     let pg = (!no_pg).then(samx_core::pg::command_line);
     let res = mating_core(&mut input, &mut header, &mut w, &opts, pg.as_deref());
     let closed = w.finish();

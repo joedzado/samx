@@ -1,0 +1,73 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE          162          162 100.00% raw         BF
+BLOCK      100           64           64 100.00% raw         AP QS
+BLOCK      100          160           40  25.00% gzip-max    AP QS
+BLOCK      100           80           40  50.00% bzip2-2     AP QS
+BLOCK      100          200           40  20.00% bzip2-5     AP QS
+BLOCK      100          120           40  33.33% bzip2-8     AP QS
+BLOCK      100          160           40  25.00% r4x8-o1     AP QS
+BLOCK      100          200           40  20.00% r4x16-o0    AP QS
+BLOCK      100           80           40  50.00% r4x16-o1    AP QS
+BLOCK      100          200           40  20.00% r4x16-o0R   AP QS
+BLOCK      100          120           40  33.33% r4x16-o1P   AP QS
+BLOCK      100           40           40 100.00% r32x16-o0R  AP QS
+BLOCK      100          160           40  25.00% r32x16-o1P  AP QS
+BLOCK      100           80           40  50.00% rNx16-xo0   AP QS
+BLOCK      100          160           40  25.00% arith-o0    AP QS
+BLOCK      100          120           40  33.33% arith-o1    AP QS
+BLOCK      100           40           40 100.00% arith-o0R   AP QS
+BLOCK      100          160           40  25.00% arith-o1P   AP QS
+BLOCK      100           80           40  50.00% arith-o0PR  AP QS
+BLOCK      100          200           40  20.00% arith-o1PR  AP QS
+BLOCK      100          120           40  33.33% arith-stripe AP QS
+BLOCK      100           40           40 100.00% arith-ext   AP QS
+BLOCK      100           80           40  50.00% tok3-arith  AP QS
+BLOCK      100            2            2 100.00% bzip2       AP QS
+BLOCK      101          107           45  42.06% gzip        RN
+BLOCK      101           81           40  49.38% lzma        RN
+BLOCK      101          201           40  19.90% fqzcomp     RN
+BLOCK      101          121           40  33.06% bzip2-3     RN
+BLOCK      101           41           40  97.56% bzip2-6     RN
+BLOCK      101          161           40  24.84% bzip2-9     RN
+BLOCK      101           41           40  97.56% r4x16-o1R   RN
+BLOCK      101          161           40  24.84% r4x16-o0PR  RN
+BLOCK      101          121           40  33.06% r32x16-o0   RN
+BLOCK      101           81           40  49.38% r32x16-o1R  RN
+BLOCK      101          201           40  19.90% r32x16-o0PR RN
+BLOCK      101          121           40  33.06% rNx16-cat   RN
+BLOCK      101          161           40  24.84% arith-o0R   RN
+BLOCK      101           81           40  49.38% arith-o1R   RN
+BLOCK      101          201           40  19.90% arith-o0P   RN
+BLOCK      101          121           40  33.06% arith-o1PR  RN
+BLOCK      101           41           40  97.56% arith-stripe RN
+BLOCK      101          161           40  24.84% arith-cat   RN
+BLOCK      101           81           40  49.38% arith-ext   RN
+BLOCK      101          121           40  33.06% tok3-rans   RN
+BLOCK      102          324           80  24.69% arith-ext  
+BLOCK      102           60           44  73.33% tok3-rans  
+BLOCK      102          202           40  19.80% bzip2      
+BLOCK      102          122           40  32.79% gzip-min   
+BLOCK      102           42           40  95.24% bzip2-1    
+BLOCK      102          162           40  24.69% bzip2-4    
+BLOCK      102           82           40  48.78% bzip2-7    
+BLOCK      102          122           40  32.79% r4x8-o0    
+BLOCK      102           42           40  95.24% r4x16-o0   
+BLOCK      102           82           40  48.78% r4x16-o0P  
+BLOCK      102          202           40  19.80% r4x16-o1PR 
+BLOCK      102          162           40  24.69% r32x16-o1  
+BLOCK      102          122           40  32.79% r32x16-o0P 
+BLOCK      102           42           40  95.24% r32x16-o1PR
+BLOCK      102          162           40  24.69% rNx16-xo0  
+BLOCK      102           82           40  48.78% arith-o0   
+BLOCK      102          202           40  19.80% arith-o1R  
+BLOCK      102          122           40  32.79% arith-o0P  
+BLOCK      102           42           40  95.24% arith-o1P  
+BLOCK      102          162           40  24.69% arith-o0PR 
+BLOCK      102           82           40  48.78% arith-cat  
+
+Number of containers                  23
+Number of slices                      69
+Number of sequences                  230
+Number of bases                    23000
+Total file size                     8383
+Format overhead size                5626

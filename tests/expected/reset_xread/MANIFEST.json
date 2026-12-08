@@ -1,0 +1,25 @@
+{
+ "files": {
+  "xread-aln-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-aln-bam/stdout": "ab990ef3782be2febe44811e8783eff50fb33722d7e07b6d54262924325ee56f",
+  "xread-aln-samgz/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-aln-samgz/stdout": "7bfc0c447778679342e1d207933973d92de1a2469f1ca213445b904633a30454",
+  "xread-cram-input-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-cram-input-bam/stdout": "428c6a1e64c163b076de698f0b2878b1bd9d2e4a7e03ba69e0bd99b1d324555b",
+  "xread-mpileup-bam-threads/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-mpileup-bam-threads/stdout": "af2a4832821c2db041bdbf143b0e41e3daa12da5a19723978521a003602306d3",
+  "xread-mpileup-count/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-mpileup-count/stdout": "20cc7ab749765f98c9a16788476d8fc91d9c450eafd1e40e962caaa290c8f82c"
+ },
+ "reference": {
+  "htslib": "Using htslib 1.25",
+  "lock": {
+   "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+   "htslib_version": "1.25 (bundled in samtools tarball)",
+   "image_tag": "samx-reference:1.25",
+   "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+   "samtools_version": "1.25"
+  },
+  "samtools": "samtools 1.25"
+ }
+}

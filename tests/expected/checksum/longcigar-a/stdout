@@ -1,0 +1,7 @@
+# Checksum 2.0 for file: /data/small/checksum/longcigar.bam
+# Aux tags:          *,cF,MD,NM
+# BAM flags:         PAIRED,PROPER_PAIR,UNMAP,MUNMAP,REVERSE,MREVERSE,READ1,READ2,SECONDARY,QCFAIL,DUP,SUPPLEMENTARY
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      +chr/pos  +cigar    +mate     combined
+all        all             2  28d8c4d1  54fc0b08  59da048c  36e58440  6fec94ef  28671912  76ecea8c  3ec32577
+g          all             2  28d8c4d1  54fc0b08  59da048c  36e58440  6fec94ef  28671912  76ecea8c  3ec32577

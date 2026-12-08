@@ -192,8 +192,22 @@ doc = false
 bench = false
 
 [[bin]]
+name = "fastq_parse"
+path = "fuzz_targets/fastq_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "calmd_records"
 path = "fuzz_targets/calmd_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import"
+path = "fuzz_targets/import.rs"
 test = false
 doc = false
 bench = false
@@ -206,6 +220,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "cram_size"
+path = "fuzz_targets/cram_size.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "reheader_m5"
 path = "fuzz_targets/reheader_m5.rs"
 test = false
@@ -213,8 +234,22 @@ doc = false
 bench = false
 
 [[bin]]
+name = "checksum"
+path = "fuzz_targets/checksum.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "view_edits"
 path = "fuzz_targets/view_edits.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sam_fast"
+path = "fuzz_targets/sam_fast.rs"
 test = false
 doc = false
 bench = false

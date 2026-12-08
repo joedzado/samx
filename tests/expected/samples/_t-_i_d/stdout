@@ -1,0 +1,4 @@
+rg2	/data/small/samples/tags.bam
+rg1	/data/small/samples/tags.bam
+rg4	/data/small/samples/tags.bam
+rg3	/data/small/samples/tags.bam

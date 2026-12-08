@@ -1,0 +1,8 @@
+# Checksum 2.0 for file:	/data/small/checksum/badtag_star_only.bam
+# Aux tags:	*
+# BAM flags:	PAIRED,READ1,READ2
+
+# Group	QC	count	flag+seq	+name	+qual	+aux	combined
+all	all	3	6230db96	38141e9a	27b2f2ac	3b57b867	225d9fd8
+-	all	2	6213194a	48309839	372cd432	359f4ee9	67f8551
+g	all	1	39b49736	56c57232	7245da96	655c1b13	2936d402

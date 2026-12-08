@@ -1,0 +1,30 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK       11        18675         4601  24.64% g       RN
+BLOCK       12       100000        24230  24.23% g       QS
+BLOCK       13           26           26 100.00% .       IN
+BLOCK       15         1000          335  33.50% _g      BF
+BLOCK       17         1000          327  32.70% _g      AP
+BLOCK       19         1000          223  22.30% _g      MQ
+BLOCK       26         1000          496  49.60% _g      FN
+BLOCK       27         1515          174  11.49% _g      FC
+BLOCK       28         1515         1114  73.53% _g      FP
+BLOCK       30            5            5 100.00% .       BA
+BLOCK       31         1501          567  37.77% _g      BS
+BLOCK       32         1000          317  31.70% _g      TL
+BLOCK  4281155          615          115  18.70% _g      ASC
+BLOCK  4281187          385          370  96.10% _.g     ASc
+BLOCK  5785411         1000          162  16.20% _g      XGC
+BLOCK  5786947         1000          492  49.20% _g      XMC
+BLOCK  5787203         1000          115  11.50% _g      XNC
+BLOCK  5787459         1000          158  15.80% _g      XOC
+BLOCK  5788483          615          115  18.70% _g      XSC
+BLOCK  5788515          385          367  95.32% g._     XSc
+BLOCK  5854298         4000          155   3.88% _g      YTZ
+
+Number of containers                   3
+Number of slices                       5
+Number of sequences                 1000
+Number of bases                   100000
+Total file size                    47399
+Format overhead size               12935

@@ -1,0 +1,43 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	HUFFMAN(codes={0},lengths={0})
+	RG	EXTERNAL(id=18)
+	MQ	HUFFMAN(codes={60},lengths={0})
+	NS	EXTERNAL(id=20)
+	MF	HUFFMAN(codes={0},lengths={0})
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	RL	HUFFMAN(codes={20},lengths={0})
+	FN	HUFFMAN(codes={0},lengths={0})
+	TL	EXTERNAL(id=32)
+	RI	HUFFMAN(codes={0},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	XAC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5783875)}
+	XBZ	BYTE_ARRAY_STOP(stop=9,id=5784154)
+	RGZ	BYTE_ARRAY_STOP(stop=9,id=5392218)
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK       11           15           15 100.00% .       RN
+BLOCK       12          100            5   5.00% 2       QS
+BLOCK       15            5            5 100.00% .       BF
+BLOCK       18           17           12  70.59% 2       RG
+BLOCK       20           13           12  92.31% 2       NS
+BLOCK       22            9            9 100.00% .       TS
+BLOCK       23            6            6 100.00% .       NP
+BLOCK       32            5            5 100.00% .       TL
+BLOCK  5392218           10           10 100.00% .       RGZ
+BLOCK  5783875            1            1 100.00% .       XAC
+BLOCK  5784154            3            3 100.00% .       XBZ
+
+Number of containers                   1
+Number of slices                       1
+Number of sequences                    5
+Number of bases                      100
+Total file size                      851
+Format overhead size                 768

@@ -1,0 +1,102 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	HUFFMAN(codes={0},lengths={0})
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	EXTERNAL(id=23)
+	RL	HUFFMAN(codes={50},lengths={0})
+	BA	EXTERNAL(id=30)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={0},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	cFC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=6506051)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	HUFFMAN(codes={0},lengths={0})
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	EXTERNAL(id=23)
+	RL	HUFFMAN(codes={50},lengths={0})
+	BA	EXTERNAL(id=30)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={1},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	cFC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=6506051)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	HUFFMAN(codes={0},lengths={0})
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=21)
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	EXTERNAL(id=23)
+	RL	HUFFMAN(codes={50},lengths={0})
+	BA	EXTERNAL(id=30)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={3},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	cFC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=6506051)}
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	HUFFMAN(codes={0},lengths={0})
+	RG	HUFFMAN(codes={-1},lengths={0})
+	MQ	HUFFMAN(codes={0},lengths={0})
+	NS	HUFFMAN(codes={-1},lengths={0})
+	MF	EXTERNAL(id=21)
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	HUFFMAN(codes={0},lengths={0})
+	RL	HUFFMAN(codes={50},lengths={0})
+	BA	EXTERNAL(id=30)
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={-1},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK       10         5858           18   0.31% 2       embedded_ref
+BLOCK       11         2793         1318  47.19% _       RN
+BLOCK       12        29250           24   0.08% 2       QS
+BLOCK       15         1130         1016  89.91% g_.     BF
+BLOCK       17          560          463  82.68% g_      AP
+BLOCK       20         1192          348  29.19% 10      NS
+BLOCK       21          585          103  17.61% 2       MF
+BLOCK       23          923          896  97.07% _       NP
+BLOCK       30        29250         7354  25.14% 2       BA
+BLOCK  6506051          560           18   3.21% 2       cFC
+
+Number of containers                   4
+Number of slices                       4
+Number of sequences                  585
+Number of bases                    29250
+Total file size                    13301
+Format overhead size                1743

@@ -1,0 +1,4 @@
+#LB	PATH
+libC	/data/small/samples/tags.bam
+libB	/data/small/samples/tags.bam
+libA	/data/small/samples/tags.bam

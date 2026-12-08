@@ -83,6 +83,7 @@ fn cfg(dir: &std::path::Path, fast: bool, n: u32, workers: usize, store_max: i32
         read_threads: 1,
         write_threads: 1,
         workers,
+        out_opts: Vec::new(),
     }
 }
 

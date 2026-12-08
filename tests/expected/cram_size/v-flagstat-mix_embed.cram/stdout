@@ -1,0 +1,35 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            0            0 100.00% raw        
+BLOCK       10         6061         1546  25.51% rNx16-cat   embedded_ref
+BLOCK       11         3756         1693  45.07% gzip-min    RN
+BLOCK       11         1898          813  42.83% tok3-rans   RN
+BLOCK       12        59450           27   0.05% rNx16-cat   QS
+BLOCK       14          378          154  40.74% r4x16-o0    SC
+BLOCK       14           42           30  71.43% rNx16-cat   SC
+BLOCK       15         2252         1946  86.41% gzip-min    BF
+BLOCK       15           40           40 100.00% raw         BF
+BLOCK       16          762           54   7.09% rNx16-cat   CF
+BLOCK       16          402           43  10.70% r4x16-o0R   CF
+BLOCK       17          762          500  65.62% gzip        AP
+BLOCK       17          402          156  38.81% r4x16-o0    AP
+BLOCK       19          739          323  43.71% r4x16-o0    MQ
+BLOCK       20         1566          362  23.12% r4x16-o1    NS
+BLOCK       20          898          206  22.94% r4x16-o0R   NS
+BLOCK       21         1165          251  21.55% r4x16-o0    MF
+BLOCK       22         1140           18   1.58% rNx16-cat   TS
+BLOCK       23         1878         1665  88.66% gzip-min    NP
+BLOCK       24           12           12 100.00% raw         NF
+BLOCK       26          379          259  68.34% gzip        FN
+BLOCK       26          225          156  69.33% r4x16-o0    FN
+BLOCK       27        15720           66   0.42% r4x16-o0    FC
+BLOCK       27         6583           18   0.27% rNx16-cat   FC
+BLOCK       28        22303         3068  13.76% r4x16-o0    FP
+BLOCK       30        29250         7354  25.14% rNx16-cat   BA
+BLOCK       31        22283         4487  20.14% r4x16-o0    BS
+
+Number of containers                   4
+Number of slices                       4
+Number of sequences                 1189
+Number of bases                    59450
+Total file size                    27324
+Format overhead size                2077

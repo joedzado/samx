@@ -1,0 +1,15 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=10,id=6)
+	QS	EXTERNAL(id=5)
+	BF	HUFFMAN(codes={1,2},lengths={1,1})
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK        5           20           20 100.00% .       QS
+BLOCK        9          200          200 100.00% .       embedded_ref
+
+Number of containers                   1
+Number of slices                       2
+Number of sequences                   10
+Number of bases                     1000
+Total file size                      489
+Format overhead size                 269

@@ -6,3 +6,5 @@ tests/** -text
 *.bai binary
 *.csi binary
 *.crai binary
+# Fuzz seeds are raw inputs (CRLF and binary bytes matter).
+fuzz/seeds/** -text

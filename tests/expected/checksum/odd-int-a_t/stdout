@@ -1,0 +1,7 @@
+# Checksum 2.0 for file:	/data/small/checksum/odd_int.bam
+# Aux tags:	*,cF,MD,NM
+# BAM flags:	PAIRED,PROPER_PAIR,UNMAP,MUNMAP,REVERSE,MREVERSE,READ1,READ2,SECONDARY,QCFAIL,DUP,SUPPLEMENTARY
+
+# Group	QC	count	flag+seq	+name	+qual	+aux	+chr/pos	+cigar	+mate	combined
+all	all	54	2988419e	4be0013c	506225fa	59dd7c1f	628ec89c	156f6545	2a534889	7272e5f0
+g	all	54	2988419e	4be0013c	506225fa	59dd7c1f	628ec89c	156f6545	2a534889	7272e5f0

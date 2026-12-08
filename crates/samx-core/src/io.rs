@@ -23,6 +23,10 @@ pub enum Format {
     SamGz,
     Bam,
     Cram,
+    /// FASTQ (plain or compressed), read as unmapped records.
+    Fastq,
+    /// FASTA (plain or compressed), read as unmapped records.
+    Fasta,
 }
 
 type Input = Box<dyn BufRead>;
@@ -32,6 +36,7 @@ enum Inner {
     SamGz(sam::io::Reader<BgzfReader<Input>>),
     Bam(bam::io::Reader<BgzfReader<Input>>),
     Cram(cram::io::Reader<Input>),
+    Fastx(crate::fastq::Reader<Input>),
 }
 
 /// The CRAM file definition and SAM header container: the header, keeping its raw text.
@@ -108,6 +113,30 @@ pub(crate) fn open_input_send(path: &str) -> io::Result<Box<dyn BufRead + Send>>
     Ok(Box::new(BufReader::with_capacity(1 << 16, file)))
 }
 
+/// How many bytes format detection looks at (htslib's `hts_detect_format2` peek).
+const PEEK: usize = 1024;
+
+/// `input` with at least `n` bytes (or all of a shorter stream) in its first `fill_buf`.
+fn peekable(mut input: Input, n: usize) -> io::Result<Input> {
+    if input.fill_buf()?.len() >= n {
+        return Ok(input);
+    }
+    let mut head = Vec::with_capacity(n);
+    while head.len() < n {
+        let buf = input.fill_buf()?;
+        if buf.is_empty() {
+            break;
+        }
+        let take = buf.len().min(n - head.len());
+        head.extend_from_slice(&buf[..take]);
+        input.consume(take);
+    }
+    Ok(Box::new(BufReader::with_capacity(
+        1 << 16,
+        io::Cursor::new(head).chain(input),
+    )))
+}
+
 /// `hts_close` on a CRAM input whose last container read met the end of the stream without an
 /// EOF container.
 impl Drop for AlignmentReader {
@@ -153,7 +182,10 @@ impl AlignmentReader {
     }
 
     /// Wrap an already-open input (used by fuzzing and tests).
-    pub fn from_reader(mut input: Box<dyn BufRead>, opts: &ReaderOptions) -> io::Result<Self> {
+    pub fn from_reader(input: Box<dyn BufRead>, opts: &ReaderOptions) -> io::Result<Self> {
+        // htslib peeks up to 1024 bytes (`hpeek` waits for them); a pipe may deliver less per
+        // read.
+        let mut input = peekable(input, PEEK)?;
         let head = input.fill_buf()?;
         let mut header_refs = None;
         let (inner, format) = if head.starts_with(b"CRAM") {
@@ -164,11 +196,31 @@ impl AlignmentReader {
                 .build_from_reader(input);
             r.set_minimal_decoding(opts.minimal);
             (Inner::Cram(r), Format::Cram)
+        } else if crate::index::bgzf::check_header(head) == Some(false) {
+            // Plain (non-BGZF) gzip: htslib reads FASTQ/FASTA through zlib.
+            let gz: Input = Box::new(BufReader::with_capacity(
+                1 << 16,
+                flate2::bufread::MultiGzDecoder::new(input),
+            ));
+            let mut gz = peekable(gz, PEEK)?;
+            let peek = gz.fill_buf()?;
+            if peek.starts_with(b"BAM\x01") {
+                return Err(io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "BAM compressed with plain gzip (not BGZF) is not supported",
+                ));
+            }
+            match crate::fastq::detect(peek) {
+                Some(kind) => Self::fastx(gz, kind, true),
+                None => (Inner::Sam(sam::io::Reader::new(gz)), Format::Sam),
+            }
         } else if head.starts_with(&[0x1f, 0x8b]) {
             // htslib's BGZF reader semantics with libdeflate (much faster than inflating with
             // noodles' flate2 backend).
             let bgzf_reader = BgzfReader::with_threads(input, opts.threads.min(64) as i32);
             return Self::from_bgzf(bgzf_reader, opts);
+        } else if let Some(kind) = crate::fastq::detect(head) {
+            Self::fastx(input, kind, false)
         } else {
             (Inner::Sam(sam::io::Reader::new(input)), Format::Sam)
         };
@@ -194,6 +246,8 @@ impl AlignmentReader {
         let peek = bgzf_reader.fill_buf()?;
         let (inner, format) = if peek.starts_with(b"BAM\x01") {
             (Inner::Bam(bam::io::Reader::from(bgzf_reader)), Format::Bam)
+        } else if let Some(kind) = crate::fastq::detect(peek) {
+            Self::fastx(Box::new(bgzf_reader), kind, true)
         } else {
             (
                 Inner::SamGz(sam::io::Reader::new(bgzf_reader)),
@@ -214,6 +268,17 @@ impl AlignmentReader {
         })
     }
 
+    fn fastx(input: Input, kind: crate::fastq::Kind, gz: bool) -> (Inner, Format) {
+        let format = match kind {
+            crate::fastq::Kind::Fastq => Format::Fastq,
+            crate::fastq::Kind::Fasta => Format::Fasta,
+        };
+        (
+            Inner::Fastx(crate::fastq::Reader::new(input, kind, gz)),
+            format,
+        )
+    }
+
     /// Do not generate MD/NM on CRAM decoding (htslib `CRAM_OPT_DECODE_MD = 0`, as `samtools
     /// fastq` sets). Call before reading records.
     pub fn disable_cram_md(&mut self) {
@@ -222,6 +287,27 @@ impl AlignmentReader {
 
     pub fn format(&self) -> Format {
         self.format
+    }
+
+    /// The FASTQ/FASTA parser of such an input (records come out as unmapped raw BAM records,
+    /// [`crate::fastq::Reader::read`]); `None` for other formats.
+    pub fn fastx_reader(&mut self) -> Option<&mut crate::fastq::Reader<Input>> {
+        match &mut self.inner {
+            Inner::Fastx(r) => Some(r),
+            _ => None,
+        }
+    }
+
+    /// `hts_opt_apply` of `--input-fmt-option` settings: the `fastq_*` ones configure a
+    /// FASTQ/FASTA input; other formats ignore them.
+    pub fn set_fastq_options<'a>(
+        &mut self,
+        list: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<(), String> {
+        match &mut self.inner {
+            Inner::Fastx(r) => r.opts_mut().apply_all(list),
+            _ => Ok(()),
+        }
     }
 
     /// htslib `CRAM_OPT_DECODE_MD` off: CRAM records come without generated `MD`/`NM` tags
@@ -269,6 +355,8 @@ impl AlignmentReader {
                 }
                 Ok(header)
             }
+            // FASTQ and FASTA have no header (`sam_hdr_read` gives an empty one).
+            Inner::Fastx(_) => Header::from_text(Vec::new()),
         }
     }
 
@@ -385,6 +473,60 @@ impl AlignmentReader {
         }
     }
 
+    /// [`Self::for_each_record`] for SAM and SAM.gz input, with each line that [`crate::samfast`]
+    /// takes handed over as the raw BAM record noodles' BAM writer would make of it
+    /// ([`SamRecord::Raw`]); every other line is read exactly as `for_each_record` reads it
+    /// ([`SamRecord::Buf`]). `Ok(false)` (nothing read) for other formats.
+    pub fn for_each_sam<F>(&mut self, header: &sam::Header, mut f: F) -> io::Result<bool>
+    where
+        F: FnMut(SamRecord<'_>) -> io::Result<bool>,
+    {
+        let body: &mut dyn BufRead = match &mut self.inner {
+            Inner::Sam(r) => r.get_mut(),
+            Inner::SamGz(r) => r.get_mut(),
+            _ => return Ok(false),
+        };
+        let mut fast =
+            crate::samfast::SamFast::new(header.reference_sequences().keys().map(|n| &n[..]));
+        let (mut line, mut raw, mut rb) = (Vec::new(), Vec::new(), RecordBuf::default());
+        let mut one = |line: &[u8], raw: &mut Vec<u8>| -> io::Result<bool> {
+            let text = line.strip_suffix(b"\n").unwrap_or(line);
+            if fast.encode(text, raw) {
+                return f(SamRecord::Raw(raw));
+            }
+            let mut r = sam::io::Reader::new(line);
+            if r.read_record_buf(header, &mut rb)? == 0 {
+                return Ok(false);
+            }
+            normalize_sam_sequence(&mut rb);
+            f(SamRecord::Buf(&rb))
+        };
+        loop {
+            let buf = body.fill_buf()?;
+            if buf.is_empty() {
+                break;
+            }
+            // Lines that lie whole in the buffer are parsed in place; the rest (and a last line
+            // without `\n`) are copied out first.
+            let go = match memchr::memchr(b'\n', buf) {
+                Some(i) => {
+                    let go = one(&buf[..=i], &mut raw)?;
+                    body.consume(i + 1);
+                    go
+                }
+                None => {
+                    line.clear();
+                    body.read_until(b'\n', &mut line)?;
+                    one(&line, &mut raw)?
+                }
+            };
+            if !go {
+                break;
+            }
+        }
+        Ok(true)
+    }
+
     /// Visit every record in file order. `f` returns `Ok(false)` to stop early.
     pub fn for_each_record<F>(&mut self, header: &sam::Header, mut f: F) -> io::Result<()>
     where
@@ -429,6 +571,19 @@ impl AlignmentReader {
                     f(&record)
                 })?;
             }
+            Inner::Fastx(r) => {
+                let mut raw = Vec::new();
+                let mut framed = Vec::new();
+                while r.read(&mut raw)? {
+                    framed.clear();
+                    framed.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+                    framed.extend_from_slice(&raw);
+                    bam::io::Reader::from(&framed[..]).read_record_buf(header, &mut record)?;
+                    if !f(&record)? {
+                        break;
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -465,6 +620,16 @@ fn sam_header(mut text: Vec<u8>, fai_list: Option<&Path>) -> io::Result<Header> 
         }
     }
     Header::from_text(text)
+}
+
+/// A SAM record from [`AlignmentReader::for_each_sam`].
+pub enum SamRecord<'a> {
+    /// Raw BAM record (no `block_size`), byte for byte what noodles' BAM writer makes of the
+    /// line's [`Self::Buf`] after `normalize_sam_record` (see [`crate::samfast`]); not yet in
+    /// `bam_read1` form ([`crate::sort::record::from_bam_block`]).
+    Raw(&'a mut Vec<u8>),
+    /// The line as [`AlignmentReader::for_each_record`] reads it.
+    Buf(&'a RecordBuf),
 }
 
 pub(crate) fn normalize_sam_sequence(record: &mut RecordBuf) {
@@ -520,6 +685,8 @@ pub fn open_output(path: &str) -> io::Result<Output> {
 pub enum OutFormat {
     Sam,
     Bam,
+    /// FASTQ or FASTA text (`fastq_format1`); compress by wrapping the output.
+    Fastx(crate::fastq::Kind),
 }
 
 /// Options for [`AlignmentWriter::new`].
@@ -546,12 +713,30 @@ enum Sink {
     Sam(Output),
     Bam(bam::io::Writer<bgzf::io::Writer<Output>>),
     BamMt(bam::io::Writer<bgzf::io::MultithreadedWriter<Output>>),
+    Fastx(Box<Fastx>),
     Cram {
         w: Box<crate::cram_write::CramWriter>,
         /// Encodes `RecordBuf`s to raw BAM records.
         enc: Box<bam::io::Writer<Vec<u8>>>,
         crai: Option<PathBuf>,
     },
+}
+
+struct Fastx {
+    out: Output,
+    kind: crate::fastq::Kind,
+    opts: crate::fastq::Opts,
+    line: Vec<u8>,
+    enc: bam::io::Writer<Vec<u8>>,
+}
+
+impl Fastx {
+    fn write_raw(&mut self, rec: &[u8]) -> io::Result<()> {
+        self.line.clear();
+        crate::fastq::format_record(&self.opts, self.kind, rec, &mut self.line)
+            .map_err(|()| io::Error::other("failed to format a FASTQ/FASTA record"))?;
+        self.out.write_all(&self.line)
+    }
 }
 
 /// Writes SAM or BAM. The header is written from its raw text, so tag order and unknown
@@ -575,6 +760,13 @@ impl AlignmentWriter {
         };
         let sink = match opts.format {
             OutFormat::Sam => Sink::Sam(out),
+            OutFormat::Fastx(kind) => Sink::Fastx(Box::new(Fastx {
+                out,
+                kind,
+                opts: crate::fastq::Opts::default(),
+                line: Vec::new(),
+                enc: bam::io::Writer::from(Vec::new()),
+            })),
             OutFormat::Bam if opts.threads > 0 => {
                 let mut b = bgzf::io::multithreaded_writer::Builder::default()
                     .set_worker_count(NonZero::new(opts.threads).unwrap_or(NonZero::<usize>::MIN));
@@ -592,6 +784,18 @@ impl AlignmentWriter {
             }
         };
         Ok(Self { sink })
+    }
+
+    /// `hts_opt_apply` of `--output-fmt-option` settings: the `fastq_*` ones configure FASTQ or
+    /// FASTA output; other formats ignore them.
+    pub fn set_fastq_options<'a>(
+        &mut self,
+        list: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<(), String> {
+        match &mut self.sink {
+            Sink::Fastx(f) => f.opts.apply_all(list),
+            _ => Ok(()),
+        }
     }
 
     /// CRAM output (see [`crate::cram_write`]). `file_name` is the name the output was opened
@@ -616,9 +820,11 @@ impl AlignmentWriter {
         }
     }
 
-    /// Write the header. For SAM this is the raw text; for BAM the binary header block.
+    /// Write the header. For SAM this is the raw text; for BAM the binary header block;
+    /// FASTQ and FASTA have none.
     pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
         match &mut self.sink {
+            Sink::Fastx(_) => Ok(()),
             Sink::Sam(w) => w.write_all(header.text()),
             Sink::Bam(w) => w.get_mut().write_all(&header.to_bam_bytes()),
             Sink::BamMt(w) => w.get_mut().write_all(&header.to_bam_bytes()),
@@ -632,6 +838,14 @@ impl AlignmentWriter {
             Sink::Sam(w) => crate::format::write_record(w, header, record),
             Sink::Bam(w) => w.write_alignment_record(header.parsed(), record),
             Sink::BamMt(w) => w.write_alignment_record(header.parsed(), record),
+            Sink::Fastx(f) => {
+                f.enc.get_mut().clear();
+                f.enc.write_alignment_record(header.parsed(), record)?;
+                let raw = std::mem::take(f.enc.get_mut());
+                let r = f.write_raw(&raw[4..]);
+                *f.enc.get_mut() = raw;
+                r
+            }
             Sink::Cram { w, enc, .. } => {
                 enc.get_mut().clear();
                 enc.write_alignment_record(header.parsed(), record)?;
@@ -670,6 +884,7 @@ impl AlignmentWriter {
             }
             Sink::Bam(w) => bam(w.get_mut()),
             Sink::BamMt(w) => bam(w.get_mut()),
+            Sink::Fastx(f) => f.write_raw(rec),
             Sink::Cram { w, .. } => w.write_record(rec),
         }
     }
@@ -678,6 +893,7 @@ impl AlignmentWriter {
     pub fn finish(self) -> io::Result<()> {
         match self.sink {
             Sink::Sam(mut w) => w.flush(),
+            Sink::Fastx(mut f) => f.out.flush(),
             Sink::Bam(w) => {
                 let mut inner = w.into_inner().finish()?;
                 inner.flush()

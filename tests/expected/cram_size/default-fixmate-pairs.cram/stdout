@@ -1,0 +1,44 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE          103          103 100.00% .       AP
+BLOCK       11         1068          171  16.01% _.      RN
+BLOCK       12         2980         2128  71.41% 0g.     QS
+BLOCK       13           11           11 100.00% .       IN
+BLOCK       14           62           45  72.58% 2       SC
+BLOCK       15          102           85  83.33% 2.      BF
+BLOCK       19           61           38  62.30% .2      MQ
+BLOCK       20          195           39  20.00% _       NS
+BLOCK       21           43           12  27.91% 2       MF
+BLOCK       22           50           23  46.00% 2       TS
+BLOCK       23           44           18  40.91% 2       NP
+BLOCK       25           66           51  77.27% 2       RL
+BLOCK       26           61           61 100.00% .       FN
+BLOCK       27         1765           58   3.29% 2       FC
+BLOCK       28         2037          380  18.65% 02      FP
+BLOCK       30          190           64  33.68% 2       BA
+BLOCK       31         2023          485  23.97% 02      BS
+BLOCK       32           43           28  65.12% 2       TL
+BLOCK       33           63           44  69.84% 02      RI
+BLOCK       36            6            6 100.00% .       HC
+BLOCK  5063491            1            1 100.00% .       MCC
+BLOCK  5063514            5            5 100.00% .       MCZ
+BLOCK  5065794           63           51  80.95% 2       MLB
+BLOCK  5066074          101           62  61.39% _       MMZ
+BLOCK  5066307            3            3 100.00% .       MNC
+BLOCK  5067073            1            1 100.00% .       MQA
+BLOCK  5067075            1            1 100.00% .       MQC
+BLOCK  5067081            4            4 100.00% .       MQI
+BLOCK  5067098            5            5 100.00% .       MQZ
+BLOCK  5073986           16           16 100.00% .       MlB
+BLOCK  5074266           20           20 100.00% .       MmZ
+BLOCK  5074499            1            1 100.00% .       MnC
+BLOCK  5456218           52           45  86.54% 2       SAZ
+BLOCK  5783898            3            3 100.00% .       XAZ
+BLOCK  6517850            5            5 100.00% .       ctZ
+BLOCK  7172931            1            1 100.00% .       msC
+
+Number of containers                   4
+Number of slices                       4
+Number of sequences                   67
+Number of bases                     2980
+Total file size                     6562
+Format overhead size                2488

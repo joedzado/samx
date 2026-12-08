@@ -1,0 +1,4 @@
+@HD	VN:1.6	SO:coordinate
+@RG	ID:rg1	SM:early
+@SQ	SN:chrA	LN:1000
+@SQ	SN:chrB	LN:500

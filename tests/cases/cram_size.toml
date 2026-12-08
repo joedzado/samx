@@ -1,0 +1,2547 @@
+subcommand = "cram-size"
+# samtools cram-size: stdout (and -o files) compared byte-for-byte, exit status on failures (stderr
+# text is not). Inputs: CRAMs written by the reference samtools in many layouts (r_*, the repo's
+# other CRAMs, samtools' own mpileup.1.cram), synthetic CRAMs with every codec and block compression
+# method (s_*, see cram_size/gen.py) and defective files (e_*): bad codec parameters, bad slice
+# headers, truncation, checksum failures; samtools reports what it gathered and fails, or stops
+# silently. Disabled global options (--input-fmt, --output-fmt, --output-fmt-option, --reference,
+# --threads) end in the usage text on stdout with status 0.
+# Expected outputs come only from the reference image (`verify gen cram_size`).
+in_scope_flags = ["-v", "-e", "-o", "--output", "--verbose", "--encodings", "--input-fmt-option", "--verbosity", "--write-index"]
+
+[[case]]
+id = "default-cram_size-e_badbal_21.cram"
+args = ["{in:cram_size/e_badbal_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbal_30.cram"
+args = ["{in:cram_size/e_badbal_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbal_inner_21.cram"
+args = ["{in:cram_size/e_badbal_inner_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbal_inner_30.cram"
+args = ["{in:cram_size/e_badbal_inner_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbeta_21.cram"
+args = ["{in:cram_size/e_badbeta_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbeta_30.cram"
+args = ["{in:cram_size/e_badbeta_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbeta_neg_21.cram"
+args = ["{in:cram_size/e_badbeta_neg_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbeta_neg_30.cram"
+args = ["{in:cram_size/e_badbeta_neg_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbeta_short_21.cram"
+args = ["{in:cram_size/e_badbeta_short_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badbeta_short_30.cram"
+args = ["{in:cram_size/e_badbeta_short_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badext_21.cram"
+args = ["{in:cram_size/e_badext_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badext_30.cram"
+args = ["{in:cram_size/e_badext_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badext_long_21.cram"
+args = ["{in:cram_size/e_badext_long_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badext_long_30.cram"
+args = ["{in:cram_size/e_badext_long_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badgamma_21.cram"
+args = ["{in:cram_size/e_badgamma_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badgamma_30.cram"
+args = ["{in:cram_size/e_badgamma_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badhuff_bytearray_21.cram"
+args = ["{in:cram_size/e_badhuff_bytearray_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badhuff_bytearray_30.cram"
+args = ["{in:cram_size/e_badhuff_bytearray_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badhuff_len_21.cram"
+args = ["{in:cram_size/e_badhuff_len_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badhuff_len_30.cram"
+args = ["{in:cram_size/e_badhuff_len_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badhuff_ncodes_21.cram"
+args = ["{in:cram_size/e_badhuff_ncodes_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badhuff_ncodes_30.cram"
+args = ["{in:cram_size/e_badhuff_ncodes_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badhuff_neglen_21.cram"
+args = ["{in:cram_size/e_badhuff_neglen_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badhuff_neglen_30.cram"
+args = ["{in:cram_size/e_badhuff_neglen_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badmapsize_21.cram"
+args = ["{in:cram_size/e_badmapsize_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badmapsize_30.cram"
+args = ["{in:cram_size/e_badmapsize_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badstop_21.cram"
+args = ["{in:cram_size/e_badstop_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badstop_30.cram"
+args = ["{in:cram_size/e_badstop_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badstop_int_21.cram"
+args = ["{in:cram_size/e_badstop_int_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badstop_int_30.cram"
+args = ["{in:cram_size/e_badstop_int_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badsub_golomb_21.cram"
+args = ["{in:cram_size/e_badsub_golomb_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badsub_golomb_30.cram"
+args = ["{in:cram_size/e_badsub_golomb_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badsubexp_21.cram"
+args = ["{in:cram_size/e_badsubexp_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badsubexp_30.cram"
+args = ["{in:cram_size/e_badsubexp_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badtag_beta_21.cram"
+args = ["{in:cram_size/e_badtag_beta_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badtag_beta_30.cram"
+args = ["{in:cram_size/e_badtag_beta_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badtag_huff_21.cram"
+args = ["{in:cram_size/e_badtag_huff_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badtag_huff_30.cram"
+args = ["{in:cram_size/e_badtag_huff_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badtag_null_21.cram"
+args = ["{in:cram_size/e_badtag_null_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_badtag_null_30.cram"
+args = ["{in:cram_size/e_badtag_null_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_block_method9_21.cram"
+args = ["{in:cram_size/e_block_method9_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_block_method9_30.cram"
+args = ["{in:cram_size/e_block_method9_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_chdr_empty_21.cram"
+args = ["{in:cram_size/e_chdr_empty_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_chdr_empty_30.cram"
+args = ["{in:cram_size/e_chdr_empty_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_chdr_trunc_21.cram"
+args = ["{in:cram_size/e_chdr_trunc_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_chdr_trunc_30.cram"
+args = ["{in:cram_size/e_chdr_trunc_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_container_crc.cram"
+args = ["{in:cram_size/e_container_crc.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_cut_3bytes.cram"
+args = ["{in:cram_size/e_cut_3bytes.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_cut_after_container.cram"
+args = ["{in:cram_size/e_cut_after_container.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_cut_in_block.cram"
+args = ["{in:cram_size/e_cut_in_block.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_cut_in_header.cram"
+args = ["{in:cram_size/e_cut_in_header.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_eof_cut.cram"
+args = ["{in:cram_size/e_eof_cut.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_filedef_only.cram"
+args = ["{in:cram_size/e_filedef_only.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_header_block_crc.cram"
+args = ["{in:cram_size/e_header_block_crc.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_header_container_crc.cram"
+args = ["{in:cram_size/e_header_container_crc.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_header_len.cram"
+args = ["{in:cram_size/e_header_len.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_header_noblocks.cram"
+args = ["{in:cram_size/e_header_noblocks.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_header_notgzip.cram"
+args = ["{in:cram_size/e_header_notgzip.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_landmarks_extra_21.cram"
+args = ["{in:cram_size/e_landmarks_extra_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_landmarks_extra_30.cram"
+args = ["{in:cram_size/e_landmarks_extra_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_minor9.cram"
+args = ["{in:cram_size/e_minor9.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_no_eof.cram"
+args = ["{in:cram_size/e_no_eof.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_only_header.cram"
+args = ["{in:cram_size/e_only_header.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_only_header_noeof.cram"
+args = ["{in:cram_size/e_only_header_noeof.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_pm_unknown_21.cram"
+args = ["{in:cram_size/e_pm_unknown_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_pm_unknown_30.cram"
+args = ["{in:cram_size/e_pm_unknown_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_short_def.cram"
+args = ["{in:cram_size/e_short_def.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_content_type_21.cram"
+args = ["{in:cram_size/e_slice_content_type_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_content_type_30.cram"
+args = ["{in:cram_size/e_slice_content_type_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_garbage_21.cram"
+args = ["{in:cram_size/e_slice_garbage_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_garbage_30.cram"
+args = ["{in:cram_size/e_slice_garbage_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_nblocks0_21.cram"
+args = ["{in:cram_size/e_slice_nblocks0_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_nblocks0_30.cram"
+args = ["{in:cram_size/e_slice_nblocks0_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_nblocks_big_21.cram"
+args = ["{in:cram_size/e_slice_nblocks_big_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_nblocks_big_30.cram"
+args = ["{in:cram_size/e_slice_nblocks_big_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_negstart_21.cram"
+args = ["{in:cram_size/e_slice_negstart_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_negstart_30.cram"
+args = ["{in:cram_size/e_slice_negstart_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_nids0_21.cram"
+args = ["{in:cram_size/e_slice_nids0_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_nids0_30.cram"
+args = ["{in:cram_size/e_slice_nids0_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_short_md5_21.cram"
+args = ["{in:cram_size/e_slice_short_md5_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_slice_short_md5_30.cram"
+args = ["{in:cram_size/e_slice_short_md5_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_ver0.cram"
+args = ["{in:cram_size/e_ver0.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_ver4.cram"
+args = ["{in:cram_size/e_ver4.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_ver5.cram"
+args = ["{in:cram_size/e_ver5.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_zero_slices_21.cram"
+args = ["{in:cram_size/e_zero_slices_21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_zero_slices_30.cram"
+args = ["{in:cram_size/e_zero_slices_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-mpileup.1.cram"
+args = ["{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_archive.cram"
+args = ["{in:cram_size/r_archive.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_archive_all.cram"
+args = ["{in:cram_size/r_archive_all.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_embed.cram"
+args = ["{in:cram_size/r_embed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_embed2.cram"
+args = ["{in:cram_size/r_embed2.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_fast.cram"
+args = ["{in:cram_size/r_fast.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_hdr_only.cram"
+args = ["{in:cram_size/r_hdr_only.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_lossy.cram"
+args = ["{in:cram_size/r_lossy.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_mdnm.cram"
+args = ["{in:cram_size/r_mdnm.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_mix.cram"
+args = ["{in:cram_size/r_mix.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_multiref_single.cram"
+args = ["{in:cram_size/r_multiref_single.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_multiseq.cram"
+args = ["{in:cram_size/r_multiseq.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_nopos_delta.cram"
+args = ["{in:cram_size/r_nopos_delta.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_noref.cram"
+args = ["{in:cram_size/r_noref.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_slices.cram"
+args = ["{in:cram_size/r_slices.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_small.cram"
+args = ["{in:cram_size/r_small.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_unmapped.cram"
+args = ["{in:cram_size/r_unmapped.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_v21.cram"
+args = ["{in:cram_size/r_v21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_v30.cram"
+args = ["{in:cram_size/r_v30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_v30_bz_lzma.cram"
+args = ["{in:cram_size/r_v30_bz_lzma.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_v30_level1.cram"
+args = ["{in:cram_size/r_v30_level1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_v30_level9.cram"
+args = ["{in:cram_size/r_v30_level9.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-r_v31.cram"
+args = ["{in:cram_size/r_v31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_base21.cram"
+args = ["{in:cram_size/s_base21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_base30.cram"
+args = ["{in:cram_size/s_base30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_base31.cram"
+args = ["{in:cram_size/s_base31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_embed21.cram"
+args = ["{in:cram_size/s_embed21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_embed30.cram"
+args = ["{in:cram_size/s_embed30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_embed31.cram"
+args = ["{in:cram_size/s_embed31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_embed_bad21.cram"
+args = ["{in:cram_size/s_embed_bad21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_embed_bad30.cram"
+args = ["{in:cram_size/s_embed_bad30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_embed_bad31.cram"
+args = ["{in:cram_size/s_embed_bad31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_methods21.cram"
+args = ["{in:cram_size/s_methods21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_methods30.cram"
+args = ["{in:cram_size/s_methods30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_methods31.cram"
+args = ["{in:cram_size/s_methods31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_multi21.cram"
+args = ["{in:cram_size/s_multi21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_multi30.cram"
+args = ["{in:cram_size/s_multi30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_multi31.cram"
+args = ["{in:cram_size/s_multi31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_ratio21.cram"
+args = ["{in:cram_size/s_ratio21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_ratio30.cram"
+args = ["{in:cram_size/s_ratio30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_ratio31.cram"
+args = ["{in:cram_size/s_ratio31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_unmapped_slice21.cram"
+args = ["{in:cram_size/s_unmapped_slice21.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-s_v1.cram"
+args = ["{in:cram_size/s_v1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix.cram"
+args = ["{in:flagstat/mix.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix_v30.cram"
+args = ["{in:flagstat/mix_v30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix_noref.cram"
+args = ["{in:flagstat/mix_noref.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix_embed.cram"
+args = ["{in:flagstat/mix_embed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-mix_multi.cram"
+args = ["{in:flagstat/mix_multi.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-trunc.cram"
+args = ["{in:flagstat/trunc.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-flagstat-hdronly.cram"
+args = ["{in:flagstat/hdronly.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-auxf_values_java.cram"
+args = ["{in:htslib/auxf#values_java.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-ce_5b_java.cram"
+args = ["{in:htslib/ce#5b_java.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-xx_large_aux_java.cram"
+args = ["{in:htslib/xx#large_aux_java.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-htslib-range.cram"
+args = ["{in:htslib/range.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-depth-a.cram"
+args = ["{in:depth/a.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-depth-b.cram"
+args = ["{in:depth/b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-merge-a.cram"
+args = ["{in:merge/a.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-sort-mixed.cram"
+args = ["{in:sort/mixed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-fixmate-pairs.cram"
+args = ["{in:fixmate/pairs.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-markdup-dups.cram"
+args = ["{in:markdup/dups.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-samtools-test_input_1_a.cram"
+args = ["{in:samtools/test_input_1_a.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_archive.cram"
+args = ["{in:view_review/count_archive.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_embed.cram"
+args = ["{in:view_review/count_embed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_fast.cram"
+args = ["{in:view_review/count_fast.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_noref.cram"
+args = ["{in:view_review/count_noref.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_pair.cram"
+args = ["{in:view_review/count_pair.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_v30.cram"
+args = ["{in:view_review/count_v30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-count_v31.cram"
+args = ["{in:view_review/count_v31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-cram_quirks.cram"
+args = ["{in:view_review/cram_quirks.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-view_review-unmapped_placed.cram"
+args = ["{in:view_review/unmapped_placed.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v-cram_size-e_block_method9_21.cram"
+args = ["-v", "{in:cram_size/e_block_method9_21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_block_method9_21.cram"
+args = ["-e", "{in:cram_size/e_block_method9_21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_block_method9_30.cram"
+args = ["-v", "{in:cram_size/e_block_method9_30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_block_method9_30.cram"
+args = ["-e", "{in:cram_size/e_block_method9_30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_container_crc.cram"
+args = ["-v", "{in:cram_size/e_container_crc.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_container_crc.cram"
+args = ["-e", "{in:cram_size/e_container_crc.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_cut_3bytes.cram"
+args = ["-v", "{in:cram_size/e_cut_3bytes.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_cut_3bytes.cram"
+args = ["-e", "{in:cram_size/e_cut_3bytes.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_cut_after_container.cram"
+args = ["-v", "{in:cram_size/e_cut_after_container.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_cut_after_container.cram"
+args = ["-e", "{in:cram_size/e_cut_after_container.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_cut_in_block.cram"
+args = ["-v", "{in:cram_size/e_cut_in_block.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_cut_in_block.cram"
+args = ["-e", "{in:cram_size/e_cut_in_block.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_cut_in_header.cram"
+args = ["-v", "{in:cram_size/e_cut_in_header.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_cut_in_header.cram"
+args = ["-e", "{in:cram_size/e_cut_in_header.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_eof_cut.cram"
+args = ["-v", "{in:cram_size/e_eof_cut.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_eof_cut.cram"
+args = ["-e", "{in:cram_size/e_eof_cut.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_filedef_only.cram"
+args = ["-v", "{in:cram_size/e_filedef_only.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_filedef_only.cram"
+args = ["-e", "{in:cram_size/e_filedef_only.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_header_block_crc.cram"
+args = ["-v", "{in:cram_size/e_header_block_crc.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_header_block_crc.cram"
+args = ["-e", "{in:cram_size/e_header_block_crc.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_header_container_crc.cram"
+args = ["-v", "{in:cram_size/e_header_container_crc.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_header_container_crc.cram"
+args = ["-e", "{in:cram_size/e_header_container_crc.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_header_len.cram"
+args = ["-v", "{in:cram_size/e_header_len.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_header_len.cram"
+args = ["-e", "{in:cram_size/e_header_len.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_header_noblocks.cram"
+args = ["-v", "{in:cram_size/e_header_noblocks.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_header_noblocks.cram"
+args = ["-e", "{in:cram_size/e_header_noblocks.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_header_notgzip.cram"
+args = ["-v", "{in:cram_size/e_header_notgzip.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_header_notgzip.cram"
+args = ["-e", "{in:cram_size/e_header_notgzip.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_minor9.cram"
+args = ["-v", "{in:cram_size/e_minor9.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_minor9.cram"
+args = ["-e", "{in:cram_size/e_minor9.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_no_eof.cram"
+args = ["-v", "{in:cram_size/e_no_eof.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_no_eof.cram"
+args = ["-e", "{in:cram_size/e_no_eof.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_only_header.cram"
+args = ["-v", "{in:cram_size/e_only_header.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_only_header.cram"
+args = ["-e", "{in:cram_size/e_only_header.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_only_header_noeof.cram"
+args = ["-v", "{in:cram_size/e_only_header_noeof.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_only_header_noeof.cram"
+args = ["-e", "{in:cram_size/e_only_header_noeof.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_short_def.cram"
+args = ["-v", "{in:cram_size/e_short_def.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_short_def.cram"
+args = ["-e", "{in:cram_size/e_short_def.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_ver0.cram"
+args = ["-v", "{in:cram_size/e_ver0.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_ver0.cram"
+args = ["-e", "{in:cram_size/e_ver0.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_ver4.cram"
+args = ["-v", "{in:cram_size/e_ver4.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_ver4.cram"
+args = ["-e", "{in:cram_size/e_ver4.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_ver5.cram"
+args = ["-v", "{in:cram_size/e_ver5.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_ver5.cram"
+args = ["-e", "{in:cram_size/e_ver5.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_zero_slices_21.cram"
+args = ["-v", "{in:cram_size/e_zero_slices_21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_zero_slices_21.cram"
+args = ["-e", "{in:cram_size/e_zero_slices_21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-e_zero_slices_30.cram"
+args = ["-v", "{in:cram_size/e_zero_slices_30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-e_zero_slices_30.cram"
+args = ["-e", "{in:cram_size/e_zero_slices_30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-mpileup.1.cram"
+args = ["-v", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-mpileup.1.cram"
+args = ["-e", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_archive.cram"
+args = ["-v", "{in:cram_size/r_archive.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_archive.cram"
+args = ["-e", "{in:cram_size/r_archive.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_archive_all.cram"
+args = ["-v", "{in:cram_size/r_archive_all.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_archive_all.cram"
+args = ["-e", "{in:cram_size/r_archive_all.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_embed.cram"
+args = ["-v", "{in:cram_size/r_embed.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_embed.cram"
+args = ["-e", "{in:cram_size/r_embed.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_embed2.cram"
+args = ["-v", "{in:cram_size/r_embed2.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_embed2.cram"
+args = ["-e", "{in:cram_size/r_embed2.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_fast.cram"
+args = ["-v", "{in:cram_size/r_fast.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_fast.cram"
+args = ["-e", "{in:cram_size/r_fast.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_hdr_only.cram"
+args = ["-v", "{in:cram_size/r_hdr_only.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_hdr_only.cram"
+args = ["-e", "{in:cram_size/r_hdr_only.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_lossy.cram"
+args = ["-v", "{in:cram_size/r_lossy.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_lossy.cram"
+args = ["-e", "{in:cram_size/r_lossy.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_mdnm.cram"
+args = ["-v", "{in:cram_size/r_mdnm.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_mdnm.cram"
+args = ["-e", "{in:cram_size/r_mdnm.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_mix.cram"
+args = ["-v", "{in:cram_size/r_mix.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_mix.cram"
+args = ["-e", "{in:cram_size/r_mix.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_multiref_single.cram"
+args = ["-v", "{in:cram_size/r_multiref_single.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_multiref_single.cram"
+args = ["-e", "{in:cram_size/r_multiref_single.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_multiseq.cram"
+args = ["-v", "{in:cram_size/r_multiseq.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_multiseq.cram"
+args = ["-e", "{in:cram_size/r_multiseq.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_nopos_delta.cram"
+args = ["-v", "{in:cram_size/r_nopos_delta.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_nopos_delta.cram"
+args = ["-e", "{in:cram_size/r_nopos_delta.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_noref.cram"
+args = ["-v", "{in:cram_size/r_noref.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_noref.cram"
+args = ["-e", "{in:cram_size/r_noref.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_slices.cram"
+args = ["-v", "{in:cram_size/r_slices.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_slices.cram"
+args = ["-e", "{in:cram_size/r_slices.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_small.cram"
+args = ["-v", "{in:cram_size/r_small.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_small.cram"
+args = ["-e", "{in:cram_size/r_small.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_unmapped.cram"
+args = ["-v", "{in:cram_size/r_unmapped.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_unmapped.cram"
+args = ["-e", "{in:cram_size/r_unmapped.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_v21.cram"
+args = ["-v", "{in:cram_size/r_v21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_v21.cram"
+args = ["-e", "{in:cram_size/r_v21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_v30.cram"
+args = ["-v", "{in:cram_size/r_v30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_v30.cram"
+args = ["-e", "{in:cram_size/r_v30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_v30_bz_lzma.cram"
+args = ["-v", "{in:cram_size/r_v30_bz_lzma.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_v30_bz_lzma.cram"
+args = ["-e", "{in:cram_size/r_v30_bz_lzma.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_v30_level1.cram"
+args = ["-v", "{in:cram_size/r_v30_level1.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_v30_level1.cram"
+args = ["-e", "{in:cram_size/r_v30_level1.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_v30_level9.cram"
+args = ["-v", "{in:cram_size/r_v30_level9.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_v30_level9.cram"
+args = ["-e", "{in:cram_size/r_v30_level9.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-r_v31.cram"
+args = ["-v", "{in:cram_size/r_v31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-r_v31.cram"
+args = ["-e", "{in:cram_size/r_v31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_base21.cram"
+args = ["-v", "{in:cram_size/s_base21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_base21.cram"
+args = ["-e", "{in:cram_size/s_base21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_base30.cram"
+args = ["-v", "{in:cram_size/s_base30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_base30.cram"
+args = ["-e", "{in:cram_size/s_base30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_base31.cram"
+args = ["-v", "{in:cram_size/s_base31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_base31.cram"
+args = ["-e", "{in:cram_size/s_base31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_embed21.cram"
+args = ["-v", "{in:cram_size/s_embed21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_embed21.cram"
+args = ["-e", "{in:cram_size/s_embed21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_embed30.cram"
+args = ["-v", "{in:cram_size/s_embed30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_embed30.cram"
+args = ["-e", "{in:cram_size/s_embed30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_embed31.cram"
+args = ["-v", "{in:cram_size/s_embed31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_embed31.cram"
+args = ["-e", "{in:cram_size/s_embed31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_embed_bad21.cram"
+args = ["-v", "{in:cram_size/s_embed_bad21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_embed_bad21.cram"
+args = ["-e", "{in:cram_size/s_embed_bad21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_embed_bad30.cram"
+args = ["-v", "{in:cram_size/s_embed_bad30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_embed_bad30.cram"
+args = ["-e", "{in:cram_size/s_embed_bad30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_embed_bad31.cram"
+args = ["-v", "{in:cram_size/s_embed_bad31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_embed_bad31.cram"
+args = ["-e", "{in:cram_size/s_embed_bad31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_methods21.cram"
+args = ["-v", "{in:cram_size/s_methods21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_methods21.cram"
+args = ["-e", "{in:cram_size/s_methods21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_methods30.cram"
+args = ["-v", "{in:cram_size/s_methods30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_methods30.cram"
+args = ["-e", "{in:cram_size/s_methods30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_methods31.cram"
+args = ["-v", "{in:cram_size/s_methods31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_methods31.cram"
+args = ["-e", "{in:cram_size/s_methods31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_multi21.cram"
+args = ["-v", "{in:cram_size/s_multi21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_multi21.cram"
+args = ["-e", "{in:cram_size/s_multi21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_multi30.cram"
+args = ["-v", "{in:cram_size/s_multi30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_multi30.cram"
+args = ["-e", "{in:cram_size/s_multi30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_multi31.cram"
+args = ["-v", "{in:cram_size/s_multi31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_multi31.cram"
+args = ["-e", "{in:cram_size/s_multi31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_ratio21.cram"
+args = ["-v", "{in:cram_size/s_ratio21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_ratio21.cram"
+args = ["-e", "{in:cram_size/s_ratio21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_ratio30.cram"
+args = ["-v", "{in:cram_size/s_ratio30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_ratio30.cram"
+args = ["-e", "{in:cram_size/s_ratio30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_ratio31.cram"
+args = ["-v", "{in:cram_size/s_ratio31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_ratio31.cram"
+args = ["-e", "{in:cram_size/s_ratio31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_unmapped_slice21.cram"
+args = ["-v", "{in:cram_size/s_unmapped_slice21.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_unmapped_slice21.cram"
+args = ["-e", "{in:cram_size/s_unmapped_slice21.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-cram_size-s_v1.cram"
+args = ["-v", "{in:cram_size/s_v1.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-cram_size-s_v1.cram"
+args = ["-e", "{in:cram_size/s_v1.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-flagstat-mix.cram"
+args = ["-v", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-flagstat-mix.cram"
+args = ["-e", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-flagstat-mix_v30.cram"
+args = ["-v", "{in:flagstat/mix_v30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-flagstat-mix_v30.cram"
+args = ["-e", "{in:flagstat/mix_v30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-flagstat-mix_noref.cram"
+args = ["-v", "{in:flagstat/mix_noref.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-flagstat-mix_noref.cram"
+args = ["-e", "{in:flagstat/mix_noref.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-flagstat-mix_embed.cram"
+args = ["-v", "{in:flagstat/mix_embed.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-flagstat-mix_embed.cram"
+args = ["-e", "{in:flagstat/mix_embed.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-flagstat-mix_multi.cram"
+args = ["-v", "{in:flagstat/mix_multi.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-flagstat-mix_multi.cram"
+args = ["-e", "{in:flagstat/mix_multi.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-flagstat-trunc.cram"
+args = ["-v", "{in:flagstat/trunc.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-flagstat-trunc.cram"
+args = ["-e", "{in:flagstat/trunc.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-flagstat-hdronly.cram"
+args = ["-v", "{in:flagstat/hdronly.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-flagstat-hdronly.cram"
+args = ["-e", "{in:flagstat/hdronly.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-htslib-auxf_values_java.cram"
+args = ["-v", "{in:htslib/auxf#values_java.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-htslib-auxf_values_java.cram"
+args = ["-e", "{in:htslib/auxf#values_java.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-htslib-ce_5b_java.cram"
+args = ["-v", "{in:htslib/ce#5b_java.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-htslib-ce_5b_java.cram"
+args = ["-e", "{in:htslib/ce#5b_java.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-htslib-xx_large_aux_java.cram"
+args = ["-v", "{in:htslib/xx#large_aux_java.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-htslib-xx_large_aux_java.cram"
+args = ["-e", "{in:htslib/xx#large_aux_java.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-htslib-range.cram"
+args = ["-v", "{in:htslib/range.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-htslib-range.cram"
+args = ["-e", "{in:htslib/range.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-depth-a.cram"
+args = ["-v", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-depth-a.cram"
+args = ["-e", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-depth-b.cram"
+args = ["-v", "{in:depth/b.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-depth-b.cram"
+args = ["-e", "{in:depth/b.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-merge-a.cram"
+args = ["-v", "{in:merge/a.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-merge-a.cram"
+args = ["-e", "{in:merge/a.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-sort-mixed.cram"
+args = ["-v", "{in:sort/mixed.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-sort-mixed.cram"
+args = ["-e", "{in:sort/mixed.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-fixmate-pairs.cram"
+args = ["-v", "{in:fixmate/pairs.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-fixmate-pairs.cram"
+args = ["-e", "{in:fixmate/pairs.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-markdup-dups.cram"
+args = ["-v", "{in:markdup/dups.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-markdup-dups.cram"
+args = ["-e", "{in:markdup/dups.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-samtools-test_input_1_a.cram"
+args = ["-v", "{in:samtools/test_input_1_a.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-samtools-test_input_1_a.cram"
+args = ["-e", "{in:samtools/test_input_1_a.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-count_archive.cram"
+args = ["-v", "{in:view_review/count_archive.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-count_archive.cram"
+args = ["-e", "{in:view_review/count_archive.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-count_embed.cram"
+args = ["-v", "{in:view_review/count_embed.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-count_embed.cram"
+args = ["-e", "{in:view_review/count_embed.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-count_fast.cram"
+args = ["-v", "{in:view_review/count_fast.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-count_fast.cram"
+args = ["-e", "{in:view_review/count_fast.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-count_noref.cram"
+args = ["-v", "{in:view_review/count_noref.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-count_noref.cram"
+args = ["-e", "{in:view_review/count_noref.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-count_pair.cram"
+args = ["-v", "{in:view_review/count_pair.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-count_pair.cram"
+args = ["-e", "{in:view_review/count_pair.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-count_v30.cram"
+args = ["-v", "{in:view_review/count_v30.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-count_v30.cram"
+args = ["-e", "{in:view_review/count_v30.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-count_v31.cram"
+args = ["-v", "{in:view_review/count_v31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-count_v31.cram"
+args = ["-e", "{in:view_review/count_v31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-cram_quirks.cram"
+args = ["-v", "{in:view_review/cram_quirks.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-cram_quirks.cram"
+args = ["-e", "{in:view_review/cram_quirks.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "v-view_review-unmapped_placed.cram"
+args = ["-v", "{in:view_review/unmapped_placed.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-view_review-unmapped_placed.cram"
+args = ["-e", "{in:view_review/unmapped_placed.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "ve-cram_size-e_badbal_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badbal_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badbal_inner_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badbal_inner_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badbeta_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badbeta_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badbeta_neg_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badbeta_neg_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badbeta_short_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badbeta_short_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badext_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badext_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badext_long_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badext_long_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badgamma_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badgamma_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badhuff_bytearray_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badhuff_bytearray_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badhuff_len_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badhuff_len_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badhuff_ncodes_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badhuff_ncodes_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badhuff_neglen_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badhuff_neglen_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badmapsize_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badmapsize_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badstop_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badstop_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badstop_int_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badstop_int_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badsub_golomb_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badsub_golomb_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badsubexp_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badsubexp_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badtag_beta_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badtag_beta_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badtag_huff_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badtag_huff_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_badtag_null_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_badtag_null_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_chdr_empty_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_chdr_empty_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_chdr_trunc_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_chdr_trunc_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_landmarks_extra_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_landmarks_extra_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_pm_unknown_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_pm_unknown_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_slice_content_type_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_slice_content_type_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_slice_garbage_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_slice_garbage_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_slice_nblocks0_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_slice_nblocks0_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_slice_nblocks_big_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_slice_nblocks_big_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_slice_negstart_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_slice_negstart_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_slice_nids0_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_slice_nids0_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-cram_size-e_slice_short_md5_30.cram"
+args = ["-v", "-e", "{in:cram_size/e_slice_short_md5_30.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "ve-mpileup"
+args = ["-ve", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "vv-methods"
+args = ["-vv", "{in:cram_size/s_methods31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "v-v-methods"
+args = ["-v", "-v", "{in:cram_size/s_methods31.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "ee-base"
+args = ["-e", "-e", "{in:cram_size/s_base31.cram}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "long-verbose-mpileup"
+args = ["--verbose", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--verbose"]
+
+[[case]]
+id = "long-encodings-mpileup"
+args = ["--encodings", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--encodings"]
+
+[[case]]
+id = "long-enc-prefix"
+args = ["--enc", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--encodings"]
+
+[[case]]
+id = "long-verbose-encodings"
+args = ["--verbose", "--encodings", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--verbose", "--encodings"]
+
+[[case]]
+id = "long-verb-ambiguous"
+args = ["--verb", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "long-out-ambiguous"
+args = ["--out", "{out:o.txt}", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "opt-after-file"
+args = ["{in:cram_size/mpileup.1.cram}", "-v"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "dashdash-file"
+args = ["-v", "--", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "extra-positional"
+args = ["{in:cram_size/mpileup.1.cram}", "{in:cram_size/s_base31.cram}"]
+stdout = "text"
+
+[[case]]
+id = "o-mpileup"
+args = ["-o", "{out:o.txt}", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "o-attached"
+args = ["-o{out:o.txt}", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "o-verbose-encodings"
+args = ["-ve", "-o", "{out:o.txt}", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-o", "-v", "-e"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "output-long"
+args = ["--output", "{out:o.txt}", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--output"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "output-equals"
+args = ["--output={out:o.txt}", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--output"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "output-prefix"
+args = ["--outp", "{out:o.txt}", "-v", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--output", "-v"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "o-error-file"
+args = ["-o", "{out:o.txt}", "{in:cram_size/e_badbeta_30.cram}"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "o-not-cram"
+args = ["-o", "{out:o.txt}", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "o-missing-input"
+args = ["-o", "{out:o.txt}", "{in:cram_size/nonexistent.cram}"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "o-unwritable"
+args = ["-o", "{out:nodir/o.txt}", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-o"]
+
+[[case]]
+id = "o-last-wins"
+args = ["-o", "{out:o1.txt}", "-o", "{out:o2.txt}", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "o1.txt", compare = "text" }, { name = "o2.txt", compare = "text" }]
+
+[[case]]
+id = "o-then-usage"
+args = ["-o", "{out:o.txt}", "-x"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "o.txt", compare = "text" }]
+
+[[case]]
+id = "o-stdin"
+args = ["-o", "{out:o.txt}"]
+stdout = "text"
+flags = ["-o"]
+files = [{ name = "o.txt", compare = "text" }]
+stdin = "cram_size/mpileup.1.cram"
+
+[[case]]
+id = "stdin-implicit"
+args = []
+stdout = "text"
+stdin = "cram_size/mpileup.1.cram"
+
+[[case]]
+id = "stdin-dash"
+args = ["-"]
+stdout = "text"
+stdin = "cram_size/mpileup.1.cram"
+
+[[case]]
+id = "stdin-verbose"
+args = ["-v"]
+stdout = "text"
+flags = ["-v"]
+stdin = "cram_size/mpileup.1.cram"
+
+[[case]]
+id = "stdin-encodings"
+args = ["-e", "-"]
+stdout = "text"
+flags = ["-e"]
+stdin = "cram_size/r_v30.cram"
+
+[[case]]
+id = "stdin-cram21"
+args = []
+stdout = "text"
+stdin = "cram_size/s_base21.cram"
+
+[[case]]
+id = "stdin-error"
+args = []
+stdout = "text"
+stdin = "cram_size/e_badbeta_30.cram"
+
+[[case]]
+id = "stdin-trunc"
+args = []
+stdout = "text"
+stdin = "cram_size/e_cut_in_block.cram"
+
+[[case]]
+id = "stdin-cut-header"
+args = []
+stdout = "text"
+stdin = "cram_size/e_cut_in_header.cram"
+
+[[case]]
+id = "stdin-bam"
+args = []
+stdout = "text"
+stdin = "flagstat/mix.bam"
+
+[[case]]
+id = "stdin-sam"
+args = []
+stdout = "text"
+stdin = "flagstat/mix.sam"
+
+[[case]]
+id = "notcram-flagstat-mix.bam"
+args = ["{in:flagstat/mix.bam}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-flagstat-mix.sam"
+args = ["{in:flagstat/mix.sam}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-flagstat-mix.sam.gz"
+args = ["{in:flagstat/mix.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-flagstat-empty.bam"
+args = ["{in:flagstat/empty.bam}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-flagstat-empty.sam"
+args = ["{in:flagstat/empty.sam}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-flagstat-hdronly.bam"
+args = ["{in:flagstat/hdronly.bam}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-htslib-xx_pair.sam"
+args = ["{in:htslib/xx#pair.sam}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-htslib-range.bam"
+args = ["{in:htslib/range.bam}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-flagstat-corrupt.bam"
+args = ["{in:flagstat/corrupt.bam}"]
+stdout = "text"
+
+[[case]]
+id = "notcram-verbose"
+args = ["-v", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "missing-file"
+args = ["{in:cram_size/nonexistent.cram}"]
+stdout = "text"
+
+[[case]]
+id = "missing-file-verbose"
+args = ["-ve", "{in:cram_size/nonexistent.cram}"]
+stdout = "text"
+flags = ["-v", "-e"]
+
+[[case]]
+id = "directory"
+args = ["{in:cram_size}"]
+stdout = "text"
+
+[[case]]
+id = "bad-option-x"
+args = ["-x"]
+stdout = "text"
+
+[[case]]
+id = "bad-option-x-file"
+args = ["-x", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "bad-option-h"
+args = ["-h", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "bad-option-long"
+args = ["--bogus", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "bad-option-missing-arg"
+args = ["-o"]
+stdout = "text"
+
+[[case]]
+id = "bad-option-o-long-noarg"
+args = ["--output"]
+stdout = "text"
+
+[[case]]
+id = "bad-no-arg-given"
+args = ["--encodings=1", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "disabled-threads"
+args = ["--threads", "x", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "disabled-reference"
+args = ["--reference", "x", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "disabled-input-fmt"
+args = ["--input-fmt", "x", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "disabled-output-fmt"
+args = ["--output-fmt", "x", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "disabled-output-fmt-option"
+args = ["--output-fmt-option", "x", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "disabled-threads-short"
+args = ["-@", "2", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "disabled-input-fmt-eq"
+args = ["--input-fmt=cram", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "disabled-output-fmt-O"
+args = ["-O", "sam", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "input-fmt-option-ok"
+args = ["--input-fmt-option", "nthreads=2", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "input-fmt-option-flag"
+args = ["--input-fmt-option", "decode_md", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "input-fmt-option-bad-name"
+args = ["--input-fmt-option", "bogus_option=1", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "input-fmt-option-bad-value"
+args = ["--input-fmt-option", "nthreads=x", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "input-fmt-option-empty"
+args = ["--input-fmt-option=", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "verbosity-ok"
+args = ["--verbosity", "2", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-eq"
+args = ["--verbosity=0", "-v", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--verbosity", "-v"]
+
+[[case]]
+id = "verbosity-bad"
+args = ["--verbosity", "x", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-empty"
+args = ["--verbosity=", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "write-index-ok"
+args = ["--write-index", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "write-index-arg"
+args = ["--write-index=1", "{in:cram_size/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "global-all-ok"
+args = ["--input-fmt-option", "nthreads=1", "--verbosity", "1", "--write-index", "-e", "{in:cram_size/s_base31.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--verbosity", "--write-index", "-e"]

@@ -20,8 +20,8 @@ use noodles::sam::alignment::record::Flags;
 use samx_core::cram_write::CramOptions;
 use samx_core::header::{Header, line_tag};
 use samx_core::io::{
-    AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, WriterOptions,
-    open_output,
+    AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, SamRecord,
+    WriterOptions, open_output,
 };
 use samx_core::region::{self, IndexedReader, Region};
 
@@ -114,6 +114,19 @@ fn make_writer(
             }
             (Box::new(BgzfOut(b.build_from_writer(out))), OutFormat::Sam)
         }
+        OutKind::Fastx(kind, false) => (out, OutFormat::Fastx(kind)),
+        OutKind::Fastx(kind, true) => {
+            let mut b = bgzf::io::writer::Builder::default();
+            if let Some(l) = level
+                && let Ok(l) = bgzf::io::writer::CompressionLevel::try_from(l)
+            {
+                b = b.set_compression_level(l);
+            }
+            (
+                Box::new(BgzfOut(b.build_from_writer(out))),
+                OutFormat::Fastx(kind),
+            )
+        }
         OutKind::Cram => {
             let opts = cram.expect("set for CRAM");
             // Encoding worker threads: `-@ N` (0: encode on the main thread).
@@ -138,6 +151,19 @@ fn make_writer(
         error(e);
         Exit(1)
     })
+}
+
+/// `hts_opt_apply` of the output options (`fastq_*` configure FASTQ/FASTA output).
+fn fastq_out_opts(w: &mut AlignmentWriter, s: &Settings, path: Option<&str>) -> Result<(), Exit> {
+    w.set_fastq_options(s.ga.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())))
+        .map_err(|m| {
+            eprintln!("{m}");
+            error(format!(
+                "failed to open \"{}\" for writing",
+                path.unwrap_or("-")
+            ));
+            Exit(1)
+        })
 }
 
 /// htslib's SAM parser repairs a few inconsistencies on input: unknown/zero positions make the
@@ -365,11 +391,29 @@ impl Ctx<'_> {
 }
 
 /// Whether records can stay raw (BAM input, as samtools handles them; CRAM records are encoded
-/// to raw BAM records as they are decoded): every filter reads raw fields, and no option
-/// rewrites selected or rejected records.
+/// to raw BAM records as they are decoded; SAM lines `samfast` takes, see [`raw_options`]).
 fn raw_path(s: &Settings, format: Format, unmap: bool) -> bool {
-    matches!(format, Format::Bam | Format::Cram)
-        && !unmap
+    matches!(
+        format,
+        Format::Bam | Format::Cram | Format::Fastq | Format::Fasta
+    ) && raw_options(s, unmap)
+}
+
+/// [`raw_options`] for SAM input, where a line goes raw or through noodles line by line: also no
+/// filter whose raw and `RecordBuf` forms can disagree on the same record. `bam_get_library`
+/// (`-l`, an expression's `library`) reads an `RG` of any type as a C string, and `-d`/`-D` values
+/// read a float tag's bytes as one: both can run into the next tag, which a `RecordBuf` lacks.
+fn sam_fast_ok(s: &Settings, unmap: bool) -> bool {
+    raw_options(s, unmap)
+        && s.library.is_none()
+        && s.tvhash.is_none()
+        && !s.filter.as_ref().is_some_and(|f| f.mentions(b"library"))
+}
+
+/// No option needs a `RecordBuf`: every filter reads raw fields, and no option rewrites selected
+/// or rejected records.
+fn raw_options(s: &Settings, unmap: bool) -> bool {
+    !unmap
         && s.add_flag == 0
         && s.remove_flag == 0
         && s.keep_tag.is_none()
@@ -425,6 +469,13 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         }
         Exit(1)
     })?;
+    if let Err(m) =
+        reader.set_fastq_options(s.ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())))
+    {
+        eprintln!("{m}");
+        error(format!("failed to open \"{}\" for reading", s.fn_in));
+        return Err(Exit(1));
+    }
     reader.set_hts_thread_pool(s.ga.threads_given && s.ga.nthreads > 0);
     let sam_input = matches!(reader.format(), Format::Sam | Format::SamGz);
     let header_fail = || {
@@ -497,12 +548,13 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         let spec = s.out_spec(s.fn_out.as_deref());
         if s.compress_level == 0
             && s.out_format.is_none()
-            && spec.kind == OutKind::SamGz
-            && s.fn_out.is_some()
+            && (opts::suffix_compressed(s.fn_out.as_deref())
+                || opts::suffix_compressed(s.fn_un_out.as_deref()))
         {
             eprintln!("[view] Warning option -u ignored due to filename suffix");
         }
         let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.threads(), &s)?;
+        fastq_out_opts(&mut w, &s, s.fn_out.as_deref())?;
         if !s.no_pg {
             header.add_pg(&samx_core::pg::command_line()).map_err(|_| {
                 error("failed to add PG line to the header");
@@ -527,6 +579,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         if let Some(un) = s.fn_un_out.clone() {
             let uspec = s.out_spec(Some(&un));
             let mut w = make_writer(Some(&un), uspec, s.ga.threads(), &s)?;
+            fastq_out_opts(&mut w, &s, Some(&un))?;
             if uspec.header {
                 w.write_header(&header).map_err(|_| Exit(1))?;
             }
@@ -759,6 +812,11 @@ fn run_records(
         while samx_core::raw::next_record(stream, n_targets, &mut rec).map_err(fail)? {
             ctx.process_raw(&rec).map_err(fail)?;
         }
+    } else if sequential && let Some(r) = reader.fastx_reader().filter(|_| raw) {
+        let mut rec = Vec::new();
+        while r.read(&mut rec).map_err(fail)? {
+            ctx.process_raw(&rec).map_err(fail)?;
+        }
     } else if sequential
         && raw
         && reader.format() == Format::Cram
@@ -771,13 +829,26 @@ fn run_records(
             .is_some()
     {
     } else if sequential {
-        let parsed = header.parsed().clone();
-        reader
-            .for_each_record(&parsed, |rec| {
-                ctx.process(rec)?;
-                Ok(true)
-            })
-            .map_err(fail)?;
+        // SAM lines `samfast` takes stay raw; the rest (and other formats) are `RecordBuf`s.
+        let fast = sam_fast_ok(s, unmap)
+            && reader
+                .for_each_sam(header.parsed(), |rec| {
+                    match rec {
+                        SamRecord::Raw(r) => ctx.process_raw(r)?,
+                        SamRecord::Buf(b) => ctx.process(b)?,
+                    }
+                    Ok(true)
+                })
+                .map_err(fail)?;
+        if !fast {
+            let parsed = header.parsed().clone();
+            reader
+                .for_each_record(&parsed, |rec| {
+                    ctx.process(rec)?;
+                    Ok(true)
+                })
+                .map_err(fail)?;
+        }
     } else {
         let Some(ir) = indexed.as_mut() else {
             unreachable!("index opened for regions")

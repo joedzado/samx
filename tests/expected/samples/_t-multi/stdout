@@ -1,0 +1,5 @@
+ILLUMINA	/data/small/samples/tags.bam
+PACBIO	/data/small/samples/tags.bam
+.	/data/small/samples/s3.bam
+ILLUMINA	/data/small/samples/tags.sam
+PACBIO	/data/small/samples/tags.sam

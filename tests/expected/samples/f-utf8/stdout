@@ -1,0 +1,5 @@
+café	/data/small/samples/utf8.bam	/data/small/samples/refA.fa
+日本	/data/small/samples/utf8.bam	/data/small/samples/refA.fa
+naïve	/data/small/samples/utf8.bam	/data/small/samples/refA.fa
+éé	/data/small/samples/utf8.bam	/data/small/samples/refA.fa
+plain	/data/small/samples/utf8.bam	/data/small/samples/refA.fa

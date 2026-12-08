@@ -1,0 +1,3 @@
+libC	/data/small/samples/tags.bam	/data/small/samples/refA.fa
+libB	/data/small/samples/tags.bam	/data/small/samples/refA.fa
+libA	/data/small/samples/tags.bam	/data/small/samples/refA.fa

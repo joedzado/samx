@@ -30,6 +30,8 @@ pub enum OutKind {
     Sam,
     SamGz,
     Bam,
+    /// FASTQ or FASTA text, BGZF-compressed when `true`.
+    Fastx(crate::fastq::Kind, bool),
     Cram,
 }
 
@@ -57,6 +59,7 @@ pub struct RecordWriter {
     rb: RecordBuf,
     /// Reference names for the raw SAM formatter (set by `write_header`).
     names: Option<Vec<Box<[u8]>>>,
+    fastq: crate::fastq::Opts,
 }
 
 impl RecordWriter {
@@ -68,8 +71,8 @@ impl RecordWriter {
             return Self::cram(out, "", CramOptions::new(digit), threads);
         }
         let sink = match kind {
-            OutKind::Sam => Sink::Plain(out),
-            OutKind::SamGz | OutKind::Bam | OutKind::Cram => {
+            OutKind::Sam | OutKind::Fastx(_, false) => Sink::Plain(out),
+            OutKind::SamGz | OutKind::Bam | OutKind::Cram | OutKind::Fastx(_, true) => {
                 Sink::Bgzf(Box::new(BgzfWriter::new(out, level, threads)))
             }
         };
@@ -83,6 +86,19 @@ impl RecordWriter {
             framed: Vec::new(),
             rb: RecordBuf::default(),
             names: None,
+            fastq: crate::fastq::Opts::default(),
+        }
+    }
+
+    /// `hts_opt_apply` of `--output-fmt-option` settings: the `fastq_*` ones configure FASTQ or
+    /// FASTA output; other formats ignore them.
+    pub fn set_fastq_options<'a>(
+        &mut self,
+        list: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<(), String> {
+        match self.kind {
+            OutKind::Fastx(..) => self.fastq.apply_all(list),
+            _ => Ok(()),
         }
     }
 
@@ -106,6 +122,7 @@ impl RecordWriter {
             framed: Vec::new(),
             rb: RecordBuf::default(),
             names: None,
+            fastq: crate::fastq::Opts::default(),
         }
     }
 
@@ -143,6 +160,7 @@ impl RecordWriter {
         }
         match (&mut self.sink, self.kind) {
             (Sink::Cram { w, .. }, _) => w.write_header(header),
+            (_, OutKind::Fastx(..)) => Ok(()),
             (Sink::Plain(w), _) => w.write_all(header.text()),
             (Sink::Bgzf(w), OutKind::Bam) => {
                 w.write(&header.to_bam_bytes())?;
@@ -165,6 +183,9 @@ impl RecordWriter {
         let Sink::Bgzf(w) = &mut self.sink else {
             return Err(());
         };
+        if matches!(self.kind, OutKind::Fastx(..)) {
+            return Err(());
+        }
         let n_refs = header.parsed().reference_sequences().len();
         let (fmt, min_shift, n_lvls) = if min_shift > 0 {
             // htslib reads `h->target_len`, which holds at most UINT32_MAX (longer `LN`s live
@@ -220,6 +241,19 @@ impl RecordWriter {
     /// `sam_write1` for a record in written form.
     pub fn write_record(&mut self, header: &Header, rec: &[u8]) -> io::Result<()> {
         match self.kind {
+            OutKind::Fastx(kind, _) => {
+                self.line.clear();
+                crate::fastq::format_record(&self.fastq, kind, rec, &mut self.line)
+                    .map_err(|()| io::Error::other("failed to format a FASTQ/FASTA record"))?;
+                match &mut self.sink {
+                    Sink::Plain(w) => w.write_all(&self.line)?,
+                    Sink::Bgzf(w) => {
+                        w.flush_try(self.line.len())?;
+                        w.write(&self.line)?;
+                    }
+                    Sink::Cram { .. } => unreachable!("FASTQ output has no CRAM sink"),
+                }
+            }
             OutKind::Cram => {
                 let Sink::Cram { w, .. } = &mut self.sink else {
                     unreachable!("CRAM output has a CRAM sink")

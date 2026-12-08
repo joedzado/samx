@@ -1,0 +1,10 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -1 R1.fastq -2 R2.fastq
+@RG	ID:grp
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools view -h /data/small/import/pair.samx.bam
+p1	77	*	0	0	*	*	0	0	ACGTN	IIIII	XA:i:3	RG:Z:old	RG:Z:grp	XO:i:0
+p1	141	*	0	0	*	*	0	0	TTGCA	JJJJJ	RG:Z:grp	XO:i:1
+p2	77	*	0	0	*	*	0	0	GGCC	####	RG:Z:grp	XO:i:2
+p2	141	*	0	0	*	*	0	0	AAAA	$$$$	RG:Z:grp	XO:i:3
+p3	77	*	0	0	*	*	0	0	T	~	RG:Z:grp	XO:i:4
+p3	141	*	0	0	*	*	0	0	*	*	RG:Z:grp	XO:i:5

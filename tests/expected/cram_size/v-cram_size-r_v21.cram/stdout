@@ -1,0 +1,49 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            0            0 100.00% raw        
+BLOCK       11        18675         4601  24.64% gzip        RN
+BLOCK       12       100000        24230  24.23% gzip        QS
+BLOCK       13           26           26 100.00% raw         IN
+BLOCK       15          600          215  35.83% gzip-min    BF
+BLOCK       15          400          120  30.00% gzip        BF
+BLOCK       17          600          202  33.67% gzip-min    AP
+BLOCK       17          400          125  31.25% gzip        AP
+BLOCK       19          800          187  23.38% gzip-min    MQ
+BLOCK       19          200           36  18.00% gzip        MQ
+BLOCK       26          600          304  50.67% gzip-min    FN
+BLOCK       26          400          192  48.00% gzip        FN
+BLOCK       27          950          104  10.95% gzip-min    FC
+BLOCK       27          565           70  12.39% gzip        FC
+BLOCK       28          950          700  73.68% gzip-min    FP
+BLOCK       28          565          414  73.27% gzip        FP
+BLOCK       30            5            5 100.00% raw         BA
+BLOCK       31          942          375  39.81% gzip-min    BS
+BLOCK       31          559          192  34.35% gzip        BS
+BLOCK       32          600          192  32.00% gzip-min    TL
+BLOCK       32          400          125  31.25% gzip        TL
+BLOCK  4281155          360           69  19.17% gzip-min    ASC
+BLOCK  4281155          255           46  18.04% gzip        ASC
+BLOCK  4281187          183          170  92.90% gzip-min    ASc
+BLOCK  4281187          126          126 100.00% raw         ASc
+BLOCK  4281187           76           74  97.37% gzip        ASc
+BLOCK  5785411          600           97  16.17% gzip-min    XGC
+BLOCK  5785411          400           65  16.25% gzip        XGC
+BLOCK  5786947          600          300  50.00% gzip-min    XMC
+BLOCK  5786947          400          192  48.00% gzip        XMC
+BLOCK  5787203          600           69  11.50% gzip-min    XNC
+BLOCK  5787203          400           46  11.50% gzip        XNC
+BLOCK  5787459          600           93  15.50% gzip-min    XOC
+BLOCK  5787459          400           65  16.25% gzip        XOC
+BLOCK  5788483          360           69  19.17% gzip-min    XSC
+BLOCK  5788483          255           46  18.04% gzip        XSC
+BLOCK  5788515          169          156  92.31% gzip        XSc
+BLOCK  5788515          126          126 100.00% raw         XSc
+BLOCK  5788515           90           85  94.44% gzip-min    XSc
+BLOCK  5854298         2400           93   3.88% gzip-min    YTZ
+BLOCK  5854298         1600           62   3.88% gzip        YTZ
+
+Number of containers                   3
+Number of slices                       5
+Number of sequences                 1000
+Number of bases                   100000
+Total file size                    47399
+Format overhead size               12935
