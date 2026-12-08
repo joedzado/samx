@@ -17,7 +17,9 @@
 use std::io::{self, Write};
 
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use crossterm::style::{Attribute, Color, Print, SetAttribute, SetBackgroundColor, SetForegroundColor};
+use crossterm::style::{
+    Attribute, Color, Print, SetAttribute, SetBackgroundColor, SetForegroundColor,
+};
 use crossterm::{QueueableCommand, cursor, terminal};
 
 use super::draw::{
@@ -148,7 +150,12 @@ impl Win {
             self.put(y, 0, b'|');
             self.put(y, self.w - 1, b'|');
         }
-        for (y, x) in [(0, 0), (0, self.w - 1), (self.h - 1, 0), (self.h - 1, self.w - 1)] {
+        for (y, x) in [
+            (0, 0),
+            (0, self.w - 1),
+            (self.h - 1, 0),
+            (self.h - 1, self.w - 1),
+        ] {
             self.put(y, x, b'+');
         }
         self.attrs = a;
@@ -462,9 +469,7 @@ impl Term {
         self.std = Win::new(self.rows, self.cols, 0, 0);
         tv.mrow = self.rows;
         tv.mcol = self.cols;
-        let _ = self
-            .out
-            .queue(terminal::Clear(terminal::ClearType::All));
+        let _ = self.out.queue(terminal::Clear(terminal::ClearType::All));
     }
 
     /// `curses_loop` after the first draw.
@@ -628,7 +633,9 @@ impl Term {
 
     /// `tv_win_listref`
     fn listref(&mut self, tv: &Tview, matches: &[usize], num: usize, tab_index: i32, upper: i32) {
-        let Some(win) = self.wlistref.as_mut() else { return };
+        let Some(win) = self.wlistref.as_mut() else {
+            return;
+        };
         win.erase();
         win.border();
         if num == 0 {
@@ -695,10 +702,7 @@ impl Term {
             let mut invalid = false;
             let Some(c) = self.wgetch(1) else { return };
             self.refresh_win(1);
-            let tabbing = matches!(
-                c,
-                Key::Ch(9) | Key::Up | Key::Down | Key::BTab
-            );
+            let tabbing = matches!(c, Key::Ch(9) | Key::Up | Key::Down | Key::BTab);
             match c {
                 Key::Backspace | Key::Ch(0x08) | Key::Ch(0x7f) => {
                     s.pop();
@@ -854,4 +858,3 @@ fn map_key(k: KeyEvent) -> Key {
         _ => Key::Other,
     }
 }
-

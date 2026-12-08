@@ -126,7 +126,10 @@ fn rg_sample(h: &Header, sample: &str) -> HashSet<Vec<u8>> {
         let Some(rest) = line.strip_prefix(b"@RG\t") else {
             continue;
         };
-        let field = |tag: &[u8]| rest.split(|&c| c == b'\t').find_map(|f| f.strip_prefix(tag));
+        let field = |tag: &[u8]| {
+            rest.split(|&c| c == b'\t')
+                .find_map(|f| f.strip_prefix(tag))
+        };
         let Some(id) = field(b"ID:") else { continue };
         if id != sample.as_bytes() && field(b"SM:") != Some(sample.as_bytes()) {
             continue;
@@ -165,7 +168,7 @@ pub(crate) fn run_impl(args: &[String], extra: usize, print: bool) -> Result<u8>
                 let (w, ok) = strtol(&v);
                 display_width = w as i32;
                 if !ok || display_width < 1 {
-                    eprint!("Could not parse: -w {v}\n");
+                    eprintln!("Could not parse: -w {v}");
                     return Ok(1);
                 }
             }
@@ -193,15 +196,19 @@ pub(crate) fn run_impl(args: &[String], extra: usize, print: bool) -> Result<u8>
         return usage_exit();
     }
     if display_width != 0 && mode == Mode::Curses {
-        eprint!("The -w option is currently supported only with -d T and -d H\n");
+        eprintln!("The -w option is currently supported only with -d T and -d H");
         return Ok(1);
     }
     let (fasta, fn_idx, aln) = if !has_index_file {
-        (pos.get(1).cloned().or(ga.reference.clone()), None, pos[0].clone())
+        (
+            pos.get(1).cloned().or(ga.reference.clone()),
+            None,
+            pos[0].clone(),
+        )
     } else {
         let r = pos.get(2).cloned().or(ga.reference.clone());
         if pos.len() < 2 {
-            eprint!("Incorrect number of arguments provided! Aborting...\n");
+            eprintln!("Incorrect number of arguments provided! Aborting...");
             return Ok(1);
         }
         (r, Some(pos[1].clone()), pos[1].clone())

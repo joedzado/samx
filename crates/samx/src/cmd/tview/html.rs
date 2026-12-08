@@ -98,9 +98,7 @@ pub fn write_html(g: &Grid, title: &[u8], pos1: i64, out: &mut Vec<u8>) {
     out.extend_from_slice(title);
     let _ = write!(out, ":{pos1}</title>");
     out.extend_from_slice(b"<style type='text/css'>\n");
-    out.extend_from_slice(
-        b".tviewbody { margin:5px; background-color:white;text-align:center;}\n",
-    );
+    out.extend_from_slice(b".tviewbody { margin:5px; background-color:white;text-align:center;}\n");
     out.extend_from_slice(b".tviewtitle {text-align:center;}\n");
     out.extend_from_slice(b".tviewpre { margin:5px; background-color:white;}\n");
     for (id, col) in [

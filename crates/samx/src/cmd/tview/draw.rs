@@ -222,7 +222,11 @@ fn ce_i(b: &Bam, i: i64) -> u8 {
         cur_b = seq_char(b, i);
     } else {
         cur_color = cs_at(cs, i + 1);
-        prev_b = if i == 0 { cs_at(cs, 0) } else { seq_char(b, i - 1) };
+        prev_b = if i == 0 {
+            cs_at(cs, 0)
+        } else {
+            seq_char(b, i - 1)
+        };
         cur_b = seq_char(b, i);
     }
     let (a, c) = (nt2int(prev_b), nt2int(cur_b));
@@ -292,7 +296,12 @@ impl Tview {
     }
 
     /// `base_draw_aln`
-    pub fn draw_aln<S: Screen>(&mut self, scr: &mut S, tid: i32, pos: i64) -> Result<(), DrawError> {
+    pub fn draw_aln<S: Screen>(
+        &mut self,
+        scr: &mut S,
+        tid: i32,
+        pos: i64,
+    ) -> Result<(), DrawError> {
         scr.clear();
         self.curr_tid = tid;
         self.left_pos = pos;
@@ -300,7 +309,9 @@ impl Tview {
         self.ccol = 0;
         if let Some(fai) = &mut self.fai {
             self.reference = None;
-            let name = tid2name(&self.header, self.curr_tid).unwrap_or_default().to_vec();
+            let name = tid2name(&self.header, self.curr_tid)
+                .unwrap_or_default()
+                .to_vec();
             match fai.fetch_seq64(
                 &name,
                 self.left_pos,
@@ -327,28 +338,30 @@ impl Tview {
         }
         let mut b = Bam::default();
         let mut failed = false;
-        while have_ref {
-            match self.input.next(&mut b) {
-                Ok(true) => {}
-                Ok(false) => break,
-                Err(_) => return Err(DrawError::Read),
-            }
-            if !self.keep(&b) {
-                continue;
-            }
-            if self.no_skip {
-                for c in b.cigar.iter_mut() {
-                    if *c & 0xf == BAM_CREF_SKIP {
-                        *c = (*c >> 4 << 4) | BAM_CDEL;
+        if have_ref {
+            loop {
+                match self.input.next(&mut b) {
+                    Ok(true) => {}
+                    Ok(false) => break,
+                    Err(_) => return Err(DrawError::Read),
+                }
+                if !self.keep(&b) {
+                    continue;
+                }
+                if self.no_skip {
+                    for c in b.cigar.iter_mut() {
+                        if *c & 0xf == BAM_CREF_SKIP {
+                            *c = (*c >> 4 << 4) | BAM_CDEL;
+                        }
                     }
                 }
+                if failed || plp.push(&mut b).is_err() {
+                    // samtools ignores the pileup's error; nothing more is drawn.
+                    failed = true;
+                    continue;
+                }
+                self.drain(scr, &mut plp, &mut failed);
             }
-            if failed || plp.push(&mut b).is_err() {
-                // samtools ignores the pileup's error; nothing more is drawn.
-                failed = true;
-                continue;
-            }
-            self.drain(scr, &mut plp, &mut failed);
         }
         plp.push_eof();
         self.drain(scr, &mut plp, &mut failed);
@@ -487,7 +500,8 @@ impl Tview {
         let mut max_ins = 0i32;
         self.ins_len.clear();
         if self.ins {
-            self.ins_seq.resize_with(pl.len().max(self.ins_seq.len()), Vec::new);
+            self.ins_seq
+                .resize_with(pl.len().max(self.ins_seq.len()), Vec::new);
             for (k, p) in pl.iter().enumerate() {
                 let len = insertion(p, plp.bam(p.node), &mut self.ins_seq[k]);
                 self.ins_len.push(len);
@@ -608,7 +622,11 @@ impl Tview {
                         attr |= scr.colorpair(x);
                     }
                     scr.attron(attr);
-                    scr.mvaddch(row, self.ccol, if rev { tolower(chr) } else { toupper(chr) });
+                    scr.mvaddch(
+                        row,
+                        self.ccol,
+                        if rev { tolower(chr) } else { toupper(chr) },
+                    );
                     scr.attroff(attr);
                 }
             }

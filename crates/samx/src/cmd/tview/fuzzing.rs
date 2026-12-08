@@ -81,7 +81,7 @@ pub fn fuzz_region(data: &[u8]) {
     };
     let names = Names::new(&h);
     if let Some((tid, beg, end)) = parse_region(data, &names) {
-        assert!(tid >= 0 && tid < 5);
+        assert!((0..5).contains(&tid));
         let _ = (beg, end);
     }
 }

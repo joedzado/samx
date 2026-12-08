@@ -267,7 +267,13 @@ impl Caller {
             q = q.clamp(4, 63);
             let base = if p.qpos < l_qseq {
                 let s = b.seqi(p.qpos as usize);
-                i32::from(SEQ_NT16_INT[if s != 0 { s as usize } else { ref_base as usize }])
+                i32::from(
+                    SEQ_NT16_INT[if s != 0 {
+                        s as usize
+                    } else {
+                        ref_base as usize
+                    }],
+                )
             } else {
                 4
             };

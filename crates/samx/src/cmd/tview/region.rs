@@ -22,7 +22,10 @@ impl Names {
             let Some(rest) = line.strip_prefix(b"@SQ\t") else {
                 continue;
             };
-            let field = |tag: &[u8]| rest.split(|&c| c == b'\t').find_map(|f| f.strip_prefix(tag));
+            let field = |tag: &[u8]| {
+                rest.split(|&c| c == b'\t')
+                    .find_map(|f| f.strip_prefix(tag))
+            };
             let Some(tid) = field(b"SN:").and_then(|n| refs.get_index_of(n)) else {
                 continue;
             };
