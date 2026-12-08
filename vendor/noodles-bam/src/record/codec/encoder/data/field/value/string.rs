@@ -21,13 +21,9 @@ pub(super) fn write_string(dst: &mut Vec<u8>, s: &BStr) -> io::Result<()> {
     }
 }
 
-// § 1.5 "The alignment section: optional fields" (2024-11-06): "`[ !-~]*`".
-fn is_valid(s: &BStr) -> bool {
-    fn is_valid_char(b: u8) -> bool {
-        matches!(b, b' '..=b'~')
-    }
-
-    s.iter().fold(true, |acc, &b| acc & is_valid_char(b))
+// samx patch: htslib writes a `Z` value of any bytes (the spec's "`[ !-~]*`" is not checked).
+fn is_valid(_: &BStr) -> bool {
+    true
 }
 
 #[cfg(test)]
@@ -44,11 +40,10 @@ mod tests {
         write_string(&mut buf, BStr::new(b"ndls"))?;
         assert_eq!(buf, [b'n', b'd', b'l', b's', 0x00]);
 
+        // samx patch: any bytes, as htslib.
         buf.clear();
-        assert!(matches!(
-            write_string(&mut buf, BStr::new("🍜")),
-            Err(e) if e.kind() == io::ErrorKind::InvalidInput
-        ));
+        write_string(&mut buf, BStr::new("🍜"))?;
+        assert_eq!(buf, [0xf0, 0x9f, 0x8d, 0x9c, 0x00]);
 
         Ok(())
     }
@@ -58,8 +53,6 @@ mod tests {
         assert!(is_valid(BStr::new(b"")));
         assert!(is_valid(BStr::new(b"ndls")));
         assert!(is_valid(BStr::new(b" ")));
-
-        assert!(!is_valid(BStr::new(b"\t")));
-        assert!(!is_valid(BStr::new("🍜")));
+        assert!(is_valid(BStr::new("🍜")));
     }
 }

@@ -98,7 +98,7 @@ pub fn fuzz_depth(data: &[u8]) {
 pub fn fuzz_sam_lines(data: &[u8]) {
     use noodles::sam::alignment::RecordBuf;
 
-    use super::input::{Rec, from_buf, refs_of};
+    use super::input::{Rec, check_sam_lengths, from_buf, refs_of};
     use samx_core::samline::{SamParser, text_flag};
 
     const HEADER: &[u8] = b"@SQ\tSN:chr1\tLN:1000\n@SQ\tSN:chr2\tLN:500\n@SQ\tSN:c=3\tLN:10\n";
@@ -123,6 +123,15 @@ pub fn fuzz_sam_lines(data: &[u8]) {
             full.push(b'\n');
             let mut rb = RecordBuf::default();
             let n = noodles::sam::io::Reader::new(&full[..]).read_record_buf(h.parsed(), &mut rb);
+            if check_sam_lengths(&fast).is_err() {
+                // `sam_lines` rejects it right after parsing, as noodles does while parsing.
+                assert!(
+                    n.is_err(),
+                    "noodles accepted a CIGAR/SEQ length mismatch: {:?}",
+                    String::from_utf8_lossy(line)
+                );
+                continue;
+            }
             assert!(
                 matches!(n, Ok(x) if x > 0),
                 "fast path accepted a line noodles rejects: {:?} ({n:?})",

@@ -548,9 +548,19 @@ fn kind_code(k: Kind) -> u32 {
     }
 }
 
-/// htslib `sam_parse1` rejects a mapped record whose CIGAR query length differs from SEQ.
+/// htslib's decoders reject a mapped record whose CIGAR query length differs from SEQ
+/// (`bam_read1`).
 pub(crate) fn check_lengths(r: &Rec) -> io::Result<()> {
-    if r.l_qseq > 0 && !r.cigar.is_empty() && r.flag & 4 == 0 && r.qlen() != r.l_qseq as i64 {
+    if r.flag & 4 == 0 {
+        check_sam_lengths(r)?;
+    }
+    Ok(())
+}
+
+/// htslib `sam_parse1` rejects a SAM record whose CIGAR query length differs from a non-empty
+/// SEQ, whatever its flag says.
+pub(crate) fn check_sam_lengths(r: &Rec) -> io::Result<()> {
+    if r.l_qseq > 0 && !r.cigar.is_empty() && r.qlen() != r.l_qseq as i64 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "CIGAR and query sequence are of different length",
@@ -633,7 +643,7 @@ fn sam_lines(body: &mut dyn BufRead, h: &Header, need: Need, out: &mut Out) -> i
                 rec.flag = f;
             }
         }
-        check_lengths(rec)?;
+        check_sam_lengths(rec)?;
         if !out.commit() {
             return Ok(());
         }
