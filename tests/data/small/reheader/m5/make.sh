@@ -42,6 +42,9 @@ H = {
 }
 for k, v in H.items():
     open(f"{k}.sam", "w").write("\n".join(v) + "\n")
+# A UR that is not UTF-8 names that file, whose bytes samtools opens as they are; the case copies
+# ref.fa to the name its lossy UTF-8 reading would give ("�.fa"), which must not be used.
+open("ur_nonutf8.sam", "wb").write(f"{SQ1}\tUR:\xff.fa\n{SQ2}\tUR:ref.fa\n".encode("latin-1"))
 PY
 docker run --rm --network=none -v "$PWD:/o" samx-reference:1.25 sh -c '
   set -eu

@@ -71,6 +71,8 @@
   "cram-m5-missing-ur/stdout": "4330ead21e0361d62e511592a97f40db403726c23b902dc77d4491c5007c745a",
   "cram-m5-no-fasta/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "cram-m5-no-fasta/stdout": "05a641d0d7ffa57b7d866fe7a71ab353f319da517f4160d379641ea289554c90",
+  "cram-m5-nonutf8-ur/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cram-m5-nonutf8-ur/stdout": "0b73ac88880978c234df4709a146f6597ed729890f85f941dca7142709a64fd0",
   "cram-m5-odd-bases/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "cram-m5-odd-bases/stdout": "a509e2048114bffe287597da1e89b73430cfb71b409bc34fdd43c6425b621fda",
   "cram-m5-remote-ur/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",

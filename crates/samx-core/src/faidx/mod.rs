@@ -11,6 +11,7 @@ mod tests;
 
 use std::fs::File;
 use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 use crate::region::parse_decimal;
 use bgzf::{ByteReader, FileKind, gzi_bytes, parse_gzi};
@@ -24,10 +25,13 @@ fn strerror(e: &io::Error) -> String {
     }
 }
 
-/// `fai_build3_core`: index `fn_`, writing the `.fai` (and the `.gzi` for BGZF input).
-pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(), ()> {
+/// `fai_build3_core`: index `fn_`, writing the `.fai` (and the `.gzi` for BGZF input). The
+/// default index names add `.fai` / `.gzi` to `fn_`, whatever bytes it holds.
+pub fn build3(fn_: impl AsRef<Path>, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(), ()> {
     const F: &str = "fai_build3_core";
-    let mut r = match ByteReader::open(fn_) {
+    let path = fn_.as_ref();
+    let fn_ = path.display();
+    let mut r = match ByteReader::open(path) {
         Ok(r) => r,
         Err(e) => {
             log_error(
@@ -60,26 +64,18 @@ pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(),
     }
     let fasta = idx.format == Some(Format::Fasta);
     let file_type = if fasta { "FASTA" } else { "FASTQ" };
-    let fai_default;
-    let fnfai = match fnfai {
-        Some(s) => s,
-        None => {
-            fai_default = format!("{fn_}.fai");
-            &fai_default
-        }
+    let with_suffix = |suffix: &str| {
+        let mut p = path.as_os_str().to_owned();
+        p.push(suffix);
+        PathBuf::from(p)
     };
-    let gzi_default;
-    let fngzi = match fngzi {
-        Some(s) => s,
-        None => {
-            gzi_default = format!("{fn_}.gzi");
-            &gzi_default
-        }
-    };
+    let fnfai = fnfai.map_or_else(|| with_suffix(".fai"), PathBuf::from);
+    let fngzi = fngzi.map_or_else(|| with_suffix(".gzi"), PathBuf::from);
     if compressed {
         // Only BGZF reaches here (gzip fails above).
         let bytes = gzi_bytes(r.built_gzi());
-        if let Err(e) = write_file(fngzi, &bytes) {
+        if let Err(e) = write_file(&fngzi, &bytes) {
+            let fngzi = fngzi.display();
             log_error(
                 "bgzf_index_dump",
                 format!("Error opening {fngzi} : {}", strerror(&e)),
@@ -93,7 +89,8 @@ pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(),
     if idx.save(&mut buf, fasta).is_err() {
         return Err(());
     }
-    if let Err(e) = write_file(fnfai, &buf) {
+    if let Err(e) = write_file(&fnfai, &buf) {
+        let fnfai = fnfai.display();
         log_error(
             F,
             format!(
@@ -107,8 +104,9 @@ pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(),
 }
 
 /// `hopen(name, "wb")` + write + close. `-` is standard output like htslib.
-pub fn write_file(name: &str, data: &[u8]) -> io::Result<()> {
-    if name == "-" {
+pub fn write_file(name: impl AsRef<Path>, data: &[u8]) -> io::Result<()> {
+    let name = name.as_ref();
+    if name == Path::new("-") {
         let mut o = io::stdout().lock();
         o.write_all(data)?;
         return o.flush();

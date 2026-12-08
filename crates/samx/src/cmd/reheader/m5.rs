@@ -10,8 +10,8 @@
 //! loaded ends the step (htslib switches to `embed_ref=2` and stops), with no error.
 //!
 //! htslib loads each sequence whole (`load_ref_portion`); samx streams it through the same
-//! white-space stripping into the MD5, chunk by chunk. A `UR` that is not UTF-8 is read lossily,
-//! so its file is not found and the step ends there.
+//! white-space stripping into the MD5, chunk by chunk. File names are the `UR` bytes as they are
+//! (not UTF-8 ones too; on Windows, whose paths are UTF-16, read lossily).
 //!
 //! Where samtools crashes or hangs (KNOWN_DIFFERENCES #2), samx returns an error instead: a name
 //! missing from the `.fai` its `UR` loaded (`cram_ref_load` passes a NULL file name to `strcmp`),
@@ -41,7 +41,7 @@ struct Entry {
     /// `int` in htslib.
     line_length: i64,
     /// The FASTA it comes from (`None` for an entry made from an `@SQ` line without `M5`).
-    file: Option<String>,
+    file: Option<Vec<u8>>,
     /// Loaded once already (`count != 0`).
     loaded: bool,
 }
@@ -92,8 +92,8 @@ impl Src {
 #[derive(Default)]
 struct Refs {
     meta: HashMap<Vec<u8>, Entry>,
-    file: Option<String>,
-    open: Option<(String, Src)>,
+    file: Option<Vec<u8>>,
+    open: Option<(Vec<u8>, Src)>,
 }
 
 /// Why `cram_get_ref` found no sequence: a plain failure ends the step; `Crash` is where
@@ -124,7 +124,7 @@ pub(super) fn fill(h: &mut Header) -> Result<(), String> {
             continue;
         }
         // `refs_from_header`: the likely file name is the M5 (a REF_PATH key).
-        let file = line_tag(l, b"M5").map(|m| String::from_utf8_lossy(m).into_owned());
+        let file = line_tag(l, b"M5").map(<[u8]>::to_vec);
         refs.meta.insert(
             name.to_vec(),
             Entry {
@@ -213,44 +213,76 @@ fn ref_md5(refs: &mut Refs, name: &[u8], sq: &[u8]) -> Result<[u8; 16], Fail> {
 /// `cram_populate_ref` for an `@SQ` line without `M5`: load the `.fai` of its `UR`.
 fn populate(refs: &mut Refs, sq: &[u8]) -> Result<(), ()> {
     let ur = line_tag(sq, b"UR").ok_or(())?;
-    let ur = String::from_utf8_lossy(ur).into_owned();
-    if ur.contains("://") && !ur.starts_with("file:") {
+    if memchr::memmem::find(ur, b"://").is_some() && !ur.starts_with(b"file:") {
         eprintln!("[E::cram_populate_ref] UR tags pointing to remote files are not supported");
         return Err(());
     }
-    let file = ur.strip_prefix("file:").unwrap_or(&ur);
+    let file = ur.strip_prefix(b"file:").unwrap_or(ur);
     load_fai(refs, file)
 }
 
+/// The path of a file name given as bytes (htslib passes them to `open` as they are).
+fn path_of(name: &[u8]) -> std::path::PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        std::ffi::OsStr::from_bytes(name).into()
+    }
+    #[cfg(not(unix))]
+    {
+        // htslib's `open` takes the bytes in the ANSI code page there; Latin-1 matches it for the
+        // bytes >= 0xa0 and, unlike a lossy UTF-8 reading, never turns two names into one.
+        match std::str::from_utf8(name) {
+            Ok(s) => s.into(),
+            Err(_) => name
+                .iter()
+                .map(|&b| char::from(b))
+                .collect::<String>()
+                .into(),
+        }
+    }
+}
+
+/// `name` followed by `suffix`, as a path.
+fn path_with(name: &[u8], suffix: &[u8]) -> std::path::PathBuf {
+    path_of(&[name, suffix].concat())
+}
+
 /// `refs_load_fai(refs, fn, 0)`: open the FASTA and merge its `.fai` entries into `refs`.
-fn load_fai(refs: &mut Refs, file: &str) -> Result<(), ()> {
-    let fai = if let Some(p) = file.find("##idx##") {
-        refs.file = Some(file[..p].to_string());
-        file[p + "##idx##".len()..].to_string()
-    } else if file.len() > 4 && file.ends_with(".fai") {
+fn load_fai(refs: &mut Refs, file: &[u8]) -> Result<(), ()> {
+    let fai = if let Some(p) = memchr::memmem::find(file, b"##idx##") {
+        refs.file = Some(file[..p].to_vec());
+        file[p + b"##idx##".len()..].to_vec()
+    } else if file.len() > 4 && file.ends_with(b".fai") {
         // An index named instead of the FASTA (whose name stays if one is already set).
         if refs.file.is_none() {
-            refs.file = Some(file[..file.len() - 4].to_string());
+            refs.file = Some(file[..file.len() - 4].to_vec());
         }
-        file.to_string()
+        file.to_vec()
     } else {
-        refs.file = Some(file.to_string());
-        format!("{file}.fai")
+        refs.file = Some(file.to_vec());
+        [file, b".fai"].concat()
     };
     let current = refs.file.clone().unwrap_or_default();
     // `cram_populate_ref` closes the FASTA `refs_load_fai` opens; `cram_ref_load` reopens it.
     refs.open = None;
     if open_ref(&current).is_none() {
-        eprintln!("[E::refs_load_fai] Failed to open reference file '{current}'");
+        eprintln!(
+            "[E::refs_load_fai] Failed to open reference file '{}'",
+            String::from_utf8_lossy(&current)
+        );
         return Err(());
     }
     let mut data = Vec::new();
     if hopen_path(&fai)
-        .and_then(|p| File::open(p).ok())
+        .and_then(|p| File::open(path_of(p)).ok())
         .and_then(|mut f| f.read_to_end(&mut data).ok())
         .is_none()
     {
-        eprintln!("[E::refs_load_fai] Failed to open index file '{fai}'");
+        eprintln!(
+            "[E::refs_load_fai] Failed to open index file '{}'",
+            String::from_utf8_lossy(&fai)
+        );
         return Err(());
     }
     // `hgets` writes each line and a NUL over what the previous lines left in its buffer.
@@ -330,7 +362,7 @@ fn strtoll(s: &[u8], i: &mut usize) -> i64 {
 
 /// One `.fai` line as `refs_load_fai` reads it from its line buffer (the line, a NUL, then
 /// whatever longer earlier lines left): name, length, offset, bases per line, width.
-fn parse_fai_line(buf: &[u8], file: &str) -> (Vec<u8>, Entry) {
+fn parse_fai_line(buf: &[u8], file: &[u8]) -> (Vec<u8>, Entry) {
     let at = |k: usize| buf.get(k).copied().unwrap_or(0);
     let mut i = 0;
     while at(i) != 0 && !is_space(at(i)) {
@@ -358,7 +390,7 @@ fn parse_fai_line(buf: &[u8], file: &str) -> (Vec<u8>, Entry) {
             offset,
             bases_per_line,
             line_length,
-            file: Some(file.to_string()),
+            file: Some(file.to_vec()),
             loaded: false,
         },
     )
@@ -367,8 +399,8 @@ fn parse_fai_line(buf: &[u8], file: &str) -> (Vec<u8>, Entry) {
 /// The local file `hopen` opens for `name`: a `file:` URL (`file:///p` or
 /// `file://localhost/p`), a plain path, or a path whose scheme htslib does not know. `None` for
 /// the schemes htslib handles itself (remote ones, `data:`), which samx does not read.
-fn hopen_path(name: &str) -> Option<&str> {
-    let b = name.as_bytes();
+fn hopen_path(name: &[u8]) -> Option<&[u8]> {
+    let b = name;
     let n = b
         .iter()
         .take(12)
@@ -377,43 +409,43 @@ fn hopen_path(name: &str) -> Option<&str> {
     if !(2..12).contains(&n) || b.get(n) != Some(&b':') {
         return Some(name);
     }
-    match name[..n].to_ascii_lowercase().as_str() {
-        "file" => {
-            if name.starts_with("file://localhost/") {
+    match name[..n].to_ascii_lowercase().as_slice() {
+        b"file" => {
+            if name.starts_with(b"file://localhost/") {
                 Some(&name[16..])
-            } else if name.starts_with("file:///") {
+            } else if name.starts_with(b"file:///") {
                 Some(&name[7..])
             } else {
                 None
             }
         }
-        "data" | "preload" | "http" | "https" | "ftp" | "ftps" | "s3" | "s3+http" | "s3+https"
-        | "gs" | "gs+http" | "gs+https" | "mem" | "crypt4gh" => None,
+        b"data" | b"preload" | b"http" | b"https" | b"ftp" | b"ftps" | b"s3" | b"s3+http"
+        | b"s3+https" | b"gs" | b"gs+http" | b"gs+https" | b"mem" | b"crypt4gh" => None,
         _ => Some(name),
     }
 }
 
 /// `bgzf_open_ref(fn, "r", 0)`: build a missing `.fai` (and `.gzi`), then open the FASTA,
 /// loading the `.gzi` of a compressed one (gzip included, though seeking in it then fails).
-fn open_ref(path: &str) -> Option<Src> {
-    let path = path.strip_prefix("file://").unwrap_or(path);
+fn open_ref(path: &[u8]) -> Option<Src> {
+    let path = path.strip_prefix(b"file://").unwrap_or(path);
     let local = hopen_path(path)?;
-    if File::open(format!("{local}.fai")).is_err() {
-        faidx::build3(local, None, None).ok()?;
+    if File::open(path_with(local, b".fai")).is_err() {
+        faidx::build3(path_of(local), None, None).ok()?;
     }
-    let mut r = ByteReader::open(local).ok()?;
+    let mut r = ByteReader::open(path_of(local)).ok()?;
     match r.kind() {
-        FileKind::Plain => File::open(local).ok().map(Src::Plain),
+        FileKind::Plain => File::open(path_of(local)).ok().map(Src::Plain),
         FileKind::Bgzf => {
             let mut g = Vec::new();
-            File::open(format!("{local}.gzi"))
+            File::open(path_with(local, b".gzi"))
                 .and_then(|mut f| f.read_to_end(&mut g))
                 .ok()?;
             r.set_seek_gzi(parse_gzi(&g).ok()?);
             Some(Src::Bgzf(Box::new(r), Vec::new()))
         }
         _ => {
-            File::open(format!("{local}.gzi")).ok()?;
+            File::open(path_with(local, b".gzi")).ok()?;
             Some(Src::Bgzf(Box::new(r), Vec::new()))
         }
     }
@@ -690,20 +722,20 @@ mod tests {
 
     #[test]
     fn fai_lines_parse_like_refs_load_fai() {
-        let (n, e) = parse_fai_line(b"chr1\t140\t6\t50\t51\n\0", "x.fa");
+        let (n, e) = parse_fai_line(b"chr1\t140\t6\t50\t51\n\0", b"x.fa");
         assert_eq!(n, b"chr1");
         assert_eq!(
             (e.length, e.offset, e.bases_per_line, e.line_length),
             (140, 6, 50, 51)
         );
-        let (n, e) = parse_fai_line(b"only\n\0", "x.fa");
+        let (n, e) = parse_fai_line(b"only\n\0", b"x.fa");
         assert_eq!(n, b"only");
         assert_eq!((e.length, e.line_length), (0, 0));
         // `int` fields.
-        let (_, e) = parse_fai_line(b"c\t10\t3\t4294967302\t4294967303\n\0", "x.fa");
+        let (_, e) = parse_fai_line(b"c\t10\t3\t4294967302\t4294967303\n\0", b"x.fa");
         assert_eq!((e.bases_per_line, e.line_length), (6, 7));
         // A bare last name reads on into what the previous line left in the buffer.
-        let (n, e) = parse_fai_line(b"x\0\t4\t3\t4\t5\n\0", "x.fa");
+        let (n, e) = parse_fai_line(b"x\0\t4\t3\t4\t5\n\0", b"x.fa");
         assert_eq!(n, b"x");
         assert_eq!(
             (e.length, e.offset, e.bases_per_line, e.line_length),
@@ -713,13 +745,14 @@ mod tests {
 
     #[test]
     fn hopen_paths() {
-        assert_eq!(hopen_path("ref.fa"), Some("ref.fa"));
-        assert_eq!(hopen_path("C:/x.fa"), Some("C:/x.fa"));
-        assert_eq!(hopen_path("file:///a/b.fa"), Some("/a/b.fa"));
-        assert_eq!(hopen_path("file://localhost/a/b.fa"), Some("/a/b.fa"));
-        assert_eq!(hopen_path("file://rel.fa"), None);
-        assert_eq!(hopen_path("http://x/y.fa"), None);
-        assert_eq!(hopen_path("odd:thing.fa"), Some("odd:thing.fa"));
+        let h = |s: &'static str| hopen_path(s.as_bytes()).map(|p| std::str::from_utf8(p).unwrap());
+        assert_eq!(h("ref.fa"), Some("ref.fa"));
+        assert_eq!(h("C:/x.fa"), Some("C:/x.fa"));
+        assert_eq!(h("file:///a/b.fa"), Some("/a/b.fa"));
+        assert_eq!(h("file://localhost/a/b.fa"), Some("/a/b.fa"));
+        assert_eq!(h("file://rel.fa"), None);
+        assert_eq!(h("http://x/y.fa"), None);
+        assert_eq!(h("odd:thing.fa"), Some("odd:thing.fa"));
     }
 
     fn md5_hex(data: &[u8]) -> String {
@@ -794,6 +827,34 @@ mod tests {
         let out = filled(&["@SQ\tSN:x\tLN:12\tUR:{fa}"], fa, fai).unwrap();
         let want = md5_hex(b">C\nACGT\nACGT");
         assert!(out.ends_with(&format!("\tM5:{want}\n")), "{out}");
+    }
+
+    /// A `UR` naming a file whose path is not UTF-8 opens that file (samtools uses the bytes
+    /// as they are; checked against samtools 1.25 by hand, as the suites cannot name such a
+    /// file).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn ur_bytes_need_not_be_utf8() {
+        use std::os::unix::ffi::{OsStrExt, OsStringExt};
+        let dir = std::env::temp_dir()
+            .join(format!("samx-m5-ur-{}", std::process::id()))
+            .join(std::ffi::OsStr::from_bytes(b"d\xff\xfe"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("r.fa"), b">c\nACGTac\ngtNN\n").unwrap();
+        std::fs::write(dir.join("r.fa.fai"), b"c\t10\t3\t6\t7\n").unwrap();
+        let mut text = b"@SQ\tSN:c\tLN:10\tUR:".to_vec();
+        text.extend(dir.join("r.fa").into_os_string().into_vec());
+        text.push(b'\n');
+        let mut h = Header::from_text(text).unwrap();
+        let r = fill(&mut h);
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+        r.unwrap();
+        let want = md5_hex(b"ACGTACGTNN");
+        assert!(
+            h.text().ends_with(format!("\tM5:{want}\n").as_bytes()),
+            "{}",
+            String::from_utf8_lossy(h.text())
+        );
     }
 
     #[test]
