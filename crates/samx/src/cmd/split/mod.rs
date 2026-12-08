@@ -532,14 +532,23 @@ impl Split<'_> {
         self.threaded += 1;
         let mut w = RecordWriter::open(out, kind, level, threads, cram.as_ref(), &lossy(path));
         w.set_pool(self.o.ga.nthreads > 0);
-        // hts_opt_apply; an invalid `fastq_*` value leaves the defaults.
-        let _ = w.set_fastq_options(
+        // hts_opt_apply: a `fastq_umi_regex` that does not compile fails `sam_open_format`
+        // (the file has been created by then).
+        if let Err(m) = w.set_fastq_options(
             self.o
                 .ga
                 .out_opts
                 .iter()
                 .map(|(n, v)| (n.as_str(), v.as_str())),
-        );
+        ) {
+            let _ = io::stdout().flush();
+            eprintln!("{m}");
+            eprintln!(
+                "[E::hts_open_format] Failed to open file \"{}\" : No such file or directory",
+                lossy(path)
+            );
+            return Err(OpenErr::Io(io::Error::from_raw_os_error(2)));
+        }
         Ok(Out {
             name,
             hdr,

@@ -37,6 +37,7 @@ def _run(ns: argparse.Namespace) -> int:
     if not bin_.exists():
         print(f"samx binary not found at {bin_} (cargo build first, or pass --bin)")
         return 2
+    print(f"run: {bin_}")
     cross = ns.cross_read
     if cross and not reference.docker_available():
         print("--cross-read needs Docker with the reference image; skipping cross-read")

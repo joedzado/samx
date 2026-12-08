@@ -176,8 +176,8 @@ stdout = "bam"
 
 [[case]]
 id = "cram30-in-place"
-args = ["-i", "{in:reheader/hdr.sam}", "in.cram"]
-copy = [{ from = "reheader/in30.cram", to = "in.cram" }]
+args = ["-i", "hdr.sam", "in.cram"]
+copy = [{ from = "reheader/in30.cram", to = "in.cram" }, { from = "reheader/hdr.sam", to = "hdr.sam" }]
 stdout = "text"
 files = [{ name = "in.cram", compare = "bam" }]
 flags = ["-i"]
@@ -206,8 +206,8 @@ files = [{ name = "in.cram", compare = "text" }]
 
 [[case]]
 id = "cram21-in-place"
-args = ["-i", "{in:reheader/hdr.sam}", "in.cram"]
-copy = [{ from = "reheader/in21.cram", to = "in.cram" }]
+args = ["-i", "hdr.sam", "in.cram"]
+copy = [{ from = "reheader/in21.cram", to = "in.cram" }, { from = "reheader/hdr.sam", to = "hdr.sam" }]
 stdout = "text"
 files = [{ name = "in.cram", compare = "none" }]
 

@@ -13,7 +13,7 @@ subcommand = "split"
 #
 # CRAM output: the cram-* cases at the end (decoded comparison; --reference cases add embed_ref=1
 # so the outputs decode without the reference, and remove_ur=1: UR holds the reference path).
-# Not covered either: FASTQ/FASTA output names (-f o_%#.fq; samtools writes FASTQ, samx exits 1).
+# FASTQ/FASTA output names (-f o_%#.fq) are covered only for the fastq_* output options (fastq-*).
 
 in_scope_flags = ["-f", "-u", "-h", "-d", "-p", "-M", "--max-split", "--zero-pad", "-v", "--no-PG", "--output-fmt", "--output-fmt-option", "--input-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
 
@@ -1847,3 +1847,32 @@ id = "cram-threads"
 args = ["--no-PG", "-@", "3", "--output-fmt", "cram", "{in:split/rg.bam}"]
 stdout = "none"
 files = [{ name = "rg_0.cram", compare = "bam" }, { name = "rg_1.cram", compare = "bam" }, { name = "rg_2.cram", compare = "bam" }]
+
+# fastq_* output options (hts_opt_apply at open): a fastq_umi_regex that does not compile fails
+# the open of a FASTQ output (exit 1, also for the -u file); a bad UMI tag list only warns; on
+# non-FASTQ outputs the options do nothing.
+[[case]]
+id = "err-fastq-bad-regex"
+args = ["-f", "o_%#.fq", "--output-fmt-option", "fastq_umi_regex=(", "{in:split/rg.bam}"]
+stdout = "none"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "err-fastq-bad-regex-unaccounted"
+args = ["-u", "un.fq", "-f", "o_%#.bam", "--output-fmt-option", "fastq_umi_regex=(", "{in:split/rg.bam}"]
+stdout = "none"
+flags = ["-u", "--output-fmt-option"]
+
+[[case]]
+id = "fastq-bad-regex-non-fastq-output"
+args = ["--no-PG", "--output-fmt-option", "fastq_umi_regex=(", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "fastq-bad-umi-list-warns"
+args = ["-f", "o_%#.fq", "--output-fmt-option", "fastq_umi=1x", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.fq", compare = "text" }, { name = "o_1.fq", compare = "text" }, { name = "o_2.fq", compare = "text" }]
+flags = ["--output-fmt-option", "-f"]

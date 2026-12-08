@@ -336,7 +336,24 @@ pub fn run(args: &[String]) -> Result<u8> {
             }
         }
     };
-    let mut w = open_out(out, &cfg);
+    let mut w = match open_out_checked(out, &cfg) {
+        Ok(w) => w,
+        Err(m) => {
+            let _ = std::io::stdout().flush();
+            eprintln!("{m}");
+            eprintln!(
+                "[E::hts_open_format] Failed to open file \"{}\" : No such file or directory",
+                cfg.out_path
+            );
+            let what = if cfg.is_stdout {
+                "Cannot open standard output".to_string()
+            } else {
+                format!("Cannot open output file \"{}.bam\"", cfg.prefix)
+            };
+            print_error(&format!("{what}: No such file or directory"));
+            return Ok(1);
+        }
+    };
     if !cfg.no_pg && header.add_pg(&samx_core::pg::command_line()).is_err() {
         print_error(&format!(
             "failed to add PG line to header of \"{}\"",
@@ -381,7 +398,13 @@ fn set_hd(header: &mut Header) -> std::io::Result<()> {
 /// The output writer: plain SAM is formatted here (on `cfg.workers` threads), the rest by
 /// [`RecordWriter`].
 fn open_out<'h>(out: samx_core::io::Output, cfg: &Config) -> Out<'h> {
-    match cfg.out_kind {
+    open_out_checked(out, cfg).expect("output options")
+}
+
+/// [`open_out`]; `Err` is htslib's message for an output option `hts_opt_apply` rejects (a
+/// `fastq_umi_regex` that does not compile on FASTQ/FASTA output), which fails `sam_open_format`.
+fn open_out_checked<'h>(out: samx_core::io::Output, cfg: &Config) -> Result<Out<'h>, String> {
+    Ok(match cfg.out_kind {
         OutKind::Sam => Out::Sam(SamOut::new(out, cfg.workers)),
         kind => {
             let mut w = RecordWriter::open(
@@ -392,11 +415,11 @@ fn open_out<'h>(out: samx_core::io::Output, cfg: &Config) -> Out<'h> {
                 cfg.cram.as_ref(),
                 &cfg.out_path,
             );
-            // hts_opt_apply; an invalid `fastq_*` value leaves the defaults.
-            let _ = w.set_fastq_options(cfg.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())));
+            // hts_opt_apply
+            w.set_fastq_options(cfg.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())))?;
             Out::Rec(Box::new(w))
         }
-    }
+    })
 }
 
 /// `bamshuf` from the temporary files on: distribute the records (or collate pairs with `-f`),
