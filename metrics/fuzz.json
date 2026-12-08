@@ -26,10 +26,10 @@
  },
  "bedcov": {
   "crashes": 0,
-  "last": "2026-12-06T00:00+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-09T00:54+05:30",
+  "minutes": 60.0,
   "targets": {
-   "bedcov_records": 30.0
+   "bedcov_records": 60.0
   }
  },
  "calmd": {
@@ -66,10 +66,10 @@
  },
  "consensus": {
   "crashes": 1,
-  "last": "2026-12-06T12:00+05:30",
-  "minutes": 130.0,
+  "last": "2026-12-09T01:26+05:30",
+  "minutes": 160.0,
   "targets": {
-   "consensus_records": 130.0
+   "consensus_records": 160.0
   }
  },
  "coverage": {
@@ -189,10 +189,10 @@
  },
  "mpileup": {
   "crashes": 0,
-  "last": "2026-12-05T23:58+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-09T00:54+05:30",
+  "minutes": 60.0,
   "targets": {
-   "mpileup_records": 30.0
+   "mpileup_records": 60.0
   }
  },
  "phase": {
@@ -222,11 +222,11 @@
  },
  "reheader": {
   "crashes": 0,
-  "last": "2026-12-06T12:44+05:30",
-  "minutes": 150.0,
+  "last": "2026-12-09T01:24+05:30",
+  "minutes": 180.0,
   "targets": {
-   "reheader_input": 90.0,
-   "reheader_m5": 60.0
+   "reheader_input": 120.0,
+   "reheader_m5": 90.0
   }
  },
  "samfast": {
