@@ -1420,8 +1420,11 @@ const fn bin_first(l: u32) -> usize {
     ((1usize << (3 * l)) - 1) / 7
 }
 
+/// `hts_bin_parent`. Bin 0 (reached when an index has depth 0 and no bin 0 for the reference)
+/// wraps, as release builds always did: the `min_off` walk then climbs back to bin 0 in about 150
+/// steps instead of panicking in debug builds (htslib's int version loops forever there).
 const fn bin_parent(b: usize) -> usize {
-    (b - 1) >> 3
+    b.wrapping_sub(1) >> 3
 }
 
 impl BamIndex {

@@ -7,8 +7,8 @@ PR #2 (scope 2-6) merged into main on 2026-12-06. Branch `view` since then has w
 (stats/flags/head/quickcheck, mpileup/bedcov, fastq/fasta/collate/cat/split, CRAM writing +
 `.crai`, CRAM 1.0-2.1 input for cat), calmd/reheader/addreplacerg + view `-B`/`-z`/`-P`,
 consensus/reference/depad, tview, import/reset/dict/fqidx/checksum/samples/cram-size (with the
-shared raw SAM parser and FASTQ/FASTA input and output), and phase/targetcut. Linux:
-**7926/7926 cases pass across 65 suites**, every in-scope flag covered, cross-read passes on every
+shared raw SAM parser and FASTQ/FASTA input and output), phase/targetcut and
+ampliconclip/ampliconstats. Linux: **8116/8116 cases pass across 67 suites**, every in-scope flag covered, cross-read passes on every
 suite that writes SAM/BAM/CRAM. fmt, clippy and cargo test clean.
 
 Gate status:
@@ -32,12 +32,13 @@ Gate status:
   mpileup default threads slower on `-s -O --output-extra`; head default threads 1.25-1.65x on
   tiny files; CRAM 4.0 input (htslib reads it, samx rejects it; no reference-made fixtures).
 
-Parity: **38 of samtools 1.25's 40 commands done** (excluding help/version): view index faidx sort
-flagstat idxstats depth coverage merge fixmate markdup mpileup bedcov stats flags head quickcheck
-fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad tview import
-reset dict fqidx checksum samples cram-size phase targetcut (plus the `bam2fq` alias, CRAM writing
-and `.crai`). In progress: ampliconclip + ampliconstats (own session from view 1811cb2). tview's
-terminal-mode differences approved (KNOWN_DIFFERENCES #4).
+Parity: **all 40 of samtools 1.25's commands done** (excluding help/version): view index faidx
+sort flagstat idxstats depth coverage merge fixmate markdup mpileup bedcov stats flags head
+quickcheck fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad
+tview import reset dict fqidx checksum samples cram-size phase targetcut ampliconclip
+ampliconstats (plus the `bam2fq` alias, CRAM writing and `.crai`), on Linux. tview's
+terminal-mode differences approved (KNOWN_DIFFERENCES #4). Next: the known parity gaps below,
+Windows (waits on helium's kvm access), then a PR `view` -> main when Ravi approves.
 
 Faster checks (Ravi, 2026-12-05; HANDOFF.md "Keep checks fast"): parallel case runner, cached
 samtools bench times (`metrics/perf-baseline.json`), bench CPUs 40-47 reserved on helium, fuzz capped
