@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use samx_core::cram_write::CramOptions;
 use samx_core::header::{Header, line_tag};
-use samx_core::sort::OutKind;
+use samx_core::sort::{Input, OpenError, OutKind};
 
 /// Long-option codes of `SAM_OPT_GLOBAL_OPTIONS` (`--input-fmt` is `?`, i.e. rejected).
 pub mod code {
@@ -209,6 +209,16 @@ pub fn parse_int_value(s: &str) -> Option<i32> {
         v = v.checked_mul(10)?.checked_add((b - b'0') as i64)?;
     }
     i32::try_from(if neg { -v } else { v }).ok()
+}
+
+/// The input reference from `--input-fmt-option reference=` (or `--reference`, which adds that
+/// option): the last one wins.
+pub fn input_reference(in_opts: &[(String, String)]) -> Option<PathBuf> {
+    in_opts
+        .iter()
+        .rev()
+        .find(|(n, _)| n == "reference")
+        .map(|(_, v)| PathBuf::from(v))
 }
 
 /// htslib `CRAM_OPT_DECODE_MD` from `--input-fmt-option decode_md=N` (the last one wins; on
@@ -519,11 +529,20 @@ impl Global {
     }
 
     pub fn input_reference(&self) -> Option<PathBuf> {
-        self.in_opts
-            .iter()
-            .rev()
-            .find(|(n, _)| n == "reference")
-            .map(|(_, v)| PathBuf::from(v))
+        input_reference(&self.in_opts)
+    }
+
+    /// [`decode_md`] from this command's `--input-fmt-option`s.
+    pub fn decode_md(&self) -> bool {
+        decode_md(&self.in_opts)
+    }
+
+    /// `sam_open_format(path, "r", &ga.in)` and `sam_hdr_read` for a record reader: the input
+    /// reference (`reference=` / `--reference`) and `decode_md` applied.
+    pub fn open_input(&self, path: &str, threads: usize) -> Result<(Input, Header), OpenError> {
+        let (mut input, header) = Input::open(path, self.input_reference(), threads)?;
+        input.set_decode_md(self.decode_md());
+        Ok((input, header))
     }
 
     /// Output kind and compression level for `hts_open_format(fn, mode, &ga.out)` where `mode`

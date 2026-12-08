@@ -1373,3 +1373,9 @@ id = "stdin-empty"
 args = []
 stdout = "text"
 stdout_on_error = true
+
+# --input-fmt-option decode_md=0 on CRAM records.
+[[case]]
+id = "cram-decode-md0"
+args = ["-n", "5", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"

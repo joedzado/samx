@@ -15,7 +15,7 @@ use samx_core::faidx::Faidx;
 use samx_core::header::Header;
 use samx_core::raw::RawRecord;
 use samx_core::sort::record::{ReadError, real_cigar};
-use samx_core::sort::{Input, OpenError, errno_text};
+use samx_core::sort::{OpenError, errno_text};
 
 use super::htsopts::{self, Ev, Global};
 use super::rawbam as rb;
@@ -569,7 +569,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     };
     let (read_threads, write_threads) = ga.io_threads(kind);
     let sam_text = input_is_sam_text(in_name);
-    let (mut input, header) = match Input::open(in_name, ga.input_reference(), read_threads) {
+    let (mut input, header) = match ga.open_input(in_name, read_threads) {
         Ok((i, h)) => (i, Some(h)),
         Err(OpenError::Open(e)) => {
             print_error(&format!(

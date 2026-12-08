@@ -222,7 +222,7 @@ pub fn run(args: &[String]) -> Result<u8> {
 
     // `init`: the input, then the `-h` header.
     let (read_threads, _) = o.ga.io_threads(OutKind::Bam);
-    let (mut input, header) = match Input::open(input_name, o.ga.input_reference(), read_threads) {
+    let (mut input, header) = match o.ga.open_input(input_name, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             print_error_errno(format!("Could not open \"{input_name}\""), &e);
@@ -322,6 +322,9 @@ fn check_header(mut h: Header) -> Option<Header> {
             }
         }
     }
+    // htslib builds the records from the reference list first: an `@SQ` length the input
+    // reference sanitised is written as the list has it (in every output, `-u` too).
+    h.sync_ln().ok()?;
     htsopts::hd_to_top(&mut h).ok()?;
     Some(h)
 }

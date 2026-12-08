@@ -167,7 +167,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         Ok((k, _)) => io_threads(&ga, *k),
         Err(_) => (1, 1),
     };
-    let (mut input, h) = match Input::open(in_fn, ga.input_reference(), read_threads) {
+    let (mut input, h) = match ga.open_input(in_fn, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             eprintln!(

@@ -139,7 +139,7 @@ fn unsupported_option(in_opts: &[(String, String)], fmt: &Format, records: bool)
         let fastx = matches!(fmt.exact, Exact::Fasta | Exact::Fastq);
         let refuse = match name.as_str() {
             "filter" => records,
-            "decode_md" | "required_fields" => records && fmt.exact == Exact::Cram,
+            "required_fields" => records && fmt.exact == Exact::Cram,
             "fastq_casava" | "fastq_aux" | "fastq_name2" | "fastq_umi" | "fastq_umi_regex"
             | "fastq_barcode" => records && fastx,
             _ => false,
@@ -298,6 +298,7 @@ fn head_input<R: io::Read + 'static>(
             let Some((header, mut reader)) = records else {
                 return Ok(());
             };
+            reader.set_decode_md(o.ga.decode_md());
             let names = samx_core::raw::ref_names(&header);
             let mut n = 0u64;
             let mut line = Vec::new();

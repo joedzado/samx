@@ -463,6 +463,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let cfg = SortConfig {
         input: input.clone(),
         reference,
+        decode_md: super::htsopts::decode_md(&in_opts),
         order,
         max_mem,
         threads: nthreads.max(1) as usize,

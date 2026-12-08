@@ -520,3 +520,10 @@ stdout = "none"
 id = "err-not-sam"
 args = ["-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bed}"]
 stdout = "none"
+
+# sanitise_SQ_lines on CRAM input: the SO lookup rewrites @SQ LN from the sanitised lengths
+# even when nothing edits the header (no @HD; mpileup/ce.fa is shorter than ce#5b.cram's LN).
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "-O", "sam", "-b", "{in:cramr/a.bed}", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"

@@ -50,6 +50,8 @@
   "all-ok_v31.cram/stdout": "b47b084b963b3ee19c39ce7ed418b1c2a09b68d4569e0b82eecc1d04cd666c2f",
   "attached-values/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "attached-values/stdout": "5519303c0b5f0191197732b3817e457988243311bec167fe122f14b3cc016eb7",
+  "cram-decode-md0/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "cram-decode-md0/stdout": "3aa5e2258099e1f9be75d3d85ff543db5db4f485a55cef52ef8e27a8ea01d839",
   "cram-header-only-no-ref/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "cram-header-only-no-ref/stdout": "34e394ff9a7c4dcb078dbdc15207e476afc35ef7f16c853949361c13c7e50caa",
   "cram-ifo-reference/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",

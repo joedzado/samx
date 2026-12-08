@@ -382,6 +382,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         index_files,
         header_file: fn_headers,
         reference,
+        decode_md: super::htsopts::decode_md(&in_opts),
         order,
         output: fnout,
         out_kind,

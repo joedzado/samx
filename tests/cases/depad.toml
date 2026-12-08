@@ -486,3 +486,11 @@ files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "
 # [[case]]
 # id = "cram-outfmt"
 # args = ["--output-fmt", "cram", "{in:depad/p.sam}"]
+
+# --input-fmt-option decode_md=0 on CRAM input (depad stops at the first read with an I, after
+# writing the first one).
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "-s", "-T", "{in:cramr/ref.fa}", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+stdout_on_error = true

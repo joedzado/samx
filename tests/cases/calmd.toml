@@ -296,3 +296,14 @@ stdout = "none"
 # id = "cram-out"
 # args = ["--output-fmt", "cram", "{in:calmd/reads.bam}", "{in:calmd/ref.fa}"]
 # stdout = "bam"
+
+# --input-fmt-option decode_md=0 on CRAM input: no generated MD/NM to update, so calmd adds them.
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}", "{in:cramr/ref.fa}"]
+stdout = "text"
+
+[[case]]
+id = "cram-decode-md0-e"
+args = ["--no-PG", "-e", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}", "{in:cramr/ref.fa}"]
+stdout = "text"

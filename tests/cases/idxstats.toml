@@ -1117,3 +1117,26 @@ stdin = "flagstat/mix.bam"
 id = "cram-v21"
 args = ["{in:cramw/v21.samtools.cram}"]
 stdout = "text"
+
+# --input-fmt-option reference= on CRAM input: htslib's sanitise_SQ_lines gives an @SQ whose .fai
+# length differs from LN the .fai length (cramr/sqlen.cram has chr1 at LN:650, ref.fa 600); a
+# reference that does not open fails the open.
+[[case]]
+id = "cram-sq-len"
+args = ["--input-fmt-option", "reference={in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len-ce"
+args = ["--input-fmt-option", "reference={in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-reference-missing"
+args = ["--input-fmt-option", "reference={in:cramr/missing.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-decode-md0"
+args = ["--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"

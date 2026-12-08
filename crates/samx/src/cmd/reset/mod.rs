@@ -204,7 +204,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
     };
     let input = match &filter {
         Err(()) => None,
-        Ok(_) => match Input::open(inname, ga.input_reference(), read_threads) {
+        Ok(_) => match ga.open_input(inname, read_threads) {
             Ok(x) => Some(Ok(x)),
             Err(OpenError::Open(_)) => None,
             Err(e) => Some(Err(e)),

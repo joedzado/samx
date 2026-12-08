@@ -1243,3 +1243,24 @@ stdout = "samstats"
 id = "stdin-empty"
 args = []
 stdout = "samstats"
+
+# --input-fmt-option decode_md=0 (the mismatches count comes from NM) and reference= on CRAM.
+[[case]]
+id = "cram-decode-md0"
+args = ["--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "samstats"
+
+[[case]]
+id = "cram-decode-md0-region"
+args = ["--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}", "chr1:1-300"]
+stdout = "samstats"
+
+[[case]]
+id = "cram-decode-md0-threads"
+args = ["-@", "2", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "samstats"
+
+[[case]]
+id = "cram-input-reference"
+args = ["--input-fmt-option", "reference={in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+stdout = "samstats"

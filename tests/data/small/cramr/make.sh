@@ -26,6 +26,13 @@ docker run --rm --network=none -v "$PWD:/d" samx-reference:1.25 sh -c '
   $V -o pos0.cram pos0.sam 2>/dev/null
   $V -T ref.fa -O cram,remove_ur=1 -o pos0-ext.cram pos0.sam
   samtools index embed2.cram
+  # sqlen.cram: in.sam with chr1 at LN:650 (ref.fa has 600), so -T / reference= sanitise it.
+  # mc.cram: the same after fixmate -m (MC/ms tags), coordinate sorted: markdup input.
+  sed "s/^@SQ\tSN:chr1\tLN:600/@SQ\tSN:chr1\tLN:650/" in.sam > /tmp/sqlen.sam
+  $V -T ref.fa -O cram,remove_ur=1 -o sqlen.cram /tmp/sqlen.sam
+  samtools index sqlen.cram
+  samtools sort --no-PG -n -O sam /tmp/sqlen.sam | samtools fixmate --no-PG -m -O sam - - |
+    samtools sort --no-PG --reference ref.fa -O cram,remove_ur=1 -o mc.cram -
 '
 # a.bed (hand-made): ampliconclip primers for in.sam. CRAM 4.0 files: make_v40.sh.
 ls -l *.cram

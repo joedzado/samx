@@ -7,6 +7,7 @@
 //! fields counting needs, like `CRAM_OPT_REQUIRED_FIELDS`).
 
 use std::io::{self, BufRead, Read};
+use std::path::PathBuf;
 
 use crate::bamscan::BamScanner;
 use crate::index::bgzf::{
@@ -95,21 +96,39 @@ impl StatReader {
     }
 
     /// Open `path` (`-` is stdin), detect its format and read the header. `threads` is `-@`;
-    /// `minimal` decodes only the fields counting needs from CRAM.
-    pub fn open(path: &str, threads: usize, minimal: bool) -> Result<Self, OpenError> {
+    /// `minimal` decodes only the fields counting needs from CRAM. `reference` is the input
+    /// reference (`--input-fmt-option reference=`): with it a CRAM header's `@SQ` lengths are
+    /// sanitised as htslib does (see [`crate::io::AlignmentReader::read_header`]).
+    pub fn open(
+        path: &str,
+        threads: usize,
+        minimal: bool,
+        reference: Option<PathBuf>,
+    ) -> Result<Self, OpenError> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-        Self::from_input(
+        Self::from_input_ref(
             open_input_send(path).map_err(OpenError::Open)?,
             threads,
             minimal,
+            reference,
         )
     }
 
-    /// Like [`StatReader::open`] on an already-open input (also used by fuzzing).
+    /// Like [`StatReader::open`] on an already-open input, without a reference (also used by
+    /// fuzzing).
     pub fn from_input(
+        input: Box<dyn BufRead + Send>,
+        threads: usize,
+        minimal: bool,
+    ) -> Result<Self, OpenError> {
+        Self::from_input_ref(input, threads, minimal, None)
+    }
+
+    fn from_input_ref(
         mut input: Box<dyn BufRead + Send>,
         threads: usize,
         minimal: bool,
+        reference: Option<PathBuf>,
     ) -> Result<Self, OpenError> {
         let head = input.fill_buf().map_err(OpenError::Open)?;
         if head.is_empty() {
@@ -134,17 +153,23 @@ impl StatReader {
                 // reader reports): hand it the stream from the start.
                 Ok(None) | Err(_) => {
                     let chained: Box<dyn BufRead> = Box::new(io::Cursor::new(raw).chain(input));
-                    return Self::other(chained, threads, minimal);
+                    return Self::other(chained, threads, minimal, reference);
                 }
             }
         }
-        Self::other(input, threads, minimal)
+        Self::other(input, threads, minimal, reference)
     }
 
-    fn other(input: Box<dyn BufRead>, threads: usize, minimal: bool) -> Result<Self, OpenError> {
+    fn other(
+        input: Box<dyn BufRead>,
+        threads: usize,
+        minimal: bool,
+        reference: Option<PathBuf>,
+    ) -> Result<Self, OpenError> {
         let opts = ReaderOptions {
             threads,
             minimal,
+            reference,
             ..Default::default()
         };
         let reader = AlignmentReader::from_reader(input, &opts).map_err(OpenError::Open)?;

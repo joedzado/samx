@@ -119,6 +119,8 @@ pub struct Config {
     pub store_max: i32,
     pub no_pg: bool,
     pub reference: Option<PathBuf>,
+    /// `--input-fmt-option decode_md` (htslib `CRAM_OPT_DECODE_MD`).
+    pub decode_md: bool,
     pub read_threads: usize,
     pub write_threads: usize,
     /// Helper threads for spilling and sorting buckets (0 = all on the main thread).
@@ -287,6 +289,7 @@ pub fn parse(args: &[String]) -> Result<Config, u8> {
         store_max: reads_store,
         no_pg,
         reference: ga.input_reference(),
+        decode_md: ga.decode_md(),
         read_threads,
         write_threads,
         workers,
@@ -316,6 +319,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 return Ok(1);
             }
         };
+    input.set_decode_md(cfg.decode_md);
     if set_hd(&mut header).is_err() {
         print_error("failed to update HD line");
         return Ok(1);
@@ -541,6 +545,7 @@ pub fn fuzz(data: &[u8]) {
             store_max: b1 as i32 - 2,
             no_pg: true,
             reference: None,
+            decode_md: true,
             read_threads: 1,
             write_threads: 1,
             workers: (b2 & 1) as usize * 2,

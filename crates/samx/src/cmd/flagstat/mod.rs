@@ -362,55 +362,16 @@ pub(crate) fn is_filter_option(arg: &str) -> bool {
         .eq_ignore_ascii_case("filter")
 }
 
-/// htslib `hts_opt_add` validation of one `--input-fmt-option` (the values only matter to the
-/// formats samx reads when they are valid; none changes what these commands print).
-pub(crate) fn valid_fmt_option(arg: &str) -> bool {
-    let (name, val) = match arg.split_once('=') {
-        Some((n, v)) => (n, v),
-        None => (arg, "1"),
-    };
-    let lname = name.to_ascii_lowercase();
-    let int_range = |lo: i64, hi: i64| -> bool {
-        let t = val.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
-        let d = t.strip_prefix(['+', '-']).unwrap_or(t);
-        if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
-            return false;
-        }
-        t.parse::<i64>().is_ok_and(|v| v >= lo && v <= hi)
-    };
-    match lname.as_str() {
-        "decode_md" | "no_ref" | "pos_delta" | "ignore_md5" | "use_bzip2" | "use_rans"
-        | "use_lzma" | "use_tok" | "use_fqz" | "use_arith" | "store_md" | "store_nm"
-        | "remove_ur" => int_range(0, 1),
-        "verbosity" => int_range(0, i32::MAX as i64),
-        "seqs_per_slice" => int_range(1, (i32::MAX / 512) as i64),
-        "bases_per_slice" => int_range(1, i32::MAX as i64),
-        "slices_per_container" => int_range(1, 512),
-        "embed_ref" => int_range(-1, 2),
-        "multi_seq_per_slice" => int_range(-1, 1),
-        "nthreads" => int_range(0, (i32::MAX / 2) as i64),
-        "level" => int_range(-1, i32::MAX as i64),
-        "lossy_names" => int_range(0, i32::MAX as i64),
-        "required_fields" => int_range(0, 1 << 20),
-        "fast" | "normal" | "small" | "archive" | "reference" | "version" | "name_prefix"
-        | "filter" | "fastq_aux" | "fastq_barcode" | "fastq_rnum" | "fastq_casava"
-        | "fastq_name2" | "fastq_umi" | "fastq_umi_regex" | "cache_size" | "block_size" => true,
-        _ => {
-            eprintln!("[E::hts_opt_add] Unknown option '{name}'");
-            false
-        }
-    }
-}
-
 pub fn run(args: &[String]) -> Result<u8> {
     let parsed = getopt::parse(args, &FLAGSTAT);
     let mut out_fmt = "default".to_string();
     let mut threads: Option<i32> = None;
+    let mut in_opts = Vec::new();
     for ev in parsed.events {
         match ev {
             Ev::Opt(c, Some(v)) if c == 'O' as u32 => out_fmt = v,
             Ev::Opt(code::INPUT_FMT_OPTION, Some(v)) => {
-                if !valid_fmt_option(&v) {
+                if !super::htsopts::add_fmt_option(&mut in_opts, &v) {
                     return usage_err();
                 }
                 if is_filter_option(&v) {
@@ -451,6 +412,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         input,
         threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize),
         true,
+        super::htsopts::input_reference(&in_opts),
     ) {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {
