@@ -302,3 +302,24 @@ path = "fuzz_targets/tview_region.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "phase_records"
+path = "fuzz_targets/phase_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "phase_sites"
+path = "fuzz_targets/phase_sites.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "targetcut_records"
+path = "fuzz_targets/targetcut_records.rs"
+test = false
+doc = false
+bench = false

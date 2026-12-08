@@ -178,6 +178,15 @@
    "mpileup_records": 30.0
   }
  },
+ "phase": {
+  "crashes": 0,
+  "last": "2026-12-08T18:33+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "phase_records": 30.0,
+   "phase_sites": 30.0
+  }
+ },
  "quickcheck": {
   "crashes": 0,
   "last": "2026-12-06T00:08+05:30",
@@ -233,6 +242,14 @@
   "minutes": 41.6,
   "targets": {
    "stats_records": 41.6
+  }
+ },
+ "targetcut": {
+  "crashes": 0,
+  "last": "2026-12-08T19:03+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "targetcut_records": 30.0
   }
  },
  "tview": {

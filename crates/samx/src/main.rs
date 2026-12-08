@@ -45,6 +45,8 @@ Commands:
   reference      generate a reference from aligned data
   depad          convert padded BAM to unpadded BAM
   tview          text alignment viewer
+  phase          phase heterozygotes
+  targetcut      cut fosmid regions (for fosmid pool only)
 ";
 
 /// glibc malloc keeps freed memory (up to 256 MiB) for reuse and serves allocations up to
@@ -121,6 +123,8 @@ fn main() -> ExitCode {
         "reference" => cmd::reference::run(rest),
         "depad" => cmd::depad::run(rest),
         "tview" => cmd::tview::run(rest),
+        "phase" => cmd::phase::run(rest),
+        "targetcut" => cmd::targetcut::run(rest),
         "--version" | "version" => {
             println!("samx {}", samx_core::VERSION);
             Ok(0)

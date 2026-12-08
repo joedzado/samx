@@ -88,6 +88,8 @@ DEFAULT_THREADED |= {"consensus", "reference", "depad"}
 NO_THREAD_OPTION |= {"depad"}
 DEFAULT_THREADED |= {"tview"}
 NO_THREAD_OPTION |= {"tview"}
+DEFAULT_THREADED |= {"phase", "targetcut"}
+NO_THREAD_OPTION |= {"phase", "targetcut"}
 
 
 def _render(a: str) -> str:

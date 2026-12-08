@@ -40,6 +40,11 @@ the case suites; each is listed here with samtools' behaviour:
   samtools dies of a division by zero (exit 136); with a negative length whose first base reads,
   it segfaults; with a negative line width and no fewer bases per line, on a sequence whose lines
   it must strip, it loops forever (or segfaults).
+- `phase -k 0` and `-k 64` segfault (exit 139) at the first phase set with two or more het sites;
+  `-k 31` and `-k 32` never finish there (`1<<k` overflows int and the count loops run unbounded).
+  samx: for any `-k` outside 1..=30 it prints the `PS` line, then `samtools phase: Couldn't
+  allocate memory for counts: Cannot allocate memory` and exits 1, as samtools itself does for
+  `-k -1` and `-k 40` (those two are in the suite, `k-neg` and `k40`).
 
 ## Proposed (awaiting Ravi)
 

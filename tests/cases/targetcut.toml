@@ -1,0 +1,193 @@
+subcommand = "targetcut"
+# samtools targetcut. Fixtures: tests/data/small/phase (shared with phase): coverage islands on
+# two references with gaps between them, a 300x pile (errmod downsampling), a reference without
+# one of the contigs (BAQ without a sequence), a reference shorter than its reads, a
+# 66000-operation CIGAR (without -f only: BAQ over that read takes a minute in release builds and
+# over 5 in debug, in both tools; the BAQ code is samx_core::pileup::baq, shared with mpileup).
+in_scope_flags = ["-Q", "-i", "-0", "-1", "-2", "-f", "--reference", "--input-fmt-option", "--write-index", "--verbosity"]
+
+[[case]]
+id = "default"
+args = ["{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "samgz-in"
+args = ["{in:phase/reads.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "sam-in"
+args = ["{in:phase/small.sam}"]
+stdout = "text"
+
+[[case]]
+id = "stdin"
+args = ["-"]
+stdout = "text"
+stdin = "phase/reads.bam"
+
+[[case]]
+id = "cram-in"
+args = ["--input-fmt-option", "reference={in:phase/ref.fa}", "{in:phase/reads.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "empty"
+args = ["{in:phase/empty.sam}"]
+stdout = "text"
+
+[[case]]
+id = "long-cigar"
+args = ["{in:phase/long.bam}"]
+stdout = "text"
+
+[[case]]
+id = "split"
+args = ["-i", "100", "-0", "-5", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-i", "-0"]
+
+[[case]]
+id = "split-strong"
+args = ["-i", "10", "-0", "-20", "-1", "-3", "-2", "8", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-i", "-0", "-1", "-2"]
+
+[[case]]
+id = "em1"
+args = ["-1", "5", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-1"]
+
+[[case]]
+id = "em2-neg"
+args = ["-2", "-2", "-i", "50", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-2", "-i"]
+
+[[case]]
+id = "em0-pos"
+args = ["-0", "3", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-0"]
+
+[[case]]
+id = "i-max"
+args = ["-i", "2147483647", "-0", "-1", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "bq0"
+args = ["-Q", "0", "-i", "100", "-0", "-5", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "bq30"
+args = ["-Q", "30", "-i", "100", "-0", "-5", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "bq60"
+args = ["-Q", "60", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "f"
+args = ["-f", "{in:phase/ref.fa}", "-i", "100", "-0", "-5", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "f-default"
+args = ["-f", "{in:phase/ref.fa}", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "reference"
+args = ["--reference", "{in:phase/ref.fa}", "-i", "100", "-0", "-5", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "f-missing-contig"
+args = ["-f", "{in:phase/ref_nochr2.fa}", "-i", "100", "-0", "-5", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "f-missing-file"
+args = ["-f", "{in:phase/nosuch.fa}", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "f-cram"
+args = ["-f", "{in:phase/ref.fa}", "-i", "100", "-0", "-5", "{in:phase/reads.cram}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "unsorted"
+args = ["{in:phase/unsorted.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "beyond"
+args = ["-i", "100", "-0", "-5", "{in:phase/beyond.sam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "1", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "bad-option"
+args = ["-z", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "o-unexpected"
+args = ["-o", "x", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "threads-rejected"
+args = ["--threads", "2", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "input-fmt-rejected"
+args = ["--input-fmt", "bam", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "output-fmt-rejected"
+args = ["--output-fmt", "bam", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "missing-input"
+args = ["{in:phase/nosuch.bam}"]
+stdout = "text"
