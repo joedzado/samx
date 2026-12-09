@@ -2,42 +2,50 @@
 
 Times are IST.
 
-## Current step (2026-12-08)
+## Current step (2026-12-10)
 PR #2 (scope 2-6) merged into main on 2026-12-06. Branch `view` since then has wave A
 (stats/flags/head/quickcheck, mpileup/bedcov, fastq/fasta/collate/cat/split, CRAM writing +
 `.crai`, CRAM 1.0-2.1 input for cat), calmd/reheader/addreplacerg + view `-B`/`-z`/`-P`,
 consensus/reference/depad, tview, import/reset/dict/fqidx/checksum/samples/cram-size (with the
 shared raw SAM parser and FASTQ/FASTA input and output), phase/targetcut and
-ampliconclip/ampliconstats. Linux: **8116/8116 cases pass across 67 suites**, every in-scope flag covered, cross-read passes on every
-suite that writes SAM/BAM/CRAM. fmt, clippy and cargo test clean.
+ampliconclip/ampliconstats, and the parity-gap round of 2026-12-09 (below). Linux: **8443/8443
+cases pass across 80 suites**, every in-scope flag covered, cross-read passes on every suite that
+writes SAM/BAM/CRAM. fmt, clippy and cargo test clean.
+
+Parity-gap round (2026-12-09, merged into `view`): htslib's `sam_parse1` rules (names, `NM:i:abc`,
+CIGAR-vs-SEQ), BAM `l_text` kept with NUL padding, partial `@SQ`, SAM `d` aux values, `-0` integer
+aux types, CRAM `decode_md=0` and `-T` .fai lengths (`sanitise_SQ_lines`) in every command that
+reads CRAM, `reference=` for idxstats/flagstat/stats, htslib index-load messages in mpileup/bedcov,
+bedcov negative BED ends, empty stdin for view, collate/split UMI regex errors, head single-threaded
+on small inputs, CRAM 4.0 fixtures and suites (htslib 1.25 can't read its own 4.0 output; samx
+matches). The mpileup default-threads gap did not reproduce (0.56x).
 
 Gate status:
 - Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
   which waits on helium's admin. The one Actions smoke run (925/925, run 47414358632) predates
   scope 5-6 and does not count.
-- Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): met for every target. The CRAM
-  decoder got a hardening pass (noodles-cram patches 44-48: codec length checks, rANS/arith
-  wrapping arithmetic, landmarks, empty slices) and a permanent `cram_codecs` target.
-- Perf (<=1x samtools on every bench at the same thread count, single-threaded): every command
-  passes. View on SAM input now uses the raw SAM parser (2m-sam-to-sam 0.80x, `-z` 0.70-0.97x).
-  Benches run on CPUs 40-47; since 2026-12-06 builds and fuzz stay off their hyperthread siblings
-  16-23 too (fuzz there had inflated single-threaded benches 1.2-1.8x).
-  With default threads samx is 0.2-0.6x samtools on the large benches.
+- Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): met for every target, refuzzed
+  after the gap round (2026-12-09). It found one bug, `NM:i:-0` typed `C` instead of htslib's `c`
+  (fixed, regressions in `fuzz/regressions/sam_fast` and `stats_records`).
+- Perf (<=1x samtools on every bench at the same thread count, single-threaded): all 305 benches in
+  40 commands pass after the gap round (worst 0.987x, consensus 2m-bam-simple). Benches run on CPUs
+  40-47; builds and fuzz stay off their hyperthread siblings 16-23. With default threads samx is
+  0.2-0.6x samtools on the large benches.
 - Where samtools crashes or hangs, samx exits 1 with a clear error (Ravi, 2026-12-06;
   KNOWN_DIFFERENCES #2). Those inputs are not in the suites. Where samtools writes garbage
-  or a file it can't read back, samx writes valid output (Ravi, 2026-12-08; #3).
-- Known parity gaps (to fix, listed in the shared notes `lead-parity-gaps.md`): depth/coverage skip
-  samtools' CIGAR-vs-SEQ length check for unmapped SAM reads; `NM:i:abc` read as 0 by samtools,
-  rejected by samx; view -h NUL padding; SAM names with bytes >= 0x80; some mpileup quirks;
-  mpileup default threads slower on `-s -O --output-extra`; head default threads 1.25-1.65x on
-  tiny files; CRAM 4.0 input (htslib reads it, samx rejects it; no reference-made fixtures).
+  or a file it can't read back, samx writes valid output (Ravi, 2026-12-08; #3). Hand-built CRAM 4.0
+  files without length fields fail at open (#5, lead's call at Ravi's request, 2026-12-09).
+- Minor gaps left (stderr only or no fixture possible; shared notes `lead-parity-gaps.md`): mpileup
+  on SAM without `@SQ` lacks htslib's `[E::sam_parse1]`/`[W::sam_read1_sam]` lines; unknown-name
+  warning wording and count; no `[W::sanitise_SQ_lines]` in head; missing-reference error lines;
+  CRAM input with a `d` tag; a byte >= 0x80 mid-value followed by more text in an aux value.
 
 Parity: **all 40 of samtools 1.25's commands done** (excluding help/version): view index faidx
 sort flagstat idxstats depth coverage merge fixmate markdup mpileup bedcov stats flags head
 quickcheck fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad
 tview import reset dict fqidx checksum samples cram-size phase targetcut ampliconclip
 ampliconstats (plus the `bam2fq` alias, CRAM writing and `.crai`), on Linux. tview's
-terminal-mode differences approved (KNOWN_DIFFERENCES #4). Next: the known parity gaps below,
+terminal-mode differences approved (KNOWN_DIFFERENCES #4). Next: the minor gaps above if wanted,
 Windows (waits on helium's kvm access), then a PR `view` -> main when Ravi approves.
 
 Faster checks (Ravi, 2026-12-05; HANDOFF.md "Keep checks fast"): parallel case runner, cached
