@@ -1,10 +1,10 @@
 {
  "addreplacerg": {
   "crashes": 0,
-  "last": "2026-12-06T05:02+05:30",
-  "minutes": 90.0,
+  "last": "2026-12-10T20:49+05:30",
+  "minutes": 120.0,
   "targets": {
-   "addreplacerg_header": 90.0
+   "addreplacerg_header": 120.0
   }
  },
  "ampliconclip": {
@@ -26,34 +26,34 @@
  },
  "bedcov": {
   "crashes": 0,
-  "last": "2026-12-09T00:54+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T22:19+05:30",
+  "minutes": 90.0,
   "targets": {
-   "bedcov_records": 60.0
+   "bedcov_records": 90.0
   }
  },
  "calmd": {
   "crashes": 2,
-  "last": "2026-12-06T05:02+05:30",
-  "minutes": 63.1,
+  "last": "2026-12-10T23:49+05:30",
+  "minutes": 93.1,
   "targets": {
-   "calmd_records": 63.1
+   "calmd_records": 93.1
   }
  },
  "cat": {
   "crashes": 0,
-  "last": "2026-12-06T08:36+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T23:47+05:30",
+  "minutes": 90.0,
   "targets": {
-   "cat_records": 60.0
+   "cat_records": 90.0
   }
  },
  "checksum": {
   "crashes": 0,
-  "last": "2026-12-06T03:28+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-10T22:49+05:30",
+  "minutes": 60.0,
   "targets": {
-   "checksum": 30.0
+   "checksum": 60.0
   }
  },
  "collate": {
@@ -66,10 +66,10 @@
  },
  "consensus": {
   "crashes": 1,
-  "last": "2026-12-09T01:26+05:30",
-  "minutes": 160.0,
+  "last": "2026-12-10T22:47+05:30",
+  "minutes": 190.0,
   "targets": {
-   "consensus_records": 160.0
+   "consensus_records": 190.0
   }
  },
  "coverage": {
@@ -82,51 +82,51 @@
  },
  "cram_size": {
   "crashes": 0,
-  "last": "2026-12-06T03:28+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-10T21:47+05:30",
+  "minutes": 60.0,
   "targets": {
-   "cram_size": 30.0
+   "cram_size": 60.0
   }
  },
  "depad": {
   "crashes": 1,
-  "last": "2026-12-06T07:12+05:30",
-  "minutes": 78.9,
+  "last": "2026-12-10T23:49+05:30",
+  "minutes": 108.9,
   "targets": {
-   "depad_records": 78.9
+   "depad_records": 108.9
   }
  },
  "depth": {
-  "crashes": 12,
-  "last": "2026-12-09T01:59+05:30",
-  "minutes": 155.0,
+  "crashes": 13,
+  "last": "2026-12-11T00:22+05:30",
+  "minutes": 217.3,
   "targets": {
-   "depth_records": 95.0,
-   "sam_records": 60.0
+   "depth_records": 125.0,
+   "sam_records": 92.3
   }
  },
  "faidx": {
   "crashes": 0,
-  "last": "2026-12-05T02:32+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-10T22:48+05:30",
+  "minutes": 60.0,
   "targets": {
-   "faidx": 30.0
+   "faidx": 60.0
   }
  },
  "fastq": {
   "crashes": 0,
-  "last": "2026-12-05T23:27+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-10T21:49+05:30",
+  "minutes": 60.0,
   "targets": {
-   "fastq_records": 30.0
+   "fastq_records": 60.0
   }
  },
  "fixmate": {
   "crashes": 7,
-  "last": "2026-12-05T07:15+05:30",
-  "minutes": 91.5,
+  "last": "2026-12-10T23:17+05:30",
+  "minutes": 121.5,
   "targets": {
-   "fixmate_records": 91.5
+   "fixmate_records": 121.5
   }
  },
  "flagstat": {
@@ -139,10 +139,10 @@
  },
  "head": {
   "crashes": 0,
-  "last": "2026-12-06T00:09+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T20:48+05:30",
+  "minutes": 90.0,
   "targets": {
-   "head_input": 60.0
+   "head_input": 90.0
   }
  },
  "idxstats": {
@@ -155,110 +155,110 @@
  },
  "import": {
   "crashes": 2,
-  "last": "2026-12-06T04:01+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T21:18+05:30",
+  "minutes": 120.0,
   "note": "import target: first run stopped after ~8 min on a libFuzzer timeout (31 s for one unit while helium's load was >20); the unit and a slow-unit artifact run in 2 ms on replay and were not reproducible. A second 30-min run (6.8M execs) was clean. fastq_parse: 30 clean min (7.7M execs).",
   "targets": {
-   "fastq_parse": 30.0,
-   "import": 38.0
+   "fastq_parse": 60.0,
+   "import": 68.0
   }
  },
  "index": {
   "crashes": 0,
-  "last": "2026-12-05T12:12+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T21:48+05:30",
+  "minutes": 90.0,
   "targets": {
-   "index_build": 60.0
+   "index_build": 90.0
   }
  },
  "markdup": {
   "crashes": 0,
-  "last": "2026-12-05T05:27+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-10T23:19+05:30",
+  "minutes": 60.0,
   "targets": {
-   "markdup_records": 30.0
+   "markdup_records": 60.0
   }
  },
  "merge": {
   "crashes": 0,
-  "last": "2026-12-09T02:32+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T22:18+05:30",
+  "minutes": 90.0,
   "targets": {
-   "merge_records": 60.0
+   "merge_records": 90.0
   }
  },
  "mpileup": {
   "crashes": 0,
-  "last": "2026-12-09T00:54+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T21:49+05:30",
+  "minutes": 90.0,
   "targets": {
-   "mpileup_records": 60.0
+   "mpileup_records": 90.0
   }
  },
  "phase": {
   "crashes": 0,
-  "last": "2026-12-08T18:33+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-10T22:19+05:30",
+  "minutes": 60.0,
   "targets": {
-   "phase_records": 30.0,
+   "phase_records": 60.0,
    "phase_sites": 30.0
   }
  },
  "quickcheck": {
   "crashes": 0,
-  "last": "2026-12-06T00:08+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T20:48+05:30",
+  "minutes": 90.0,
   "targets": {
-   "quickcheck_input": 60.0
+   "quickcheck_input": 90.0
   }
  },
  "reference": {
   "crashes": 2,
-  "last": "2026-12-06T07:26+05:30",
-  "minutes": 64.7,
+  "last": "2026-12-10T23:49+05:30",
+  "minutes": 94.7,
   "targets": {
-   "reference_records": 64.7
+   "reference_records": 94.7
   }
  },
  "reheader": {
   "crashes": 0,
-  "last": "2026-12-09T01:24+05:30",
-  "minutes": 180.0,
+  "last": "2026-12-10T21:19+05:30",
+  "minutes": 240.0,
   "targets": {
-   "reheader_input": 120.0,
-   "reheader_m5": 90.0
+   "reheader_input": 150.0,
+   "reheader_m5": 120.0
   }
  },
  "samfast": {
-  "crashes": 7,
-  "last": "2026-12-09T03:09+05:30",
-  "minutes": 84.9,
+  "crashes": 8,
+  "last": "2026-12-11T00:22+05:30",
+  "minutes": 115.7,
   "targets": {
-   "sam_fast": 84.9
+   "sam_fast": 115.7
   }
  },
  "sort": {
   "crashes": 0,
-  "last": "2026-12-09T02:31+05:30",
-  "minutes": 60.0,
+  "last": "2026-12-10T22:17+05:30",
+  "minutes": 90.0,
   "targets": {
-   "sort_records": 60.0
+   "sort_records": 90.0
   }
  },
  "split": {
   "crashes": 1,
-  "last": "2026-12-06T01:41+05:30",
-  "minutes": 31.4,
+  "last": "2026-12-10T23:19+05:30",
+  "minutes": 61.4,
   "targets": {
-   "split_records": 31.4
+   "split_records": 61.4
   }
  },
  "stats": {
-  "crashes": 2,
-  "last": "2026-12-09T03:09+05:30",
-  "minutes": 100.8,
+  "crashes": 3,
+  "last": "2026-12-11T00:23+05:30",
+  "minutes": 131.3,
   "targets": {
-   "stats_records": 100.8
+   "stats_records": 131.3
   }
  },
  "targetcut": {
@@ -271,25 +271,25 @@
  },
  "tview": {
   "crashes": 0,
-  "last": "2026-12-08T18:16+05:30",
-  "minutes": 30.0,
+  "last": "2026-12-10T22:49+05:30",
+  "minutes": 60.0,
   "targets": {
    "tview_records": 30.0,
-   "tview_region": 30.0
+   "tview_region": 60.0
   }
  },
  "view": {
   "crashes": 38,
-  "last": "2026-12-09T02:29+05:30",
-  "minutes": 926.8,
+  "last": "2026-12-11T00:24+05:30",
+  "minutes": 1106.8,
   "targets": {
-   "cram_codecs": 30.0,
-   "cram_raw": 388.2,
+   "cram_codecs": 60.0,
+   "cram_raw": 418.2,
    "cram_write": 155.1,
-   "parse_region": 30.0,
-   "read_alignment": 180.0,
+   "parse_region": 60.0,
+   "read_alignment": 240.0,
    "view_edits": 113.5,
-   "view_expr": 60.0
+   "view_expr": 90.0
   }
  }
 }
