@@ -70,6 +70,10 @@ impl Builder {
             inner: reader,
             reference_sequence_repository: self.reference_sequence_repository,
             minimal: false,
+            version: Default::default(),
+            eof_absent: false,
+            empty_container: false,
+            any_container: false,
         }
     }
 }

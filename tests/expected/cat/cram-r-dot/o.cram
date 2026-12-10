@@ -1,0 +1,10 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:4000
+@SQ	SN:chr3	LN:3000
+@SQ	SN:chr4	LN:500
+@RG	ID:A1	SM:sa	LB:lib1
+@RG	ID:shared	SM:s1	LB:lib1
+@RG	ID:rgPG	SM:s	PG:bwa
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa a.fq
+@CO	file a

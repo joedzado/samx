@@ -5,8 +5,14 @@ Rules (keep this list in sync with KNOWN_DIFFERENCES.md):
   is replaced by a fixed marker plus its PP tag, so ID/VN/CL differences don't count but the
   number of added lines, their position and what they chain to do. Everything else is byte-identical.
 - text: byte-identical.
+- paths: byte-identical after the data directory the case paths point into (`{in:}` root:
+  /data/small in the reference container, tests/data/small locally) is replaced by `<data>`.
 - stats: markdup statistics (`-f`, text or `--json`): byte-identical except the value of the
   COMMAND line, which holds the tool's own command line ("samtools markdup ..." / "samx markdup ...").
+- samstats: `samtools stats` / `ampliconstats` output: byte-identical except, on the
+  "# The command line was:" / "SS<tab>Command line:" line,
+  the directories of input data files (`.../small/` -> `<in>/`) and of per-case output files
+  (`.../files/` -> `<out>/`), which differ between the reference container and a local run.
 """
 
 from __future__ import annotations
@@ -43,11 +49,28 @@ def text(data: bytes) -> bytes:
     return data
 
 
+def paths(data: bytes, root: bytes) -> bytes:
+    return data.replace(root.rstrip(b"/") + b"/", b"<data>/")
+
+
 _STATS_COMMAND = re.compile(rb'^(COMMAND: |    "COMMAND": ").*?("?,?)$', re.M)
 
 
 def stats(data: bytes) -> bytes:
     return _STATS_COMMAND.sub(lambda m: m.group(1) + b"<command>" + (b'",' if m.group(1).endswith(b'"') else b""), data)
+
+
+_SAMSTATS_CMD = re.compile(rb"^(?:# The command line was:|SS\tCommand line:).*$", re.M)
+_SAMSTATS_IN = re.compile(rb"/[^\s=]*?/small/")
+_SAMSTATS_OUT = re.compile(rb"/[^\s=]*?/files/")
+
+
+def samstats(data: bytes) -> bytes:
+    def fix(m: re.Match[bytes]) -> bytes:
+        line = _SAMSTATS_IN.sub(b"<in>/", m.group(0))
+        return _SAMSTATS_OUT.sub(b"<out>/", line)
+
+    return _SAMSTATS_CMD.sub(fix, data)
 
 
 def first_diff(a: bytes, b: bytes, context: int = 1) -> str:

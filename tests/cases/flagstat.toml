@@ -204,6 +204,17 @@ id = "default-htslib-ce_5b_java.cram"
 args = ["{in:htslib/ce#5b_java.cram}"]
 stdout = "text"
 
+# CRAM 4.0 (cramr/make_v40.sh): htslib 1.25 cannot read it (exit status only).
+[[case]]
+id = "cram-v40"
+args = ["{in:cramr/v40ext.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-v40-threads"
+args = ["-@", "2", "{in:cramr/v40noref.cram}"]
+stdout = "text"
+
 [[case]]
 id = "default-htslib-index.sam"
 args = ["{in:htslib/index.sam}"]
@@ -1164,3 +1175,31 @@ args = ["-@", "2", "-"]
 stdout = "text"
 flags = ["-@"]
 stdin = "flagstat/mix.bam"
+
+# CRAM 2.1 and a CRAM without its EOF container.
+[[case]]
+id = "cram-v21"
+args = ["{in:cramw/v21.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-trunc"
+args = ["{in:cramw/trunc.samtools.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-trunc-threads"
+args = ["-@", "2", "{in:cramw/trunc.samtools.cram}"]
+stdout = "text"
+
+# --input-fmt-option reference= on CRAM input: used to decode, and a reference that does not open
+# fails the open.
+[[case]]
+id = "cram-input-reference"
+args = ["--input-fmt-option", "reference={in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-reference-missing"
+args = ["--input-fmt-option", "reference={in:cramr/missing.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"

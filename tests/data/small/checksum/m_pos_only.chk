@@ -1,0 +1,9 @@
+# Checksum 2.0 for file: y.bam
+# Aux tags:          BC,FI,QT,RT,TC
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux        +chr/pos  combined
+all        all            10  11111111  22222222  33333333  44444444  55555555  66666666
+R1         all             6  11111111  22222222  33333333  44444444  55555555  66666666
+R2         all             4  12345678  22222222  33333333  44444444  55555555  66666666
+-          all             0  00000001  00000001  00000001  00000001  00000001  00000001

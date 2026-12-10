@@ -1,0 +1,9 @@
+@SQ	SN:refA	LN:17
+@SQ	SN:refB	LN:9
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools depad -s -T /data/small/depad/m.fa /data/small/depad/xm.sam
+refA	512	refA	1	0	17M	*	0	0	ACGTACGTACGTACGTA	*
+x1	65	refA	7	60	4M	refB	7	0	GTAC	*
+x2	129	refB	7	60	3M	refA	13	0	CAG	*
+x3	65	refA	13	60	4M	refB	1	0	ACGT	*
+x4	69	refA	16	0	*	refB	9	0	*	*
+x5	137	refB	6	60	2M	refA	13	0	CC	*

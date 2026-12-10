@@ -1,0 +1,7 @@
+@HD	VN:1.6	SO:unsorted
+@SQ	SN:chr1	LN:200
+@SQ	SN:chr2	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools view -b -o /out/empty-name-bam/files/o.bam /data/small/samfmt/empty_name.sam
+e1	0	chr1	10	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII
+	0	chr1	12	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	NM:i:1
+e3	0	chr1	14	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII

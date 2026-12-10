@@ -1,0 +1,28 @@
+@a1 BC:Z:ACGT-TTGA	RG:Z:grp1	XA:i:5	XB:f:1.5
+ACGT
++
+IIII
+@a2 XC:A:x	ZZ:B:c,1,-2,3	H1:H:1AE3	XI:i:-2147483648	XJ:i:4294967295
+ACGT
++
+IIII
+@a3 not-a-tag XD:i:notint XE:Z:ok
+ACGT
++
+IIII
+@a4 XF:B:f,1.5,2	XG:B:S,70000	XH:B:i,1,-1	XK:i:300	XL:i:-129
+ACGT
++
+IIII
+@a5	XM:d:2.5e3	XN:f:0x1p3	XO:f:inf	XP:Z:	XQ:A:
+AC
++
+II
+@a6 BC:Z:AACC RX:Z:GGTT QT:Z:IIII
+ACGT
++
+IIII
+@a7 x:i:1 XY:i:1 XZ:Z:with space inside
+ACGT
++
+IIII

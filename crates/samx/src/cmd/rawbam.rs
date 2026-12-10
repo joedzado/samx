@@ -169,6 +169,7 @@ fn aux_type2size(t: u8) -> usize {
 
 /// htslib `skip_aux` on the record: `s` is the absolute offset of a type byte; returns the
 /// offset after the value, `None` for bad data.
+#[inline]
 pub fn skip_aux(rec: &[u8], s: usize) -> Option<usize> {
     let end = rec.len();
     if s >= end {

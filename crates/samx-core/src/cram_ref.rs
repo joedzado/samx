@@ -17,6 +17,8 @@ use std::sync::{Arc, OnceLock};
 use noodles::fasta;
 use noodles::sam;
 
+use crate::header::Header;
+
 type Fasta = fasta::io::IndexedReader<fasta::io::BufReader<File>>;
 
 #[derive(Clone, Debug, Default)]
@@ -26,11 +28,46 @@ struct Sq {
 }
 
 /// The `@SQ` `M5`/`UR` fields of a CRAM file's header, filled in once the header has been read
-/// (the repository is created before that).
+/// (the repository is created before that), and the `(name, length)` entries of `-T`'s index.
 #[derive(Clone, Default)]
-pub(crate) struct HeaderRefs(Arc<OnceLock<HashMap<Vec<u8>, Sq>>>);
+pub(crate) struct HeaderRefs(
+    Arc<OnceLock<HashMap<Vec<u8>, Sq>>>,
+    Arc<HashMap<Vec<u8>, usize>>,
+);
 
 impl HeaderRefs {
+    /// htslib `sanitise_SQ_lines` (run when `-T` is loaded, before the caller gets the
+    /// header): an `@SQ` whose length in `-T`'s index differs from its `LN` takes the index's
+    /// length, with htslib's warning. Only the reference list changes (htslib's `target_len`,
+    /// which `-a`, region ends and BAM output use); the text keeps its `LN`.
+    pub(crate) fn sanitise(&self, header: Header) -> io::Result<Header> {
+        let mut refs = header.parsed().reference_sequences().clone();
+        let mut changed = false;
+        for (name, rs) in refs.iter_mut() {
+            let Some(&len) = self.1.get(name.as_slice()) else {
+                continue;
+            };
+            let Some(len) = std::num::NonZero::new(len) else {
+                continue;
+            };
+            if len != rs.length() {
+                eprintln!(
+                    "[W::sanitise_SQ_lines] Header @SQ length mismatch for ref {}, {} vs {}",
+                    String::from_utf8_lossy(name),
+                    rs.length(),
+                    // htslib prints the index length as an `int`.
+                    len.get() as i32
+                );
+                *rs.length_mut() = len;
+                changed = true;
+            }
+        }
+        if !changed {
+            return Ok(header);
+        }
+        Header::from_text_and_refs(header.text().to_vec(), refs)
+    }
+
     pub(crate) fn set(&self, header: &sam::Header) {
         use sam::header::record::value::map::reference_sequence::tag;
         let map = header
@@ -138,35 +175,108 @@ fn fetch_plain(reader: &mut Fasta, name: &[u8]) -> io::Result<Option<Vec<u8>>> {
     r.by_ref().take(span as u64).read_to_end(&mut raw)?;
     // The copied bases are the FASTA's isgraph bytes, in order, exactly when every one of them
     // is isgraph and every line terminator is not. (An OR-reduction over the bases vectorises.)
+    // Lines are compacted in place: a second whole-sequence buffer costs as much again in page
+    // faults.
     let not_graphic = |c: u8| c.wrapping_sub(b'!') >= 94;
-    let mut seq = Vec::with_capacity(len);
     let mut regular = raw.len() == span;
     if regular {
-        for line in raw.chunks(lw) {
-            let (bases, end) = line.split_at(lb.min(line.len()));
-            seq.extend_from_slice(bases);
-            regular &= end.iter().all(|&c| not_graphic(c));
+        let (mut at, mut w) = (0, 0);
+        while at < raw.len() {
+            let end = (at + lw).min(raw.len());
+            let bases = (at + lb).min(end);
+            regular &= raw[bases..end].iter().all(|&c| not_graphic(c));
+            raw.copy_within(at..bases, w);
+            w += bases - at;
+            at = end;
         }
-        regular &= seq.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
+        raw.truncate(w);
+        regular &= raw.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
     }
     if !regular {
-        seq.clear();
         // Irregular lines: keep every isgraph byte, reading on until `len` of them or EOF.
-        seq.extend(raw.iter().copied().filter(u8::is_ascii_graphic));
+        r.seek(SeekFrom::Start(offset))?;
+        raw.clear();
         let mut buf = [0u8; 1 << 16];
-        while seq.len() < len {
+        while raw.len() < len {
             let n = r.read(&mut buf)?;
             if n == 0 {
                 break;
             }
-            seq.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
+            raw.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
         }
     }
-    seq.truncate(len);
-    Ok(Some(seq))
+    raw.truncate(len);
+    Ok(Some(raw))
+}
+
+/// `fai_retrieve` of bases `lo..hi` (0-based) of an indexed sequence in an uncompressed FASTA, as
+/// htslib reads a slice's part of a reference: from the byte the `.fai` line layout gives for
+/// `lo`, the next `hi - lo` `isgraph` characters. `None`: not an uncompressed FASTA, the name is
+/// not indexed, or the file ends first (the caller then loads the whole sequence).
+fn fetch_plain_range(
+    reader: &mut Fasta,
+    name: &[u8],
+    lo: usize,
+    hi: usize,
+) -> io::Result<Option<Vec<u8>>> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Some(rec) = reader
+        .index()
+        .as_ref()
+        .iter()
+        .find(|r| <[u8]>::eq(r.name().as_ref(), name))
+    else {
+        return Ok(None);
+    };
+    let (len, offset, lb, lw) = (
+        rec.length(),
+        rec.position(),
+        rec.line_base_count().get() as usize,
+        rec.line_width().get() as usize,
+    );
+    let fasta::io::BufReader::Uncompressed(r) = reader.get_mut() else {
+        return Ok(None);
+    };
+    if lw < lb || lb == 0 || lo >= hi || hi as u64 > len {
+        return Ok(None);
+    }
+    let at = |i: usize| offset + ((i / lb) * lw + i % lb) as u64;
+    let n = hi - lo;
+    r.seek(SeekFrom::Start(at(lo)))?;
+    let mut raw = Vec::with_capacity((at(hi - 1) - at(lo) + 1) as usize);
+    r.by_ref()
+        .take(at(hi - 1) - at(lo) + 1)
+        .read_to_end(&mut raw)?;
+    raw.retain(u8::is_ascii_graphic);
+    let mut buf = [0u8; 4096];
+    while raw.len() < n {
+        let k = r.read(&mut buf)?;
+        if k == 0 {
+            return Ok(None);
+        }
+        raw.extend(buf[..k].iter().copied().filter(u8::is_ascii_graphic));
+    }
+    raw.truncate(n);
+    Ok(Some(raw))
 }
 
 impl fasta::repository::Adapter for Adapter {
+    // Ranges come from the `-T` FASTA only; other sources load whole sequences.
+    fn length(&mut self, name: &[u8]) -> Option<usize> {
+        let r = self.primary.as_ref()?;
+        let rec = r
+            .index()
+            .as_ref()
+            .iter()
+            .find(|r| <[u8]>::eq(r.name().as_ref(), name))?;
+        usize::try_from(rec.length()).ok()
+    }
+
+    fn get_range(&mut self, name: &[u8], lo: usize, hi: usize) -> Option<io::Result<Vec<u8>>> {
+        let r = self.primary.as_mut()?;
+        fetch_plain_range(r, name, lo, hi).transpose()
+    }
+
     fn get(&mut self, name: &[u8]) -> Option<io::Result<fasta::Record>> {
         if let Some(r) = &mut self.primary
             && has_name(r, name)
@@ -341,7 +451,16 @@ pub fn repository_for(
 /// [`HeaderRefs`] must be [set](HeaderRefs::set) from the file's header before records are read.
 pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Repository, HeaderRefs)> {
     let primary = reference.map(open_fasta).transpose()?;
-    let refs = HeaderRefs::default();
+    let mut lengths = HashMap::new();
+    if let Some(r) = &primary {
+        for rec in r.index().as_ref() {
+            let name: &[u8] = rec.name().as_ref();
+            lengths
+                .entry(name.to_vec())
+                .or_insert(rec.length() as usize);
+        }
+    }
+    let refs = HeaderRefs(Arc::default(), Arc::new(lengths));
     let adapter = Adapter {
         primary,
         refs: refs.clone(),
@@ -350,6 +469,168 @@ pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Reposit
         ur_files: HashMap::new(),
     };
     Ok((fasta::Repository::new(adapter), refs))
+}
+
+/// Reference sequences for the CRAM writer (`cram_get_ref`): the same lookups as
+/// [`repository`] (`-T`, then `M5` in `REF_CACHE`/`REF_PATH`, then `UR`), without the
+/// repository's cache, so the writer decides what stays in memory.
+pub(crate) struct RefLoader(Adapter);
+
+impl RefLoader {
+    /// `header_text`: the SAM header being written; its `@SQ` lines give `M5` and `UR` (a BAM
+    /// input's parsed header holds only names and lengths).
+    pub(crate) fn new(reference: Option<&Path>, header_text: &[u8]) -> io::Result<Self> {
+        let primary = reference.map(open_fasta).transpose()?;
+        let refs = HeaderRefs::default();
+        let tag = |l: &[u8], t: &[u8; 2]| {
+            crate::header::line_tag(l, t).map(|v| String::from_utf8_lossy(v).into_owned())
+        };
+        let map = header_text
+            .split(|&c| c == b'\n')
+            .filter(|l| l.starts_with(b"@SQ\t"))
+            .filter_map(|l| {
+                let name = crate::header::line_tag(l, b"SN")?.to_vec();
+                Some((
+                    name,
+                    Sq {
+                        m5: tag(l, b"M5"),
+                        ur: tag(l, b"UR"),
+                    },
+                ))
+            })
+            .fold(HashMap::new(), |mut m, (k, v)| {
+                // htslib keeps the first `@SQ` of a name.
+                m.entry(k).or_insert(v);
+                m
+            });
+        let _ = refs.0.set(map);
+        Ok(Self(Adapter {
+            primary,
+            refs,
+            ref_path: std::env::var_os("REF_PATH"),
+            ref_cache: std::env::var_os("REF_CACHE"),
+            ur_files: HashMap::new(),
+        }))
+    }
+
+    /// The bases of reference `name` as stored (`None`: not found anywhere).
+    pub(crate) fn load(&mut self, name: &[u8]) -> Option<io::Result<Vec<u8>>> {
+        use fasta::repository::Adapter as _;
+        Some(self.0.get(name)?.map(|r| r.sequence().as_ref().to_vec()))
+    }
+
+    /// [`Self::load`] into `seq`, reusing `seq` and the scratch `raw`: the CRAM header's `M5`
+    /// pass reads every reference once, and fresh buffers of a chromosome's size per sequence
+    /// cost more in page faults than the read itself.
+    pub(crate) fn load_into(
+        &mut self,
+        name: &[u8],
+        raw: &mut Vec<u8>,
+        seq: &mut Vec<u8>,
+    ) -> Option<io::Result<()>> {
+        if let Some(r) = &mut self.0.primary
+            && has_name(r, name)
+        {
+            match fetch_plain_into(r, name, raw, seq) {
+                Ok(true) => return Some(Ok(())),
+                Ok(false) => {}
+                Err(e) => return Some(Err(e)),
+            }
+        }
+        Some(self.load(name)?.map(|s| *seq = s))
+    }
+
+    /// The length `-T`'s index gives `name`.
+    pub(crate) fn primary_length(&self, name: &[u8]) -> Option<u64> {
+        self.0
+            .primary
+            .as_ref()?
+            .index()
+            .as_ref()
+            .iter()
+            .find(|r| <[u8]>::eq(r.name().as_ref(), name))
+            .map(|r| r.length())
+    }
+
+    /// Whether `-T` has `name` (htslib then fetches it from there).
+    pub(crate) fn in_primary(&self, name: &[u8]) -> bool {
+        self.0.primary.as_ref().is_some_and(|r| has_name(r, name))
+    }
+
+    /// The `@SQ` `UR` of `name` as htslib's `cram_populate_ref` falls back to it: `Ok(path)`
+    /// for a local file (`file:` stripped), `Err(())` for a remote URL, `None` without a `UR`.
+    pub(crate) fn ur(&self, name: &[u8]) -> Option<Result<String, ()>> {
+        let ur = self.0.refs.0.get()?.get(name)?.ur.clone()?;
+        Some(match ur.strip_prefix("file:") {
+            Some(p) => Ok(p.to_string()),
+            None if ur.contains("://") => Err(()),
+            None => Ok(ur),
+        })
+    }
+}
+
+/// [`fetch_plain`] into reused buffers, with the same result (`false`: not an uncompressed
+/// FASTA, or the name is not indexed).
+fn fetch_plain_into(
+    reader: &mut Fasta,
+    name: &[u8],
+    raw: &mut Vec<u8>,
+    seq: &mut Vec<u8>,
+) -> io::Result<bool> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Some(rec) = reader
+        .index()
+        .as_ref()
+        .iter()
+        .find(|r| <[u8]>::eq(r.name().as_ref(), name))
+    else {
+        return Ok(false);
+    };
+    let (len, offset, lb, lw) = (
+        rec.length(),
+        rec.position(),
+        rec.line_base_count().get(),
+        rec.line_width().get(),
+    );
+    let fasta::io::BufReader::Uncompressed(r) = reader.get_mut() else {
+        return Ok(false);
+    };
+    if lw < lb {
+        return Ok(false);
+    }
+    let len = usize::try_from(len).map_err(io::Error::other)?;
+    let (lb, lw) = (lb as usize, lw as usize);
+    let span = (len / lb) * lw + len % lb;
+    r.seek(SeekFrom::Start(offset))?;
+    raw.clear();
+    raw.reserve(span);
+    r.by_ref().take(span as u64).read_to_end(raw)?;
+    let not_graphic = |c: u8| c.wrapping_sub(b'!') >= 94;
+    seq.clear();
+    seq.reserve(len);
+    let mut regular = raw.len() == span;
+    if regular {
+        for line in raw.chunks(lw) {
+            let (bases, end) = line.split_at(lb.min(line.len()));
+            seq.extend_from_slice(bases);
+            regular &= end.iter().all(|&c| not_graphic(c));
+        }
+        regular &= seq.iter().fold(0u8, |a, &c| a | u8::from(not_graphic(c))) == 0;
+    }
+    if !regular {
+        seq.clear();
+        seq.extend(raw.iter().copied().filter(u8::is_ascii_graphic));
+        let mut buf = [0u8; 1 << 16];
+        while seq.len() < len {
+            let n = r.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            seq.extend(buf[..n].iter().copied().filter(u8::is_ascii_graphic));
+        }
+    }
+    seq.truncate(len);
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -375,6 +656,18 @@ mod tests {
                 let mut r = open_fasta(&path).unwrap();
                 let slow = r.query(&noodles::core::Region::new(seq, ..)).unwrap();
                 assert_eq!(fast, slow.sequence().as_ref(), "{name} {seq:?}");
+                // Every range reads as the same bases as the whole sequence.
+                for lo in 0..fast.len() {
+                    for hi in lo + 1..=fast.len() {
+                        let mut r = open_fasta(&path).unwrap();
+                        let part = fetch_plain_range(&mut r, seq, lo, hi).unwrap();
+                        assert_eq!(
+                            part.as_deref(),
+                            Some(&fast[lo..hi]),
+                            "{name} {seq:?} {lo}..{hi}"
+                        );
+                    }
+                }
             }
         }
         std::fs::remove_dir_all(&dir).unwrap();

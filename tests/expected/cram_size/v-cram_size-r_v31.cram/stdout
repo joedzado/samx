@@ -1,0 +1,37 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE            0            0 100.00% raw        
+BLOCK       11        18675         3817  20.44% tok3-rans   RN
+BLOCK       12       100000        22066  22.07% r4x16-o0R   QS
+BLOCK       13           26           26 100.00% raw         IN
+BLOCK       15         1000          160  16.00% rNx16-cat   BF
+BLOCK       17         1000          210  21.00% r4x16-o0    AP
+BLOCK       19          800          138  17.25% r4x16-o0    MQ
+BLOCK       19          200           24  12.00% rNx16-cat   MQ
+BLOCK       26         1000          460  46.00% r4x16-o0    FN
+BLOCK       27         1515           89   5.87% rNx16-cat   FC
+BLOCK       28          950          700  73.68% gzip-min    FP
+BLOCK       28          565          414  73.27% gzip        FP
+BLOCK       30            5            5 100.00% raw         BA
+BLOCK       31         1501          410  27.32% r4x16-o0    BS
+BLOCK       32         1000          160  16.00% rNx16-cat   TL
+BLOCK  4281155          615           27   4.39% rNx16-cat   ASC
+BLOCK  4281187          159          159 100.00% raw         ASc
+BLOCK  4281187          133          105  78.95% rNx16-cat   ASc
+BLOCK  4281187           93           81  87.10% r4x16-o0    ASc
+BLOCK  5785411         1000           86   8.60% rNx16-cat   XGC
+BLOCK  5786947         1000          449  44.90% r4x16-o0    XMC
+BLOCK  5787203         1000           30   3.00% rNx16-cat   XNC
+BLOCK  5787459         1000           86   8.60% rNx16-cat   XOC
+BLOCK  5788483          615           27   4.39% rNx16-cat   XSC
+BLOCK  5788515          159          159 100.00% raw         XSc
+BLOCK  5788515           93           81  87.10% r4x16-o0    XSc
+BLOCK  5788515           76           74  97.37% gzip        XSc
+BLOCK  5788515           57           47  82.46% rNx16-cat   XSc
+BLOCK  5854298         4000           80   2.00% rNx16-cat   YTZ
+
+Number of containers                   3
+Number of slices                       5
+Number of sequences                 1000
+Number of bases                   100000
+Total file size                    33483
+Format overhead size                3313

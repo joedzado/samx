@@ -77,6 +77,8 @@ struct Shared {
     /// reference sequence (once per tid change), so a missing one fails at the same record.
     fetch_refs: bool,
     minimal: bool,
+    /// htslib's name prefix for records stored without a name.
+    prefix: Vec<u8>,
     need: Need,
     qual_ff: bool,
     span: Option<(Span, Interval)>,
@@ -96,7 +98,8 @@ fn overlaps(r: &Rec, s: &Span) -> bool {
 /// them), filtered like noodles' query and `samx_core::region` for a region. `Ok(false)` when
 /// the sink wants no more.
 fn decode(container: &Container, sh: &Shared, sink: &mut dyn Sink) -> io::Result<bool> {
-    let mut conv = CramRaw::new(&sh.header, None, sh.minimal);
+    // depth and coverage read no tags.
+    let mut conv = CramRaw::new(&sh.header, sh.minimal, &sh.prefix).without_md_nm();
     let mut last_tid = None;
     cram::io::reader::visit_container_with(
         &sh.header,
@@ -444,10 +447,16 @@ pub(crate) struct Params<'a> {
     pub workers: usize,
     /// A region: the span and the `.crai` index.
     pub region: Option<(Span, &'a cram::crai::Index)>,
+    /// `hts_close`'s "EOF marker is absent" warning (htslib skips it when `-@` gave the input
+    /// a thread pool).
+    pub eof_warning: bool,
 }
+
+const EOF_ABSENT: &str = "[W::hts_close] EOF marker is absent. The input is probably truncated";
 
 /// Decode `p.path` and pass every record, in file order, to `sink`.
 pub(crate) fn run(p: Params<'_>, sink: &mut dyn Sink) -> io::Result<()> {
+    let eof_warning = p.eof_warning;
     let span = match &p.region {
         Some((s, _)) => Some((*s, interval(s.beg, s.end)?)),
         None => None,
@@ -464,6 +473,7 @@ pub(crate) fn run(p: Params<'_>, sink: &mut dyn Sink) -> io::Result<()> {
         )?,
         fetch_refs: p.reference.is_some() && !p.minimal,
         minimal: p.minimal,
+        prefix: samx_core::raw::cram::name_prefix(p.path),
         need: p.need,
         qual_ff: p.qual_ff,
         span,
@@ -502,6 +512,9 @@ pub(crate) fn run(p: Params<'_>, sink: &mut dyn Sink) -> io::Result<()> {
             if !decode(&c, &shared, sink)? {
                 break;
             }
+        }
+        if (eof_warning || !reader.read_any_container()) && reader.eof_marker_absent() {
+            eprintln!("{EOF_ABSENT}");
         }
         return Ok(());
     }
@@ -619,6 +632,9 @@ pub(crate) fn run(p: Params<'_>, sink: &mut dyn Sink) -> io::Result<()> {
     drop(inflight);
     for w in workers {
         let _ = w.join();
+    }
+    if (eof_warning || !reader.read_any_container()) && reader.eof_marker_absent() {
+        eprintln!("{EOF_ABSENT}");
     }
     result
 }

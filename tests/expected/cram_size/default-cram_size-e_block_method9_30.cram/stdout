@@ -1,0 +1,27 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE           80           80 100.00% .       QQ BS FC RL NF TS RG BF
+BLOCK       10           40           21  52.50% r       RI
+BLOCK       11           41           41 100.00% .       AP
+BLOCK       12           42           24  57.14% g       NP MF NS
+BLOCK       13           43           22  51.16% R       TC TN
+BLOCK       14           44           44 100.00% .       FN
+BLOCK       15           45           25  55.56% g       FP
+BLOCK       16           46           24  52.17% r       IN
+BLOCK       17           47           47 100.00% .       SC
+BLOCK       18           48           26  54.17% g       DL
+BLOCK       19           49           25  51.02% R       BB
+BLOCK       20           50           50 100.00% .       BB
+BLOCK       21           51           27  52.94% g       HC PD RS
+BLOCK       22           52           27  51.92% r       MQ
+BLOCK       23           53           53 100.00% .       RN
+BLOCK       24           54           28  51.85% g       QS
+BLOCK       25           55           28  50.91% R       QQ
+BLOCK       26           56           56 100.00% .       TL
+BLOCK       30           60           30  50.00% g       XAc
+BLOCK       31           61           31  50.82% R       Y8c
+BLOCK       32           62           62 100.00% .       Y8c
+BLOCK       33           63           31  49.21% g       NMC ZZi
+BLOCK       34           64           33  51.56% r       MDZ
+BLOCK       35           65           65 100.00% .       OQB
+BLOCK       36           66           32  48.48% g       Xai
+BLOCK       37           67           34  50.75% R       XAZ

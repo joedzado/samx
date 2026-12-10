@@ -1,0 +1,2 @@
+idxd	/data/small/samples/idx.bam	Y
+plain	/data/small/samples/noidx.bam	N

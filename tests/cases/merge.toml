@@ -1305,3 +1305,43 @@ stdout = "text"
 id = "err-two-regions"
 args = ["--no-PG", "-R", "chr1", "-L", "{in:merge/r1.bed}", "-o", "{out:o.bam}", "{in:merge/a.bam}", "{in:merge/b.bam}"]
 stdout = "text"
+
+# --input-fmt-option decode_md=0 and htslib's sanitise_SQ_lines on CRAM input
+# (cramr/sqlen.cram has chr1 at LN:650, cramr/ref.fa 600): merged @SQ lines come from htslib's
+# header records, built from the sanitised lengths; the -h file is opened without the input
+# options, so its lengths stay.
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "-c", "-O", "sam", "-o", "-", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}", "{in:cramr/embed1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-decode-md0-region"
+args = ["--no-PG", "-O", "sam", "-o", "-", "-R", "chr1:100-300", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "-O", "sam", "-o", "-", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len-two"
+args = ["--no-PG", "-c", "-O", "sam", "-o", "-", "--input-fmt-option", "reference={in:cramr/ref.fa}", "{in:cramr/sqlen.cram}", "{in:cramr/mc.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len-h"
+args = ["--no-PG", "-c", "-O", "sam", "-o", "-", "-h", "{in:cramr/sqlen.cram}", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len-region"
+args = ["--no-PG", "-O", "sam", "-o", "-", "-R", "chr1:1-300", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len-bam"
+args = ["--no-PG", "-o", "{out:o.bam}", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "gz" }]

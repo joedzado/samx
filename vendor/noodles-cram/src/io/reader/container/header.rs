@@ -14,15 +14,21 @@ const EOF_ALIGNMENT_START: i32 = 4_542_278;
 const EOF_BLOCK_COUNT: usize = 1;
 const EOF_CRC32: u32 = 0x4f_d9_bd_05;
 
-pub(super) fn read_header<R>(reader: &mut R, header: &mut Header) -> io::Result<usize>
+/// samx patch: `legacy` is CRAM 2.x (no CRC32, an ITF8 record counter, an 11-byte EOF
+/// container).
+pub(super) fn read_header<R>(reader: &mut R, header: &mut Header, legacy: bool) -> io::Result<usize>
 where
     R: Read,
 {
     let mut crc_reader = CrcReader::new(reader);
-    read_header_inner(&mut crc_reader, header)
+    read_header_inner(&mut crc_reader, header, legacy)
 }
 
-fn read_header_inner<R>(reader: &mut CrcReader<R>, header: &mut Header) -> io::Result<usize>
+fn read_header_inner<R>(
+    reader: &mut CrcReader<R>,
+    header: &mut Header,
+    legacy: bool,
+) -> io::Result<usize>
 where
     R: Read,
 {
@@ -41,13 +47,27 @@ where
     ))?;
 
     header.record_count = read_itf8_as(reader)?;
-    header.record_counter = read_ltf8_as(reader)?;
+    header.record_counter = if legacy {
+        read_itf8_as(reader)?
+    } else {
+        read_ltf8_as(reader)?
+    };
     header.base_count = read_ltf8_as(reader)?;
     header.block_count = read_itf8_as(reader)?;
 
     read_landmarks(reader, &mut header.landmarks)?;
 
     let actual_crc32 = reader.crc().sum();
+
+    if legacy {
+        // § 9 (CRAM 2.1): the EOF container is the same without its CRC32s (11 bytes).
+        let eof = len == EOF_LENGTH - 4
+            && reference_sequence_id == EOF_REFERENCE_SEQUENCE_ID
+            && alignment_start == EOF_ALIGNMENT_START
+            && header.block_count == EOF_BLOCK_COUNT;
+        return Ok(if eof { 0 } else { len });
+    }
+
     let expected_crc32 = read_u32_le(reader.get_mut())?;
 
     if actual_crc32 != expected_crc32 {
@@ -126,7 +146,7 @@ mod tests {
         ];
 
         let mut actual = Header::default();
-        let len = read_header(&mut &src[..], &mut actual)?;
+        let len = read_header(&mut &src[..], &mut actual, false)?;
 
         let expected = Header {
             reference_sequence_context: ReferenceSequenceContext::some(
@@ -163,7 +183,7 @@ mod tests {
         ];
 
         let mut header = Header::default();
-        let len = read_header(&mut &src[..], &mut header)?;
+        let len = read_header(&mut &src[..], &mut header, false)?;
 
         assert_eq!(len, 0);
 
@@ -189,7 +209,7 @@ mod tests {
         let mut header = Header::default();
 
         assert!(matches!(
-            read_header(&mut &src[..], &mut header),
+            read_header(&mut &src[..], &mut header, false),
             Err(e) if e.kind() == io::ErrorKind::InvalidData,
         ));
     }

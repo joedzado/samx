@@ -1,0 +1,29 @@
+subcommand = "view"
+# Cross-read of `samx addreplacerg` output: samtools (expected) and samx read the BAM, BGZF SAM
+# and indexes samx addreplacerg wrote (tests/data/small/addreplacerg/*.samx.*, made by
+# ../calmd/make_samx.sh). Region queries go through the BAI and CSI written on the fly.
+in_scope_flags = []
+
+[[case]]
+id = "xread-addreplacerg-bam"
+args = ["-h", "{in:addreplacerg/reads.samx.bam}"]
+
+[[case]]
+id = "xread-addreplacerg-samgz"
+args = ["-h", "{in:addreplacerg/reads.samx.sam.gz}"]
+
+[[case]]
+id = "xread-addreplacerg-bai-region"
+args = ["-h", "{in:addreplacerg/reads.samx.idx.bam}", "chr1:1000-2500", "chr2:100-400"]
+
+[[case]]
+id = "xread-addreplacerg-bai-unmapped"
+args = ["{in:addreplacerg/reads.samx.idx.bam}", "*"]
+
+[[case]]
+id = "xread-addreplacerg-csi-region"
+args = ["-h", "{in:addreplacerg/reads.samx.csi.bam}", "chr2"]
+
+[[case]]
+id = "xread-addreplacerg-csi-multi"
+args = ["-M", "{in:addreplacerg/reads.samx.csi.bam}", "chr1:10-300", "chr1:200-900", "chr2:2000-3000"]

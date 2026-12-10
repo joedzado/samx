@@ -1,0 +1,5 @@
+@HD	VN:1.6	SO:unsorted
+@SQ	SN:chr1	LN:200
+@SQ	SN:chr2	LN:100
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools view -b -o /out/aux-char-hibyte-bam/files/o.bam /data/small/samfmt/aux_char_hibyte.sam
+c1	0	chr1	10	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII

@@ -20,4 +20,5 @@ noodles = { version = "0.121.0", features = ["sam", "bam", "cram", "bgzf", "core
 [patch.crates-io]
 noodles-bam = { path = "vendor/noodles-bam" }
 noodles-cram = { path = "vendor/noodles-cram" }
+noodles-fasta = { path = "vendor/noodles-fasta" }
 noodles-sam = { path = "vendor/noodles-sam" }

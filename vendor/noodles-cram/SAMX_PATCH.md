@@ -107,3 +107,145 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
     fields only (no CIGAR; the alignment span is the read length). The features are left unread only
     when the bases and quality score series they also read (BA, BS, BB, QS, QQ) are unread too. For callers that count records by flag, reference
     and MAPQ (`samtools flagstat`/`idxstats`). Every other caller decodes exactly as before.
+30. `src/codecs.rs`: `codecs::samx` exposes the block encoders (rANS 4x8, rANS Nx16, adaptive
+    arithmetic coding, tok3, fqzcomp, bzip2, xz) as functions over byte slices, for samx's own
+    CRAM writer (`samx-core/src/cram_write`), which builds containers from raw BAM records,
+    plus `rans_nx16_decode` for that writer's tests (API only; the codecs are unchanged).
+31. `src/record.rs`, `src/record/bam.rs`, `src/io/reader/container/slice.rs`: a record's slice
+    reference is public (`Record::slice_reference`: the embedded reference from the slice's
+    stored start, or the external one), for samx's htslib-style MD/NM generation; a slice uses
+    its embedded reference whenever it has one and the external one only otherwise (htslib's
+    order; was external first whenever the compression header requires it).
+32. `src/container/reference_sequence_context.rs`, `src/io/reader/container/slice/reader.rs`,
+    `src/io/reader/container/slice.rs`: a container or slice alignment start of 0 and a span of 0
+    are read, as htslib writes them for unmapped reads placed at POS 0 (was "number would be zero
+    for non-zero type"); the stored start is kept for alignment-start deltas and the embedded
+    reference offset, and an external reference is not fetched for such a slice (htslib fails
+    to).
+33. `src/io/reader/container/slice/reader.rs`, `src/io/reader/container/slice/reader/codec/byte.rs`:
+    an unmapped read without bases reads no BA series, and reading zero bytes from a block the
+    slice does not have succeeds, as in htslib (samtools writes neither for such reads; was
+    "missing data series encoding: Bases" / "missing external block").
+34. `src/io/reader/container/slice.rs`, `.../slice/records/record.rs`, `src/record.rs`,
+    `src/record/bam.rs`: records stored without a name get htslib's names (`cram_to_bam`): the
+    stored name of the record's mate line, else `<prefix>:<record_counter + n + 1>` (`n` the
+    record's index, or for the last record of a mate chain its first's); the prefix (htslib's
+    file name) is `BamScratch::name_prefix`. Was the bare `record_counter + index`, copied along
+    the chain.
+35. `src/record/bam.rs`: CIGAR ops from read features as htslib's `cram_decode_seq` builds them:
+    adjacent features of one op merge, and an op of length 0 (an empty insertion) is dropped
+    without merging its neighbours (`10M 0I 10M` decodes as `10M10M`; was `10M0I10M`).
+36. `src/io/reader/container/slice.rs`, `.../slice/records/record.rs`, `src/record.rs`,
+    `Cargo.toml` (adds `memchr`): when a slice sets up its reference, it finds the runs of `N`
+    in the slice's window of it (the embedded reference, or the external one over the slice's
+    alignment span) once, and each record carries the `N`-free stretch around its alignment
+    start (`Record::slice_reference_n_free`), so samx's MD/NM generation (which counts a
+    reference `N` as a mismatch, as htslib does) need not scan each read's span. Skipped for
+    slices whose span is long for their record count.
+37. `src/record/bam.rs`, `src/record.rs`: `encode_bam` writes the stored tags as stored and the
+    read group from the RG data series after them, as htslib's decoder does (a stored `RG:Z` is
+    one the header lacks: htslib keeps it as a tag); was the series read group replacing a
+    stored `RG` in place, which lost it. `Record::series_read_group` tells samx's MD/NM
+    placement which tag came from the series.
+38. `src/container/slice/header.rs`, `src/io/reader/container/slice/header.rs`,
+    `src/io/reader/container/slice.rs`, `.../slice/reader.rs`, `src/io/writer/container/slice.rs`:
+    a slice header keeps its stored alignment start whatever its reference id, and alignment-start
+    deltas count from it in unmapped (-1) and multi-reference (-2) slices too, as htslib's
+    decoder does (`last_apos = ref_seq_start`). samtools writes a CRAM 3.0 slice of unmapped
+    reads placed at a position with that position as its start and every delta 0; was read from
+    0, which put the reads at POS 0.
+39. `src/io/reader/records.rs`, `src/io/reader.rs`, `.../slice/reader/skip.rs`:
+    `visit_container_without_tags`, full decoding with the tag values left unread where that is
+    safe (`skip::tags`, the same fixpoint as minimal decoding started from the tag group alone:
+    blocks a tag shares with a series still read are decoded), for callers that write no tags
+    (htslib's `required_fields` without `SAM_AUX`, as `samtools fastq`/`fasta` set it). Records
+    come without stored tags; the read group from the RG series is still set. Off unless called.
+40. `src/io/reader/container/slice.rs`: a slice that decodes against an external reference asks
+    the repository for the slice's span only (`fasta::Repository::get_range`, noodles-fasta
+    SAMX_PATCH 1), as htslib's `cram_get_ref` does: the whole sequence when the span covers half
+    of it or more (or it is cached), otherwise just the span (`ReferenceSequence::Portion`,
+    which records index like an embedded reference). The MD5 check covers the span clamped to
+    the sequence. `samx head -n 1` on chr20 no longer loads 64 MB of reference.
+41. `src/io/reader.rs`, `src/io/reader/builder.rs`, `src/io/reader/header.rs`,
+    `src/io/reader/header/container.rs`, `src/io/reader/header/container/header.rs`,
+    `src/io/reader/container.rs`, `.../container/header.rs`, `.../container/block.rs`,
+    `.../container/compression_header.rs`, `.../container/slice.rs`, `.../slice/header.rs`:
+    CRAM 2.x and header-only 1.x files, as htslib 1.25 reads them. The reader and its header
+    reader share the file's version (`major << 8 | minor`, set by `read_format_version`, also
+    when the header is read through `header_reader`). CRAM 2.x: no CRC32 after container headers
+    or blocks, ITF8 record counters in container and slice headers, an 11-byte EOF container
+    (record decoding is the same as CRAM 3.0). CRAM 1.x: the header is an `int32` length and
+    the text (no container); its containers are reported as unsupported (htslib 1.25 cannot
+    write them), so a header-only file reads as empty. `read_container_with` / `read_slice_with`
+    / `read_compression_header_with` / `read_block_as_with` take the 2.x flag; the CRAM 3-only
+    `read_container` / `read_slice` / `read_compression_header` / `read_block_as` are gone.
+42. `src/io/reader.rs`: as `cram_read_container`, a stream that ends where a container length
+    would start (or within it) ends the input instead of failing; when the last container read
+    was not the EOF container, `Reader::eof_marker_absent` is set (htslib's `fd->eof == 2`,
+    which `hts_close` reports as "EOF marker is absent"), except in CRAM 2.0, which has no EOF
+    container. `Reader::read_any_container` tells whether any container was read (htslib with
+    a thread pool warns only then).
+43. `src/record/quality_scores.rs` (`iter.rs` removed), `src/record/bam.rs`: quality scores of a
+    record that does not store them as an array (CRAM 2.x without a reference writes them as
+    `B`/`Q` features) as htslib's `cram_decode_seq` makes them: missing (0xFF), but each quality
+    feature first fills the read with 30 (`?`) when its first score is still missing. One
+    function (`quality_scores::from_features`) serves both the `Record` API and `encode_bam`.
+44. Codec length checks (htslib's, instead of panics on crafted blocks):
+    `src/codecs/rans_nx16/decode.rs`, `src/codecs/aac/decode.rs`: a CAT (uncompressed) block
+    shorter than its stored size is `InvalidData` (checked before allocating the output); a
+    longer one is cut to that size. `src/codecs/fqzcomp/decode.rs`: a record length of 0 or
+    past the remaining output, a duplicate record longer than the output so far, and a
+    selector past the parameter blocks are `InvalidData`; a quality symbol past the stored
+    quality map decodes as 255 (htslib's `INT_MAX` entries). `src/codecs/fqzcomp/parameters.rs`:
+    `read_array` is htslib's (the first run reads no copy count, as both encoders write it; the
+    run table is bounded; malformed tables are errors).
+45. Codec sweep (overflow and unchecked indexing on crafted blocks; htslib's checks, or htslib's
+    wrapping `uint32_t` arithmetic where it relies on it):
+    - rANS Nx16 (`src/codecs/rans_nx16/decode*.rs`): `state_step` wraps; frequency sums wrap (as
+      htslib's `int` sums) and, after `normalise_freq_shift`, every order-0 table and every
+      non-empty order-1 context must add up to exactly `1 << bits` (htslib's check; malformed
+      tables used to overflow the state arithmetic); initial states below `RANS_BYTE_L` are
+      errors; outputs, compressed order-1 tables and RLE contexts of `INT_MAX` bytes or more are
+      errors; a bit-packed value past the stored symbols decodes as 0 (htslib's zero-filled map);
+      a striped sub-stream longer than its share is cut.
+    - rANS 4x8 (`src/codecs/rans_4x8/decode*.rs`): `state_step` wraps; symbol runs past 255 are
+      errors; an order-1 symbol without a context decodes with an empty one (htslib's
+      zero-filled tables); outputs of `INT_MAX` bytes or more are errors.
+    - Arithmetic coding (`src/codecs/aac/*`): `RC_Decode`'s arithmetic wraps; outputs of
+      `INT_MAX` bytes or more are errors; a striped sub-stream longer than its share is cut.
+    - fqzcomp: outputs past `INT_MAX` are errors. tok3 (`src/codecs/name_tokenizer/decode*`):
+      sizes of `INT_MAX - 1024` or more, and name counts past the size, are errors; at most 64Ki
+      names are reserved up front.
+    - `codecs::samx::decode(method, src, size)` runs one codec on one block (API only, for
+      codec-level fuzzing and the `fuzz/regressions/cram_codecs` tests).
+46. `src/io/reader/container.rs`: a landmark past the container body (or slice landmarks out of
+    order) is `InvalidData` instead of a slice-index panic in `compression_header` / `slices`.
+47. `src/io/reader/container/slice.rs` (`decode_blocks_except`): a slice header with no blocks is
+    `InvalidData` instead of a subtract-with-overflow panic; the external-block reservation is
+    bounded (the count comes from the data).
+48. Reader sweep (header-supplied counts, indices and lengths, checked as htslib does):
+    - `src/io/reader/container/slice.rs`: a mate line (`NF`) past the slice, or one that
+      overflows, is skipped when resolving mates and naming reads (htslib logs "Mate line out of
+      bounds" and goes on) instead of an index panic.
+    - `src/io/reader/container/slice/reader/codec/integer.rs`: Golomb `b > 31` is an error;
+      beta, gamma and subexp offsets wrap (htslib's int arithmetic); a subexp width past 32 bits
+      is an error (htslib `u > 31 - k`).
+    - `src/io/reader/container/slice/reader/codec/huffman.rs`: codes longer than 31 bits, or no
+      codes, give an empty table (decoding then errors); the canonical code counter wraps.
+    - `src/io/reader/container/slice/reader.rs` and `src/io/reader/records.rs`: the feature and
+      record reservations are bounded (the counts come from the data).
+    - `src/record/sequence.rs`: bases past the reference end, or with no reference, are `N`
+      (htslib `cram_decode_seq`) instead of an index or `expect` panic; overlapping features no
+      longer underflow; `iter()` yields the checked `clone_into_vec` bases (the lazy `Iter` stays
+      for its tests only). `src/record.rs`: a mapped read with no alignment start, or one before
+      the embedded reference, gets `N` bases instead of an unwrap/underflow panic.
+    - `src/io/reader/query.rs`: a span past the position range is no overlap, not a panic.
+49. `src/md5.rs` (new; `md-5` dropped): MD5 for reference checksums (`calculate_normalized_sequence_digest`,
+    used by slice reference validation and the header writer), also used by samx's CRAM writer.
+    Same digests, about 25% faster than `md-5` 0.11 (on par with OpenSSL's assembly): each step's
+    `a + m[i] + K[i]` is kept off the dependency chain with an empty `asm!` barrier (x86, x86_64,
+    aarch64; plain Rust elsewhere). Tested in samx-core `tests/md5.rs` (RFC 1321 vectors, a plain
+    model, incremental splits).
+50. `d` (double) aux values from the noodles-sam patch: the (unused by samx) writer sizes and
+    encodes them as 8 bytes; the reader still rejects a `d` tag type (htslib cannot write one to
+    CRAM: "Unsupported SAM aux type 'd'").

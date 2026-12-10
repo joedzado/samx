@@ -84,6 +84,11 @@ impl std::fmt::Display for ExprError {
 impl std::error::Error for ExprError {}
 
 impl Filter {
+    /// Whether the expression text contains `word` anywhere (a conservative "may use" test).
+    pub fn mentions(&self, word: &[u8]) -> bool {
+        self.src.windows(word.len()).any(|w| w == word)
+    }
+
     /// Parse an expression (htslib `hts_filter_init`). Like htslib this only stores the text; syntax
     /// errors are reported when a record is evaluated.
     pub fn compile(src: &str) -> Result<Self, ExprError> {
@@ -368,6 +373,7 @@ impl Rec<'_> {
                 Value::Int32(n) => AuxVal::Num(f64::from(*n)),
                 Value::UInt32(n) => AuxVal::Num(f64::from(*n)),
                 Value::Float(f) => AuxVal::Num(f64::from(*f)),
+                Value::Double(f) => AuxVal::Num(*f),
                 Value::Array(_) => AuxVal::Unsupported,
             }),
             RecRef::Raw(_) => {

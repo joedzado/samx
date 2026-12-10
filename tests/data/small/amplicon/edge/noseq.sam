@@ -1,0 +1,15 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:3000
+@SQ	SN:chr2	LN:2500
+@SQ	SN:chrX	LN:1000
+@RG	ID:g1	SM:sampleC	PL:ILLUMINA
+@PG	ID:bwa	PN:bwa	VN:0.7.17
+q0001	0	chr1	101	60	100M	*	0	0	*	*	XS:i:17	RG:Z:g1
+q0003	0	chr1	151	60	100M	*	0	0	*	*	NM:i:2	MD:Z:143	XS:i:40	RG:Z:g1
+q0002	16	chr1	351	60	100M	*	0	0	*	*	MD:Z:75	XS:i:33	RG:Z:g1
+q0004	0	chr1	401	60	100M	*	0	0	*	*	NM:i:3	MD:Z:99	XS:i:47	RG:Z:g1
+q0006	0	chr1	451	60	100M	*	0	0	*	*	NM:i:2	MD:Z:82	ZB:B:s,1,-2,3	XS:i:56	RG:Z:g1
+q0005	16	chr1	651	60	100M	*	0	0	*	*	XS:i:54	RG:Z:g1
+q0007	0	chr1	701	60	100M	*	0	0	*	*	NM:i:1	MD:Z:36	XS:i:20	RG:Z:g1
+q0009	0	chr1	751	60	100M	*	0	0	*	*	NM:i:1	XS:i:11	RG:Z:g1
+q0008	16	chr1	951	60	100M	*	0	0	*	*	XS:i:22	RG:Z:g1

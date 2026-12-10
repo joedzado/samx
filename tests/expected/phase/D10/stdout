@@ -1,0 +1,62 @@
+CC
+CC	Descriptions:
+CC
+CC	  CC      comments
+CC	  PS      start of a phase set
+CC	  FL      filtered region
+CC	  M[012]  markers; 0 for singletons, 1 for phased and 2 for filtered
+CC	  EV      supporting reads; SAM format
+CC	  //      end of a phase set
+CC
+CC	Formats of PS, FL and M[012] lines (1-based coordinates):
+CC
+CC	  PS  chr  phaseSetStart  phaseSetEnd
+CC	  FL  chr  filterStart    filterEnd
+CC	  M?  chr  PS  pos  allele0  allele1  hetIndex  #supports0  #errors0  #supp1  #err1
+CC
+CC
+PS	chr1	1035	1035
+M0	chr1	1035	1035	T	C	1	0	0	0	0
+//
+PS	chr1	19253	19253
+M0	chr1	19253	19253	G	C	2	0	0	0	0
+//
+PS	chr1	20018	20727
+M1	chr1	20018	20018	C	A	3	1	0	2	0
+M1	chr1	20018	20105	G	C	4	0	0	2	0
+M1	chr1	20018	20377	T	A	5	5	0	2	0
+M1	chr1	20018	20569	T	A	6	1	0	2	0
+M1	chr1	20018	20727	A	C	7	3	0	2	0
+EV	0	chr1	3	40	2M	*	0	0	AC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:20013
+EV	0	chr1	3	40	3M	*	0	0	CNT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:19920
+EV	0	chr1	3	40	3M	*	0	0	ANA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:20003
+EV	0	chr1	4	40	2M	*	0	0	CA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:20103
+EV	0	chr1	5	40	3M	*	0	0	TNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:20374
+EV	0	chr1	5	40	3M	*	0	0	TNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:20284
+EV	0	chr1	5	40	2M	*	0	0	TT	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:20296
+EV	0	chr1	5	40	3M	*	0	0	TNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:20288
+EV	0	chr1	6	40	2M	*	0	0	AC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:20483
+EV	0	chr1	6	40	2M	*	0	0	AC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:20513
+//
+PS	chr1	21700	21700
+M0	chr1	21700	21700	G	C	8	0	0	0	0
+//
+PS	chr1	22244	22244
+M0	chr1	22244	22244	T	A	9	0	0	0	0
+//
+PS	chr1	23160	23160
+M0	chr1	23160	23160	C	A	10	0	0	0	0
+//
+PS	chr1	23307	23425
+M1	chr1	23307	23307	C	A	1	1	0	0	0
+M1	chr1	23307	23425	G	T	2	1	0	0	0
+EV	0	chr1	1	40	2M	*	0	0	CG	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:23239
+//
+PS	chr2	790	874
+M1	chr2	790	790	T	A	3	2	0	2	0
+M1	chr2	790	874	A	C	4	2	0	2	0
+EV	0	chr2	3	40	2M	*	0	0	TA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:784
+EV	0	chr2	3	40	2M	*	0	0	AC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:672
+EV	0	chr2	3	40	2M	*	0	0	TA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:776
+EV	0	chr2	3	40	2M	*	0	0	AC	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:766
+//

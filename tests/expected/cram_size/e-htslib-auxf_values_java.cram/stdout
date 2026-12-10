@@ -1,0 +1,153 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=9,id=12)
+	QS	EXTERNAL(id=4)
+	IN	BYTE_ARRAY_STOP(stop=9,id=17)
+	SC	BYTE_ARRAY_STOP(stop=9,id=27)
+	BF	EXTERNAL(id=0)
+	CF	EXTERNAL(id=21)
+	AP	EXTERNAL(id=1)
+	RG	EXTERNAL(id=10)
+	MQ	EXTERNAL(id=11)
+	NS	EXTERNAL(id=20)
+	MF	EXTERNAL(id=19)
+	TS	EXTERNAL(id=14)
+	NP	EXTERNAL(id=13)
+	NF	EXTERNAL(id=8)
+	RL	EXTERNAL(id=9)
+	FN	EXTERNAL(id=15)
+	FC	EXTERNAL(id=3)
+	FP	EXTERNAL(id=2)
+	DL	EXTERNAL(id=5)
+	BA	EXTERNAL(id=6)
+	BS	EXTERNAL(id=16)
+	TL	EXTERNAL(id=24)
+	RI	EXTERNAL(id=25)
+	RS	EXTERNAL(id=26)
+	PD	EXTERNAL(id=29)
+	HC	EXTERNAL(id=28)
+	TN	EXTERNAL(id=7)
+	TC	EXTERNAL(id=18)
+	F0f	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4599910)}
+	F1f	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4600166)}
+	F2f	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4600422)}
+	A!A	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4268353)}
+	F3f	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4600678)}
+	HnB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={5},lengths={0})},val_codec={EXTERNAL(id=4746818)}
+	F4f	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4600934)}
+	AcA	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4285249)}
+	ACA	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4277057)}
+	F5f	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4601190)}
+	H0B	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={6},lengths={0})},val_codec={EXTERNAL(id=4730946)}
+	F6f	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4601446)}
+	H1B	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={10},lengths={0})},val_codec={EXTERNAL(id=4731202)}
+	BcB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={9},lengths={0})},val_codec={EXTERNAL(id=4350786)}
+	BCB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={9},lengths={0})},val_codec={EXTERNAL(id=4342594)}
+	I0c	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4796515)}
+	i1c	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=6893923)}
+	I1c	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4796771)}
+	i2c	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=6894179)}
+	I2c	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4797027)}
+	i3c	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=6894435)}
+	I3C	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4797251)}
+	i4s	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={2},lengths={0})},val_codec={EXTERNAL(id=6894707)}
+	I4C	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=4797507)}
+	BiB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={21},lengths={0})},val_codec={EXTERNAL(id=4352322)}
+	BIB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={21},lengths={0})},val_codec={EXTERNAL(id=4344130)}
+	i5s	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={2},lengths={0})},val_codec={EXTERNAL(id=6894963)}
+	I5s	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={2},lengths={0})},val_codec={EXTERNAL(id=4797811)}
+	i6s	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={2},lengths={0})},val_codec={EXTERNAL(id=6895219)}
+	I6s	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={2},lengths={0})},val_codec={EXTERNAL(id=4798067)}
+	i7s	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={2},lengths={0})},val_codec={EXTERNAL(id=6895475)}
+	I7S	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={2},lengths={0})},val_codec={EXTERNAL(id=4798291)}
+	i8i	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=6895721)}
+	I8S	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={2},lengths={0})},val_codec={EXTERNAL(id=4798547)}
+	i9i	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=6895977)}
+	I9i	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4798825)}
+	BsB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={13},lengths={0})},val_codec={EXTERNAL(id=4354882)}
+	BSB	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={13},lengths={0})},val_codec={EXTERNAL(id=4346690)}
+	iAi	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=6898025)}
+	ZnZ	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5926490)}
+	IAi	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=4800873)}
+	iBi	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={4},lengths={0})},val_codec={EXTERNAL(id=6898281)}
+	Z0Z	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={12},lengths={0})},val_codec={EXTERNAL(id=5910618)}
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            0            0 100.00% .      
+BLOCK        0            2           29   >999% r       BF
+BLOCK        1            2           32   >999% r       AP
+BLOCK        2            0           20   >999% g       FP
+BLOCK        3            0           20   >999% g       FC
+BLOCK        4           10           36 360.00% R       QS
+BLOCK        5            0           20   >999% g       DL
+BLOCK        6            0            0 100.00% .       BA
+BLOCK        7            0           20   >999% g       TN
+BLOCK        8            0           20   >999% g       NF
+BLOCK        9            2           29   >999% r       RL
+BLOCK       10            6           39 649.99% R       RG
+BLOCK       11            2           22   >999% g       MQ
+BLOCK       12            9           29 322.22% g       RN
+BLOCK       13            2           22   >999% g       NP
+BLOCK       14            2           29   >999% r       TS
+BLOCK       15            2           22   >999% g       FN
+BLOCK       16            0           20   >999% g       BS
+BLOCK       17            0           20   >999% g       IN
+BLOCK       18            0           20   >999% g       TC
+BLOCK       19            2           22   >999% g       MF
+BLOCK       20           10           36 360.00% R       NS
+BLOCK       21            2           33   >999% r       CF
+BLOCK       24            2           22   >999% g       TL
+BLOCK       25            0            0 100.00% .       RI
+BLOCK       26            0           20   >999% g       RS
+BLOCK       27            0           20   >999% g       SC
+BLOCK       28            0           20   >999% g       HC
+BLOCK       29            0           20   >999% g       PD
+BLOCK  4268353            1           21   >999% g       A!A
+BLOCK  4277057            1           21   >999% g       ACA
+BLOCK  4285249            1           21   >999% g       AcA
+BLOCK  4342594            9           27 300.00% g       BCB
+BLOCK  4344130           21           34 161.90% g       BIB
+BLOCK  4346690           13           31 238.46% g       BSB
+BLOCK  4350786            9           29 322.22% g       BcB
+BLOCK  4352322           21           34 161.90% g       BiB
+BLOCK  4354882           13           31 238.46% g       BsB
+BLOCK  4599910            4           24 599.99% g       F0f
+BLOCK  4600166            4           24 599.99% g       F1f
+BLOCK  4600422            4           24 599.99% g       F2f
+BLOCK  4600678            4           24 599.99% g       F3f
+BLOCK  4600934            4           24 599.99% g       F4f
+BLOCK  4601190            4           24 599.99% g       F5f
+BLOCK  4601446            4           24 599.99% g       F6f
+BLOCK  4730946            6           26 433.33% g       H0B
+BLOCK  4731202           10           30 300.00% g       H1B
+BLOCK  4746818           10           26 260.00% g       HnB
+BLOCK  4796515            1           21   >999% g       I0c
+BLOCK  4796771            1           21   >999% g       I1c
+BLOCK  4797027            1           21   >999% g       I2c
+BLOCK  4797251            1           21   >999% g       I3C
+BLOCK  4797507            1           21   >999% g       I4C
+BLOCK  4797811            2           22   >999% g       I5s
+BLOCK  4798067            2           22   >999% g       I6s
+BLOCK  4798291            2           22   >999% g       I7S
+BLOCK  4798547            2           22   >999% g       I8S
+BLOCK  4798825            4           24 599.99% g       I9i
+BLOCK  4800873            4           24 599.99% g       IAi
+BLOCK  5910618           12           29 241.67% g       Z0Z
+BLOCK  5926490            2           22   >999% g       ZnZ
+BLOCK  6893923            1           21   >999% g       i1c
+BLOCK  6894179            1           21   >999% g       i2c
+BLOCK  6894435            1           21   >999% g       i3c
+BLOCK  6894707            2           22   >999% g       i4s
+BLOCK  6894963            2           22   >999% g       i5s
+BLOCK  6895219            2           22   >999% g       i6s
+BLOCK  6895475            2           22   >999% g       i7s
+BLOCK  6895721            4           24 599.99% g       i8i
+BLOCK  6895977            4           24 599.99% g       i9i
+BLOCK  6898025            4           24 599.99% g       iAi
+BLOCK  6898281            4           24 599.99% g       iBi
+
+Number of containers                   1
+Number of slices                       1
+Number of sequences                    2
+Number of bases                       20
+Total file size                     5152
+Format overhead size                3472

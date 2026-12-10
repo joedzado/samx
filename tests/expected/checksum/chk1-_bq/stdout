@@ -1,0 +1,16 @@
+###	set	count		b_seq	name_b_seq	b_seq_qual	b_seq_tags(BC,FI,QT,RT,TC)
+all	all	144		12eebb31	7e82e134	156fc353	12eebb31
+all	pass	144		12eebb31	7e82e134	156fc353	12eebb31
+all	fail	0		1	1	1	1
+	all	0		1	1	1	1
+	pass	0		1	1	1	1
+	fail	0		1	1	1	1
+ERR013140	all	71		2259e00a	338c6a3	7621d262	2259e00a
+ERR013140	pass	71		2259e00a	338c6a3	7621d262	2259e00a
+ERR013140	fail	0		1	1	1	1
+ERR016352	all	13		425c725f	5708826e	f45a8e2	425c725f
+ERR016352	pass	13		425c725f	5708826e	f45a8e2	425c725f
+ERR016352	fail	0		1	1	1	1
+ERR156632	all	60		47119710	3ca24166	300d6cfc	47119710
+ERR156632	pass	60		47119710	3ca24166	300d6cfc	47119710
+ERR156632	fail	0		1	1	1	1

@@ -37,12 +37,16 @@ pub struct MergeConfig {
     /// `-h`
     pub header_file: Option<String>,
     pub reference: Option<PathBuf>,
+    /// htslib `CRAM_OPT_DECODE_MD` (`--input-fmt-option decode_md`): MD/NM generated for CRAM.
+    pub decode_md: bool,
     pub order: SortOrder,
     /// Output name as given (`-` is stdout; may carry `##idx##<index>`).
     pub output: String,
     pub out_kind: OutKind,
     /// htslib compression level (-1 = default).
     pub level: i32,
+    /// CRAM output's settings (`--output-fmt-option`s, the reference).
+    pub cram: Option<crate::cram_write::CramOptions>,
     pub write_index: bool,
     /// Output compression threads (at least 1).
     pub threads: usize,
@@ -125,6 +129,7 @@ fn reader_thread(
     path: String,
     index: Option<String>,
     reference: Option<PathBuf>,
+    decode_md: bool,
     threads: usize,
     hdr_tx: SyncSender<Result<Header, OpenError>>,
     start_rx: Receiver<Option<Query>>,
@@ -137,6 +142,7 @@ fn reader_thread(
             return;
         }
     };
+    input.set_decode_md(decode_md);
     if input.is_unrecognised() {
         let _ = hdr_tx.send(Err(OpenError::Header));
         return;
@@ -185,8 +191,13 @@ fn reader_thread(
                 threads: 0,
                 minimal: false,
             };
-            let mut ir = match IndexedReader::open(&path, index.as_deref(), &opts) {
-                Ok(ir) => ir,
+            let opened =
+                IndexedReader::open_with_header(&path, index.as_deref(), &opts, Some(&header));
+            let mut ir = match opened {
+                Ok(mut ir) => {
+                    ir.set_decode_md(decode_md);
+                    ir
+                }
                 Err(_) => {
                     let _ = tx.send(Msg::IndexFail);
                     return;
@@ -251,6 +262,8 @@ struct Feed {
     done: bool,
     first: bool,
     tbl: TransTbl,
+    /// The first record, read (and translated) before the output is opened.
+    stash: Option<Vec<u8>>,
 }
 
 fn append_z(rec: &mut Vec<u8>, tag: [u8; 2], value: &[u8]) {
@@ -342,8 +355,23 @@ impl Feed {
     }
 }
 
+impl Feed {
+    /// `bam_merge_core2` reads each input's first record before it opens the output.
+    fn prime(&mut self) -> Result<(), SortError> {
+        let mut r = Vec::new();
+        if self.next(&mut r)? {
+            self.stash = Some(r);
+        }
+        Ok(())
+    }
+}
+
 impl DynSource for Feed {
     fn next(&mut self, rec: &mut Vec<u8>) -> Result<bool, SortError> {
+        if let Some(s) = self.stash.take() {
+            *rec = s;
+            return Ok(true);
+        }
         loop {
             if self.at < self.buf.len() {
                 let b = &self.buf[self.at..];
@@ -402,7 +430,9 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
 
     // -h: the header to start from.
     if let Some(h) = &cfg.header_file {
-        let hin = match Input::open(h, cfg.reference.clone(), 1) {
+        // samtools opens it with plain `sam_open`: no input options, so no reference and no
+        // `@SQ` length sanitising.
+        let mut hin = match Input::open(h, None, 1) {
             Ok((input, hdr)) if !input.is_unrecognised() => hdr,
             Ok(_) | Err(OpenError::Header) => {
                 return Err(SortError::sort(format!(
@@ -416,6 +446,10 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
                 )));
             }
         };
+        // `trans_tbl_init` looks the lines up through htslib's header records, built from the
+        // reference list (`sam_hdr_fill_hrecs`): `@SQ` lengths the list corrects are rewritten.
+        hin.sync_ln()
+            .map_err(|_| SortError::sort(format!("couldn't read headers from \"{h}\"")))?;
         merged
             .add_header(&hin, cfg.combine_rg, cfg.combine_pg, true, None)
             .map_err(SortError::sort)?;
@@ -443,9 +477,14 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
                 .filter(|s| !s.is_empty()),
             cfg.reference.clone(),
         );
+        let decode_md = cfg.decode_md;
         std::thread::Builder::new()
             .name(format!("merge-in-{i}"))
-            .spawn(move || reader_thread(p, idx, reference, in_threads, hdr_tx, start_rx, tx))
+            .spawn(move || {
+                reader_thread(
+                    p, idx, reference, decode_md, in_threads, hdr_tx, start_rx, tx,
+                )
+            })
             .map_err(|e| SortError::sort(format!("Out of memory: {e}")))?;
         pending.push(Pending {
             hdr_rx,
@@ -457,7 +496,7 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
     let mut reset_order = false;
     for (i, p) in pending.iter().enumerate() {
         let path = &cfg.inputs[i];
-        let header = match p.hdr_rx.recv() {
+        let mut header = match p.hdr_rx.recv() {
             Ok(Ok(h)) => h,
             Ok(Err(OpenError::Open(e))) => {
                 return Err(SortError::sort(format!(
@@ -471,6 +510,11 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
                 )));
             }
         };
+        // As for `-h`: a CRAM `@SQ` length the input reference sanitised, or a BAM text `LN`
+        // that differs from its binary list, comes out as the list has it.
+        header
+            .sync_ln()
+            .map_err(|_| SortError::sort(format!("failed to read header from \"{path}\"")))?;
         let rg = cfg.attach_rg.then(|| rg_from_name(path));
         let tbl = merged
             .add_header(&header, cfg.combine_rg, cfg.combine_pg, true, rg.as_deref())
@@ -523,7 +567,7 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
             }
         }
     }
-    let feeds: Vec<Feed> = pending
+    let mut feeds: Vec<Feed> = pending
         .into_iter()
         .zip(tbls)
         .enumerate()
@@ -535,8 +579,12 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
             done: false,
             first: true,
             tbl,
+            stash: None,
         })
         .collect();
+    for f in &mut feeds {
+        f.prime()?;
+    }
 
     // The output.
     let fnout = cfg.output.as_str();
@@ -558,7 +606,14 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
             ))
         })?;
     }
-    let mut w = RecordWriter::new(out, cfg.out_kind, cfg.level, cfg.threads);
+    let mut w = RecordWriter::open(
+        out,
+        cfg.out_kind,
+        cfg.level,
+        cfg.threads,
+        cfg.cram.as_ref(),
+        fnout,
+    );
     if let Err(e) = w.write_header(&hout) {
         return Err(SortError::sort(format!(
             "failed to write header to \"{fnout}\": {}",
@@ -581,9 +636,10 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
                 };
                 (i, ms)
             }
+            None if cfg.out_kind == OutKind::Cram => (format!("{path}.crai"), 14),
             None => (format!("{path}.csi"), 14),
         };
-        if w.start_index(&hout, min_shift).is_err() {
+        if w.start_index_named(&hout, min_shift, &name).is_err() {
             let _ = w.finish();
             return Err(SortError::raw(format!(
                 "[auto_index] failed to open index \"{name}\" for writing"
@@ -739,6 +795,7 @@ pub(super) fn fuzz_translate(texts: [&[u8]; 2], flags: u8, seed: i64, recs: Vec<
             done: true,
             first: true,
             tbl,
+            stash: None,
         };
         for r in &recs {
             let mut r = r.clone();

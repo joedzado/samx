@@ -4,8 +4,9 @@
 
 use std::path::PathBuf;
 
+use samx_core::cram_write::CramOptions;
 use samx_core::header::{Header, line_tag};
-use samx_core::sort::OutKind;
+use samx_core::sort::{Input, OpenError, OutKind};
 
 /// Long-option codes of `SAM_OPT_GLOBAL_OPTIONS` (`--input-fmt` is `?`, i.e. rejected).
 pub mod code {
@@ -69,6 +70,16 @@ fn find_long(table: &[(&str, bool, u32)], name: &str) -> Long {
 /// GNU `getopt_long(argc, argv, short, long)` with argument permutation. `short` uses getopt's
 /// syntax (`x:` takes a value). Stops at the first error.
 pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Parsed {
+    getopt_impl(args, short, table, true)
+}
+
+/// [`getopt`] for callers that, like GNU getopt's own loop, carry on after an error (`?`):
+/// every bad option is an [`Ev::Bad`] and parsing goes on.
+pub fn getopt_all(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Parsed {
+    getopt_impl(args, short, table, false)
+}
+
+fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: bool) -> Parsed {
     let sb = short.as_bytes();
     let short_kind = |ch: char| -> Option<bool> {
         if ch == ':' || !ch.is_ascii() {
@@ -96,11 +107,17 @@ pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Pars
                 Long::Found(t, c) => (t, c),
                 Long::Ambiguous => {
                     events.push(Ev::Bad(format!("option '{a}' is ambiguous")));
-                    break;
+                    if stop {
+                        break;
+                    }
+                    continue;
                 }
                 Long::Unknown => {
                     events.push(Ev::Bad(format!("unrecognized option '{a}'")));
-                    break;
+                    if stop {
+                        break;
+                    }
+                    continue;
                 }
             };
             if takes_arg {
@@ -112,7 +129,10 @@ pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Pars
                     }
                     None => {
                         events.push(Ev::Bad(format!("option '--{name}' requires an argument")));
-                        break;
+                        if stop {
+                            break;
+                        }
+                        continue;
                     }
                 };
                 events.push(Ev::Opt(c, Some(v)));
@@ -120,7 +140,9 @@ pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Pars
                 events.push(Ev::Bad(format!(
                     "option '--{name}' doesn't allow an argument"
                 )));
-                break;
+                if stop {
+                    break;
+                }
             } else {
                 events.push(Ev::Opt(c, None));
             }
@@ -148,14 +170,20 @@ pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Pars
                     }
                     Some(false) => events.push(Ev::Opt(ch as u32, None)),
                     None => {
-                        bad = Some(format!("invalid option -- '{ch}'"));
-                        break;
+                        let m = format!("invalid option -- '{ch}'");
+                        if stop {
+                            bad = Some(m);
+                            break;
+                        }
+                        events.push(Ev::Bad(m));
                     }
                 }
             }
             if let Some(m) = bad {
                 events.push(Ev::Bad(m));
-                break;
+                if stop {
+                    break;
+                }
             }
         } else {
             positional.push(a.clone());
@@ -181,6 +209,26 @@ pub fn parse_int_value(s: &str) -> Option<i32> {
         v = v.checked_mul(10)?.checked_add((b - b'0') as i64)?;
     }
     i32::try_from(if neg { -v } else { v }).ok()
+}
+
+/// The input reference from `--input-fmt-option reference=` (or `--reference`, which adds that
+/// option): the last one wins.
+pub fn input_reference(in_opts: &[(String, String)]) -> Option<PathBuf> {
+    in_opts
+        .iter()
+        .rev()
+        .find(|(n, _)| n == "reference")
+        .map(|(_, v)| PathBuf::from(v))
+}
+
+/// htslib `CRAM_OPT_DECODE_MD` from `--input-fmt-option decode_md=N` (the last one wins; on
+/// unless it is 0). Off, CRAM records come without generated `MD`/`NM`.
+pub fn decode_md(in_opts: &[(String, String)]) -> bool {
+    !in_opts
+        .iter()
+        .rev()
+        .find(|(n, _)| n.eq_ignore_ascii_case("decode_md"))
+        .is_some_and(|(_, v)| atoi(v) == 0)
 }
 
 /// C `atoi` (glibc: `(int) strtol(s, NULL, 10)`, the `long` truncated to 32 bits).
@@ -269,9 +317,66 @@ pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
 /// `-O` format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutFmt {
+    Sam {
+        bgzf: bool,
+    },
+    Bam,
+    Cram,
+    /// `fastq`/`fq` (or `fasta`/`fa`); a `.gz` form asks for BGZF but `hts_open_format` only
+    /// applies that to SAM, so it is the same format.
+    Fastx(samx_core::fastq::Kind),
+}
+
+/// What `hts_open_format(fn, "w" + letters, fmt)` writes: `hts_open_format` moves `b`/`c` to
+/// the end and replaces that letter by `fmt`'s, `hts_hopen` picks the format by the first of
+/// `b`, `c`, `f`, `F` in the mode and BGZF by `z`, then an explicit SAM/BAM/FASTQ/FASTA `fmt`
+/// overrides the format (compression stays).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
     Sam { bgzf: bool },
     Bam,
     Cram,
+    Fastx(samx_core::fastq::Kind, bool),
+}
+
+pub fn written_format(letters: &str, fmt: Option<OutFmt>) -> Written {
+    use samx_core::fastq::Kind;
+    let mut fmt_code = None;
+    let mut simple = String::new();
+    for c in letters.chars() {
+        match c {
+            'b' | 'c' => fmt_code = Some(c),
+            _ => simple.push(c),
+        }
+    }
+    let mode_c = match fmt {
+        None => fmt_code,
+        Some(OutFmt::Sam { bgzf }) => bgzf.then_some('z'),
+        Some(OutFmt::Bam) => Some('b'),
+        Some(OutFmt::Cram) => Some('c'),
+        Some(OutFmt::Fastx(Kind::Fastq)) => Some('f'),
+        Some(OutFmt::Fastx(Kind::Fasta)) => Some('F'),
+    };
+    simple.extend(mode_c);
+    let z = simple.contains('z');
+    let format = if simple.contains('b') {
+        Written::Bam
+    } else if simple.contains('c') {
+        Written::Cram
+    } else if simple.contains('f') {
+        Written::Fastx(Kind::Fastq, z)
+    } else if simple.contains('F') {
+        Written::Fastx(Kind::Fasta, z)
+    } else {
+        Written::Sam { bgzf: z }
+    };
+    match fmt {
+        Some(OutFmt::Sam { .. }) if format != Written::Bam && format != Written::Cram => {
+            Written::Sam { bgzf: z }
+        }
+        Some(OutFmt::Fastx(k)) => Written::Fastx(k, z),
+        _ => format,
+    }
 }
 
 /// htslib `hts_parse_format`: `fmt[,opt[=val]]...`.
@@ -290,6 +395,8 @@ pub fn parse_out_format(
         "sam.gz" => OutFmt::Sam { bgzf: true },
         "bam" => OutFmt::Bam,
         "cram" => OutFmt::Cram,
+        "fastq" | "fq" | "fastq.gz" | "fq.gz" => OutFmt::Fastx(samx_core::fastq::Kind::Fastq),
+        "fasta" | "fa" | "fasta.gz" | "fa.gz" => OutFmt::Fastx(samx_core::fastq::Kind::Fasta),
         _ => {
             eprintln!("[E::hts_parse_format] Format '{kw}' not recognised");
             return false;
@@ -334,6 +441,20 @@ pub fn mode_from_extension(name: &str) -> Option<&'static str> {
         "fasta" | "fa" => Some("F"),
         "fasta.gz" | "fa.gz" => Some("Fz"),
         _ => None,
+    }
+}
+
+/// htslib's CRAM writer settings for `hts_open(fn, "wc<digit>")` followed by `opts` (the
+/// `--output-fmt-option`s and `--reference`, in the order given). `None` after printing the
+/// message for a value samx cannot write.
+pub fn cram_options(digit: Option<i32>, opts: &[(String, String)]) -> Option<CramOptions> {
+    let mut o = CramOptions::new(digit.map(|d| d.min(9)));
+    match o.apply(opts) {
+        Ok(()) => Some(o),
+        Err(m) => {
+            eprintln!("{m}");
+            None
+        }
     }
 }
 
@@ -402,12 +523,26 @@ impl Global {
     }
 
     /// The input reference (`--input-fmt-option reference=` or `--reference`, last wins).
+    /// [`cram_options`] for this command's output (`digit`: the mode's level digit).
+    pub fn cram_options(&self, digit: Option<i32>) -> Option<CramOptions> {
+        cram_options(digit, &self.out_opts)
+    }
+
     pub fn input_reference(&self) -> Option<PathBuf> {
-        self.in_opts
-            .iter()
-            .rev()
-            .find(|(n, _)| n == "reference")
-            .map(|(_, v)| PathBuf::from(v))
+        input_reference(&self.in_opts)
+    }
+
+    /// [`decode_md`] from this command's `--input-fmt-option`s.
+    pub fn decode_md(&self) -> bool {
+        decode_md(&self.in_opts)
+    }
+
+    /// `sam_open_format(path, "r", &ga.in)` and `sam_hdr_read` for a record reader: the input
+    /// reference (`reference=` / `--reference`) and `decode_md` applied.
+    pub fn open_input(&self, path: &str, threads: usize) -> Result<(Input, Header), OpenError> {
+        let (mut input, header) = Input::open(path, self.input_reference(), threads)?;
+        input.set_decode_md(self.decode_md());
+        Ok((input, header))
     }
 
     /// Output kind and compression level for `hts_open_format(fn, mode, &ga.out)` where `mode`
@@ -418,30 +553,12 @@ impl Global {
         letters: &str,
         digit: Option<i32>,
     ) -> Result<(OutKind, i32), &'static str> {
-        let mut fmt_code = if letters.contains('b') {
-            Some('b')
-        } else if letters.contains('c') {
-            Some('c')
-        } else {
-            None
-        };
-        let mut z = letters.contains('z');
-        let fastx = letters.contains('f') || letters.contains('F');
-        match self.out_fmt {
-            Some(OutFmt::Bam) => fmt_code = Some('b'),
-            Some(OutFmt::Cram) => fmt_code = Some('c'),
-            Some(OutFmt::Sam { bgzf }) => {
-                fmt_code = None;
-                z |= bgzf;
-            }
-            None => {}
-        }
-        let kind = match fmt_code {
-            Some('b') => OutKind::Bam,
-            Some(_) => return Err("CRAM output is not supported yet"),
-            None if fastx => return Err("FASTQ/FASTA output is not supported"),
-            None if z => OutKind::SamGz,
-            None => OutKind::Sam,
+        let kind = match written_format(letters, self.out_fmt) {
+            Written::Bam => OutKind::Bam,
+            Written::Cram => OutKind::Cram,
+            Written::Fastx(k, z) => OutKind::Fastx(k, z),
+            Written::Sam { bgzf: true } => OutKind::SamGz,
+            Written::Sam { bgzf: false } => OutKind::Sam,
         };
         let mut level = digit.map_or(-1, |d| d.min(9));
         if let Some((_, v)) = self.out_opts.iter().rev().find(|(n, _)| n == "level") {
@@ -468,7 +585,14 @@ impl Global {
             0 => 1,
             e => e.max(2),
         };
-        (n, if kind == OutKind::Bam { n } else { 1 })
+        (
+            n,
+            if matches!(kind, OutKind::Bam | OutKind::Cram) {
+                n
+            } else {
+                1
+            },
+        )
     }
 }
 

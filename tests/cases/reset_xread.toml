@@ -1,0 +1,25 @@
+subcommand = "view"
+# Cross-read of `samx reset` output. samtools (expected) and samx read files that samx reset
+# wrote (tests/data/small/reset/*.samx.*, made by make_samx.sh).
+in_scope_flags = []
+
+[[case]]
+id = "xread-aln-bam"
+args = ["-h", "{in:reset/aln.samx.bam}"]
+
+[[case]]
+id = "xread-mpileup-bam-threads"
+args = ["-h", "{in:reset/mpileup.samx.bam}"]
+
+[[case]]
+id = "xread-mpileup-count"
+args = ["-c", "-f", "4", "{in:reset/mpileup.samx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "xread-aln-samgz"
+args = ["-h", "{in:reset/aln.samx.sam.gz}"]
+
+[[case]]
+id = "xread-cram-input-bam"
+args = ["-h", "{in:reset/cram.samx.out}"]

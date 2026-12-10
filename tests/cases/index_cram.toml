@@ -1,0 +1,208 @@
+subcommand = "index"
+# samx index on CRAM files: the .crai text (decompressed) matches samtools'.
+in_scope_flags = []
+
+[[case]]
+id = "crai-depth-a"
+args = ["-o", "{out:o.crai}", "{in:depth/a.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-depth-b"
+args = ["-o", "{out:o.crai}", "{in:depth/b.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-merge-a"
+args = ["-o", "{out:o.crai}", "{in:merge/a.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-sort-mixed"
+args = ["-o", "{out:o.crai}", "{in:sort/mixed.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-markdup-dups"
+args = ["-o", "{out:o.crai}", "{in:markdup/dups.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-fixmate-pairs"
+args = ["-o", "{out:o.crai}", "{in:fixmate/pairs.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-ce5b-java"
+args = ["-o", "{out:o.crai}", "{in:htslib/ce#5b_java.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-large-aux-java"
+args = ["-o", "{out:o.crai}", "{in:htslib/xx#large_aux_java.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-stdout"
+args = ["-o", "-", "{in:depth/a.cram}"]
+stdout = "gz"
+
+[[case]]
+id = "crai-mix-multi"
+args = ["-o", "{out:o.crai}", "{in:flagstat/mix_multi.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-mix-v30"
+args = ["-o", "{out:o.crai}", "{in:flagstat/mix_v30.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-mix-embed"
+args = ["-o", "{out:o.crai}", "{in:flagstat/mix_embed.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-trunc"
+args = ["-o", "{out:o.crai}", "{in:flagstat/trunc.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-hdronly"
+args = ["-o", "{out:o.crai}", "{in:flagstat/hdronly.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-count-archive"
+args = ["-o", "{out:o.crai}", "{in:view_review/count_archive.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-unmapped-placed"
+args = ["-o", "{out:o.crai}", "{in:view_review/unmapped_placed.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-range"
+args = ["-o", "{out:o.crai}", "{in:htslib/range.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-test-input-1a"
+args = ["-o", "{out:o.crai}", "{in:samtools/test_input_1_a.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+
+[[case]]
+id = "crai-samx-auto"
+args = ["-o", "{out:o.crai}", "{in:cramw/auto.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-samx-ref"
+args = ["-o", "{out:o.crai}", "{in:cramw/ref.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-samx-v30"
+args = ["-o", "{out:o.crai}", "{in:cramw/v30.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-samx-archive"
+args = ["-o", "{out:o.crai}", "{in:cramw/archive.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-samx-noref"
+args = ["-o", "{out:o.crai}", "{in:cramw/noref.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-samx-multi"
+args = ["-o", "{out:o.crai}", "{in:cramw/multi.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-samx-unsorted"
+args = ["-o", "{out:o.crai}", "{in:cramw/unsorted.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-samx-lossy"
+args = ["-o", "{out:o.crai}", "{in:cramw/lossy.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-samx-sort"
+args = ["-o", "{out:o.crai}", "{in:cramw/sort.samx.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+# CRAM 2.0 / 2.1, a header-only CRAM 1.0 file and files without the EOF container.
+[[case]]
+id = "crai-cramw-v20-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v20.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v21-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v21.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v21multi-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v21multi.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v21noref-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v21noref.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v10-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v10.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-trunc-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/trunc.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]
+
+[[case]]
+id = "crai-cramw-v21trunc-samtools"
+args = ["-o", "{out:o.crai}", "{in:cramw/v21trunc.samtools.cram}"]
+stdout = "none"
+files = [{ name = "o.crai", compare = "gz" }]

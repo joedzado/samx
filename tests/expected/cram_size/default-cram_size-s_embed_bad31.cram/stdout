@@ -1,0 +1,11 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK        5           20           20 100.00% .       QS
+BLOCK        8          100          100 100.00% .      
+BLOCK        9          100          100 100.00% .       embedded_ref
+
+Number of containers                   1
+Number of slices                       2
+Number of sequences                   10
+Number of bases                     1000
+Total file size                      537
+Format overhead size                 317

@@ -599,6 +599,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         },
         // samtools asks CRAM for qualities only with -Q; htslib then gives 0xFF for every base.
         cram_qual_ff: min_baseq == 0,
+        hts_pool: false,
     };
     let mut inputs = Vec::with_capacity(files.len());
     for f in &files {

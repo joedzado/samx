@@ -1,0 +1,35 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE          534          534 100.00% raw         AP
+BLOCK       11         5654         2509  44.38% gzip-min    RN
+BLOCK       12        59450           87   0.15% r4x8-o0     QS
+BLOCK       14          210           96  45.71% r4x8-o0     SC
+BLOCK       14          168           83  49.40% gzip        SC
+BLOCK       14           42           42 100.00% raw         SC
+BLOCK       15         2292         1957  85.38% gzip-min    BF
+BLOCK       16          821           81   9.87% r4x8-o0     CF
+BLOCK       16          368           39  10.60% gzip        CF
+BLOCK       17          762          500  65.62% gzip        AP
+BLOCK       19          281          133  47.33% r4x8-o0     MQ
+BLOCK       19          240          117  48.75% gzip-min    MQ
+BLOCK       19          218          110  50.46% gzip        MQ
+BLOCK       20         1566          407  25.99% gzip        NS
+BLOCK       20         1023          227  22.19% gzip-min    NS
+BLOCK       21         1165          255  21.89% r4x8-o0     MF
+BLOCK       22          750           48   6.40% gzip        TS
+BLOCK       22          415           29   6.99% r4x8-o0     TS
+BLOCK       23         1903         1670  87.76% gzip-min    NP
+BLOCK       24           12           12 100.00% raw         NF
+BLOCK       26          379          259  68.34% gzip        FN
+BLOCK       26          225          153  68.00% gzip-min    FN
+BLOCK       27        22303          116   0.52% r4x8-o0     FC
+BLOCK       28        22303         3095  13.88% r4x8-o0     FP
+BLOCK       30        29250         7421  25.37% r4x8-o0     BA
+BLOCK       31        22283         4514  20.26% r4x8-o0     BS
+BLOCK       33          527           33   6.26% gzip        RI
+
+Number of containers                   3
+Number of slices                       3
+Number of sequences                 1189
+Number of bases                    59450
+Total file size                    26271
+Format overhead size                1744

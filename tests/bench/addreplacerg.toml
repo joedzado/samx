@@ -1,0 +1,34 @@
+# Benchmarks for `verify perf addreplacerg` (gate: samx <= 1x samtools wall time on every entry).
+# --no-PG, so `check = "stdout"` also compares the output bytes. chr20_2M.bam: ~2M HG002 reads
+# (scripts/fetch-large.sh), without read groups (so -m orphan_only tags every read).
+
+[[bench]]
+id = "small-reads"
+args = ["--no-PG", "-R", "grpA", "{in:addreplacerg/reads.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-sam"
+args = ["--no-PG", "-r", "ID:x\\tSM:y", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-bam"
+args = ["--no-PG", "-r", "ID:x\\tSM:y", "-O", "bam", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-bam-4t"
+args = ["--no-PG", "-r", "ID:x\\tSM:y", "-O", "bam", "{large:chr20_2M.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-orphan-only"
+args = ["--no-PG", "-m", "orphan_only", "-r", "ID:x", "-O", "bam", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-uncompressed"
+args = ["--no-PG", "-r", "ID:x", "-u", "{large:chr20_2M.bam}"]
+check = "stdout"

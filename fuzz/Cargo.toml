@@ -11,6 +11,8 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 samx-core = { path = "../crates/samx-core" }
 samx = { path = "../crates/samx" }
+# cram_codecs calls the vendored codec entry point directly (patched to ../vendor below).
+noodles-cram = "0.104.0"
 
 # Keep the fuzz crate out of the main workspace (it needs nightly).
 [workspace]
@@ -18,6 +20,7 @@ samx = { path = "../crates/samx" }
 [patch.crates-io]
 noodles-bam = { path = "../vendor/noodles-bam" }
 noodles-cram = { path = "../vendor/noodles-cram" }
+noodles-fasta = { path = "../vendor/noodles-fasta" }
 noodles-sam = { path = "../vendor/noodles-sam" }
 
 [[bin]]
@@ -114,6 +117,230 @@ bench = false
 [[bin]]
 name = "markdup_records"
 path = "fuzz_targets/markdup_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mpileup_records"
+path = "fuzz_targets/mpileup_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bedcov_records"
+path = "fuzz_targets/bedcov_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stats_records"
+path = "fuzz_targets/stats_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "quickcheck_input"
+path = "fuzz_targets/quickcheck_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "head_input"
+path = "fuzz_targets/head_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fastq_records"
+path = "fuzz_targets/fastq_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "collate_records"
+path = "fuzz_targets/collate_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cat_records"
+path = "fuzz_targets/cat_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "split_records"
+path = "fuzz_targets/split_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cram_write"
+path = "fuzz_targets/cram_write.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fastq_parse"
+path = "fuzz_targets/fastq_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "calmd_records"
+path = "fuzz_targets/calmd_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import"
+path = "fuzz_targets/import.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reheader_input"
+path = "fuzz_targets/reheader_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cram_size"
+path = "fuzz_targets/cram_size.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reheader_m5"
+path = "fuzz_targets/reheader_m5.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "checksum"
+path = "fuzz_targets/checksum.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "view_edits"
+path = "fuzz_targets/view_edits.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sam_fast"
+path = "fuzz_targets/sam_fast.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "addreplacerg_header"
+path = "fuzz_targets/addreplacerg_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "consensus_records"
+path = "fuzz_targets/consensus_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "reference_records"
+path = "fuzz_targets/reference_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "depad_records"
+path = "fuzz_targets/depad_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cram_codecs"
+path = "fuzz_targets/cram_codecs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tview_records"
+path = "fuzz_targets/tview_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "amplicon_bed"
+path = "fuzz_targets/amplicon_bed.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tview_region"
+path = "fuzz_targets/tview_region.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ampliconclip_records"
+path = "fuzz_targets/ampliconclip_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "phase_records"
+path = "fuzz_targets/phase_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "phase_sites"
+path = "fuzz_targets/phase_sites.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "targetcut_records"
+path = "fuzz_targets/targetcut_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ampliconstats_records"
+path = "fuzz_targets/ampliconstats_records.rs"
 test = false
 doc = false
 bench = false

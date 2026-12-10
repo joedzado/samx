@@ -1,0 +1,1891 @@
+subcommand = "split"
+# samtools split. Fixtures: tests/data/small/split (gen.py + make.sh; split.sam, split_d_nn.sam,
+# chk1.bam and chk2.cram are samtools' own test files). Output files land in the case's output
+# directory (the harness runs both tools with it as the working directory) and are listed with
+# `files`; cases with --no-PG and compare = "text" are byte-for-byte (BGZF blocks included), the
+# others compare decoded records with the tool-added @PG masked. Failing cases (exit 1) only
+# compare the exit code: a split that fails half way leaves partial files.
+# Ports of samtools' test/test.pl test_split and the checksum split tests: the st-* cases.
+# Quirks covered: the header's @HD moves to the top of every output; -d RG / sequential (SS) output
+# headers keep only an @RG line with the ID; -p pads integer tag values (so RG:i:5 no longer
+# matches @RG ID:5); a file name without a known extension is SAM text; --output-fmt sam.gz keeps
+# the "sam" extension for %.; duplicate @RG IDs drop the later line.
+#
+# CRAM output: the cram-* cases at the end (decoded comparison; --reference cases add embed_ref=1
+# so the outputs decode without the reference, and remove_ur=1: UR holds the reference path).
+# FASTQ/FASTA output names (-f o_%#.fq) are covered only for the fastq_* output options (fastq-*).
+
+in_scope_flags = ["-f", "-u", "-h", "-d", "-p", "-M", "--max-split", "--zero-pad", "-v", "--no-PG", "--output-fmt", "--output-fmt-option", "--input-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
+
+[[case]]
+id = "rg-sam"
+args = ["{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+
+[[case]]
+id = "rg-bam"
+args = ["{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+
+[[case]]
+id = "rg-cram"
+args = ["{in:split/rg.cram}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+
+[[case]]
+id = "rg-samgz"
+args = ["{in:split/rg.sam.gz}"]
+stdout = "text"
+files = [{ name = "rg.sam_0.bam", compare = "bam" }, { name = "rg.sam_1.bam", compare = "bam" }, { name = "rg.sam_2.bam", compare = "bam" }]
+
+[[case]]
+id = "rg-bam-nopg"
+args = ["--no-PG", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+flags = ["--no-PG"]
+
+[[case]]
+id = "rg-sam-nopg"
+args = ["--no-PG", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+flags = ["--no-PG"]
+
+[[case]]
+id = "rg-cram-nopg"
+args = ["--no-PG", "{in:split/rg.cram}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+flags = ["--no-PG"]
+
+[[case]]
+id = "rg-one"
+args = ["-f", "plain_out.bam", "{in:split/one_rg.sam}"]
+stdout = "text"
+files = [{ name = "plain_out.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "rg-one-nopg"
+args = ["--no-PG", "-f", "plain_out.bam", "{in:split/one_rg.sam}"]
+stdout = "text"
+files = [{ name = "plain_out.bam", compare = "text" }]
+flags = ["--no-PG", "-f"]
+
+[[case]]
+id = "rg-empty-sam"
+args = ["{in:split/empty.sam}"]
+stdout = "text"
+files = [{ name = "empty_0.bam", compare = "bam" }, { name = "empty_1.bam", compare = "bam" }, { name = "empty_2.bam", compare = "bam" }]
+
+[[case]]
+id = "rg-empty-bam"
+args = ["--no-PG", "{in:split/empty.bam}"]
+stdout = "text"
+files = [{ name = "empty_0.bam", compare = "text" }, { name = "empty_1.bam", compare = "text" }, { name = "empty_2.bam", compare = "text" }]
+flags = ["--no-PG"]
+
+[[case]]
+id = "rg-empty-u"
+args = ["-u", "un.bam", "{in:split/empty.sam}"]
+stdout = "text"
+files = [{ name = "empty_0.bam", compare = "bam" }, { name = "empty_1.bam", compare = "bam" }, { name = "empty_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "rg-hdr-order"
+args = ["{in:split/hdrorder.sam}"]
+stdout = "text"
+files = [{ name = "hdrorder_0.bam", compare = "bam" }, { name = "hdrorder_1.bam", compare = "bam" }]
+
+[[case]]
+id = "rg-hdr-order-nopg"
+args = ["--no-PG", "{in:split/hdrorder.sam}"]
+stdout = "text"
+files = [{ name = "hdrorder_0.bam", compare = "text" }, { name = "hdrorder_1.bam", compare = "text" }]
+flags = ["--no-PG"]
+
+[[case]]
+id = "rg-hdr-order-u"
+args = ["-u", "un.bam", "{in:split/hdrorder.sam}"]
+stdout = "text"
+files = [{ name = "hdrorder_0.bam", compare = "bam" }, { name = "hdrorder_1.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "rg-dup-id"
+args = ["{in:split/dup_rg.sam}"]
+stdout = "text"
+files = [{ name = "dup_rg_0.bam", compare = "bam" }, { name = "dup_rg_1.bam", compare = "bam" }]
+
+[[case]]
+id = "rg-dup-id-u"
+args = ["-u", "un.bam", "{in:split/dup_rg.sam}"]
+stdout = "text"
+files = [{ name = "dup_rg_0.bam", compare = "bam" }, { name = "dup_rg_1.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "rg-noid-header"
+args = ["{in:split/noid_rg.sam}"]
+stdout = "text"
+
+[[case]]
+id = "rg-odd-ids"
+args = ["-f", "odd_%#_%!.%.", "{in:split/odd_ids.sam}"]
+stdout = "text"
+files = [{ name = "odd_0_a.b.bam", compare = "bam" }, { name = "odd_1_g_1.bam", compare = "bam" }, { name = "odd_2_50%.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "rg-empty-id"
+args = ["{in:split/empty_id_rg.sam}"]
+stdout = "text"
+
+[[case]]
+id = "rg-slash-id"
+args = ["-f", "%*_%!.%.", "{in:split/slash_id.sam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "rg-stdin"
+args = ["-f", "o_%#.%.", "-"]
+stdout = "text"
+files = [{ name = "o_0.bam", compare = "bam" }, { name = "o_1.bam", compare = "bam" }, { name = "o_2.bam", compare = "bam" }]
+flags = ["-f"]
+stdin = "split/rg.bam"
+
+[[case]]
+id = "rg-stdin-sam"
+args = ["-f", "o_%#.%.", "-"]
+stdout = "text"
+files = [{ name = "o_0.bam", compare = "bam" }, { name = "o_1.bam", compare = "bam" }, { name = "o_2.bam", compare = "bam" }]
+flags = ["-f"]
+stdin = "split/rg.sam"
+
+[[case]]
+id = "st-default"
+args = ["--output-fmt", "sam", "-u", "o.unk.sam", "-f", "o.%#.%.", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "o.0.sam", compare = "sam" }, { name = "o.1.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-u", "-f"]
+
+[[case]]
+id = "st-pad"
+args = ["--output-fmt", "sam", "-u", "o.unk.sam", "-p", "5", "-f", "o.%#.%.", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "o.00000.sam", compare = "sam" }, { name = "o.00001.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-u", "-p", "-f"]
+
+[[case]]
+id = "st-rgid"
+args = ["--output-fmt", "sam", "-u", "o.unk.sam", "-f", "o.%!.%.", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "o.grp1.sam", compare = "sam" }, { name = "o.grp2.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-u", "-f"]
+
+[[case]]
+id = "st-d-rg"
+args = ["--output-fmt", "sam", "-d", "RG", "-u", "o.unk.sam", "-f", "o.%!.%.", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "o.grp1.sam", compare = "sam" }, { name = "o.grp2.sam", compare = "sam" }, { name = "o.grp3.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-d", "-u", "-f"]
+
+[[case]]
+id = "st-d-an"
+args = ["--output-fmt", "sam", "-d", "an", "-u", "o.unk.sam", "-f", "o.%!.%.", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "o.aardvark.sam", compare = "sam" }, { name = "o.badger.sam", compare = "sam" }, { name = "o.cat.sam", compare = "sam" }, { name = "o.dog.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-d", "-u", "-f"]
+
+[[case]]
+id = "st-d-an-M3"
+args = ["--output-fmt", "sam", "-d", "an", "-M", "3", "-u", "o.unk.sam", "-f", "o.%!.%.", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "o.badger.sam", compare = "sam" }, { name = "o.cat.sam", compare = "sam" }, { name = "o.dog.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-d", "-M", "-u", "-f"]
+
+[[case]]
+id = "st-d-nn"
+args = ["--output-fmt", "sam", "-f", "o.%!.%.", "-d", "nn", "-u", "o.unk.sam", "{in:split/split_d_nn.sam}"]
+stdout = "text"
+files = [{ name = "o.-1.sam", compare = "sam" }, { name = "o.-2.sam", compare = "sam" }, { name = "o.1.sam", compare = "sam" }, { name = "o.2.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-f", "-d", "-u"]
+
+[[case]]
+id = "st-d-nn-pad"
+args = ["--output-fmt", "sam", "-f", "o.%!.%.", "-p", "4", "-d", "nn", "-u", "o.0unk.sam", "{in:split/split_d_nn.sam}"]
+stdout = "text"
+files = [{ name = "o.-0001.sam", compare = "sam" }, { name = "o.-0002.sam", compare = "sam" }, { name = "o.0001.sam", compare = "sam" }, { name = "o.0002.sam", compare = "sam" }, { name = "o.0unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-f", "-p", "-d", "-u"]
+
+[[case]]
+id = "st-d-nn-sorted"
+args = ["--output-fmt", "sam", "-f", "o.%!.%.", "-p", "4", "-d", "nn", "-u", "o.0unk.sam", "{in:split/split_d_nn_sorted.bam}"]
+stdout = "text"
+files = [{ name = "o.-0001.sam", compare = "sam" }, { name = "o.-0002.sam", compare = "sam" }, { name = "o.0001.sam", compare = "sam" }, { name = "o.0002.sam", compare = "sam" }, { name = "o.0unk.sam", compare = "sam" }]
+flags = ["--output-fmt", "-f", "-p", "-d", "-u"]
+
+[[case]]
+id = "st-default-t2"
+args = ["-@", "2", "--output-fmt", "sam", "-u", "o.unk.sam", "-f", "o.%#.%.", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "o.0.sam", compare = "sam" }, { name = "o.1.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["-@", "--output-fmt", "-u", "-f"]
+
+[[case]]
+id = "st-d-an-t2"
+args = ["-@", "2", "--output-fmt", "sam", "-d", "an", "-u", "o.unk.sam", "-f", "o.%!.%.", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "o.aardvark.sam", compare = "sam" }, { name = "o.badger.sam", compare = "sam" }, { name = "o.cat.sam", compare = "sam" }, { name = "o.dog.sam", compare = "sam" }, { name = "o.unk.sam", compare = "sam" }]
+flags = ["-@", "--output-fmt", "-d", "-u", "-f"]
+
+[[case]]
+id = "st-d-nn-sorted-t2"
+args = ["-@", "2", "--output-fmt", "sam", "-f", "o.%!.%.", "-p", "4", "-d", "nn", "-u", "o.0unk.sam", "{in:split/split_d_nn_sorted.bam}"]
+stdout = "text"
+files = [{ name = "o.-0001.sam", compare = "sam" }, { name = "o.-0002.sam", compare = "sam" }, { name = "o.0001.sam", compare = "sam" }, { name = "o.0002.sam", compare = "sam" }, { name = "o.0unk.sam", compare = "sam" }]
+flags = ["-@", "--output-fmt", "-f", "-p", "-d", "-u"]
+
+[[case]]
+id = "st-checksum-rg"
+args = ["-f", "chk1-%!.tmp", "{in:split/chk1.bam}"]
+stdout = "text"
+files = [{ name = "chk1-ERR013140.tmp", compare = "sam" }, { name = "chk1-ERR016352.tmp", compare = "sam" }, { name = "chk1-ERR156632.tmp", compare = "sam" }]
+flags = ["-f"]
+
+[[case]]
+id = "st-checksum-u"
+args = ["-u", "chk2-noRG.tmp", "-f", "chk2-%!.tmp", "{in:split/chk2_noref.cram}"]
+stdout = "text"
+files = [{ name = "chk2-ERR013140.tmp", compare = "sam" }, { name = "chk2-ERR156632.tmp", compare = "sam" }, { name = "chk2-noRG.tmp", compare = "sam" }]
+flags = ["-u", "-f"]
+
+[[case]]
+id = "st-bam-d-nn"
+args = ["-d", "nn", "-u", "un.bam", "{in:split/split_d_nn.bam}"]
+stdout = "text"
+files = [{ name = "split_d_nn_-1.bam", compare = "bam" }, { name = "split_d_nn_-2.bam", compare = "bam" }, { name = "split_d_nn_1.bam", compare = "bam" }, { name = "split_d_nn_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "st-cram-d-nn"
+args = ["-d", "nn", "-u", "un.bam", "{in:split/split_d_nn.cram}"]
+stdout = "text"
+files = [{ name = "split_d_nn_-1.bam", compare = "bam" }, { name = "split_d_nn_-2.bam", compare = "bam" }, { name = "split_d_nn_1.bam", compare = "bam" }, { name = "split_d_nn_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "st-split-bam-default"
+args = ["-u", "un.bam", "{in:split/split.sam}"]
+stdout = "text"
+files = [{ name = "split_0.bam", compare = "bam" }, { name = "split_1.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "fmt-rgid"
+args = ["-f", "out_%!.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "out_rgA.bam", compare = "bam" }, { name = "out_rgB.bam", compare = "bam" }, { name = "out_rgC.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-pad3"
+args = ["-p", "3", "-f", "o%#_%!.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o000_rgA.bam", compare = "bam" }, { name = "o001_rgB.bam", compare = "bam" }, { name = "o002_rgC.bam", compare = "bam" }]
+flags = ["-p", "-f"]
+
+[[case]]
+id = "fmt-zero-pad-long"
+args = ["--zero-pad", "2", "-f", "o%#.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o00.bam", compare = "bam" }, { name = "o01.bam", compare = "bam" }, { name = "o02.bam", compare = "bam" }]
+flags = ["--zero-pad", "-f"]
+
+[[case]]
+id = "fmt-pad20"
+args = ["-p", "20", "-f", "o%#.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o00000000000000000000.bam", compare = "bam" }, { name = "o00000000000000000001.bam", compare = "bam" }, { name = "o00000000000000000002.bam", compare = "bam" }]
+flags = ["-p", "-f"]
+
+[[case]]
+id = "fmt-pad0"
+args = ["-p", "0", "-f", "o%#.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o0.bam", compare = "bam" }, { name = "o1.bam", compare = "bam" }, { name = "o2.bam", compare = "bam" }]
+flags = ["-p", "-f"]
+
+[[case]]
+id = "fmt-pad21"
+args = ["-p", "21", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "fmt-pad-bad"
+args = ["-p", "x", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "fmt-pad-neg"
+args = ["-p", "-1", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "fmt-pad-empty"
+args = ["-p", "", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-p"]
+
+[[case]]
+id = "fmt-percent"
+args = ["-f", "pct%%_%#.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "pct%_0.bam", compare = "bam" }, { name = "pct%_1.bam", compare = "bam" }, { name = "pct%_2.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-basename"
+args = ["-f", "%*-%*_%#.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg-rg_0.bam", compare = "bam" }, { name = "rg-rg_1.bam", compare = "bam" }, { name = "rg-rg_2.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-basename-dir"
+args = ["-f", "%*_%#.%.", "{in:split/../split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-ext-first"
+args = ["-f", "%.-%*_%#.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "bam-rg_0.bam", compare = "bam" }, { name = "bam-rg_1.bam", compare = "bam" }, { name = "bam-rg_2.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-sam-ext"
+args = ["-f", "o_%#.sam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.sam", compare = "sam" }, { name = "o_1.sam", compare = "sam" }, { name = "o_2.sam", compare = "sam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-sam-ext-nopg"
+args = ["--no-PG", "-f", "o_%#.sam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.sam", compare = "text" }, { name = "o_1.sam", compare = "text" }, { name = "o_2.sam", compare = "text" }]
+flags = ["--no-PG", "-f"]
+
+[[case]]
+id = "fmt-samgz-ext"
+args = ["--no-PG", "-f", "o_%#.sam.gz", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.sam.gz", compare = "gz" }, { name = "o_1.sam.gz", compare = "gz" }, { name = "o_2.sam.gz", compare = "gz" }]
+flags = ["--no-PG", "-f"]
+
+[[case]]
+id = "fmt-bam-ext-on-sam-input"
+args = ["-f", "o_%#.bam", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "o_0.bam", compare = "bam" }, { name = "o_1.bam", compare = "bam" }, { name = "o_2.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-noext"
+args = ["-f", "o_%#", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0", compare = "sam" }, { name = "o_1", compare = "sam" }, { name = "o_2", compare = "sam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-unknown-ext"
+args = ["-f", "o_%#.tmp", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.tmp", compare = "sam" }, { name = "o_1.tmp", compare = "sam" }, { name = "o_2.tmp", compare = "sam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-dotted"
+args = ["-f", "o.%#.x.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o.0.x.bam", compare = "bam" }, { name = "o.1.x.bam", compare = "bam" }, { name = "o.2.x.bam", compare = "bam" }]
+flags = ["-f"]
+
+[[case]]
+id = "fmt-unknown-spec"
+args = ["-f", "o_%q.bam", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fmt-unknown-spec-d"
+args = ["-d", "XS", "-f", "o_%z.bam", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-d", "-f"]
+
+[[case]]
+id = "fmt-trailing-pct"
+args = ["-f", "o_%#.bam%", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fmt-unknown-spec-no-rg"
+args = ["-f", "o_%q.bam", "{in:split/norg_empty.sam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fmt-no-rg-trailing"
+args = ["-f", "o_%", "{in:split/norg_empty.sam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fmt-no-specifier-d"
+args = ["-d", "XS", "-u", "un.bam", "-f", "same.bam", "{in:split/one_rg.sam}"]
+stdout = "text"
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "fmt-d-default-name"
+args = ["-d", "XS", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_a-b.bam", compare = "bam" }, { name = "rg_alpha.bam", compare = "bam" }, { name = "rg_beta.bam", compare = "bam" }, { name = "rg_delta.bam", compare = "bam" }, { name = "rg_gamma.bam", compare = "bam" }, { name = "rg_p%q.bam", compare = "bam" }, { name = "rg_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "fmt-d-index"
+args = ["-d", "XS", "-u", "un.bam", "-f", "o_%#_%!.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0_alpha.bam", compare = "bam" }, { name = "o_1_beta.bam", compare = "bam" }, { name = "o_2_gamma.bam", compare = "bam" }, { name = "o_3_delta.bam", compare = "bam" }, { name = "o_4_p%q.bam", compare = "bam" }, { name = "o_5_a-b.bam", compare = "bam" }, { name = "o_6_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "fmt-d-index-pad"
+args = ["-d", "XS", "-u", "un.bam", "-p", "2", "-f", "o_%#_%!.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_00_alpha.bam", compare = "bam" }, { name = "o_01_beta.bam", compare = "bam" }, { name = "o_02_gamma.bam", compare = "bam" }, { name = "o_03_delta.bam", compare = "bam" }, { name = "o_04_p%q.bam", compare = "bam" }, { name = "o_05_a-b.bam", compare = "bam" }, { name = "o_06_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-p", "-f"]
+
+[[case]]
+id = "fmt-f-before-d"
+args = ["-f", "o_%#.%.", "-d", "XS", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.bam", compare = "bam" }, { name = "o_1.bam", compare = "bam" }, { name = "o_2.bam", compare = "bam" }, { name = "o_3.bam", compare = "bam" }, { name = "o_4.bam", compare = "bam" }, { name = "o_5.bam", compare = "bam" }, { name = "o_6.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-f", "-d", "-u"]
+
+[[case]]
+id = "fmt-d-before-f"
+args = ["-d", "XS", "-f", "o_%#.%.", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.bam", compare = "bam" }, { name = "o_1.bam", compare = "bam" }, { name = "o_2.bam", compare = "bam" }, { name = "o_3.bam", compare = "bam" }, { name = "o_4.bam", compare = "bam" }, { name = "o_5.bam", compare = "bam" }, { name = "o_6.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-f", "-u"]
+
+[[case]]
+id = "fmt-subdir-missing"
+args = ["-f", "nodir/o_%#.%.", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fmt-empty-name"
+args = ["-f", "", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "fmt-f-missing-arg"
+args = ["{in:split/rg.bam}", "-f"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "u-mixed"
+args = ["-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-mixed-nopg"
+args = ["--no-PG", "-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "text" }, { name = "mixed_1.bam", compare = "text" }, { name = "mixed_2.bam", compare = "text" }, { name = "un.bam", compare = "text" }]
+flags = ["--no-PG", "-u"]
+
+[[case]]
+id = "u-mixed-bam"
+args = ["-u", "un.bam", "{in:split/mixed.bam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-mixed-cram"
+args = ["-u", "un.bam", "{in:split/mixed.cram}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-mixed-sam"
+args = ["-u", "un.sam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.sam", compare = "sam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-mixed-noext"
+args = ["-u", "un.dat", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.dat", compare = "sam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-mixed-samgz"
+args = ["--no-PG", "-u", "un.sam.gz", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.sam.gz", compare = "gz" }]
+flags = ["--no-PG", "-u"]
+
+[[case]]
+id = "u-mixed-pad"
+args = ["-p", "3", "-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_000.bam", compare = "bam" }, { name = "mixed_001.bam", compare = "bam" }, { name = "mixed_002.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-p", "-u"]
+
+[[case]]
+id = "u-unknown-rg"
+args = ["-u", "un.bam", "{in:split/unknown_rg.sam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }, { name = "unknown_rg_0.bam", compare = "bam" }, { name = "unknown_rg_1.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-no-rg-tag"
+args = ["-u", "un.bam", "{in:split/no_rg_tag.sam}"]
+stdout = "text"
+files = [{ name = "no_rg_tag_0.bam", compare = "bam" }, { name = "no_rg_tag_1.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-norg-hdr"
+args = ["-u", "un.bam", "{in:split/norg_hdr.sam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-norg-hdr-notag"
+args = ["-u", "un.bam", "{in:split/norg_hdr_notag.sam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-norg-empty"
+args = ["-u", "un.bam", "{in:split/norg_empty.sam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "u-unused"
+args = ["-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u"]
+
+[[case]]
+id = "nou-mixed"
+args = ["{in:split/mixed.sam}"]
+stdout = "text"
+
+[[case]]
+id = "nou-unknown-rg"
+args = ["{in:split/unknown_rg.sam}"]
+stdout = "text"
+
+[[case]]
+id = "nou-no-rg-tag"
+args = ["{in:split/no_rg_tag.sam}"]
+stdout = "text"
+
+[[case]]
+id = "nou-norg-hdr"
+args = ["{in:split/norg_hdr.sam}"]
+stdout = "text"
+
+[[case]]
+id = "nou-norg-hdr-notag"
+args = ["{in:split/norg_hdr_notag.sam}"]
+stdout = "text"
+
+[[case]]
+id = "norg-empty"
+args = ["{in:split/norg_empty.sam}"]
+stdout = "text"
+
+[[case]]
+id = "h-ok"
+args = ["-u", "un.bam", "-h", "{in:split/hdr_ok.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-ok-nopg"
+args = ["--no-PG", "-u", "un.bam", "-h", "{in:split/hdr_ok.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "text" }, { name = "mixed_1.bam", compare = "text" }, { name = "mixed_2.bam", compare = "text" }, { name = "un.bam", compare = "text" }]
+flags = ["--no-PG", "-u", "-h"]
+
+[[case]]
+id = "h-bam"
+args = ["-u", "un.bam", "-h", "{in:split/rg.bam}", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-same-file"
+args = ["-u", "un.bam", "-h", "{in:split/mixed.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-no-u"
+args = ["-h", "{in:split/hdr_ok.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "h-no-u-bad"
+args = ["-h", "{in:split/hdr_nref.sam}", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-h"]
+
+[[case]]
+id = "h-no-u-missing"
+args = ["-h", "nonexistent.sam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-h"]
+
+[[case]]
+id = "h-nref"
+args = ["-u", "un.bam", "-h", "{in:split/hdr_nref.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-len"
+args = ["-u", "un.bam", "-h", "{in:split/hdr_len.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-order"
+args = ["-u", "un.bam", "-h", "{in:split/hdr_order.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-missing"
+args = ["-u", "un.bam", "-h", "nonexistent.sam", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-garbage"
+args = ["-u", "un.bam", "-h", "{in:split/garbage.txt}", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-empty-file"
+args = ["-u", "un.bam", "-h", "{in:split/empty0.dat}", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-u", "-h"]
+
+[[case]]
+id = "h-d-tag"
+args = ["-d", "XS", "-u", "un.bam", "-h", "{in:split/hdr_ok.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_alpha.bam", compare = "bam" }, { name = "mixed_beta.bam", compare = "bam" }, { name = "mixed_gamma.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-h"]
+
+[[case]]
+id = "h-u-sam"
+args = ["-u", "un.sam", "-h", "{in:split/hdr_ok.sam}", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.sam", compare = "sam" }]
+flags = ["-u", "-h"]
+
+[[case]]
+id = "u-bad-path"
+args = ["-u", "nodir/un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-u"]
+
+[[case]]
+id = "u-empty-name"
+args = ["-u", "", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-u"]
+
+[[case]]
+id = "u-missing-arg"
+args = ["{in:split/mixed.sam}", "-u"]
+stdout = "text"
+flags = ["-u"]
+
+[[case]]
+id = "d-int-sam"
+args = ["-d", "XI", "-u", "un.bam", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_-3.bam", compare = "bam" }, { name = "rg_-70000.bam", compare = "bam" }, { name = "rg_0.bam", compare = "bam" }, { name = "rg_127.bam", compare = "bam" }, { name = "rg_128.bam", compare = "bam" }, { name = "rg_255.bam", compare = "bam" }, { name = "rg_256.bam", compare = "bam" }, { name = "rg_300.bam", compare = "bam" }, { name = "rg_4000000000.bam", compare = "bam" }, { name = "rg_5.bam", compare = "bam" }, { name = "rg_70000.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-str-sam"
+args = ["-d", "XS", "-u", "un.bam", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_a-b.bam", compare = "bam" }, { name = "rg_alpha.bam", compare = "bam" }, { name = "rg_beta.bam", compare = "bam" }, { name = "rg_delta.bam", compare = "bam" }, { name = "rg_gamma.bam", compare = "bam" }, { name = "rg_p%q.bam", compare = "bam" }, { name = "rg_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-int-bam"
+args = ["-d", "XI", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_-3.bam", compare = "bam" }, { name = "rg_-70000.bam", compare = "bam" }, { name = "rg_0.bam", compare = "bam" }, { name = "rg_127.bam", compare = "bam" }, { name = "rg_128.bam", compare = "bam" }, { name = "rg_255.bam", compare = "bam" }, { name = "rg_256.bam", compare = "bam" }, { name = "rg_300.bam", compare = "bam" }, { name = "rg_4000000000.bam", compare = "bam" }, { name = "rg_5.bam", compare = "bam" }, { name = "rg_70000.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-str-bam"
+args = ["-d", "XS", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_a-b.bam", compare = "bam" }, { name = "rg_alpha.bam", compare = "bam" }, { name = "rg_beta.bam", compare = "bam" }, { name = "rg_delta.bam", compare = "bam" }, { name = "rg_gamma.bam", compare = "bam" }, { name = "rg_p%q.bam", compare = "bam" }, { name = "rg_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-int-cram"
+args = ["-d", "XI", "-u", "un.bam", "{in:split/rg.cram}"]
+stdout = "text"
+files = [{ name = "rg_-3.bam", compare = "bam" }, { name = "rg_-70000.bam", compare = "bam" }, { name = "rg_0.bam", compare = "bam" }, { name = "rg_127.bam", compare = "bam" }, { name = "rg_128.bam", compare = "bam" }, { name = "rg_255.bam", compare = "bam" }, { name = "rg_256.bam", compare = "bam" }, { name = "rg_300.bam", compare = "bam" }, { name = "rg_4000000000.bam", compare = "bam" }, { name = "rg_5.bam", compare = "bam" }, { name = "rg_70000.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-str-cram"
+args = ["-d", "XS", "-u", "un.bam", "{in:split/rg.cram}"]
+stdout = "text"
+files = [{ name = "rg_a-b.bam", compare = "bam" }, { name = "rg_alpha.bam", compare = "bam" }, { name = "rg_beta.bam", compare = "bam" }, { name = "rg_delta.bam", compare = "bam" }, { name = "rg_gamma.bam", compare = "bam" }, { name = "rg_p%q.bam", compare = "bam" }, { name = "rg_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-int-pad"
+args = ["-d", "XI", "-p", "4", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_-0003.bam", compare = "bam" }, { name = "rg_-70000.bam", compare = "bam" }, { name = "rg_0000.bam", compare = "bam" }, { name = "rg_0005.bam", compare = "bam" }, { name = "rg_0127.bam", compare = "bam" }, { name = "rg_0128.bam", compare = "bam" }, { name = "rg_0255.bam", compare = "bam" }, { name = "rg_0256.bam", compare = "bam" }, { name = "rg_0300.bam", compare = "bam" }, { name = "rg_4000000000.bam", compare = "bam" }, { name = "rg_70000.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-p", "-u"]
+
+[[case]]
+id = "d-int-pad-sam"
+args = ["-d", "XI", "-p", "12", "-u", "un.bam", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_-000000000003.bam", compare = "bam" }, { name = "rg_-000000070000.bam", compare = "bam" }, { name = "rg_000000000000.bam", compare = "bam" }, { name = "rg_000000000005.bam", compare = "bam" }, { name = "rg_000000000127.bam", compare = "bam" }, { name = "rg_000000000128.bam", compare = "bam" }, { name = "rg_000000000255.bam", compare = "bam" }, { name = "rg_000000000256.bam", compare = "bam" }, { name = "rg_000000000300.bam", compare = "bam" }, { name = "rg_000000070000.bam", compare = "bam" }, { name = "rg_004000000000.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-p", "-u"]
+
+[[case]]
+id = "d-int-nopg"
+args = ["--no-PG", "-d", "XI", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_-3.bam", compare = "text" }, { name = "rg_-70000.bam", compare = "text" }, { name = "rg_0.bam", compare = "text" }, { name = "rg_127.bam", compare = "text" }, { name = "rg_128.bam", compare = "text" }, { name = "rg_255.bam", compare = "text" }, { name = "rg_256.bam", compare = "text" }, { name = "rg_300.bam", compare = "text" }, { name = "rg_4000000000.bam", compare = "text" }, { name = "rg_5.bam", compare = "text" }, { name = "rg_70000.bam", compare = "text" }, { name = "un.bam", compare = "text" }]
+flags = ["--no-PG", "-d", "-u"]
+
+[[case]]
+id = "d-str-nopg"
+args = ["--no-PG", "-d", "XS", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_a-b.bam", compare = "text" }, { name = "rg_alpha.bam", compare = "text" }, { name = "rg_beta.bam", compare = "text" }, { name = "rg_delta.bam", compare = "text" }, { name = "rg_gamma.bam", compare = "text" }, { name = "rg_p%q.bam", compare = "text" }, { name = "rg_x.y.bam", compare = "text" }, { name = "un.bam", compare = "text" }]
+flags = ["--no-PG", "-d", "-u"]
+
+[[case]]
+id = "d-int-no-u"
+args = ["-d", "XI", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d-str-no-u"
+args = ["-d", "XS", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d-char"
+args = ["-d", "XC", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d-char-u"
+args = ["-d", "XC", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-float-u"
+args = ["-d", "XF", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-array-u"
+args = ["-d", "XB", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-hex-u"
+args = ["-d", "XH", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_00ab.bam", compare = "bam" }, { name = "rg_1AE3.bam", compare = "bam" }, { name = "rg_FF.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-empty-str-u"
+args = ["-d", "XE", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-empty-str-name"
+args = ["-d", "XE", "-u", "un.bam", "-f", "e_%!_%#.%.", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "e__0.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "d-missing-tag"
+args = ["-d", "ZZ", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d-missing-tag-u"
+args = ["-d", "ZZ", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-long-tag"
+args = ["-d", "XIZ", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_-3.bam", compare = "bam" }, { name = "rg_-70000.bam", compare = "bam" }, { name = "rg_0.bam", compare = "bam" }, { name = "rg_127.bam", compare = "bam" }, { name = "rg_128.bam", compare = "bam" }, { name = "rg_255.bam", compare = "bam" }, { name = "rg_256.bam", compare = "bam" }, { name = "rg_300.bam", compare = "bam" }, { name = "rg_4000000000.bam", compare = "bam" }, { name = "rg_5.bam", compare = "bam" }, { name = "rg_70000.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-short-tag"
+args = ["-d", "X", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-empty-tag"
+args = ["-d", "", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-tag-rg-lower"
+args = ["-d", "rg", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-rg"
+args = ["-d", "RG", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_rgA.bam", compare = "bam" }, { name = "rg_rgB.bam", compare = "bam" }, { name = "rg_rgC.bam", compare = "bam" }]
+flags = ["-d"]
+
+[[case]]
+id = "d-rg-mixed-u"
+args = ["-d", "RG", "-u", "un.bam", "{in:split/mixed.bam}"]
+stdout = "text"
+files = [{ name = "mixed_5.bam", compare = "bam" }, { name = "mixed_other.bam", compare = "bam" }, { name = "mixed_rgA.bam", compare = "bam" }, { name = "mixed_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-rg-mixed-sam"
+args = ["-d", "RG", "-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_5.bam", compare = "bam" }, { name = "mixed_other.bam", compare = "bam" }, { name = "mixed_rgA.bam", compare = "bam" }, { name = "mixed_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-rg-mixed-no-u"
+args = ["-d", "RG", "{in:split/mixed.sam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d-rg-mixed-pad"
+args = ["-d", "RG", "-p", "3", "-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_005.bam", compare = "bam" }, { name = "mixed_5.bam", compare = "bam" }, { name = "mixed_other.bam", compare = "bam" }, { name = "mixed_rgA.bam", compare = "bam" }, { name = "mixed_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-p", "-u"]
+
+[[case]]
+id = "d-rg-norg-hdr"
+args = ["-d", "RG", "{in:split/norg_hdr.sam}"]
+stdout = "text"
+files = [{ name = "norg_hdr_rgA.bam", compare = "bam" }, { name = "norg_hdr_rgB.bam", compare = "bam" }]
+flags = ["-d"]
+
+[[case]]
+id = "d-rg-norg-hdr-bam"
+args = ["-d", "RG", "{in:split/norg_hdr.bam}"]
+stdout = "text"
+files = [{ name = "norg_hdr_rgA.bam", compare = "bam" }, { name = "norg_hdr_rgB.bam", compare = "bam" }]
+flags = ["-d"]
+
+[[case]]
+id = "d-rg-norg-hdr-nopg"
+args = ["--no-PG", "-d", "RG", "{in:split/norg_hdr.sam}"]
+stdout = "text"
+files = [{ name = "norg_hdr_rgA.bam", compare = "text" }, { name = "norg_hdr_rgB.bam", compare = "text" }]
+flags = ["--no-PG", "-d"]
+
+[[case]]
+id = "d-rg-empty"
+args = ["-d", "RG", "{in:split/empty.sam}"]
+stdout = "text"
+files = [{ name = "empty_rgA.bam", compare = "bam" }, { name = "empty_rgB.bam", compare = "bam" }, { name = "empty_rgC.bam", compare = "bam" }]
+flags = ["-d"]
+
+[[case]]
+id = "d-rgx-tag"
+args = ["-d", "RGX", "-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_5.bam", compare = "bam" }, { name = "mixed_other.bam", compare = "bam" }, { name = "mixed_rgA.bam", compare = "bam" }, { name = "mixed_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-many"
+args = ["-d", "XS", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_v0.bam", compare = "bam" }, { name = "many_v1.bam", compare = "bam" }, { name = "many_v2.bam", compare = "bam" }, { name = "many_v3.bam", compare = "bam" }, { name = "many_v4.bam", compare = "bam" }, { name = "many_v5.bam", compare = "bam" }, { name = "many_v6.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-empty-input"
+args = ["-d", "XS", "{in:split/empty.sam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d-empty-input-u"
+args = ["-d", "XS", "-u", "un.bam", "{in:split/empty.sam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-hdrorder"
+args = ["-d", "XS", "-u", "un.bam", "{in:split/hdrorder.sam}"]
+stdout = "text"
+files = [{ name = "hdrorder_alpha.bam", compare = "bam" }, { name = "hdrorder_beta.bam", compare = "bam" }, { name = "hdrorder_gamma.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u"]
+
+[[case]]
+id = "d-hdrorder-nopg"
+args = ["--no-PG", "-d", "XS", "-u", "un.bam", "{in:split/hdrorder.sam}"]
+stdout = "text"
+files = [{ name = "hdrorder_alpha.bam", compare = "text" }, { name = "hdrorder_beta.bam", compare = "text" }, { name = "hdrorder_gamma.bam", compare = "text" }, { name = "un.bam", compare = "text" }]
+flags = ["--no-PG", "-d", "-u"]
+
+[[case]]
+id = "d-sam-out"
+args = ["--output-fmt", "sam", "-d", "XS", "-u", "un.sam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_a-b.sam", compare = "sam" }, { name = "rg_alpha.sam", compare = "sam" }, { name = "rg_beta.sam", compare = "sam" }, { name = "rg_delta.sam", compare = "sam" }, { name = "rg_gamma.sam", compare = "sam" }, { name = "rg_p%q.sam", compare = "sam" }, { name = "rg_x.y.sam", compare = "sam" }, { name = "un.sam", compare = "sam" }]
+flags = ["--output-fmt", "-d", "-u"]
+
+[[case]]
+id = "d-missing-arg"
+args = ["{in:split/rg.bam}", "-d"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "M-2-u"
+args = ["-d", "XS", "-M", "2", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_alpha.bam", compare = "bam" }, { name = "rg_beta.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-2-no-u"
+args = ["-d", "XS", "-M", "2", "{in:split/many.sam}"]
+stdout = "text"
+flags = ["-d", "-M"]
+
+[[case]]
+id = "M-long"
+args = ["-d", "XS", "--max-split", "3", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_v0.bam", compare = "bam" }, { name = "many_v1.bam", compare = "bam" }, { name = "many_v2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "--max-split", "-u"]
+
+[[case]]
+id = "M-long-abbrev"
+args = ["-d", "XS", "--max", "3", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_v0.bam", compare = "bam" }, { name = "many_v1.bam", compare = "bam" }, { name = "many_v2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "--max-split", "-u"]
+
+[[case]]
+id = "M-5-many"
+args = ["-d", "XI", "-M", "5", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_0.bam", compare = "bam" }, { name = "many_1.bam", compare = "bam" }, { name = "many_2.bam", compare = "bam" }, { name = "many_3.bam", compare = "bam" }, { name = "many_4.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-1-many"
+args = ["-d", "XI", "-M", "1", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_0.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-neg1"
+args = ["-d", "XS", "-M", "-1", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_v0.bam", compare = "bam" }, { name = "many_v1.bam", compare = "bam" }, { name = "many_v2.bam", compare = "bam" }, { name = "many_v3.bam", compare = "bam" }, { name = "many_v4.bam", compare = "bam" }, { name = "many_v5.bam", compare = "bam" }, { name = "many_v6.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-neg5"
+args = ["-d", "XS", "-M", "-5", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_v0.bam", compare = "bam" }, { name = "many_v1.bam", compare = "bam" }, { name = "many_v2.bam", compare = "bam" }, { name = "many_v3.bam", compare = "bam" }, { name = "many_v4.bam", compare = "bam" }, { name = "many_v5.bam", compare = "bam" }, { name = "many_v6.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-huge"
+args = ["-d", "XS", "-M", "99999999999999999999", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_v0.bam", compare = "bam" }, { name = "many_v1.bam", compare = "bam" }, { name = "many_v2.bam", compare = "bam" }, { name = "many_v3.bam", compare = "bam" }, { name = "many_v4.bam", compare = "bam" }, { name = "many_v5.bam", compare = "bam" }, { name = "many_v6.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-zero"
+args = ["-d", "XS", "-M", "0", "{in:split/many.sam}"]
+stdout = "text"
+flags = ["-d", "-M"]
+
+[[case]]
+id = "M-negzero"
+args = ["-d", "XS", "-M", "-0", "{in:split/many.sam}"]
+stdout = "text"
+flags = ["-d", "-M"]
+
+[[case]]
+id = "M-bad"
+args = ["-d", "XS", "-M", "x", "{in:split/many.sam}"]
+stdout = "text"
+flags = ["-d", "-M"]
+
+[[case]]
+id = "M-trailing"
+args = ["-d", "XS", "-M", "3x", "{in:split/many.sam}"]
+stdout = "text"
+flags = ["-d", "-M"]
+
+[[case]]
+id = "M-empty"
+args = ["-d", "XS", "-M", "", "{in:split/many.sam}"]
+stdout = "text"
+flags = ["-d", "-M"]
+
+[[case]]
+id = "M-space"
+args = ["-d", "XS", "-M", " 3", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_v0.bam", compare = "bam" }, { name = "many_v1.bam", compare = "bam" }, { name = "many_v2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-plus"
+args = ["-d", "XS", "-M", "+3", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_v0.bam", compare = "bam" }, { name = "many_v1.bam", compare = "bam" }, { name = "many_v2.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-rg-split"
+args = ["-M", "1", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-M"]
+
+[[case]]
+id = "M-rg-raised"
+args = ["-d", "RG", "-M", "1", "-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_5.bam", compare = "bam" }, { name = "mixed_rgA.bam", compare = "bam" }, { name = "mixed_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-rg-raised-bigger"
+args = ["-d", "RG", "-M", "4", "-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_5.bam", compare = "bam" }, { name = "mixed_other.bam", compare = "bam" }, { name = "mixed_rgA.bam", compare = "bam" }, { name = "mixed_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-rg-extra-limit"
+args = ["-d", "RG", "-M", "3", "-u", "un.bam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_5.bam", compare = "bam" }, { name = "mixed_rgA.bam", compare = "bam" }, { name = "mixed_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u"]
+
+[[case]]
+id = "M-seq"
+args = ["-d", "XS", "-M", "1", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_tag.sam}"]
+stdout = "text"
+files = [{ name = "sorted_tag_0_alpha.bam", compare = "bam" }, { name = "sorted_tag_1_beta.bam", compare = "bam" }, { name = "sorted_tag_2_alpha.bam", compare = "bam" }, { name = "sorted_tag_3_gamma.bam", compare = "bam" }, { name = "sorted_tag_4_beta.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-M", "-u", "-f"]
+
+[[case]]
+id = "seq-rg-u"
+args = ["-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_rg.sam}"]
+stdout = "text"
+files = [{ name = "sorted_rg_0_rgA.bam", compare = "bam" }, { name = "sorted_rg_1_rgB.bam", compare = "bam" }, { name = "sorted_rg_2_rgA.bam", compare = "bam" }, { name = "sorted_rg_3_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-u", "-f"]
+
+[[case]]
+id = "seq-rg-nopg"
+args = ["--no-PG", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_rg.sam}"]
+stdout = "text"
+files = [{ name = "sorted_rg_0_rgA.bam", compare = "text" }, { name = "sorted_rg_1_rgB.bam", compare = "text" }, { name = "sorted_rg_2_rgA.bam", compare = "text" }, { name = "sorted_rg_3_rgB.bam", compare = "text" }, { name = "un.bam", compare = "text" }]
+flags = ["--no-PG", "-u", "-f"]
+
+[[case]]
+id = "seq-rg-no-u"
+args = ["-f", "%*_%#_%!.%.", "{in:split/sorted_rg.sam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "seq-d-rg"
+args = ["-d", "RG", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_rg.sam}"]
+stdout = "text"
+files = [{ name = "sorted_rg_0_rgA.bam", compare = "bam" }, { name = "sorted_rg_1_rgB.bam", compare = "bam" }, { name = "sorted_rg_2_rgA.bam", compare = "bam" }, { name = "sorted_rg_3_ghost.bam", compare = "bam" }, { name = "sorted_rg_4_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "seq-d-rg-no-u"
+args = ["-d", "RG", "-f", "%*_%#_%!.%.", "{in:split/sorted_rg.sam}"]
+stdout = "text"
+flags = ["-d", "-f"]
+
+[[case]]
+id = "seq-d-xs"
+args = ["-d", "XS", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_tag.sam}"]
+stdout = "text"
+files = [{ name = "sorted_tag_0_alpha.bam", compare = "bam" }, { name = "sorted_tag_1_beta.bam", compare = "bam" }, { name = "sorted_tag_2_alpha.bam", compare = "bam" }, { name = "sorted_tag_3_gamma.bam", compare = "bam" }, { name = "sorted_tag_4_beta.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "seq-d-xs-pad"
+args = ["-d", "XS", "-p", "3", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_tag.sam}"]
+stdout = "text"
+files = [{ name = "sorted_tag_000_alpha.bam", compare = "bam" }, { name = "sorted_tag_001_beta.bam", compare = "bam" }, { name = "sorted_tag_002_alpha.bam", compare = "bam" }, { name = "sorted_tag_003_gamma.bam", compare = "bam" }, { name = "sorted_tag_004_beta.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-p", "-u", "-f"]
+
+[[case]]
+id = "seq-d-xs-no-u"
+args = ["-d", "XS", "-f", "%*_%#_%!.%.", "{in:split/sorted_tag.sam}"]
+stdout = "text"
+flags = ["-d", "-f"]
+
+[[case]]
+id = "seq-other-tag"
+args = ["-d", "XI", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_tag.sam}"]
+stdout = "text"
+files = [{ name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "seq-rg-as-tag-header"
+args = ["-d", "XS", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_rg.sam}"]
+stdout = "text"
+files = [{ name = "sorted_rg_0_alpha.bam", compare = "bam" }, { name = "sorted_rg_1_beta.bam", compare = "bam" }, { name = "sorted_rg_2_gamma.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "seq-bam"
+args = ["-d", "XS", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/rg_sorted_xs.bam}"]
+stdout = "text"
+files = [{ name = "rg_sorted_xs_0_a-b.bam", compare = "bam" }, { name = "rg_sorted_xs_1_alpha.bam", compare = "bam" }, { name = "rg_sorted_xs_2_beta.bam", compare = "bam" }, { name = "rg_sorted_xs_3_delta.bam", compare = "bam" }, { name = "rg_sorted_xs_4_gamma.bam", compare = "bam" }, { name = "rg_sorted_xs_5_p%q.bam", compare = "bam" }, { name = "rg_sorted_xs_6_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "seq-write-index"
+args = ["--write-index", "--no-PG", "-d", "XS", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_tag.sam}"]
+stdout = "text"
+files = [{ name = "sorted_tag_0_alpha.bam", compare = "text" }, { name = "sorted_tag_0_alpha.bam.csi", compare = "text" }, { name = "sorted_tag_1_beta.bam", compare = "text" }, { name = "sorted_tag_1_beta.bam.csi", compare = "text" }, { name = "sorted_tag_2_alpha.bam", compare = "text" }, { name = "sorted_tag_2_alpha.bam.csi", compare = "text" }, { name = "sorted_tag_3_gamma.bam", compare = "text" }, { name = "sorted_tag_3_gamma.bam.csi", compare = "text" }, { name = "sorted_tag_4_beta.bam", compare = "text" }, { name = "sorted_tag_4_beta.bam.csi", compare = "text" }, { name = "un.bam", compare = "text" }, { name = "un.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-d", "-u", "-f"]
+
+[[case]]
+id = "seq-rg-write-index"
+args = ["--write-index", "--no-PG", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_rg.sam}"]
+stdout = "text"
+files = [{ name = "sorted_rg_0_rgA.bam", compare = "text" }, { name = "sorted_rg_0_rgA.bam.csi", compare = "text" }, { name = "sorted_rg_1_rgB.bam", compare = "text" }, { name = "sorted_rg_1_rgB.bam.csi", compare = "text" }, { name = "sorted_rg_2_rgA.bam", compare = "text" }, { name = "sorted_rg_2_rgA.bam.csi", compare = "text" }, { name = "sorted_rg_3_rgB.bam", compare = "text" }, { name = "sorted_rg_3_rgB.bam.csi", compare = "text" }, { name = "un.bam", compare = "text" }, { name = "un.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-u", "-f"]
+
+[[case]]
+id = "seq-name-reused"
+args = ["-d", "XS", "-u", "un.bam", "-f", "%*_%!.%.", "{in:split/rg_sorted_xs.bam}"]
+stdout = "text"
+files = [{ name = "rg_sorted_xs_a-b.bam", compare = "bam" }, { name = "rg_sorted_xs_alpha.bam", compare = "bam" }, { name = "rg_sorted_xs_beta.bam", compare = "bam" }, { name = "rg_sorted_xs_delta.bam", compare = "bam" }, { name = "rg_sorted_xs_gamma.bam", compare = "bam" }, { name = "rg_sorted_xs_p%q.bam", compare = "bam" }, { name = "rg_sorted_xs_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-d", "-u", "-f"]
+
+[[case]]
+id = "v-rg"
+args = ["-v", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-v"]
+
+[[case]]
+id = "v-d"
+args = ["-v", "-d", "XS", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_a-b.bam", compare = "bam" }, { name = "rg_alpha.bam", compare = "bam" }, { name = "rg_beta.bam", compare = "bam" }, { name = "rg_delta.bam", compare = "bam" }, { name = "rg_gamma.bam", compare = "bam" }, { name = "rg_p%q.bam", compare = "bam" }, { name = "rg_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-v", "-d", "-u"]
+
+[[case]]
+id = "v-d-rg"
+args = ["-v", "-d", "RG", "-u", "un.bam", "{in:split/mixed.bam}"]
+stdout = "text"
+files = [{ name = "mixed_5.bam", compare = "bam" }, { name = "mixed_other.bam", compare = "bam" }, { name = "mixed_rgA.bam", compare = "bam" }, { name = "mixed_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-v", "-d", "-u"]
+
+[[case]]
+id = "v-seq"
+args = ["-v", "-u", "un.bam", "-f", "%*_%#_%!.%.", "{in:split/sorted_rg.sam}"]
+stdout = "text"
+files = [{ name = "sorted_rg_0_rgA.bam", compare = "bam" }, { name = "sorted_rg_1_rgB.bam", compare = "bam" }, { name = "sorted_rg_2_rgA.bam", compare = "bam" }, { name = "sorted_rg_3_rgB.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-v", "-u", "-f"]
+
+[[case]]
+id = "o-sam"
+args = ["--output-fmt", "sam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.sam", compare = "sam" }, { name = "rg_1.sam", compare = "sam" }, { name = "rg_2.sam", compare = "sam" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "o-sam-nopg"
+args = ["--no-PG", "--output-fmt", "sam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.sam", compare = "text" }, { name = "rg_1.sam", compare = "text" }, { name = "rg_2.sam", compare = "text" }]
+flags = ["--no-PG", "--output-fmt"]
+
+[[case]]
+id = "o-samgz"
+args = ["--no-PG", "--output-fmt", "sam.gz", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.sam", compare = "gz" }, { name = "rg_1.sam", compare = "gz" }, { name = "rg_2.sam", compare = "gz" }]
+flags = ["--no-PG", "--output-fmt"]
+
+[[case]]
+id = "o-samgz-name"
+args = ["--no-PG", "--output-fmt", "sam.gz", "-f", "o_%#.sam.gz", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.sam.gz", compare = "gz" }, { name = "o_1.sam.gz", compare = "gz" }, { name = "o_2.sam.gz", compare = "gz" }]
+flags = ["--no-PG", "--output-fmt", "-f"]
+
+[[case]]
+id = "o-bam"
+args = ["--output-fmt", "bam", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "o-bam-level1"
+args = ["--output-fmt", "bam,level=1", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "o-bam-level0"
+args = ["--output-fmt", "bam,level=0", "--no-PG", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+flags = ["--output-fmt", "--no-PG"]
+
+[[case]]
+id = "o-sam-level"
+args = ["--no-PG", "--output-fmt", "sam,level=3", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.sam", compare = "gz" }, { name = "rg_1.sam", compare = "gz" }, { name = "rg_2.sam", compare = "gz" }]
+flags = ["--no-PG", "--output-fmt"]
+
+[[case]]
+id = "o-optlevel"
+args = ["--output-fmt-option", "level=9", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "o-optlevel0"
+args = ["--output-fmt-option", "level=0", "--no-PG", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+flags = ["--output-fmt-option", "--no-PG"]
+
+[[case]]
+id = "o-opt-sam-level"
+args = ["--no-PG", "--output-fmt", "sam", "--output-fmt-option", "level=2", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.sam", compare = "gz" }, { name = "rg_1.sam", compare = "gz" }, { name = "rg_2.sam", compare = "gz" }]
+flags = ["--no-PG", "--output-fmt", "--output-fmt-option"]
+
+[[case]]
+id = "o-opt-nthreads"
+args = ["--output-fmt-option", "nthreads=2", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "o-opt-bad"
+args = ["--output-fmt-option", "bogus=1", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "o-fmt-bad"
+args = ["--output-fmt", "foo", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["--output-fmt"]
+
+[[case]]
+id = "o-bam-u"
+args = ["--output-fmt", "sam", "-u", "un", "-f", "o_%#.%.", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "o_0.sam", compare = "sam" }, { name = "o_1.sam", compare = "sam" }, { name = "o_2.sam", compare = "sam" }, { name = "un", compare = "sam" }]
+flags = ["--output-fmt", "-u", "-f"]
+
+[[case]]
+id = "o-sam-u-ext"
+args = ["--output-fmt", "bam", "-u", "un.sam", "{in:split/mixed.sam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.sam", compare = "bam" }]
+flags = ["--output-fmt", "-u"]
+
+[[case]]
+id = "o-d-sam"
+args = ["--output-fmt", "sam", "-d", "XI", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_-3.sam", compare = "sam" }, { name = "rg_-70000.sam", compare = "sam" }, { name = "rg_0.sam", compare = "sam" }, { name = "rg_127.sam", compare = "sam" }, { name = "rg_128.sam", compare = "sam" }, { name = "rg_255.sam", compare = "sam" }, { name = "rg_256.sam", compare = "sam" }, { name = "rg_300.sam", compare = "sam" }, { name = "rg_4000000000.sam", compare = "sam" }, { name = "rg_5.sam", compare = "sam" }, { name = "rg_70000.sam", compare = "sam" }, { name = "un.bam", compare = "bam" }]
+flags = ["--output-fmt", "-d", "-u"]
+
+[[case]]
+id = "o-short-O"
+args = ["-O", "sam", "{in:split/rg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "t-0"
+args = ["-@", "0", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-@"]
+
+[[case]]
+id = "t-1"
+args = ["-@", "1", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-@"]
+
+[[case]]
+id = "t-2"
+args = ["-@", "2", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-@"]
+
+[[case]]
+id = "t-4"
+args = ["-@", "4", "--no-PG", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+flags = ["-@", "--no-PG"]
+
+[[case]]
+id = "t-long"
+args = ["--threads", "3", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--threads"]
+
+[[case]]
+id = "t-attached"
+args = ["-@2", "-d", "XS", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_a-b.bam", compare = "bam" }, { name = "rg_alpha.bam", compare = "bam" }, { name = "rg_beta.bam", compare = "bam" }, { name = "rg_delta.bam", compare = "bam" }, { name = "rg_gamma.bam", compare = "bam" }, { name = "rg_p%q.bam", compare = "bam" }, { name = "rg_x.y.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-@", "-d", "-u"]
+
+[[case]]
+id = "t-bad"
+args = ["-@", "x", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["-@"]
+
+[[case]]
+id = "t-neg"
+args = ["-@", "-1", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-@"]
+
+[[case]]
+id = "t-sam-out"
+args = ["-@", "2", "--output-fmt", "sam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.sam", compare = "sam" }, { name = "rg_1.sam", compare = "sam" }, { name = "rg_2.sam", compare = "sam" }]
+flags = ["-@", "--output-fmt"]
+
+[[case]]
+id = "t-samgz-out"
+args = ["-@", "2", "--no-PG", "--output-fmt", "sam.gz", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.sam", compare = "gz" }, { name = "rg_1.sam", compare = "gz" }, { name = "rg_2.sam", compare = "gz" }]
+flags = ["-@", "--no-PG", "--output-fmt"]
+
+[[case]]
+id = "t-cram-in"
+args = ["-@", "2", "{in:split/rg.cram}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["-@"]
+
+[[case]]
+id = "t-many-files"
+args = ["-@", "2", "-d", "XI", "-p", "3", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_000.bam", compare = "bam" }, { name = "many_001.bam", compare = "bam" }, { name = "many_002.bam", compare = "bam" }, { name = "many_003.bam", compare = "bam" }, { name = "many_004.bam", compare = "bam" }, { name = "many_005.bam", compare = "bam" }, { name = "many_006.bam", compare = "bam" }, { name = "un.bam", compare = "bam" }]
+flags = ["-@", "-d", "-p", "-u"]
+
+[[case]]
+id = "idx-bam"
+args = ["--write-index", "--no-PG", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_0.bam.csi", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_1.bam.csi", compare = "text" }, { name = "rg_2.bam", compare = "text" }, { name = "rg_2.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG"]
+
+[[case]]
+id = "idx-bam-nopg"
+args = ["--write-index", "--no-PG", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_0.bam.csi", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_1.bam.csi", compare = "text" }, { name = "rg_2.bam", compare = "text" }, { name = "rg_2.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG"]
+
+[[case]]
+id = "idx-name-bai"
+args = ["--write-index", "--no-PG", "-f", "%*_%#.%.##idx##%*_%#.bai", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bai", compare = "text" }, { name = "rg_0.bam", compare = "text" }, { name = "rg_1.bai", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bai", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-f"]
+
+[[case]]
+id = "idx-name-csi"
+args = ["--write-index", "--no-PG", "-f", "%*_%#.%.##idx##x_%#.myidx", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }, { name = "x_0.myidx", compare = "text" }, { name = "x_1.myidx", compare = "text" }, { name = "x_2.myidx", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-f"]
+
+[[case]]
+id = "idx-d-int"
+args = ["--write-index", "--no-PG", "-d", "XI", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_-3.bam", compare = "text" }, { name = "rg_-3.bam.csi", compare = "text" }, { name = "rg_-70000.bam", compare = "text" }, { name = "rg_-70000.bam.csi", compare = "text" }, { name = "rg_0.bam", compare = "text" }, { name = "rg_0.bam.csi", compare = "text" }, { name = "rg_127.bam", compare = "text" }, { name = "rg_127.bam.csi", compare = "text" }, { name = "rg_128.bam", compare = "text" }, { name = "rg_128.bam.csi", compare = "text" }, { name = "rg_255.bam", compare = "text" }, { name = "rg_255.bam.csi", compare = "text" }, { name = "rg_256.bam", compare = "text" }, { name = "rg_256.bam.csi", compare = "text" }, { name = "rg_300.bam", compare = "text" }, { name = "rg_300.bam.csi", compare = "text" }, { name = "rg_4000000000.bam", compare = "text" }, { name = "rg_4000000000.bam.csi", compare = "text" }, { name = "rg_5.bam", compare = "text" }, { name = "rg_5.bam.csi", compare = "text" }, { name = "rg_70000.bam", compare = "text" }, { name = "rg_70000.bam.csi", compare = "text" }, { name = "un.bam", compare = "text" }, { name = "un.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-d", "-u"]
+
+[[case]]
+id = "idx-d-str"
+args = ["--write-index", "--no-PG", "-d", "XS", "-u", "un.bam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_a-b.bam", compare = "text" }, { name = "rg_a-b.bam.csi", compare = "text" }, { name = "rg_alpha.bam", compare = "text" }, { name = "rg_alpha.bam.csi", compare = "text" }, { name = "rg_beta.bam", compare = "text" }, { name = "rg_beta.bam.csi", compare = "text" }, { name = "rg_delta.bam", compare = "text" }, { name = "rg_delta.bam.csi", compare = "text" }, { name = "rg_gamma.bam", compare = "text" }, { name = "rg_gamma.bam.csi", compare = "text" }, { name = "rg_p%q.bam", compare = "text" }, { name = "rg_p%q.bam.csi", compare = "text" }, { name = "rg_x.y.bam", compare = "text" }, { name = "rg_x.y.bam.csi", compare = "text" }, { name = "un.bam", compare = "text" }, { name = "un.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-d", "-u"]
+
+[[case]]
+id = "idx-d-rg"
+args = ["--write-index", "--no-PG", "-d", "RG", "-u", "un.bam", "{in:split/mixed.bam}"]
+stdout = "text"
+files = [{ name = "mixed_5.bam", compare = "text" }, { name = "mixed_5.bam.csi", compare = "text" }, { name = "mixed_other.bam", compare = "text" }, { name = "mixed_other.bam.csi", compare = "text" }, { name = "mixed_rgA.bam", compare = "text" }, { name = "mixed_rgA.bam.csi", compare = "text" }, { name = "mixed_rgB.bam", compare = "text" }, { name = "mixed_rgB.bam.csi", compare = "text" }, { name = "un.bam", compare = "text" }, { name = "un.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-d", "-u"]
+
+[[case]]
+id = "idx-u"
+args = ["--write-index", "--no-PG", "-u", "un.bam", "{in:split/mixed.bam}"]
+stdout = "text"
+files = [{ name = "mixed_0.bam", compare = "text" }, { name = "mixed_0.bam.csi", compare = "text" }, { name = "mixed_1.bam", compare = "text" }, { name = "mixed_1.bam.csi", compare = "text" }, { name = "mixed_2.bam", compare = "text" }, { name = "mixed_2.bam.csi", compare = "text" }, { name = "un.bam", compare = "text" }, { name = "un.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-u"]
+
+[[case]]
+id = "idx-sam-in"
+args = ["--write-index", "--no-PG", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_0.bam.csi", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_1.bam.csi", compare = "text" }, { name = "rg_2.bam", compare = "text" }, { name = "rg_2.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG"]
+
+[[case]]
+id = "idx-cram-in"
+args = ["--write-index", "--no-PG", "{in:split/rg.cram}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_0.bam.csi", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_1.bam.csi", compare = "text" }, { name = "rg_2.bam", compare = "text" }, { name = "rg_2.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG"]
+
+[[case]]
+id = "idx-threads"
+args = ["-@", "2", "--write-index", "--no-PG", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_0.bam.csi", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_1.bam.csi", compare = "text" }, { name = "rg_2.bam", compare = "text" }, { name = "rg_2.bam.csi", compare = "text" }]
+flags = ["-@", "--write-index", "--no-PG"]
+
+[[case]]
+id = "idx-samgz"
+args = ["--write-index", "--no-PG", "--output-fmt", "sam.gz", "-f", "o_%#.sam.gz", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.sam.gz", compare = "text" }, { name = "o_0.sam.gz.csi", compare = "text" }, { name = "o_1.sam.gz", compare = "text" }, { name = "o_1.sam.gz.csi", compare = "text" }, { name = "o_2.sam.gz", compare = "text" }, { name = "o_2.sam.gz.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "--output-fmt", "-f"]
+
+[[case]]
+id = "idx-samgz-threads"
+args = ["-@", "2", "--write-index", "--no-PG", "--output-fmt", "sam.gz", "-f", "o_%#.sam.gz", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.sam.gz", compare = "text" }, { name = "o_0.sam.gz.csi", compare = "text" }, { name = "o_1.sam.gz", compare = "text" }, { name = "o_1.sam.gz.csi", compare = "text" }, { name = "o_2.sam.gz", compare = "text" }, { name = "o_2.sam.gz.csi", compare = "text" }]
+flags = ["-@", "--write-index", "--no-PG", "--output-fmt", "-f"]
+
+[[case]]
+id = "idx-empty"
+args = ["--write-index", "--no-PG", "{in:split/empty.sam}"]
+stdout = "text"
+files = [{ name = "empty_0.bam", compare = "text" }, { name = "empty_0.bam.csi", compare = "text" }, { name = "empty_1.bam", compare = "text" }, { name = "empty_1.bam.csi", compare = "text" }, { name = "empty_2.bam", compare = "text" }, { name = "empty_2.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG"]
+
+[[case]]
+id = "idx-empty-u"
+args = ["--write-index", "--no-PG", "-u", "un.bam", "{in:split/empty.sam}"]
+stdout = "text"
+files = [{ name = "empty_0.bam", compare = "text" }, { name = "empty_0.bam.csi", compare = "text" }, { name = "empty_1.bam", compare = "text" }, { name = "empty_1.bam.csi", compare = "text" }, { name = "empty_2.bam", compare = "text" }, { name = "empty_2.bam.csi", compare = "text" }, { name = "un.bam", compare = "text" }, { name = "un.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-u"]
+
+[[case]]
+id = "idx-sam-out"
+args = ["--write-index", "--no-PG", "--output-fmt", "sam", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["--write-index", "--no-PG", "--output-fmt"]
+
+[[case]]
+id = "idx-sam-u"
+args = ["--write-index", "--no-PG", "-u", "un.sam", "{in:split/mixed.bam}"]
+stdout = "text"
+flags = ["--write-index", "--no-PG", "-u"]
+
+[[case]]
+id = "idx-unsorted"
+args = ["--write-index", "--no-PG", "-d", "XI", "-u", "un.bam", "{in:split/many.sam}"]
+stdout = "text"
+files = [{ name = "many_0.bam", compare = "text" }, { name = "many_0.bam.csi", compare = "text" }, { name = "many_1.bam", compare = "text" }, { name = "many_1.bam.csi", compare = "text" }, { name = "many_2.bam", compare = "text" }, { name = "many_2.bam.csi", compare = "text" }, { name = "many_3.bam", compare = "text" }, { name = "many_3.bam.csi", compare = "text" }, { name = "many_4.bam", compare = "text" }, { name = "many_4.bam.csi", compare = "text" }, { name = "many_5.bam", compare = "text" }, { name = "many_5.bam.csi", compare = "text" }, { name = "many_6.bam", compare = "text" }, { name = "many_6.bam.csi", compare = "text" }, { name = "un.bam", compare = "text" }, { name = "un.bam.csi", compare = "text" }]
+flags = ["--write-index", "--no-PG", "-d", "-u"]
+
+[[case]]
+id = "g-reference"
+args = ["--reference", "{in:split/ref.fa}", "{in:split/rg_ref.cram}"]
+stdout = "text"
+files = [{ name = "rg_ref_0.bam", compare = "bam" }, { name = "rg_ref_1.bam", compare = "bam" }, { name = "rg_ref_2.bam", compare = "bam" }]
+flags = ["--reference"]
+
+[[case]]
+id = "g-reference-fmt-opt"
+args = ["--input-fmt-option", "reference={in:split/ref.fa}", "{in:split/rg_ref.cram}"]
+stdout = "text"
+files = [{ name = "rg_ref_0.bam", compare = "bam" }, { name = "rg_ref_1.bam", compare = "bam" }, { name = "rg_ref_2.bam", compare = "bam" }]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "g-reference-none"
+args = ["{in:split/rg_ref.cram}"]
+stdout = "text"
+
+[[case]]
+id = "g-reference-nopg"
+args = ["--no-PG", "--reference", "{in:split/ref.fa}", "{in:split/rg_ref.cram}"]
+stdout = "text"
+files = [{ name = "rg_ref_0.bam", compare = "text" }, { name = "rg_ref_1.bam", compare = "text" }, { name = "rg_ref_2.bam", compare = "text" }]
+flags = ["--no-PG", "--reference"]
+
+[[case]]
+id = "g-reference-sam"
+args = ["--reference", "{in:split/ref.fa}", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--reference"]
+
+[[case]]
+id = "g-reference-missing"
+args = ["--reference", "nonexistent.fa", "{in:split/rg.cram}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "g-input-fmt-opt"
+args = ["--input-fmt-option", "ignore_md5=1", "{in:split/rg.cram}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "g-input-fmt-opt-bam"
+args = ["--input-fmt-option", "nthreads=2", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "g-input-fmt-opt-bad"
+args = ["--input-fmt-option", "bogus=1", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "g-input-fmt"
+args = ["--input-fmt", "bam", "{in:split/rg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "g-verbosity"
+args = ["--verbosity", "0", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--verbosity"]
+
+[[case]]
+id = "g-verbosity-3"
+args = ["--verbosity", "3", "-v", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--verbosity", "-v"]
+
+[[case]]
+id = "g-verbosity-bad"
+args = ["--verbosity", "abc", "{in:split/rg.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "g-long-eq"
+args = ["--threads=2", "--output-fmt=sam", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.sam", compare = "sam" }, { name = "rg_1.sam", compare = "sam" }, { name = "rg_2.sam", compare = "sam" }]
+flags = ["--threads", "--output-fmt"]
+
+[[case]]
+id = "g-write-index-arg"
+args = ["--write-index=1", "{in:split/rg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "g-abbrev"
+args = ["--thr", "2", "--no", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+
+[[case]]
+id = "g-ambiguous"
+args = ["--in", "x", "{in:split/rg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "e-no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "e-bad-option"
+args = ["-Z", "{in:split/rg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "e-bad-long"
+args = ["--bogus", "{in:split/rg.bam}"]
+stdout = "text"
+
+[[case]]
+id = "e-two-inputs"
+args = ["{in:split/rg.bam}", "{in:split/rg.sam}"]
+stdout = "text"
+
+[[case]]
+id = "e-no-input"
+args = ["-v"]
+stdout = "text"
+flags = ["-v"]
+
+[[case]]
+id = "e-missing-file"
+args = ["nonexistent.bam"]
+stdout = "text"
+
+[[case]]
+id = "e-empty-file"
+args = ["{in:split/empty0.dat}"]
+stdout = "text"
+
+[[case]]
+id = "e-garbage"
+args = ["{in:split/garbage.txt}"]
+stdout = "text"
+
+[[case]]
+id = "e-truncated"
+args = ["{in:split/trunc.bam}"]
+stdout = "text"
+
+[[case]]
+id = "e-dir-input"
+args = ["{in:split}"]
+stdout = "text"
+
+[[case]]
+id = "e-double-dash"
+args = ["--", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+
+[[case]]
+id = "e-opts-after"
+args = ["{in:split/rg.bam}", "--no-PG", "-v"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "text" }, { name = "rg_1.bam", compare = "text" }, { name = "rg_2.bam", compare = "text" }]
+flags = ["--no-PG", "-v"]
+
+[[case]]
+id = "cram-output-fmt"
+args = ["--output-fmt", "cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "rg_0.cram", compare = "bam" }, { name = "rg_1.cram", compare = "bam" }, { name = "rg_2.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-v30-tag-unaccounted"
+args = ["--no-PG", "--output-fmt", "cram,version=3.0", "-d", "XS", "-u", "un.cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "rg_a-b.cram", compare = "bam" }, { name = "rg_alpha.cram", compare = "bam" }, { name = "rg_beta.cram", compare = "bam" }, { name = "rg_delta.cram", compare = "bam" }, { name = "rg_gamma.cram", compare = "bam" }, { name = "rg_p%q.cram", compare = "bam" }, { name = "rg_x.y.cram", compare = "bam" }, { name = "un.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-f-ext"
+args = ["--no-PG", "-f", "o_%#.cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "o_0.cram", compare = "bam" }, { name = "o_1.cram", compare = "bam" }, { name = "o_2.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-u-only"
+args = ["--no-PG", "-u", "un.cram", "{in:split/mixed.sam}"]
+stdout = "none"
+files = [{ name = "mixed_0.bam", compare = "bam" }, { name = "mixed_1.bam", compare = "bam" }, { name = "mixed_2.bam", compare = "bam" }, { name = "un.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-write-index"
+args = ["--no-PG", "--write-index", "-f", "o_%#.cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "o_0.cram", compare = "bam" }, { name = "o_0.cram.crai", compare = "none" }, { name = "o_1.cram", compare = "bam" }, { name = "o_1.cram.crai", compare = "none" }, { name = "o_2.cram", compare = "bam" }, { name = "o_2.cram.crai", compare = "none" }]
+
+[[case]]
+id = "cram-ref-in-out"
+args = ["--no-PG", "--reference", "{in:split/ref.fa}", "--output-fmt", "cram", "--output-fmt-option", "embed_ref=1", "--output-fmt-option", "remove_ur=1", "{in:split/rg.cram}"]
+stdout = "none"
+files = [{ name = "rg_0.cram", compare = "bam" }, { name = "rg_1.cram", compare = "bam" }, { name = "rg_2.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-threads"
+args = ["--no-PG", "-@", "3", "--output-fmt", "cram", "{in:split/rg.bam}"]
+stdout = "none"
+files = [{ name = "rg_0.cram", compare = "bam" }, { name = "rg_1.cram", compare = "bam" }, { name = "rg_2.cram", compare = "bam" }]
+
+# fastq_* output options (hts_opt_apply at open): a fastq_umi_regex that does not compile fails
+# the open of a FASTQ output (exit 1, also for the -u file); a bad UMI tag list only warns; on
+# non-FASTQ outputs the options do nothing.
+[[case]]
+id = "err-fastq-bad-regex"
+args = ["-f", "o_%#.fq", "--output-fmt-option", "fastq_umi_regex=(", "{in:split/rg.bam}"]
+stdout = "none"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "err-fastq-bad-regex-unaccounted"
+args = ["-u", "un.fq", "-f", "o_%#.bam", "--output-fmt-option", "fastq_umi_regex=(", "{in:split/rg.bam}"]
+stdout = "none"
+flags = ["-u", "--output-fmt-option"]
+
+[[case]]
+id = "fastq-bad-regex-non-fastq-output"
+args = ["--no-PG", "--output-fmt-option", "fastq_umi_regex=(", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "fastq-bad-umi-list-warns"
+args = ["-f", "o_%#.fq", "--output-fmt-option", "fastq_umi=1x", "{in:split/rg.bam}"]
+stdout = "text"
+files = [{ name = "o_0.fq", compare = "text" }, { name = "o_1.fq", compare = "text" }, { name = "o_2.fq", compare = "text" }]
+flags = ["--output-fmt-option", "-f"]
+
+# --input-fmt-option decode_md=0 and sanitise_SQ_lines on CRAM input (cramr/sqlen.cram).
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "--output-fmt", "sam", "-f", "%!.%.", "-u", "{out:noRG.sam}", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+files = [{ name = "g1.sam", compare = "text" }, { name = "noRG.sam", compare = "text" }]
+
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "--output-fmt", "sam", "-f", "%!.%.", "-u", "{out:noRG.sam}", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
+stdout = "text"
+files = [{ name = "g1.sam", compare = "text" }, { name = "noRG.sam", compare = "text" }]

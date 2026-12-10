@@ -34,3 +34,9 @@ check = "stdout"
 id = "large-remove-stats"
 args = ["--no-PG", "-r", "-s", "--duplicate-count", "{large:chr20_2M.markdup-in.bam}", "-"]
 check = "stdout"
+
+# SAM input (the shared fast SAM parser, samx_core::samfast).
+[[bench]]
+id = "large-sam-default"
+args = ["--no-PG", "{large:chr20_2M.markdup-in.sam}", "-"]
+check = "stdout"

@@ -518,12 +518,13 @@ impl BgzfRecords {
 enum Kind {
     Bam {
         reader: Box<BgzfRecords>,
-        index: Box<dyn BinningIndex>,
+        index: Box<BamIndex>,
     },
     Cram {
         reader: cram::io::Reader<File>,
         index: cram::crai::Index,
-        reference: Option<noodles::fasta::Repository>,
+        /// htslib's name prefix for records stored without a name.
+        prefix: Vec<u8>,
     },
 }
 
@@ -534,6 +535,8 @@ pub struct IndexedReader {
     kind: Kind,
     /// The header, when opening already read it (CRAM), for the first [`Self::read_header`].
     header: Option<Header>,
+    /// CRAM: generate `MD`/`NM` on decode (htslib `CRAM_OPT_DECODE_MD`).
+    cram_md: bool,
 }
 
 /// Interval of one region on one reference, 0-based half-open.
@@ -588,7 +591,7 @@ impl IndexedReader {
         let kind = match format {
             Format::Bam => {
                 let ip = index_path(".bai")?;
-                let index = read_binning_index(&ip)?;
+                let index = Box::new(read_bam_index(&ip)?);
                 let mut reader = bam::io::Reader::from(bgzf_reader(path, opts)?);
                 reader.read_header()?;
                 Kind::Bam {
@@ -598,7 +601,7 @@ impl IndexedReader {
             }
             Format::SamGz => {
                 let ip = index_path(".bai")?;
-                let index = read_binning_index(&ip)?;
+                let index = Box::new(read_bam_index(&ip)?);
                 let mut reader = sam::io::Reader::new(bgzf_reader(path, opts)?);
                 reader.read_header()?;
                 Kind::Bam {
@@ -610,7 +613,6 @@ impl IndexedReader {
                 let ip = index_path(".crai")?;
                 let index = read_crai(&ip)?;
                 let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
-                let reference = (!opts.minimal).then(|| repo.clone());
                 let mut reader = cram::io::reader::Builder::default()
                     .set_reference_sequence_repository(repo)
                     .build_from_path(path)?;
@@ -618,27 +620,37 @@ impl IndexedReader {
                 // Queries seek by the index, so the header container is only read when the
                 // caller has no header yet (then `read_header` hands it out).
                 match known {
-                    Some(h) => refs.set(h.parsed()),
+                    Some(h) => {
+                        // The version still sets the container framing (CRAM 2.x).
+                        reader.read_file_definition()?;
+                        refs.set(h.parsed())
+                    }
                     None => {
                         let parsed = crate::io::read_cram_header(&mut reader)?;
                         refs.set(parsed.parsed());
-                        header = Some(parsed);
+                        header = Some(refs.sanitise(parsed)?);
                     }
                 }
                 Kind::Cram {
                     reader,
                     index,
-                    reference,
+                    prefix: crate::raw::cram::name_prefix(path),
                 }
             }
-            Format::Sam => return Err(no_random_access()),
+            Format::Sam | Format::Fastq | Format::Fasta => return Err(no_random_access()),
         };
         Ok(Self {
             path: path.to_string(),
             opts: opts.clone(),
             kind,
             header,
+            cram_md: true,
         })
+    }
+
+    /// htslib `CRAM_OPT_DECODE_MD` off: CRAM records come without generated `MD`/`NM` tags.
+    pub fn set_decode_md(&mut self, on: bool) {
+        self.cram_md = on;
     }
 
     pub fn read_header(&mut self) -> io::Result<Header> {
@@ -775,7 +787,7 @@ impl IndexedReader {
         matches!(&self.kind, Kind::Bam { reader, .. } if matches!(**reader, BgzfRecords::Bam(..)))
     }
 
-    fn bam_parts(&mut self) -> (&mut BgzfReader<BufReader<File>>, &dyn BinningIndex) {
+    fn bam_parts(&mut self) -> (&mut BgzfReader<BufReader<File>>, &BamIndex) {
         match &mut self.kind {
             Kind::Bam { reader, index } => match &mut **reader {
                 BgzfRecords::Bam(r, _) => (r.get_mut(), &**index),
@@ -794,15 +806,16 @@ impl IndexedReader {
         if let Kind::Cram {
             reader,
             index,
-            reference,
+            prefix,
         } = &mut self.kind
         {
             if self.opts.threads > 0 {
                 return cram_spans_raw_threaded(
                     reader,
                     index,
-                    reference.as_ref(),
+                    prefix,
                     self.opts.minimal,
+                    self.cram_md,
                     self.opts.threads,
                     header,
                     spans,
@@ -812,8 +825,9 @@ impl IndexedReader {
             return cram_spans_raw(
                 reader,
                 index,
-                reference.as_ref(),
+                prefix,
                 self.opts.minimal,
+                self.cram_md,
                 header,
                 spans,
                 f,
@@ -821,29 +835,78 @@ impl IndexedReader {
         }
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let (reader, index) = self.bam_parts();
-        let merged = bam_chunks(index, spans)?;
+        let chunks = bam_chunks(index, spans)?;
         let max_tid = spans.iter().map(|s| s.tid as i64).max();
+        // `hts_itr_multi_next`: chunks in file order, each tied to its span. Once a read starts
+        // past a span's end the span is done, and the rest of its chunks are skipped, even
+        // mid-chunk (every record that overlaps a later span is in that span's chunks). Seeks
+        // only go forward, so overlapping chunks are not read twice.
         let mut rec = Vec::new();
-        for (start, end) in merged {
-            reader.seek_virtual(u64::from(start))?;
-            while bgzf::VirtualPosition::from(reader.tell()) < end {
-                if !crate::raw::next_record(reader, n_targets, &mut rec)? {
+        let (mut i, mut started, mut jump) = (0usize, false, false);
+        let mut curr_off = 0u64;
+        // The reference of the last read, and its first span that is not done.
+        let (mut cur_tid, mut done) = (-1i64, 0usize);
+        let finished = |c: &(u64, u64, usize), cur_tid: i64, done: usize| {
+            spans[c.2].tid as i64 == cur_tid && c.2 < done
+        };
+        loop {
+            if !started || jump || curr_off >= chunks[i].1 || finished(&chunks[i], cur_tid, done) {
+                if started {
+                    i += 1;
+                }
+                (started, jump) = (true, false);
+                while i < chunks.len()
+                    && (curr_off >= chunks[i].1 || finished(&chunks[i], cur_tid, done))
+                {
+                    i += 1;
+                }
+                if i >= chunks.len() {
                     break;
                 }
-                let tid = rec.tid() as i64;
-                if tid < 0 || rec.pos() < 0 {
+                if curr_off < chunks[i].0 {
+                    curr_off = chunks[i].0;
+                    reader.seek_virtual(curr_off)?;
+                }
+            }
+            if !crate::raw::next_record(reader, n_targets, &mut rec)? {
+                break;
+            }
+            curr_off = reader.tell();
+            let tid = rec.tid() as i64;
+            if tid < 0 || rec.pos() < 0 {
+                continue;
+            }
+            if Some(tid) > max_tid {
+                // Past every requested reference: nothing more in this chunk.
+                jump = true;
+                continue;
+            }
+            if tid != cur_tid {
+                let first = spans.partition_point(|s| (s.tid as i64) < tid);
+                if first == spans.len() || spans[first].tid as i64 != tid {
                     continue;
                 }
-                if Some(tid) > max_tid {
+                (cur_tid, done) = (tid, first);
+            }
+            let (beg0, end0) = (rec.pos() as u64, crate::raw::endpos(&rec) as u64);
+            let mut hit = false;
+            let mut g = done;
+            while g < spans.len() && spans[g].tid as i64 == tid {
+                let s = &spans[g];
+                if end0 > s.beg && s.end > beg0 {
+                    (done, hit) = (g, true);
                     break;
                 }
-                let (beg0, end0) = (rec.pos() as u64, crate::raw::endpos(&rec) as u64);
-                let hit = spans
-                    .iter()
-                    .any(|s| s.tid as i64 == tid && beg0 < s.end && end0 > s.beg);
-                if hit && !f(&rec)? {
-                    return Ok(false);
+                if beg0 > s.end {
+                    done = g + 1;
                 }
+                if end0 < s.beg {
+                    break;
+                }
+                g += 1;
+            }
+            if hit && !f(&rec)? {
+                return Ok(false);
             }
         }
         Ok(true)
@@ -966,8 +1029,14 @@ impl IndexedReader {
             Kind::Cram {
                 reader,
                 index,
-                reference,
+                prefix,
             } => {
+                let mut conv =
+                    crate::raw::cram::CramRaw::new(header.parsed(), self.opts.minimal, prefix);
+                if !self.cram_md {
+                    conv = conv.without_md_nm();
+                }
+                let mut record = RecordBuf::default();
                 // Per reference: one query over [min beg, max end), filtered to the spans.
                 let mut i = 0;
                 while i < spans.len() {
@@ -989,20 +1058,20 @@ impl IndexedReader {
                         .ok_or_else(|| io::Error::other("bad reference id"))?;
                     let region = noodles::core::Region::new(name.to_vec(), interval(beg, end)?);
                     let query = reader.query(header.parsed(), index, &region)?;
-                    let mut cache = crate::io::RefCache::default();
-                    for result in query.records() {
-                        let mut record = result?;
-                        crate::io::fill_cram_md(
-                            &mut record,
-                            header.parsed(),
-                            reference.as_ref(),
-                            &mut cache,
-                        )?;
+                    // The raw records (htslib's decode fix-ups applied), decoded.
+                    let mut stopped = false;
+                    query.for_each_record(|rec| {
+                        crate::raw::cram::decode_buf(conv.encode(rec)?, &mut record)?;
                         if group.iter().any(|s| overlaps(&record, s.tid, s.beg, s.end))
                             && !f(&record)?
                         {
+                            stopped = true;
                             return Ok(false);
                         }
+                        Ok(true)
+                    })?;
+                    if stopped {
+                        return Ok(false);
                     }
                     i = j;
                 }
@@ -1066,11 +1135,13 @@ impl IndexedReader {
 
 /// Raw version of the CRAM branch of [`IndexedReader::spans`]: per reference, one query over
 /// [min beg, max end), filtered to the spans with the same overlap test.
+#[allow(clippy::too_many_arguments)]
 fn cram_spans_raw<F>(
     reader: &mut cram::io::Reader<File>,
     index: &cram::crai::Index,
-    reference: Option<&noodles::fasta::Repository>,
+    prefix: &[u8],
     minimal: bool,
+    md_nm: bool,
     header: &Header,
     spans: &[Span],
     f: &mut F,
@@ -1079,7 +1150,10 @@ where
     F: FnMut(&[u8]) -> io::Result<bool>,
 {
     let parsed = header.parsed();
-    let mut conv = crate::raw::cram::CramRaw::new(parsed, reference, minimal);
+    let mut conv = crate::raw::cram::CramRaw::new(parsed, minimal, prefix);
+    if !md_nm {
+        conv = conv.without_md_nm();
+    }
     let mut i = 0;
     while i < spans.len() {
         let tid = spans[i].tid;
@@ -1107,9 +1181,7 @@ where
                 return Ok(true);
             }
             let (beg0, end0) = (pos as u64, crate::raw::endpos(rec) as u64);
-            let hit = group
-                .iter()
-                .any(|s| s.tid as i64 == i64::from(rtid) && beg0 < s.end && end0 > s.beg);
+            let hit = span_hit(group, i64::from(rtid), beg0, end0);
             if hit && !f(rec)? {
                 stopped = true;
                 return Ok(false);
@@ -1140,8 +1212,9 @@ struct CramGroup {
 fn cram_spans_raw_threaded<F>(
     reader: &mut cram::io::Reader<File>,
     index: &cram::crai::Index,
-    reference: Option<&noodles::fasta::Repository>,
+    prefix: &[u8],
     minimal: bool,
+    md_nm: bool,
     threads: usize,
     header: &Header,
     spans: &[Span],
@@ -1154,9 +1227,11 @@ where
     let decode_repo = reader.reference_sequence_repository().clone();
     let t = crate::raw::cram::Threads {
         header: parsed,
-        repo: reference,
         decode_repo: &decode_repo,
         minimal,
+        skip_tags: false,
+        md_nm,
+        prefix,
         workers: threads,
     };
     // The group being read and the next index record to look at in it.
@@ -1221,11 +1296,20 @@ where
             return false;
         }
         let (beg0, end0) = (pos as u64, crate::raw::endpos(rec) as u64);
-        spans[g.lo..g.hi]
-            .iter()
-            .any(|s| s.tid as i64 == i64::from(rtid) && beg0 < s.end && end0 > s.beg)
+        span_hit(&spans[g.lo..g.hi], i64::from(rtid), beg0, end0)
     };
     crate::raw::cram::for_each_threaded_with(&t, next, &pre, &post, f)
+}
+
+/// Whether `[beg0, end0)` on `tid` overlaps one of `spans`, which [`merge_spans`] left sorted
+/// and disjoint (so ends rise with starts): a binary search, not a scan, since `view -P` asks
+/// with thousands of mate positions.
+fn span_hit(spans: &[Span], tid: i64, beg0: u64, end0: u64) -> bool {
+    let n = spans.partition_point(|s| (s.tid as i64, s.beg) < (tid, end0));
+    n > 0 && {
+        let s = &spans[n - 1];
+        s.tid as i64 == tid && s.end > beg0
+    }
 }
 
 /// Sort and merge spans (`-M`): overlapping spans on one reference become one.
@@ -1241,13 +1325,11 @@ fn merge_spans(mut spans: Vec<Span>) -> Vec<Span> {
     merged
 }
 
-/// The index chunks for `spans`, sorted and merged, as htslib's iterator visits them.
-fn bam_chunks(
-    index: &dyn BinningIndex,
-    spans: &[Span],
-) -> io::Result<Vec<(bgzf::VirtualPosition, bgzf::VirtualPosition)>> {
-    let mut chunks = Vec::new();
-    for s in spans {
+/// The index chunks of each of `spans` (sorted, merged) as `(start, end, span index)`, sorted by
+/// start, each clamped to the span's `[min_off, max_off)` like htslib's `add_to_interval`.
+fn bam_chunks(index: &BamIndex, spans: &[Span]) -> io::Result<Vec<(u64, u64, usize)>> {
+    let mut chunks: Vec<(u64, u64, usize)> = Vec::new();
+    for (k, s) in spans.iter().enumerate() {
         // htslib clamps to the index's addressable range (`reg2bins`); a start past it finds
         // nothing. noodles rejects such bounds instead.
         let max = 1u64 << (u32::from(index.min_shift()) + 3 * u32::from(index.depth()));
@@ -1259,30 +1341,209 @@ fn bam_chunks(
         } else {
             s.end.min(max)
         };
-        chunks.extend(index.query(s.tid, interval(s.beg, end)?)?);
-    }
-    chunks.sort_by_key(|c| c.start());
-    let mut merged: Vec<(bgzf::VirtualPosition, bgzf::VirtualPosition)> = Vec::new();
-    for c in chunks {
-        match merged.last_mut() {
-            Some(m) if c.start() <= m.1 => m.1 = m.1.max(c.end()),
-            _ => merged.push((c.start(), c.end())),
+        let (min_off, max_off) = index.offsets(s.tid, s.beg, s.end);
+        // noodles returns them sorted and merged, as `reg2intervals` leaves each region's.
+        for c in index.query(s.tid, interval(s.beg, end)?)? {
+            let (u, v) = (u64::from(c.start()), u64::from(c.end()));
+            if v > min_off && u < max_off {
+                chunks.push((u.max(min_off), v.min(max_off), k));
+            }
         }
     }
-    Ok(merged)
+    chunks.sort_by_key(|c| c.0);
+    Ok(chunks)
 }
 
 /// 0-based half-open [beg, end) → noodles 1-based inclusive interval.
 /// Load a BAI or CSI index, telling them apart by content like htslib (CSI is BGZF-compressed,
 /// so it starts with the gzip magic; BAI starts with `BAI\1`), not by file name.
 pub(crate) fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn BinningIndex>> {
+    Ok(match read_bam_index(path)? {
+        BamIndex::Bai(i, _) => Box::new(i),
+        BamIndex::Csi(i) => Box::new(i),
+    })
+}
+
+/// [`read_binning_index`], keeping the index concrete for [`BamIndex::offsets`].
+fn read_bam_index(path: &std::path::Path) -> io::Result<BamIndex> {
     use std::io::Read;
     let mut magic = [0u8; 2];
     let n = File::open(path)?.read(&mut magic)?;
     if n == 2 && magic == [0x1f, 0x8b] {
-        Ok(Box::new(csi::fs::read(path)?))
+        Ok(BamIndex::Csi(csi::fs::read(path)?))
     } else {
-        Ok(Box::new(bam::bai::fs::read(path)?))
+        let i = bam::bai::fs::read(path)?;
+        let lidx = i
+            .reference_sequences()
+            .iter()
+            .map(|r| bai_linear(r.index()))
+            .collect();
+        Ok(BamIndex::Bai(i, lidx))
+    }
+}
+
+/// A BAI (with its linear index as htslib loads it) or CSI index.
+enum BamIndex {
+    Bai(bam::bai::Index, Vec<Vec<u64>>),
+    Csi(csi::Index),
+}
+
+impl std::ops::Deref for BamIndex {
+    type Target = dyn BinningIndex;
+    fn deref(&self) -> &Self::Target {
+        match self {
+            BamIndex::Bai(i, _) => i,
+            BamIndex::Csi(i) => i,
+        }
+    }
+}
+
+/// htslib's BAI linear index after `idx_read_core`: zero entries after the first non-zero one
+/// take the next entry's value, then `update_loff` fills `-1` entries the same way.
+fn bai_linear(raw: &[bgzf::VirtualPosition]) -> Vec<u64> {
+    let mut l: Vec<u64> = raw.iter().map(|&v| u64::from(v)).collect();
+    let k = l.iter().position(|&v| v != 0).unwrap_or(l.len());
+    for j in (k + 1..l.len()).rev() {
+        if l[j - 1] == 0 {
+            l[j - 1] = l[j];
+        }
+    }
+    for j in (0..l.len().saturating_sub(1)).rev() {
+        if l[j] == u64::MAX {
+            l[j] = l[j + 1];
+        }
+    }
+    l
+}
+
+const fn bin_first(l: u32) -> usize {
+    ((1usize << (3 * l)) - 1) / 7
+}
+
+/// `hts_bin_parent`. Bin 0 (reached when an index has depth 0 and no bin 0 for the reference)
+/// wraps, as release builds always did: the `min_off` walk then climbs back to bin 0 in about 150
+/// steps instead of panicking in debug builds (htslib's int version loops forever there).
+const fn bin_parent(b: usize) -> usize {
+    b.wrapping_sub(1) >> 3
+}
+
+impl BamIndex {
+    /// `hts_itr_multi_bam`'s `min_off` and `max_off` for `[beg, end)` on `tid`: no record
+    /// overlapping the region starts before `min_off` or at or after `max_off`.
+    fn offsets(&self, tid: usize, beg: u64, end: u64) -> (u64, u64) {
+        use csi::binning_index::ReferenceSequence as _;
+        let (min_shift, n_lvls) = (u32::from(self.min_shift()), u32::from(self.depth()));
+        let n_bins = bin_first(n_lvls + 1);
+        let maxpos = 1u64 << (min_shift + 3 * n_lvls);
+        // The bins of `tid`: (exists with chunks?, first chunk start, loff) by bin number.
+        let lookup = |bin: usize| -> Option<(Option<u64>, u64)> {
+            let first = |b: &csi::binning_index::index::reference_sequence::Bin| {
+                b.chunks().first().map(|c| u64::from(c.start()))
+            };
+            match self {
+                BamIndex::Bai(i, lidx) => {
+                    let b = i.reference_sequences().get(tid)?.bins().get(&bin)?;
+                    let l = lidx.get(tid).map_or(&[][..], Vec::as_slice);
+                    let loff = if bin < n_bins {
+                        let lv = (0..=n_lvls)
+                            .rev()
+                            .find(|&lv| bin >= bin_first(lv))
+                            .unwrap_or(0);
+                        let bot = (bin - bin_first(lv)) << (3 * (n_lvls - lv));
+                        l.get(bot).copied().unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    Some((first(b), loff))
+                }
+                BamIndex::Csi(i) => {
+                    let r = i.reference_sequences().get(tid)?;
+                    let b = r.bins().get(&bin)?;
+                    Some((first(b), r.index().get(&bin).map_or(0, |&v| u64::from(v))))
+                }
+            }
+        };
+        let none = (0, u64::MAX);
+        let Some(meta) = (match self {
+            BamIndex::Bai(i, _) => i.reference_sequences().get(tid).map(|r| r.metadata()),
+            BamIndex::Csi(i) => i.reference_sequences().get(tid).map(|r| r.metadata()),
+        }) else {
+            return none;
+        };
+        // An empty span matches nothing; returning early also keeps `end - 1` below in range.
+        if beg >= maxpos || end <= beg {
+            return none;
+        }
+        let unmapped = meta.map_or(1, |m| m.unmapped_record_count());
+        let rel_off = (beg >> min_shift) as usize;
+
+        // min_off: the lowest-level bin holding `beg`, else its left siblings, else parents.
+        let mut bin = bin_first(n_lvls) + rel_off;
+        let mut k = None;
+        loop {
+            if let Some(x) = lookup(bin) {
+                k = Some(x);
+                break;
+            }
+            let first = (bin_parent(bin) << 3) + 1;
+            bin = if bin > first {
+                bin - 1
+            } else {
+                bin_parent(bin)
+            };
+            if bin == 0 {
+                break;
+            }
+        }
+        if bin == 0 {
+            k = lookup(0);
+        }
+        let mut min_off = k.map_or(0, |x| x.1);
+        if let BamIndex::Bai(_, lidx) = self
+            && let Some(l) = lidx.get(tid)
+            && !l.is_empty()
+            && rel_off < l.len()
+        {
+            min_off = min_off.max(l[rel_off]);
+            if unmapped != 0 {
+                let tmp = (0..rel_off).rev().find(|&t| l[t] < min_off);
+                if let Some(t) = tmp {
+                    min_off = l[t];
+                }
+                if let Some(x) = k
+                    && (min_off < x.1 || tmp.is_none())
+                {
+                    min_off = x.1;
+                }
+            }
+        } else if unmapped != 0
+            && let Some(x) = k
+        {
+            min_off = x.1;
+        }
+
+        // max_off: the first chunk of the next existing bin to the right of `end`.
+        let mut max_off = u64::MAX;
+        if end <= maxpos {
+            let mut bin = bin_first(n_lvls) + ((end - 1) >> min_shift) as usize + 1;
+            if bin >= n_bins {
+                bin = 0;
+            }
+            loop {
+                while bin % 8 == 1 {
+                    bin = bin_parent(bin);
+                }
+                if bin == 0 {
+                    break;
+                }
+                if let Some((Some(u), _)) = lookup(bin) {
+                    max_off = u;
+                    break;
+                }
+                bin += 1;
+            }
+        }
+        (min_off, max_off)
     }
 }
 
@@ -1300,6 +1561,190 @@ pub(crate) fn interval(beg: u64, end: u64) -> io::Result<noodles::core::region::
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The multi-region BAM walk (clamped chunks, finished spans skipped) returns exactly the
+    /// records a full scan finds overlapping the regions, in file order.
+    #[test]
+    fn multi_region_walk_matches_a_scan() {
+        let mut state = 99u64;
+        let mut rnd = |n: u64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33) % n.max(1)
+        };
+        for f in ["view_bzp/pairs.bam", "mpileup/mpileup.1.bam", "depth/a.bam"] {
+            let path = format!("{}/../../tests/data/small/{f}", env!("CARGO_MANIFEST_DIR"));
+            let opts = ReaderOptions::default();
+            let header = AlignmentReader::open(&path, &opts)
+                .unwrap()
+                .read_header()
+                .unwrap();
+            let lens: Vec<(String, u64)> = header
+                .parsed()
+                .reference_sequences()
+                .iter()
+                .map(|(n, r)| (n.to_string(), usize::from(r.length()) as u64))
+                .collect();
+            let mut all = Vec::new();
+            IndexedReader::open(&path, None, &opts)
+                .unwrap()
+                .query_raw(&header, &Region::All, |r| {
+                    all.push(r.to_vec());
+                    Ok(true)
+                })
+                .unwrap();
+            for _ in 0..300 {
+                let regions: Vec<Region> = (0..1 + rnd(12))
+                    .map(|_| {
+                        let (name, len) = &lens[rnd(lens.len() as u64) as usize];
+                        let start = 1 + rnd(*len);
+                        let span = [1, 1, 50, 400, 3000][rnd(5) as usize];
+                        r(name, start, Some(start + span - 1))
+                    })
+                    .collect();
+                let spans: Vec<Span> = regions
+                    .iter()
+                    .filter_map(|x| IndexedReader::span(&header, x))
+                    .collect();
+                let want: Vec<&Vec<u8>> = all
+                    .iter()
+                    .filter(|rec| {
+                        let (tid, pos) = (rec.tid(), rec.pos());
+                        tid >= 0
+                            && pos >= 0
+                            && spans.iter().any(|s| {
+                                s.tid as i32 == tid
+                                    && (pos as u64) < s.end
+                                    && crate::raw::endpos(rec) as u64 > s.beg
+                            })
+                    })
+                    .collect();
+                let mut got = Vec::new();
+                IndexedReader::open(&path, None, &opts)
+                    .unwrap()
+                    .query_multi_raw(&header, &regions, |rec| {
+                        got.push(rec.to_vec());
+                        Ok(true)
+                    })
+                    .unwrap();
+                assert_eq!(got.iter().collect::<Vec<_>>(), want, "{f} {regions:?}");
+            }
+        }
+    }
+
+    /// [`multi_region_walk_matches_a_scan`] on a BAM with a real multi-level index (the small
+    /// fixtures have one bin per reference, so the `min_off`/`max_off` clamp never bites).
+    /// Runs where the large test data is (helium); skipped elsewhere.
+    #[test]
+    fn multi_region_clamp_matches_a_scan_large() {
+        use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+        let path = "/data/shared/samx-data/large/chr20_2M.bam";
+        if !Path::new(path).exists() || !Path::new(&format!("{path}.bai")).exists() {
+            return;
+        }
+        let hash = |r: &[u8]| BuildHasherDefault::<DefaultHasher>::default().hash_one(r);
+        let opts = ReaderOptions::default();
+        let header = AlignmentReader::open(path, &opts)
+            .unwrap()
+            .read_header()
+            .unwrap();
+        // (tid, beg, end, hash) of every placed record, in file order.
+        let mut all = Vec::new();
+        IndexedReader::open(path, None, &opts)
+            .unwrap()
+            .query_raw(&header, &Region::All, |r| {
+                if r.tid() >= 0 && r.pos() >= 0 {
+                    all.push((
+                        r.tid(),
+                        r.pos() as u64,
+                        crate::raw::endpos(r) as u64,
+                        hash(r),
+                    ));
+                }
+                Ok(true)
+            })
+            .unwrap();
+        let tid = all[0].0;
+        let name = header
+            .parsed()
+            .reference_sequences()
+            .get_index(tid as usize)
+            .unwrap()
+            .0;
+        let name = name.to_string();
+        let (lo, hi) = (all[0].1, all.iter().map(|a| a.2).max().unwrap());
+        let mut state = 7u64;
+        let mut rnd = |n: u64| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33) % n.max(1)
+        };
+        for _ in 0..40 {
+            let regions: Vec<Region> = (0..1 + rnd(60))
+                .map(|_| {
+                    let start = lo + 1 + rnd(hi - lo);
+                    let span = [1, 1, 1, 150, 2000, 40000][rnd(6) as usize];
+                    r(&name, start, Some(start + span - 1))
+                })
+                .collect();
+            let spans: Vec<Span> = regions
+                .iter()
+                .filter_map(|x| IndexedReader::span(&header, x))
+                .collect();
+            let want: Vec<u64> = all
+                .iter()
+                .filter(|a| {
+                    spans
+                        .iter()
+                        .any(|s| s.tid as i32 == a.0 && a.1 < s.end && a.2 > s.beg)
+                })
+                .map(|a| a.3)
+                .collect();
+            let mut got = Vec::new();
+            IndexedReader::open(path, None, &opts)
+                .unwrap()
+                .query_multi_raw(&header, &regions, |rec| {
+                    got.push(hash(rec));
+                    Ok(true)
+                })
+                .unwrap();
+            assert_eq!(got, want, "{regions:?}");
+        }
+    }
+
+    #[test]
+    fn span_hit_matches_a_scan() {
+        let raw = [
+            (0, 10, 20),
+            (0, 20, 25),
+            (0, 40, 41),
+            (1, 0, 5),
+            (1, 3, 9),
+            (3, 100, 200),
+        ];
+        let spans = merge_spans(
+            raw.iter()
+                .map(|&(tid, beg, end)| Span { tid, beg, end })
+                .collect(),
+        );
+        for tid in 0..5i64 {
+            for beg0 in 0..60u64 {
+                for len in 0..4u64 {
+                    let end0 = beg0 + len;
+                    let scan = spans
+                        .iter()
+                        .any(|s| s.tid as i64 == tid && beg0 < s.end && end0 > s.beg);
+                    assert_eq!(
+                        span_hit(&spans, tid, beg0, end0),
+                        scan,
+                        "{tid} {beg0} {end0}"
+                    );
+                }
+            }
+        }
+    }
 
     fn hdr() -> Header {
         Header::from_text(

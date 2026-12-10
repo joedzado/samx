@@ -1,0 +1,1443 @@
+subcommand = "samples"
+# Fixtures: samples/gen.py + make.sh.
+# Not covered: lists of real file paths on stdin or with -F (the data directory differs between the
+# reference container and a local run, so only portable lists are used: empty, blank, missing paths);
+# -f with a FASTA that has no .fai (samtools builds it next to the file, the reference mount is read-only).
+in_scope_flags = ["-h", "-i", "-T", "-o", "-f", "-F", "-X", "-?"]
+
+[[case]]
+id = "bam-none"
+args = ["{in:samples/none.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-none"
+args = ["{in:samples/none.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-s1"
+args = ["{in:samples/s1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-s1"
+args = ["{in:samples/s1.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-s2"
+args = ["{in:samples/s2.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-s2"
+args = ["{in:samples/s2.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-s3"
+args = ["{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-s3"
+args = ["{in:samples/s3.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-s5"
+args = ["{in:samples/s5.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-s5"
+args = ["{in:samples/s5.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-s10"
+args = ["{in:samples/s10.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-s10"
+args = ["{in:samples/s10.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-s40"
+args = ["{in:samples/s40.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-s40"
+args = ["{in:samples/s40.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-s200"
+args = ["{in:samples/s200.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-s200"
+args = ["{in:samples/s200.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-dups"
+args = ["{in:samples/dups.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-dups"
+args = ["{in:samples/dups.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-dupid"
+args = ["{in:samples/dupid.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-dupid"
+args = ["{in:samples/dupid.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-nosm"
+args = ["{in:samples/nosm.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-nosm"
+args = ["{in:samples/nosm.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-emptysm"
+args = ["{in:samples/emptysm.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-emptysm"
+args = ["{in:samples/emptysm.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-onlyempty"
+args = ["{in:samples/onlyempty.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-onlyempty"
+args = ["{in:samples/onlyempty.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-tags"
+args = ["{in:samples/tags.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-tags"
+args = ["{in:samples/tags.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-utf8"
+args = ["{in:samples/utf8.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-utf8"
+args = ["{in:samples/utf8.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-longsm"
+args = ["{in:samples/longsm.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-longsm"
+args = ["{in:samples/longsm.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-spaces"
+args = ["{in:samples/spaces.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-spaces"
+args = ["{in:samples/spaces.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-case"
+args = ["{in:samples/case.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-case"
+args = ["{in:samples/case.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-numeric"
+args = ["{in:samples/numeric.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-numeric"
+args = ["{in:samples/numeric.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "bam-sm_twice"
+args = ["{in:samples/sm_twice.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "sam-sm_twice"
+args = ["{in:samples/sm_twice.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "samgz-s3"
+args = ["{in:samples/s3.sam.gz}"]
+stdout = "paths"
+
+[[case]]
+id = "samgz-nosm"
+args = ["{in:samples/nosm.sam.gz}"]
+stdout = "paths"
+
+[[case]]
+id = "cram-s5"
+args = ["{in:samples/s5.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "cram-none"
+args = ["{in:samples/none.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-rg_noid"
+args = ["{in:samples/rg_noid.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-rg_noid-h"
+args = ["-h", "{in:samples/rg_noid.sam}"]
+stdout = "paths"
+flags = ["-h"]
+
+[[case]]
+id = "odd-rg_noid-i"
+args = ["-i", "{in:samples/rg_noid.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "odd-comment_rg"
+args = ["{in:samples/comment_rg.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-comment_rg-h"
+args = ["-h", "{in:samples/comment_rg.sam}"]
+stdout = "paths"
+flags = ["-h"]
+
+[[case]]
+id = "odd-comment_rg-i"
+args = ["-i", "{in:samples/comment_rg.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "odd-pg_between"
+args = ["{in:samples/pg_between.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-pg_between-h"
+args = ["-h", "{in:samples/pg_between.sam}"]
+stdout = "paths"
+flags = ["-h"]
+
+[[case]]
+id = "odd-pg_between-i"
+args = ["-i", "{in:samples/pg_between.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "odd-rg_before_sq"
+args = ["{in:samples/rg_before_sq.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-rg_before_sq-h"
+args = ["-h", "{in:samples/rg_before_sq.sam}"]
+stdout = "paths"
+flags = ["-h"]
+
+[[case]]
+id = "odd-rg_before_sq-i"
+args = ["-i", "{in:samples/rg_before_sq.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "odd-no_hd"
+args = ["{in:samples/no_hd.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-no_hd-h"
+args = ["-h", "{in:samples/no_hd.sam}"]
+stdout = "paths"
+flags = ["-h"]
+
+[[case]]
+id = "odd-no_hd-i"
+args = ["-i", "{in:samples/no_hd.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "odd-lower_rg"
+args = ["{in:samples/lower_rg.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-lower_rg-h"
+args = ["-h", "{in:samples/lower_rg.sam}"]
+stdout = "paths"
+flags = ["-h"]
+
+[[case]]
+id = "odd-lower_rg-i"
+args = ["-i", "{in:samples/lower_rg.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "hdr-bad_sq_nosn"
+args = ["{in:samples/bad_sq_nosn.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_sq_noln"
+args = ["{in:samples/bad_sq_noln.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_sq_ln0"
+args = ["{in:samples/bad_sq_ln0.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_sq_dup"
+args = ["{in:samples/bad_sq_dup.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_sq_ln2"
+args = ["{in:samples/bad_sq_ln2.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_tag"
+args = ["{in:samples/bad_tag.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_tab"
+args = ["{in:samples/bad_tab.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_hd"
+args = ["{in:samples/bad_hd.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_type"
+args = ["{in:samples/bad_type.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad_alpha"
+args = ["{in:samples/bad_alpha.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-co_untabbed"
+args = ["{in:samples/co_untabbed.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-dup_rg"
+args = ["{in:samples/dup_rg.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-rg_idlast"
+args = ["{in:samples/rg_idlast.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-bad-then-good"
+args = ["{in:samples/bad_tag.sam}", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "hdr-good-then-bad"
+args = ["{in:samples/s3.bam}", "{in:samples/bad_tag.sam}", "{in:samples/s5.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "h"
+args = ["-h", "{in:samples/s3.bam}"]
+stdout = "paths"
+flags = ["-h"]
+
+[[case]]
+id = "h-none"
+args = ["-h", "{in:samples/none.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "h-multi"
+args = ["-h", "{in:samples/s3.bam}", "{in:samples/s5.bam}", "{in:samples/none.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "h-i"
+args = ["-h", "-i", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "hi-joined"
+args = ["-hi", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "h-_t"
+args = ["-h", "-T", "LB", "{in:samples/tags.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "h-utf8"
+args = ["-h", "{in:samples/utf8.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "h-f"
+args = ["-h", "-f", "{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "h-only"
+args = ["-h"]
+stdout = "none"
+
+[[case]]
+id = "i-idx-bam"
+args = ["-i", "{in:samples/idx.bam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_csi-bam"
+args = ["-i", "{in:samples/idx_csi.bam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_alt-bam"
+args = ["-i", "{in:samples/idx_alt.bam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_both-bam"
+args = ["-i", "{in:samples/idx_both.bam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_bad-bam"
+args = ["-i", "{in:samples/idx_bad.bam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_x-bam"
+args = ["-i", "{in:samples/idx_x.bam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-noidx-bam"
+args = ["-i", "{in:samples/noidx.bam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx-sam"
+args = ["-i", "{in:samples/idx.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx-cram"
+args = ["-i", "{in:samples/idx.cram}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-noidx-cram"
+args = ["-i", "{in:samples/noidx.cram}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-s3-sam-gz"
+args = ["-i", "{in:samples/s3.sam.gz}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-none-bam"
+args = ["-i", "{in:samples/none.bam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_alt-sam"
+args = ["-i", "{in:samples/idx_alt.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_cram-sam"
+args = ["-i", "{in:samples/idx_cram.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_nocram-sam"
+args = ["-i", "{in:samples/idx_nocram.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-idx_both-sam"
+args = ["-i", "{in:samples/idx_both.sam}"]
+stdout = "paths"
+flags = ["-i"]
+
+[[case]]
+id = "i-multi"
+args = ["-i", "{in:samples/idx.bam}", "{in:samples/idx_csi.bam}", "{in:samples/noidx.bam}", "{in:samples/idx.cram}", "{in:samples/idx_bad.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x"
+args = ["-i", "-X", "{in:samples/idx_x.bam}", "{in:samples/idx_x.custom.bai}"]
+stdout = "paths"
+flags = ["-i", "-X"]
+
+[[case]]
+id = "i-_x-multi"
+args = ["-i", "-X", "{in:samples/idx_alt.bam}", "{in:samples/idx.bam}", "{in:samples/idx_alt.bai}", "{in:samples/idx.bam.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-missing"
+args = ["-i", "-X", "{in:samples/idx.bam}", "{in:samples/nonexistent.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-bad"
+args = ["-i", "-X", "{in:samples/idx.bam}", "{in:samples/idx_bad.bam.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-wrong"
+args = ["-i", "-X", "{in:samples/idx.bam}", "{in:samples/idx_both.bam.csi}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-csi"
+args = ["-i", "-X", "{in:samples/idx_csi.bam}", "{in:samples/idx_csi.bam.csi}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-cram"
+args = ["-i", "-X", "{in:samples/idx.cram}", "{in:samples/idx.cram.crai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-cram-wrong"
+args = ["-i", "-X", "{in:samples/idx.cram}", "{in:samples/idx.bam.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-sam"
+args = ["-i", "-X", "{in:samples/idx.sam}", "{in:samples/idx.bam.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-fa"
+args = ["-i", "-X", "{in:samples/idx.bam}", "{in:samples/refA.fa.fai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-noi"
+args = ["-X", "{in:samples/idx.bam}", "{in:samples/idx_alt.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-odd"
+args = ["-i", "-X", "{in:samples/idx.bam}", "{in:samples/idx.bam.bai}", "{in:samples/idx_csi.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "i-_x-single"
+args = ["-i", "-X", "{in:samples/idx.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_x-only"
+args = ["-X"]
+stdout = "none"
+
+[[case]]
+id = "i-hash-idx"
+args = ["-i", "{in:samples/idx.bam}##idx##{in:samples/idx_alt.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-hash-idx-missing"
+args = ["-i", "{in:samples/idx.bam}##idx##{in:samples/nonexistent.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-hash-idx-bad"
+args = ["-i", "{in:samples/idx.bam}##idx##{in:samples/idx_bad.bam.bai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-hash-idx-cram"
+args = ["-i", "{in:samples/idx.cram}##idx##{in:samples/idx.cram.crai}"]
+stdout = "paths"
+
+[[case]]
+id = "i-hash-idx-empty"
+args = ["-i", "{in:samples/idx.bam}##idx##"]
+stdout = "paths"
+
+[[case]]
+id = "i-fastq-like"
+args = ["-i", "{in:samples/refA.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-_p_u"
+args = ["-T", "PU", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-_l_b"
+args = ["-T", "LB", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-_p_l"
+args = ["-T", "PL", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-_c_n"
+args = ["-T", "CN", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-_i_d"
+args = ["-T", "ID", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-_s_m"
+args = ["-T", "SM", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-_z_z"
+args = ["-T", "ZZ", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-_s_m_x"
+args = ["-T", "SMX", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-_s"
+args = ["-T", "S", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-lb"
+args = ["-T", "lb", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-empty"
+args = ["-T", "", "{in:samples/tags.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-sam"
+args = ["-T", "LB", "{in:samples/tags.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-i"
+args = ["-T", "LB", "-i", "{in:samples/tags.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-attached"
+args = ["-TLB", "{in:samples/tags.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-nosm"
+args = ["-T", "LB", "{in:samples/nosm.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-_i_d-dupid"
+args = ["-T", "ID", "{in:samples/dupid.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-_i_d-s10"
+args = ["-T", "ID", "{in:samples/s10.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-_i_d-s200"
+args = ["-T", "ID", "{in:samples/s200.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-multi"
+args = ["-T", "PL", "{in:samples/tags.bam}", "{in:samples/s3.bam}", "{in:samples/tags.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-missing-arg"
+args = ["-T"]
+stdout = "paths"
+
+[[case]]
+id = "_t-twice"
+args = ["-T", "LB", "-T", "PU", "{in:samples/tags.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-lower-rg"
+args = ["-T", "ID", "{in:samples/lower_rg.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-rg-noid"
+args = ["-T", "SM", "{in:samples/rg_noid.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "o"
+args = ["-o", "{out:o.txt}", "{in:samples/s3.bam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+flags = ["-o"]
+
+[[case]]
+id = "o-attached"
+args = ["-o{out:o.txt}", "{in:samples/s3.bam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+
+[[case]]
+id = "o-h"
+args = ["-h", "-o", "{out:o.txt}", "{in:samples/s3.bam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+
+[[case]]
+id = "o-i"
+args = ["-i", "-o", "{out:o.txt}", "{in:samples/idx.bam}", "{in:samples/noidx.bam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+
+[[case]]
+id = "o-_t"
+args = ["-T", "LB", "-o", "{out:o.txt}", "{in:samples/tags.bam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+
+[[case]]
+id = "o-f"
+args = ["-o", "{out:o.txt}", "-f", "{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+
+[[case]]
+id = "o-multi"
+args = ["-o", "{out:o.txt}", "{in:samples/s3.bam}", "{in:samples/s5.bam}", "{in:samples/none.bam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+
+[[case]]
+id = "o-twice"
+args = ["-o", "{out:a.txt}", "-o", "{out:b.txt}", "{in:samples/s3.bam}"]
+stdout = "none"
+files = [{ name = "a.txt", compare = "paths" }, { name = "b.txt", compare = "paths" }]
+
+[[case]]
+id = "o-no-files"
+args = ["-o", "{out:o.txt}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+
+[[case]]
+id = "o-missing-input"
+args = ["-o", "{out:o.txt}", "{in:samples/nonexistent.bam}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+
+[[case]]
+id = "o-dir"
+args = ["-o", "{in:samples}", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "o-missing-dir"
+args = ["-o", "{out:nodir/o.txt}", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "o-missing-arg"
+args = ["-o"]
+stdout = "paths"
+
+[[case]]
+id = "o-empty-name"
+args = ["-o", "", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-_a-m__a-bam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m__a-sam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_A.sam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m__b-bam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_B.bam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m__b-sam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_B.sam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m__c-bam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_C.bam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m__c-sam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_C.sam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m__d-bam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_D.bam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m__d-sam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_D.sam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m_none-bam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_none.bam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m_none-sam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_none.sam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m_other-bam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_other.bam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m_other-sam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_other.sam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-m_dupsq-sam"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_dupsq.sam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "f-_a-cram"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_A.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_a-m_a"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_a-m_b"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_B.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_a-m_d"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/m_D.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_b-m_a"
+args = ["-f", "{in:samples/refB.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_b-m_b"
+args = ["-f", "{in:samples/refB.fa}", "{in:samples/m_B.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_b-m_d"
+args = ["-f", "{in:samples/refB.fa}", "{in:samples/m_D.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_c-m_a"
+args = ["-f", "{in:samples/refC.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_c-m_b"
+args = ["-f", "{in:samples/refC.fa}", "{in:samples/m_B.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_c-m_d"
+args = ["-f", "{in:samples/refC.fa}", "{in:samples/m_D.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_d-m_a"
+args = ["-f", "{in:samples/refD.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_d-m_b"
+args = ["-f", "{in:samples/refD.fa}", "{in:samples/m_B.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_d-m_d"
+args = ["-f", "{in:samples/refD.fa}", "{in:samples/m_D.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_e-m_a"
+args = ["-f", "{in:samples/refE.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_e-m_b"
+args = ["-f", "{in:samples/refE.fa}", "{in:samples/m_B.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-ref_e-m_d"
+args = ["-f", "{in:samples/refE.fa}", "{in:samples/m_D.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-multi"
+args = ["-f", "{in:samples/refA.fa}", "-f", "{in:samples/refB.fa}", "{in:samples/m_A.bam}", "{in:samples/m_B.bam}", "{in:samples/m_C.bam}", "{in:samples/m_D.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-multi-rev"
+args = ["-f", "{in:samples/refB.fa}", "-f", "{in:samples/refA.fa}", "{in:samples/m_A.bam}", "{in:samples/m_B.bam}", "{in:samples/m_C.bam}", "{in:samples/m_D.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-multi-all"
+args = ["-f", "{in:samples/refA.fa}", "-f", "{in:samples/refB.fa}", "-f", "{in:samples/refC.fa}", "-f", "{in:samples/refD.fa}", "-f", "{in:samples/refE.fa}", "{in:samples/m_A.bam}", "{in:samples/m_B.bam}", "{in:samples/m_C.bam}", "{in:samples/m_D.bam}", "{in:samples/m_none.bam}", "{in:samples/m_other.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-same-twice"
+args = ["-f", "{in:samples/refA.fa}", "-f", "{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-i"
+args = ["-i", "-f", "{in:samples/refA.fa}", "{in:samples/idx.bam}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-i-multi"
+args = ["-i", "-f", "{in:samples/refA.fa}", "-f", "{in:samples/refB.fa}", "{in:samples/idx.bam}", "{in:samples/idx.cram}", "{in:samples/m_B.bam}", "{in:samples/noidx.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-h-i"
+args = ["-h", "-i", "-f", "{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-_t"
+args = ["-T", "LB", "-f", "{in:samples/refA.fa}", "{in:samples/tags.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-s5"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/s5.bam}", "{in:samples/s5.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "f-big"
+args = ["-f", "{in:samples/refbig.fa}", "{in:samples/m_big.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-big-other"
+args = ["-f", "{in:samples/refbig.fa}", "{in:samples/m_A.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-clamp"
+args = ["-f", "{in:samples/refclamp.fa}", "{in:samples/m_clamp.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-clamp-big"
+args = ["-f", "{in:samples/refclamp.fa}", "{in:samples/m_big.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-big-clamp"
+args = ["-f", "{in:samples/refbig.fa}", "{in:samples/m_clamp.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-both-bigs"
+args = ["-f", "{in:samples/refbig.fa}", "-f", "{in:samples/refclamp.fa}", "{in:samples/m_big.sam}", "{in:samples/m_clamp.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-attached"
+args = ["-f{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-missing-ref"
+args = ["-f", "{in:samples/nonexistent.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-missing-ref-nofiles"
+args = ["-f", "{in:samples/nonexistent.fa}"]
+stdout = "none"
+
+[[case]]
+id = "f-empty-ref"
+args = ["-f", "{in:samples/empty.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-bam-as-ref"
+args = ["-f", "{in:samples/m_A.bam}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-dir-as-ref"
+args = ["-f", "{in:samples/}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-missing-arg"
+args = ["-f"]
+stdout = "paths"
+
+[[case]]
+id = "f-no-sq-file"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/none.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-utf8"
+args = ["-f", "{in:samples/refA.fa}", "{in:samples/utf8.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "f-dups"
+args = ["-f", "{in:samples/refC.fa}", "-i", "{in:samples/dups.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-empty"
+args = ["-F", "{in:samples/empty_list.txt}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+flags = ["-F"]
+
+[[case]]
+id = "_f-blank"
+args = ["-F", "{in:samples/blank_list.txt}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-missing-entry"
+args = ["-F", "{in:samples/list_missing.txt}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-dot"
+args = ["-F", "{in:samples/list_dir.txt}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-missing-list"
+args = ["-F", "{in:samples/nonexistent.txt}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-dir-list"
+args = ["-F", "{in:samples/}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-fasta-as-list"
+args = ["-F", "{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-attached"
+args = ["-F{in:samples/empty_list.txt}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-f-both"
+args = ["-F", "{in:samples/empty_list.txt}", "-f", "{in:samples/refA.fa}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-f-both2"
+args = ["-f", "{in:samples/refA.fa}", "-F", "{in:samples/empty_list.txt}", "{in:samples/m_A.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-missing-arg"
+args = ["-F"]
+stdout = "paths"
+
+[[case]]
+id = "_f-empty-i"
+args = ["-i", "-F", "{in:samples/empty_list.txt}", "{in:samples/idx.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_f-empty-noinput"
+args = ["-F", "{in:samples/empty_list.txt}"]
+stdout = "none"
+
+[[case]]
+id = "usage-q"
+args = ["-?"]
+stdout = "none"
+flags = ["-?"]
+
+[[case]]
+id = "usage-q-file"
+args = ["-?", "{in:samples/s3.bam}"]
+stdout = "none"
+
+[[case]]
+id = "usage-long"
+args = ["--foo", "{in:samples/s3.bam}"]
+stdout = "none"
+
+[[case]]
+id = "usage-long-help"
+args = ["--help"]
+stdout = "none"
+
+[[case]]
+id = "usage-unknown"
+args = ["-Z", "{in:samples/s3.bam}"]
+stdout = "none"
+
+[[case]]
+id = "usage-unknown2"
+args = ["-i", "-Z"]
+stdout = "none"
+
+[[case]]
+id = "usage-after-file"
+args = ["{in:samples/s3.bam}", "-Z"]
+stdout = "none"
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "none"
+
+[[case]]
+id = "dashdash"
+args = ["--", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "dashdash-opt"
+args = ["--", "-h"]
+stdout = "paths"
+
+[[case]]
+id = "opts-after-file"
+args = ["{in:samples/s3.bam}", "-h"]
+stdout = "paths"
+
+[[case]]
+id = "opts-after-file-_t"
+args = ["{in:samples/tags.bam}", "-T", "LB"]
+stdout = "paths"
+
+[[case]]
+id = "missing-file"
+args = ["{in:samples/nonexistent.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "missing-second"
+args = ["{in:samples/s3.bam}", "{in:samples/nonexistent.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "missing-first"
+args = ["{in:samples/nonexistent.bam}", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "not-sam"
+args = ["{in:samples/refA.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "not-sam-second"
+args = ["{in:samples/s3.bam}", "{in:samples/refA.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "not-sam-fai"
+args = ["{in:samples/refA.fa.fai}"]
+stdout = "paths"
+
+[[case]]
+id = "empty-file"
+args = ["{in:samples/empty.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "dir-input"
+args = ["{in:samples/}"]
+stdout = "paths"
+
+[[case]]
+id = "same-twice"
+args = ["{in:samples/s3.bam}", "{in:samples/s3.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "many"
+args = ["{in:samples/s1.bam}", "{in:samples/s2.bam}", "{in:samples/s3.bam}", "{in:samples/s5.sam}", "{in:samples/s10.bam}", "{in:samples/none.sam}", "{in:samples/s3.sam.gz}", "{in:samples/s5.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "many-i"
+args = ["-i", "{in:samples/s1.bam}", "{in:samples/s2.bam}", "{in:samples/idx.bam}", "{in:samples/s5.sam}", "{in:samples/idx.cram}", "{in:samples/none.sam}", "{in:samples/s5.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "many-h-i-_t"
+args = ["-h", "-i", "-T", "PL", "{in:samples/tags.bam}", "{in:samples/tags.sam}", "{in:samples/idx.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "stdin-empty"
+args = []
+stdout = "paths"
+stdin = "samples/empty.fa"
+
+[[case]]
+id = "stdin-empty-h"
+args = ["-h"]
+stdout = "paths"
+stdin = "samples/empty.fa"
+
+[[case]]
+id = "stdin-empty-i"
+args = ["-i"]
+stdout = "paths"
+stdin = "samples/empty.fa"
+
+[[case]]
+id = "stdin-empty-_x"
+args = ["-X"]
+stdout = "paths"
+stdin = "samples/empty.fa"
+
+[[case]]
+id = "stdin-blank"
+args = []
+stdout = "paths"
+stdin = "samples/blank_list.txt"
+
+[[case]]
+id = "stdin-blank-h"
+args = ["-h"]
+stdout = "paths"
+stdin = "samples/blank_list.txt"
+
+[[case]]
+id = "stdin-missing-path"
+args = []
+stdout = "paths"
+stdin = "samples/list_missing.txt"
+
+[[case]]
+id = "stdin-missing-path-i"
+args = ["-i"]
+stdout = "paths"
+stdin = "samples/list_missing.txt"
+
+[[case]]
+id = "stdin-dot"
+args = []
+stdout = "paths"
+stdin = "samples/list_dir.txt"
+
+[[case]]
+id = "stdin-_x-notab"
+args = ["-X"]
+stdout = "paths"
+stdin = "samples/list_missing.txt"
+
+[[case]]
+id = "stdin-_x-notab-i"
+args = ["-X", "-i"]
+stdout = "paths"
+stdin = "samples/list_missing.txt"
+
+[[case]]
+id = "stdin-_x-dot"
+args = ["-X"]
+stdout = "paths"
+stdin = "samples/list_dir.txt"
+
+[[case]]
+id = "stdin-_t"
+args = ["-T", "LB"]
+stdout = "paths"
+stdin = "samples/list_missing.txt"
+
+[[case]]
+id = "stdin-with-args"
+args = ["{in:samples/s3.bam}"]
+stdout = "paths"
+stdin = "samples/empty.fa"
+
+[[case]]
+id = "stdin-dash"
+args = ["-"]
+stdout = "paths"
+stdin = "samples/empty.fa"
+
+[[case]]
+id = "stdin-sam-as-list"
+args = []
+stdout = "paths"
+stdin = "samples/s3.sam"
+
+[[case]]
+id = "stdin-bam-as-list"
+args = []
+stdout = "paths"
+stdin = "samples/s3.bam"
+
+[[case]]
+id = "stdin-f-empty"
+args = ["-f", "{in:samples/refA.fa}"]
+stdout = "paths"
+stdin = "samples/empty.fa"
+
+[[case]]
+id = "stdin-o-empty"
+args = ["-o", "{out:o.txt}"]
+stdout = "none"
+files = [{ name = "o.txt", compare = "paths" }]
+stdin = "samples/empty.fa"

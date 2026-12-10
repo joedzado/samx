@@ -1,0 +1,7 @@
+# Checksum 2.0 for file: /data/small/checksum/tags3999.bam
+# Aux tags:          T000,T001
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      combined
+all        all             2  234494da  484ff5ab  0d84635f  234494da  5b882c7c
+-          all             2  234494da  484ff5ab  0d84635f  234494da  5b882c7c

@@ -1,0 +1,310 @@
+subcommand = "reset"
+# Fixtures: reset/ (gen.py; seq.sam from samtools 1.25 test/reset) and samtools 1.25 test/dat files.
+in_scope_flags = ["-o", "-x", "--remove-tag", "--keep-tag", "--reject-PG", "--no-RG", "--no-PG", "--dupflag", "--input-fmt-option", "-O", "--output-fmt", "--output-fmt-option", "-T", "--reference", "-@", "--threads"]
+
+[[case]]
+id = "st-basic-stdin"
+args = ["--dupflag"]
+stdin = "samtools/mpileup.1.sam"
+flags = ["--dupflag"]
+
+[[case]]
+id = "st-basic"
+args = ["--dupflag", "{in:samtools/mpileup.1.sam}"]
+
+[[case]]
+id = "st-out"
+args = ["--dupflag", "-o", "{out:o.sam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "sam" }]
+stdin = "samtools/mpileup.1.sam"
+flags = ["-o"]
+
+[[case]]
+id = "st-bam-input"
+args = ["--dupflag", "-o", "{out:o.sam}", "{in:samtools/test_input_1_a.bam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "st-reject-bwa-index"
+args = ["--dupflag", "--reject-PG", "bwa_index", "{in:samtools/mpileup.1.sam}"]
+flags = ["--reject-PG"]
+
+[[case]]
+id = "st-reject-sam-to-fixed"
+args = ["--dupflag", "--reject-PG", "sam_to_fixed_bam", "{in:samtools/mpileup.1.sam}"]
+
+[[case]]
+id = "st-reject-nopg"
+args = ["--dupflag", "--reject-PG", "bwa_index", "--no-PG", "{in:samtools/mpileup.1.sam}"]
+flags = ["--no-PG"]
+
+[[case]]
+id = "st-nrg-1"
+args = ["--dupflag", "--reject-PG", "bwa_index", "{in:samtools/mpileup.1.sam}", "--no-RG"]
+flags = ["--no-RG"]
+
+[[case]]
+id = "st-nrg-2"
+args = ["--dupflag", "--reject-PG", "bwa_index", "{in:samtools/mpileup.1.sam}", "--no-RG", "--keep-tag", "RG"]
+flags = ["--keep-tag"]
+
+[[case]]
+id = "st-keep-1"
+args = ["--dupflag", "--reject-PG", "bwa_index", "{in:samtools/mpileup.1.sam}", "--no-RG", "--keep-tag", "X0,MD"]
+
+[[case]]
+id = "st-keep-1b"
+args = ["--dupflag", "--reject-PG", "bwa_index", "{in:samtools/mpileup.1.sam}", "--no-RG", "--remove-tag", "X0,X1,MD", "--keep-tag", "X0,MD"]
+flags = ["--remove-tag"]
+
+[[case]]
+id = "st-keep-2"
+args = ["--dupflag", "--reject-PG", "bwa_index", "{in:samtools/mpileup.1.sam}", "--no-RG", "--remove-tag", "X0,X1,MD"]
+
+[[case]]
+id = "st-keep-2x"
+args = ["--dupflag", "--reject-PG", "bwa_index", "{in:samtools/mpileup.1.sam}", "--no-RG", "-x", "X0,X1,MD"]
+flags = ["-x"]
+
+[[case]]
+id = "st-keep-3"
+args = ["--dupflag", "--reject-PG", "bwa_index", "{in:samtools/mpileup.1.sam}", "--no-RG", "--remove-tag", "^X0,MD", "--keep-tag", "X1"]
+
+[[case]]
+id = "st-flg-1"
+args = ["--dupflag", "{in:reset/seq.sam}"]
+
+[[case]]
+id = "st-flg-2"
+args = ["{in:reset/seq.sam}"]
+
+[[case]]
+id = "st-filter"
+args = ["{in:samtools/view.001.sam}", "--input-fmt-option=filter=pos>35"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "default"
+args = ["{in:reset/aln.sam}"]
+
+[[case]]
+id = "dupflag"
+args = ["--dupflag", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "no-rg"
+args = ["--no-RG", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "keep-empty"
+args = ["--keep-tag", "", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "remove-empty"
+args = ["-x", "", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "keep-caret"
+args = ["-x", "^RG,XA", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "keep-caret-norg"
+args = ["-x", "^RG,XA", "--no-RG", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "keep-and-remove"
+args = ["-x", "XA", "--keep-tag", "NM", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "remove-multi"
+args = ["-x", "XA", "-x", "OQ,BQ", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "bad-tag"
+args = ["-x", "XAY", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "bad-tag-short"
+args = ["--keep-tag", "X", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "reject-first"
+args = ["--reject-PG", "aln", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "reject-mid"
+args = ["--reject-PG", "other", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "reject-missing"
+args = ["--reject-PG", "nosuch", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "reject-empty"
+args = ["--reject-PG", "", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "reject-twice"
+args = ["--reject-PG", "a", "--reject-PG", "b", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "no-rg-twice"
+args = ["--no-RG", "--no-RG", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "no-pg-twice"
+args = ["--no-PG", "--no-PG", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "o-twice"
+args = ["-o", "{out:a.sam}", "-o", "{out:b.sam}", "{in:reset/aln.sam}"]
+stdout = "none"
+
+[[case]]
+id = "two-inputs"
+args = ["{in:reset/aln.sam}", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "missing-input"
+args = ["nosuch.sam"]
+
+[[case]]
+id = "noheader"
+args = ["{in:reset/nohdr.sam}"]
+
+[[case]]
+id = "fastq-input"
+args = ["{in:reset/reads.fq}"]
+
+[[case]]
+id = "empty-stdin"
+args = []
+
+[[case]]
+id = "out-bam"
+args = ["-o", "{out:o.bam}", "{in:samtools/mpileup.1.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "out-O-bam"
+args = ["-O", "bam", "{in:reset/aln.sam}"]
+stdout = "bam"
+flags = ["-O"]
+
+[[case]]
+id = "out-O-bam-long"
+args = ["--output-fmt", "bam", "-o", "{out:o.x}", "{in:reset/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.x", compare = "bam" }]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "out-samgz"
+args = ["--no-PG", "-o", "{out:o.sam.gz}", "{in:reset/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "out-fastq"
+args = ["-O", "fastq", "--output-fmt-option", "fastq_aux", "{in:reset/aln.sam}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "out-bad-dir"
+args = ["-o", "{out:nodir/o.sam}", "{in:reset/aln.sam}"]
+stdout = "none"
+
+[[case]]
+id = "cram-input"
+args = ["-T", "{in:merge/ref.fa}", "{in:merge/a.cram}"]
+flags = ["-T"]
+
+[[case]]
+id = "cram-input-long"
+args = ["--reference", "{in:merge/ref.fa}", "--no-PG", "{in:merge/a.cram}"]
+flags = ["--reference"]
+
+[[case]]
+id = "bam-input-threads"
+args = ["-@", "2", "--no-PG", "{in:samtools/test_input_1_a.bam}"]
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["--threads", "3", "-o", "{out:o.bam}", "{in:samtools/mpileup.1.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["--threads"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "filter-flag"
+args = ["--input-fmt-option", "filter=flag.paired", "{in:reset/aln.sam}"]
+
+[[case]]
+id = "help"
+args = ["-h"]
+stdout = "text"
+
+[[case]]
+id = "bad-option"
+args = ["-Z", "{in:reset/aln.sam}"]
+stdout = "text"
+
+[[case]]
+id = "input-fmt-rejected"
+args = ["--input-fmt", "sam", "{in:reset/aln.sam}"]
+stdout = "text"
+
+# blocked-on-cram-write
+# [[case]]
+# id = "out-cram"
+# args = ["-O", "cram", "-o", "{out:o.cram}", "{in:reset/aln.sam}"]
+# stdout = "none"
+# files = [{ name = "o.cram", compare = "bam" }]
+
+# Hand-made BAMs (reset/gen.py): NUL bytes inside read names, remainders after a removed tag,
+# an unterminated 255-byte name (bam_set1 refuses it) and a CIGAR over 65535 operations.
+[[case]]
+id = "hand-names-tails"
+args = ["--no-PG", "{in:reset/hand.bam}"]
+
+[[case]]
+id = "hand-names-tails-keep"
+args = ["--no-PG", "--keep-tag", "XA,AS", "{in:reset/hand.bam}"]
+
+[[case]]
+id = "hand-bam-out"
+args = ["--no-PG", "-O", "bam", "-o", "{out:o.bam}", "{in:reset/hand.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "long-name"
+args = ["--no-PG", "{in:reset/longname.bam}"]
+
+[[case]]
+id = "long-cigar"
+args = ["--no-PG", "{in:reset/cg.bam}"]
+
+[[case]]
+id = "long-cigar-keep-cg"
+args = ["--no-PG", "--keep-tag", "CG,XD", "{in:reset/cg.bam}"]
+
+[[case]]
+id = "long-cigar-fastq-aux"
+args = ["--no-PG", "-O", "fastq", "--output-fmt-option", "fastq_aux", "--keep-tag", "CG,XD", "{in:reset/cg.bam}"]
+stdout = "text"
+
+# --input-fmt-option decode_md=0 on CRAM input (the kept MD/NM are not there).
+[[case]]
+id = "cram-decode-md0-keep-tag"
+args = ["--no-PG", "-O", "sam", "--keep-tag", "MD,NM", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"

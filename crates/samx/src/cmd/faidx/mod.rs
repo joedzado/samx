@@ -25,18 +25,32 @@ const OPTIONS_HELP: &str =
                                   custom,<pos>,<neg> for custom indicator
 ";
 
-fn usage_text() -> String {
+/// samtools' `usage()` for `faidx` (`fastq == false`) or `fqidx`.
+fn usage_text(fastq: bool) -> String {
+    let (tool, file_type, index_name) = if fastq {
+        ("fqidx <file.fq|file.fq.gz>", "FASTQ", "file.fq")
+    } else {
+        ("faidx <file.fa|file.fa.gz>", "FASTA", "file.fa")
+    };
     let mut s = String::new();
-    s.push_str("Usage: samtools faidx <file.fa|file.fa.gz> [<reg> [...]]\n");
+    s.push_str(&format!("Usage: samtools {tool} [<reg> [...]]\n"));
     s.push_str("Option: \n");
-    s.push_str("  -o, --output FILE        Write FASTA to file.\n");
-    s.push_str("  -n, --length INT         Length of FASTA sequence line. [60]\n");
+    s.push_str(&format!(
+        "  -o, --output FILE        Write {file_type} to file.\n"
+    ));
+    s.push_str(&format!(
+        "  -n, --length INT         Length of {file_type} sequence line. [60]\n"
+    ));
     s.push_str(OPTIONS_HELP);
-    s.push_str("      --fai-idx      FILE  name of the index file (default file.fa.fai).\n");
-    s.push_str(
-        "      --gzi-idx      FILE  name of compressed file index (default file.fa.gz.gzi).\n",
-    );
-    s.push_str("  -f, --fastq              File and index in FASTQ format.\n");
+    s.push_str(&format!(
+        "      --fai-idx      FILE  name of the index file (default {index_name}.fai).\n"
+    ));
+    s.push_str(&format!(
+        "      --gzi-idx      FILE  name of compressed file index (default {index_name}.gz.gzi).\n"
+    ));
+    if !fastq {
+        s.push_str("  -f, --fastq              File and index in FASTQ format.\n");
+    }
     s.push_str("  -h, --help               This message.\n");
     s.push_str(
         "      --output-fmt-option OPT[=VAL]
@@ -54,8 +68,8 @@ for more details.
     s
 }
 
-fn usage(to_stdout: bool) -> u8 {
-    let text = usage_text();
+fn usage(to_stdout: bool, fastq: bool) -> u8 {
+    let text = usage_text(fastq);
     if to_stdout {
         let mut o = io::stdout().lock();
         let _ = o.write_all(text.as_bytes());
@@ -429,7 +443,7 @@ fn write_index(out: &mut Out, output_file: &str, bgzf: bool) -> bool {
             && out
                 .w
                 .gzi()
-                .map(|g| write_file(&format!("{output_file}.gzi"), &gzi_bytes(g)).is_ok())
+                .map(|g| write_file(format!("{output_file}.gzi"), &gzi_bytes(g)).is_ok())
                 .unwrap_or(false);
         if !gzi_ok {
             eprintln!("[faidx] Failed to create index gzi file for output.");
@@ -440,10 +454,15 @@ fn write_index(out: &mut Out, output_file: &str, bgzf: bool) -> bool {
 }
 
 pub fn run(argv: &[String]) -> Result<u8> {
-    Ok(run_inner(argv))
+    Ok(run_inner(argv, false))
 }
 
-fn run_inner(argv: &[String]) -> u8 {
+/// `samx fqidx`: `faidx` with FASTQ as the default format (samtools `fqidx_main`).
+pub fn run_fqidx(argv: &[String]) -> Result<u8> {
+    Ok(run_inner(argv, true))
+}
+
+fn run_inner(argv: &[String], fqidx: bool) -> u8 {
     let parsed = getopt::parse(argv);
 
     let mut ignore_error = false;
@@ -455,7 +474,7 @@ fn run_inner(argv: &[String]) -> u8 {
     let mut neg_strand: Vec<u8> = b"/rc".to_vec();
     let mut fai_name: Option<String> = None;
     let mut gzi_name: Option<String> = None;
-    let mut format = Format::Fasta;
+    let mut format = if fqidx { Format::Fastq } else { Format::Fasta };
     let mut isbgzip = false;
     let mut write_idx = false;
     let mut level: Option<i32> = None;
@@ -466,7 +485,7 @@ fn run_inner(argv: &[String]) -> u8 {
                 if let Some(m) = msg {
                     eprintln!("{m}");
                 }
-                return usage(false);
+                return usage(false, format == Format::Fastq);
             }
             Ev::Opt(c, a) => (*c, a.as_deref().unwrap_or("")),
         };
@@ -493,7 +512,7 @@ fn run_inner(argv: &[String]) -> u8 {
             c if c == 'r' as u32 => region_file = Some(arg.to_string()),
             c if c == 'f' as u32 => format = Format::Fastq,
             c if c == 'i' as u32 => rev = true,
-            c if c == 'h' as u32 => return usage(true),
+            c if c == 'h' as u32 => return usage(true, format == Format::Fastq),
             code::MARK_STRAND => match arg {
                 "no" => {
                     pos_strand = Vec::new();
@@ -519,7 +538,7 @@ fn run_inner(argv: &[String]) -> u8 {
                 }
                 _ => {
                     eprintln!("[faidx] Unknown --mark-strand option \"{arg}\"");
-                    return usage(false);
+                    return usage(false, format == Format::Fastq);
                 }
             },
             code::FAI_IDX => fai_name = Some(arg.to_string()),
@@ -551,13 +570,13 @@ fn run_inner(argv: &[String]) -> u8 {
                     return 1;
                 }
             }
-            _ => return usage(false),
+            _ => return usage(false, format == Format::Fastq),
         }
     }
 
     let pos = parsed.positional;
     if pos.is_empty() {
-        return usage(true);
+        return usage(true, format == Format::Fastq);
     }
     let input = &pos[0];
 

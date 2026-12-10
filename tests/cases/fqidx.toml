@@ -1,0 +1,153 @@
+subcommand = "fqidx"
+# `samtools fqidx`: faidx for FASTQ. Cases mirror faidx.toml's -f/--fastq cases without the flag.
+in_scope_flags = ["-n", "-i", "-f", "-h"]
+
+[[case]]
+id = "fq-build-then-get-fq"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/reads.fq}", "read1:3-8"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+
+[[case]]
+id = "fq-bgzf-fq"
+args = ["{in:faidx/reads.fq.gz}", "read1", "read2:2-5"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-whole"
+args = ["{in:faidx/reads.fq}", "read1", "read2", "read3"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-long"
+args = ["{in:faidx/reads.fq}", "read1"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-region"
+args = ["{in:faidx/reads.fq}", "read1:3-8", "read3:9-10"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-rc"
+args = ["-i", "{in:faidx/reads.fq}", "read1", "read2:2-6"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "fq-fq-line-4"
+args = ["-n", "4", "{in:faidx/reads.fq}", "read1", "read3"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "fq-fq-line-0"
+args = ["-n", "0", "{in:faidx/reads.fq}", "read1"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "fq-fq-mark-strand"
+args = ["-i", "--mark-strand", "sign", "{in:faidx/reads.fq}", "read1:1-4"]
+stdout = "text"
+flags = ["-i"]
+
+[[case]]
+id = "fq-fq-ml"
+args = ["{in:faidx/reads_ml.fq}", "ml1", "ml2:8-14"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-ml-line-5"
+args = ["-n", "5", "{in:faidx/reads_ml.fq}", "ml1"]
+stdout = "text"
+flags = ["-n"]
+
+[[case]]
+id = "fq-fq-crlf"
+args = ["{in:faidx/crlf.fq}", "read1", "read2:2-5"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-missing"
+args = ["{in:faidx/reads.fq}", "nosuch"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-missing-continue"
+args = ["-c", "{in:faidx/reads.fq}", "nosuch", "read2"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-rfile"
+args = ["-r", "{in:faidx/regions_fq.txt}", "{in:faidx/reads.fq}"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-fasta-index-mismatch"
+args = ["{in:faidx/multi.fa}", "seq1"]
+stdout = "text"
+
+[[case]]
+id = "fq-fq-on-fasta-built"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/lower.fa}", "punct"]
+stdout = "text"
+
+[[case]]
+id = "fq-out-file-rc-fastq"
+args = ["-i", "-o", "{out:o.fq}", "{in:faidx/reads.fq}", "read1", "read3:1-5"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }]
+flags = ["-i"]
+
+[[case]]
+id = "fq-write-index-fq"
+args = ["-o", "{out:o.fq}", "--write-index", "{in:faidx/reads.fq}", "read1", "read2", "read3:2-9"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }, { name = "o.fq.fai", compare = "text" }]
+
+[[case]]
+id = "fq-write-index-fq-line-5"
+args = ["-n", "5", "-o", "{out:o.fq}", "--write-index", "{in:faidx/reads.fq}", "read1", "read3"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }, { name = "o.fq.fai", compare = "text" }]
+flags = ["-n"]
+
+[[case]]
+id = "fq-gz-level0-fq"
+args = ["-o", "{out:o.fq.gz}", "--output-fmt-option", "level=0", "--write-index", "{in:faidx/reads.fq}", "read1", "read2", "read3"]
+stdout = "none"
+files = [{ name = "o.fq.gz", compare = "text" }, { name = "o.fq.gz.fai", compare = "text" }, { name = "o.fq.gz.gzi", compare = "text" }]
+
+[[case]]
+id = "usage-noargs"
+args = []
+stdout = "text"
+
+[[case]]
+id = "usage-h"
+args = ["-h"]
+stdout = "text"
+flags = ["-h"]
+
+[[case]]
+id = "usage-bad"
+args = ["-Z"]
+stdout = "text"
+
+[[case]]
+id = "fasta-input"
+args = ["--fai-idx", "{out:o.fai}", "{in:faidx/multi.fa}"]
+stdout = "text"
+files = [{ name = "o.fai", compare = "text" }]
+
+[[case]]
+id = "f-is-noop"
+args = ["-f", "{in:faidx/reads.fq}", "read1"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "f-help"
+args = ["-f", "-h"]
+stdout = "text"

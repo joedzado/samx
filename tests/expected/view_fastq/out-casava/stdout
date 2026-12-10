@@ -1,0 +1,40 @@
+@p1 1:N:0:ACGT+GGTT
+ACGT
++
+ABCD
+@p1 2:N:0:ACGT+GGTT
+CCGT
++
+HGFE
+@s1 0:N:0:0
+GATTAC
++
+BBBBBB
+@s2 0:N:0:0
+NACGT
++
+)'%#!
+@s3 0:N:0:NNNN
+
++
+
+@s4 0:N:0:0
+ACGT
++
+IIII
+@s5 0:N:0:0
+ACGT
++
+IIII
+@u1 1:N:0:AC
+AACC
++
+IIII
+@u1 2:N:0:XYZW
+GGTT
++
+JJJJ
+@u2 1:N:0:0
+RYKMSWBDHV
++
+0123456789

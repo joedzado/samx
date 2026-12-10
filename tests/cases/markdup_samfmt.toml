@@ -1,0 +1,16 @@
+# SAM parsing parity (aux values, high-byte names).
+# Fixtures: tests/data/small/samfmt (gen.py).
+subcommand = "markdup"
+in_scope_flags = []
+
+[[case]]
+id = "aux-junk"
+args = ['-O', 'sam', '{in:samfmt/aux_junk.sam}', '-']
+
+[[case]]
+id = "hibyte-names"
+args = ['-O', 'sam', '{in:samfmt/hibyte_names.sam}', '-']
+
+[[case]]
+id = "aux-double"
+args = ['-O', 'sam', '{in:samfmt/aux_double.sam}', '-']

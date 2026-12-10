@@ -1,0 +1,10 @@
+# Checksum 2.0 for file: /data/small/checksum/mix.bam
+# Aux tags:          *,cF,MD,NM
+# BAM flags:         PAIRED,PROPER_PAIR,UNMAP,MUNMAP,REVERSE,MREVERSE,READ1,READ2,SECONDARY,QCFAIL,DUP,SUPPLEMENTARY
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      +chr/pos  +cigar    +mate     combined
+all        all             7  21413166  593517f2  15101dbb  5ae332dd  0bdd0e22  04976b16  4ddb7d84  4717379c
+-          all             1  18720bab  35d90f93  3f726396  05663a44  31d70943  64188196  0700e0fb  3d50f606
+rg10       all             2  7a58864a  6331ec61  0e4c1b0b  21ebd45c  0f2cdc1f  7c4be6bf  5fda70fa  077e1d1e
+rg2        all             2  3e1016ac  60b9f7f7  05da50cc  4d80af85  1c2e1561  3bd7e679  55b3b371  2c87052a
+rgB        all             2  0be24a7f  2a431024  0f9bc1ef  4eff82d3  2da26d3e  2819b497  00062da4  0f090e78

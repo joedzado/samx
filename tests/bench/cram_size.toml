@@ -1,0 +1,29 @@
+# Benchmarks for `verify perf cram_size` (gate: samx <= 1x samtools wall time on every entry).
+# cram-size reads only container and block headers; samtools reads (and copies) every block.
+# Every entry also compares the two tools' stdout (md5). samtools: 0.25 s for chr20_2M.cram and
+# about 26 s for NA12878.final.cram (15.8 GB, 76890 containers) on helium.
+
+[[bench]]
+id = "small-mpileup"
+args = ["{in:cram_size/mpileup.1.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram"
+args = ["{large:chr20_2M.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram-verbose"
+args = ["-v", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram-encodings"
+args = ["-e", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "na12878-cram"
+args = ["{large:NA12878.final.cram}"]
+check = "stdout"

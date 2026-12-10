@@ -30,7 +30,8 @@ pub fn decode(mut src: &[u8]) -> io::Result<Vec<u8>> {
     let bufs = read_buffers(&mut src, name_count, compression_method)?;
     let mut readers = build_readers(&bufs);
 
-    let mut tokens = Vec::with_capacity(name_count.get());
+    // samx patch: reserve at most 64Ki names up front (the count comes from the data).
+    let mut tokens = Vec::with_capacity(name_count.get().min(1 << 16));
 
     for i in 0..name_count.get() {
         let ts = read_tokens(&mut readers, &tokens, i)?;

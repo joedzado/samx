@@ -1,0 +1,529 @@
+subcommand = "ampliconclip"
+# samtools ampliconclip. Fixtures: tests/data/small/amplicon (samtools' own test/ampliconclip data,
+# whose test.pl cases are the t-* cases) and tests/data/small/amplicon/edge (gen.py + make.sh):
+# overlapping primer schemes with names, scores, strands and an alternative primer; reads at the
+# primers inside and outside the tolerance, every flag class, primer-only and short reads, deletions
+# across the clip point, OA/NM/MD tags, SEQ-less reads and a 70000-operation CIGAR.
+# Left out (samtools crashes, KNOWN_DIFFERENCES #2): -f / --primer-counts files that cannot be
+# created, and hard clipping a read with fewer bases than the clip (e.g. SEQ *).
+in_scope_flags = ["-b", "-o", "-O", "-f", "-u", "-@", "--threads", "--soft-clip", "--hard-clip", "--both-ends", "--strand", "--clipped", "--fail", "--filter-len", "--fail-len", "--unmap-len", "--no-excluded", "--rejects-file", "--primer-counts", "--original", "--keep-tag", "--tolerance", "--no-PG", "--output-fmt", "--output-fmt-option", "--input-fmt-option", "--reference", "--write-index", "--verbosity"]
+
+[[case]]
+id = "t-soft"
+args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+flags = ["--no-PG", "--keep-tag", "--output-fmt", "-b"]
+
+[[case]]
+id = "t-soft-counts"
+args = ["--no-PG", "--keep-tag", "--primer-counts", "{out:pc.tsv}", "--output-fmt=sam", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+files = [{ name = "pc.tsv", compare = "text" }]
+flags = ["--primer-counts"]
+
+[[case]]
+id = "t-hard"
+args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "--hard-clip", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+flags = ["--hard-clip"]
+
+[[case]]
+id = "t-strand"
+args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "--strand", "--primer-counts", "{out:pc.tsv}", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+files = [{ name = "pc.tsv", compare = "text" }]
+flags = ["--strand"]
+
+[[case]]
+id = "t-filter"
+args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "--strand", "--filter-len", "185", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+flags = ["--filter-len"]
+
+[[case]]
+id = "t-fail"
+args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "--strand", "--fail-len", "185", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+flags = ["--fail-len"]
+
+[[case]]
+id = "t-original"
+args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "--original", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+flags = ["--original"]
+
+[[case]]
+id = "t-delete-tag"
+args = ["--no-PG", "--output-fmt=sam", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+
+[[case]]
+id = "t-both"
+args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "--strand", "--both-ends", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/2_both_test_data.sam}"]
+flags = ["--both-ends"]
+
+[[case]]
+id = "t-multi-ref"
+args = ["--no-PG", "--output-fmt=sam", "--keep-tag", "--primer-counts", "{out:pc.tsv}", "-b", "{in:amplicon/multi_ref.bed}", "{in:amplicon/3_multi_ref_data.sam}"]
+files = [{ name = "pc.tsv", compare = "text" }]
+
+[[case]]
+id = "t-multi-ref-both"
+args = ["--no-PG", "--output-fmt=sam", "--keep-tag", "--both-ends", "-b", "{in:amplicon/multi_ref.bed}", "{in:amplicon/3_multi_ref_data.sam}"]
+
+[[case]]
+id = "t-total-hc"
+args = ["--no-PG", "--output-fmt=sam", "--hard-clip", "-b", "{in:amplicon/ac_test2.bed}", "{in:amplicon/4_total_hc_data.sam}"]
+
+[[case]]
+id = "t-total-hc-3col-strand"
+args = ["--no-PG", "--output-fmt=sam", "--hard-clip", "--strand", "-b", "{in:amplicon/ac_test2.bed}", "{in:amplicon/4_total_hc_data.sam}"]
+
+[[case]]
+id = "sam-in-bam-out"
+args = ["-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-in"
+args = ["-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bam}"]
+flags = ["-O"]
+
+[[case]]
+id = "cram-in"
+args = ["--reference", "{in:amplicon/edge/ref.fa}", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.cram}"]
+flags = ["--reference"]
+
+# decode_md=0: no MD/NM generated, but the CRAM cF tag is still dropped (cramr/embed2.cram).
+[[case]]
+id = "cram-decode-md0-cf"
+args = ["--input-fmt-option", "decode_md=0", "-O", "sam", "-b", "{in:cramr/a.bed}", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "cram-decode-md-cf"
+args = ["-O", "sam", "-b", "{in:cramr/a.bed}", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "samgz-in"
+args = ["-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam.gz}"]
+
+[[case]]
+id = "stdin-bam"
+args = ["-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "-"]
+stdin = "amplicon/edge/edge.bam"
+
+[[case]]
+id = "input-fmt-option"
+args = ["--input-fmt-option", "decode_md=0", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bam}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "unsorted"
+args = ["-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/unsorted.sam}"]
+
+[[case]]
+id = "noseq-soft"
+args = ["-O", "sam", "--original", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/noseq.sam}"]
+
+[[case]]
+id = "longcig-sam"
+args = ["-O", "sam", "--both-ends", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/longcig.sam}"]
+
+[[case]]
+id = "longcig-bam"
+args = ["--both-ends", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/longcig.sam}"]
+stdout = "bam"
+
+[[case]]
+id = "longcig-hard-bam"
+args = ["--hard-clip", "--original", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/longcig.sam}"]
+stdout = "bam"
+
+[[case]]
+id = "longcig-bam-bytes"
+args = ["--no-PG", "-u", "--hard-clip", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/longcig.sam}"]
+stdout = "text"
+
+[[case]]
+id = "o-bam"
+args = ["-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.bam}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["-o"]
+
+[[case]]
+id = "o-sam-ext"
+args = ["-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.sam}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "o-sam-ext-over-O-bam"
+args = ["-O", "bam", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.sam}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "bam" }]
+
+[[case]]
+id = "o-bam-ext-over-u"
+args = ["-u", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.bam}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "o-noext-O-sam"
+args = ["-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.out}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.out", compare = "sam" }]
+
+[[case]]
+id = "u-bam"
+args = ["-u", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "bam"
+flags = ["-u"]
+
+[[case]]
+id = "u-bam-bytes"
+args = ["--no-PG", "-u", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "text"
+
+[[case]]
+id = "u-bam-bytes-hard"
+args = ["--no-PG", "-u", "--hard-clip", "--original", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "text"
+
+[[case]]
+id = "output-fmt-option-level0"
+args = ["--no-PG", "--output-fmt-option", "level=0", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "O-bam-level0"
+args = ["--no-PG", "-O", "bam,level=0", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "text"
+
+[[case]]
+id = "O-cram-embed"
+args = ["--no-PG", "-O", "cram,embed_ref=1,remove_ur=1", "--reference", "{in:amplicon/edge/ref.fa}", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.cram}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "O-cram-noref"
+args = ["--no-PG", "-O", "cram,no_ref=1", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.cram}", "{in:amplicon/edge/edge.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "O-sam-gz"
+args = ["--no-PG", "-O", "sam.gz", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.sam.gz}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "threads"
+args = ["-@", "2", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "bam"
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["--threads", "3", "-O", "sam", "--hard-clip", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bam}"]
+flags = ["--threads"]
+
+[[case]]
+id = "threads-bytes"
+args = ["--no-PG", "-@", "2", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "text"
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.bam}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "1", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+flags = ["--verbosity"]
+
+[[case]]
+id = "no-pg"
+args = ["--no-PG", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "pg"
+args = ["-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "soft"
+args = ["--soft-clip", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+flags = ["--soft-clip"]
+
+[[case]]
+id = "hard-then-soft"
+args = ["--hard-clip", "--soft-clip", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "hard"
+args = ["--hard-clip", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "hard-original"
+args = ["--hard-clip", "--original", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "hard-both-strand"
+args = ["--hard-clip", "--both-ends", "--strand", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "both"
+args = ["--both-ends", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "both-strand-original"
+args = ["--both-ends", "--strand", "--original", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "strand"
+args = ["--strand", "-O", "sam", "--primer-counts", "{out:pc.tsv}", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "pc.tsv", compare = "text" }]
+
+[[case]]
+id = "counts-nostrand"
+args = ["-O", "sam", "--primer-counts", "{out:pc.tsv}", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "pc.tsv", compare = "text" }]
+
+[[case]]
+id = "counts-3col"
+args = ["-O", "sam", "--primer-counts", "{out:pc.tsv}", "-b", "{in:amplicon/edge/edge3.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "pc.tsv", compare = "text" }]
+
+[[case]]
+id = "counts-both-hard"
+args = ["-O", "sam", "--both-ends", "--hard-clip", "--primer-counts", "{out:pc.tsv}", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "pc.tsv", compare = "text" }]
+
+[[case]]
+id = "keep-tag"
+args = ["--keep-tag", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "original-keep-tag"
+args = ["--keep-tag", "--original", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "clipped"
+args = ["--clipped", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+flags = ["--clipped"]
+
+[[case]]
+id = "fail"
+args = ["--fail", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+flags = ["--fail"]
+
+[[case]]
+id = "fail-clipped"
+args = ["--fail", "--clipped", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "no-excluded"
+args = ["--no-excluded", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+flags = ["--no-excluded"]
+
+[[case]]
+id = "no-excluded-fail"
+args = ["--no-excluded", "--fail", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "rejects-clipped"
+args = ["--clipped", "--rejects-file", "{out:rej.bam}", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "rej.bam", compare = "bam" }]
+flags = ["--rejects-file"]
+
+[[case]]
+id = "rejects-filter"
+args = ["--filter-len", "60", "--rejects-file", "{out:rej.sam}", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "rej.sam", compare = "sam" }]
+
+[[case]]
+id = "rejects-no-excluded"
+args = ["--no-excluded", "--rejects-file", "{out:rej.bam}", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "rej.bam", compare = "bam" }]
+
+[[case]]
+id = "rejects-u"
+args = ["-u", "--clipped", "--rejects-file", "{out:rej.bam}", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.bam}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "rej.bam", compare = "bam" }]
+
+[[case]]
+id = "rejects-O-sam-noext"
+args = ["-O", "sam", "--clipped", "--rejects-file", "{out:rej.out}", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "rej.out", compare = "sam" }]
+
+[[case]]
+id = "filter-len"
+args = ["--filter-len", "100", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "filter-len-0"
+args = ["--filter-len", "0", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "fail-len"
+args = ["--fail-len", "100", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "fail-len-hard"
+args = ["--fail-len", "10", "--hard-clip", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "unmap-len"
+args = ["--unmap-len", "30", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+flags = ["--unmap-len"]
+
+[[case]]
+id = "unmap-len-neg"
+args = ["--unmap-len", "-1", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "unmap-len-neg-hard"
+args = ["--unmap-len", "-1", "--hard-clip", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "unmap-len-hard-original"
+args = ["--unmap-len", "40", "--hard-clip", "--original", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "lens-all"
+args = ["--unmap-len", "5", "--fail-len", "20", "--filter-len", "40", "--both-ends", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "tolerance-10"
+args = ["--tolerance", "10", "-O", "sam", "--primer-counts", "{out:pc.tsv}", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "pc.tsv", compare = "text" }]
+flags = ["--tolerance"]
+
+[[case]]
+id = "tolerance-0"
+args = ["--tolerance", "0", "--both-ends", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "tolerance-neg"
+args = ["--tolerance", "-3", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "stats-file"
+args = ["-f", "{out:st.txt}", "--both-ends", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "st.txt", compare = "stats" }]
+flags = ["-f"]
+
+[[case]]
+id = "stats-file-filters"
+args = ["-f", "{out:st.txt}", "--clipped", "--no-excluded", "--filter-len", "50", "--fail-len", "80", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+files = [{ name = "st.txt", compare = "stats" }]
+
+[[case]]
+id = "one-ref-bed"
+args = ["-O", "sam", "--both-ends", "-b", "{in:amplicon/edge/one_ref.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "norg"
+args = ["-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/norg.sam}"]
+
+[[case]]
+id = "long-opt-prefix"
+args = ["--hard", "--both", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "long-opt-equals"
+args = ["--tolerance=8", "--unmap-len=20", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "options-after-input"
+args = ["-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}", "-O", "sam", "--strand"]
+
+[[case]]
+id = "bed-stdin"
+args = ["-O", "sam", "-b", "-", "{in:amplicon/edge/edge.sam}"]
+stdin = "amplicon/edge/edge.bed"
+
+[[case]]
+id = "err-no-args"
+args = []
+stdout = "none"
+
+[[case]]
+id = "err-no-bed"
+args = ["-O", "sam", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-no-input"
+args = ["-b", "{in:amplicon/edge/edge.bed}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-option"
+args = ["--bogus", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-bed"
+args = ["-b", "{out:missing.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-missing-input"
+args = ["-b", "{in:amplicon/edge/edge.bed}", "{out:missing.bam}"]
+stdout = "none"
+
+[[case]]
+id = "err-empty-bed"
+args = ["-b", "{in:amplicon/edge/empty.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-3col-strand"
+args = ["--strand", "-b", "{in:amplicon/edge/edge3.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-strand"
+args = ["--strand", "-b", "{in:amplicon/edge/bad_strand.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "bad-strand-nostrand"
+args = ["-O", "sam", "-b", "{in:amplicon/edge/bad_strand.bed}", "{in:amplicon/edge/edge.sam}"]
+
+[[case]]
+id = "err-out-dir"
+args = ["-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:nodir/o.bam}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-rejects-dir"
+args = ["--rejects-file", "{out:nodir/r.bam}", "-b", "{in:amplicon/edge/edge.bed}", "-o", "{out:o.bam}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-bad-O"
+args = ["-O", "bogus", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-threads-bad"
+args = ["-@", "x", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-verbosity-bad"
+args = ["--verbosity", "x", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.sam}"]
+stdout = "none"
+
+[[case]]
+id = "err-not-sam"
+args = ["-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bed}"]
+stdout = "none"
+
+# sanitise_SQ_lines on CRAM input: the SO lookup rewrites @SQ LN from the sanitised lengths
+# even when nothing edits the header (no @HD; mpileup/ce.fa is shorter than ce#5b.cram's LN).
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "-O", "sam", "-b", "{in:cramr/a.bed}", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"

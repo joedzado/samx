@@ -1,0 +1,220 @@
+subcommand = "view"
+# samx reading CRAM written by samtools (tests/data/small/cramr, make.sh): cF dropped and MD/NM
+# generated from the reference each slice decodes against (embedded, external or none),
+# htslib's generated names for lossy_names files (the file name as prefix, mate chains),
+# unmapped reads without SEQ (no BA series), slices starting at 0 (unmapped reads placed at
+# POS 0; with an external reference htslib cannot decode them), and an empty insertion.
+in_scope_flags = []
+
+[[case]]
+id = "embed1"
+args = ["-h", "--no-PG", "{in:cramr/embed1.cram}"]
+
+[[case]]
+id = "embed1-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/embed1.cram}"]
+
+[[case]]
+id = "embed1-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/embed1.cram}"]
+
+[[case]]
+id = "embed2"
+args = ["-h", "--no-PG", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "embed2-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "embed2-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "noref"
+args = ["-h", "--no-PG", "{in:cramr/noref.cram}"]
+
+[[case]]
+id = "noref-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/noref.cram}"]
+
+[[case]]
+id = "noref-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/noref.cram}"]
+
+[[case]]
+id = "auto"
+args = ["-h", "--no-PG", "{in:cramr/auto.cram}"]
+
+[[case]]
+id = "auto-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/auto.cram}"]
+
+[[case]]
+id = "auto-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/auto.cram}"]
+
+[[case]]
+id = "lossy"
+args = ["-h", "--no-PG", "{in:cramr/lossy.cram}"]
+
+[[case]]
+id = "lossy-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/lossy.cram}"]
+
+[[case]]
+id = "lossy-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/lossy.cram}"]
+
+[[case]]
+id = "lossy-small"
+args = ["-h", "--no-PG", "{in:cramr/lossy-small.cram}"]
+
+[[case]]
+id = "lossy-small-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/lossy-small.cram}"]
+
+[[case]]
+id = "lossy-small-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/lossy-small.cram}"]
+
+[[case]]
+id = "ext-T"
+args = ["-h", "--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+
+[[case]]
+id = "ext-T-threads"
+args = ["--no-PG", "-@", "3", "-T", "{in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+
+[[case]]
+id = "ext-no-reference"
+args = ["--no-PG", "{in:cramr/ext.cram}"]
+
+[[case]]
+id = "lossy-stdin"
+args = ["--no-PG", "-"]
+stdin = "cramr/lossy.cram"
+
+[[case]]
+id = "lossy-bam"
+args = ["--no-PG", "-b", "-o", "{out:o.bam}", "{in:cramr/lossy.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "lossy-count"
+args = ["-c", "{in:cramr/lossy.cram}"]
+stdout = "text"
+
+[[case]]
+id = "embed2-filtered"
+args = ["--no-PG", "-q", "50", "-f", "1", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "noseq"
+args = ["-h", "--no-PG", "{in:cramr/noseq.cram}"]
+
+[[case]]
+id = "noseq-threads"
+args = ["--no-PG", "-@", "2", "{in:cramr/noseq.cram}"]
+
+[[case]]
+id = "pos0"
+args = ["-h", "--no-PG", "{in:cramr/pos0.cram}"]
+
+[[case]]
+id = "pos0-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/pos0.cram}"]
+
+[[case]]
+id = "pos0-ext-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/pos0-ext.cram}"]
+
+# --input-fmt-option decode_md=0 (htslib CRAM_OPT_DECODE_MD off): no MD/NM generated whatever is
+# stored, but cF is still dropped (embed2: embed_ref=2 stores cF on reads without MD/NM).
+[[case]]
+id = "dmd0-embed1"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/embed1.cram}"]
+
+[[case]]
+id = "dmd0-embed2"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "dmd0-embed2-threads"
+args = ["--no-PG", "-@", "2", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "dmd0-embed2-region"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}", "chr1:100-300", "chr2"]
+
+[[case]]
+id = "dmd0-embed2-bam"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "-b", "-o", "{out:o.bam}", "{in:cramr/embed2.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "dmd1-embed2"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "--input-fmt-option", "decode_md=1", "{in:cramr/embed2.cram}"]
+
+[[case]]
+id = "dmd0-ext-T"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "-T", "{in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
+
+[[case]]
+id = "dmd0-noref"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/noref.cram}"]
+
+[[case]]
+id = "dmd0-auto-T"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "-T", "{in:cramr/ref.fa}", "{in:cramr/auto.cram}"]
+
+[[case]]
+id = "dmd0-lossy"
+args = ["--no-PG", "--input-fmt-option", "decode_md=0", "{in:cramr/lossy.cram}"]
+
+# CRAM 4.0 (make_v40.sh): htslib 1.25 cannot read the files its own (disabled) 4.0 writer makes,
+# so these check the exit status only.
+[[case]]
+id = "v40-ext-T"
+args = ["--no-PG", "-T", "{in:cramr/ref.fa}", "{in:cramr/v40ext.cram}"]
+
+[[case]]
+id = "v40-noref"
+args = ["--no-PG", "{in:cramr/v40noref.cram}"]
+
+[[case]]
+id = "v40-embed-header"
+args = ["-H", "--no-PG", "{in:cramr/v40emb.cram}"]
+
+[[case]]
+id = "v40-count"
+args = ["-c", "{in:cramr/v40emb.cram}"]
+stdout = "text"
+
+# A reference whose .fai lengths differ from the @SQ LN (mpileup/ce.fa is a cut-down copy;
+# ce#5b.cram is CRAM 2.0, ce#5b3.cram 3.1): htslib's sanitise_SQ_lines gives the header the .fai
+# lengths, which region ends and BAM output use; the text keeps its LN until the header is
+# edited (@PG, -r read group filtering).
+[[case]]
+id = "sq-len-T-pg"
+args = ["-h", "-T", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+
+[[case]]
+id = "sq-len-T-nopg"
+args = ["-h", "--no-PG", "-T", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
+
+[[case]]
+id = "sq-len-T-bam"
+args = ["--no-PG", "-b", "-T", "{in:mpileup/ce.fa}", "-o", "{out:o.bam}", "{in:mpileup/ce#5b.cram}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "sq-len-T-region"
+args = ["-h", "-T", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b3.cram}", "CHROMOSOME_V:4000-"]
+
+[[case]]
+id = "sq-len-reference-rg"
+args = ["-h", "--no-PG", "-r", "nonexistent", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b3.cram}"]

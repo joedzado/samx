@@ -1,0 +1,51 @@
+# Benchmarks for `verify perf phase` (gate: samx <= 1x samtools wall time on every entry).
+# phase has no -@: samx's single-thread run is pinned to one CPU (perf.py NO_THREAD_OPTION).
+# chr20_2M.* (scripts/fetch-large.sh): ~1.8M reads of HG002 chr20:30-31 Mb (300x, no index).
+# -b writes PREFIX.{0,1,chimera}.bam: those benches name their outputs under /out (perf.py mounts
+# it) and compare stdout only.
+
+[[bench]]
+id = "small-bam"
+args = ["{in:phase/reads.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "small-l-e"
+args = ["-l", "{in:phase/sites.txt}", "-e", "{in:phase/reads.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-D1000"
+args = ["-D", "1000", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-k5-F-A"
+args = ["-k", "5", "-F", "-A", "-q", "20", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-sam"
+args = ["{large:chr20_2M.sam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-cram"
+args = ["--input-fmt-option", "reference={large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+# Three BAM outputs (the input split by haplotype, level 6 BGZF).
+[[bench]]
+id = "2m-bam-b"
+args = ["-b", "/out/ph", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "2m-bam-b-sam"
+args = ["--output-fmt", "sam", "-b", "/out/ph", "{large:chr20_2M.bam}"]
+check = "stdout"

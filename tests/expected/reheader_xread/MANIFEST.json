@@ -1,0 +1,29 @@
+{
+ "files": {
+  "xread-reheader-bam-command/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-reheader-bam-command/stdout": "c6f3588dccd939f1f5eb2a686f69e46869873bf06ddfd3b01a37ad8f0213e860",
+  "xread-reheader-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-reheader-bam/stdout": "395a1fbe798db6c021afd729afd538a8b7a6e3ad792d34e8928046db2e0d2e52",
+  "xread-reheader-cram-header-only/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-reheader-cram-header-only/stdout": "84aafb79b08c75728df70908de49163a30d350a8e2fb08de170703eee47e1edb",
+  "xread-reheader-cram30-in-place/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-reheader-cram30-in-place/stdout": "bb6f07d6e68617094970a95302faee177c70955ec3c95ae1c6e3bdb3bfb4d828",
+  "xread-reheader-cram30/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-reheader-cram30/stdout": "47d5c7b6eb57fba690b31d9a54f7af52677ce01505673b9902c1781cb3c737c6",
+  "xread-reheader-cram31-m5/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-reheader-cram31-m5/stdout": "27661d849ba3c1d17c79dad39400149040857b14fc6d6237b2c102bf60d04663",
+  "xread-reheader-cram31/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-reheader-cram31/stdout": "fc71f313109b060e46acdc1a6400dde273508419c71ccfd6d9c9969bd8596388"
+ },
+ "reference": {
+  "htslib": "Using htslib 1.25",
+  "lock": {
+   "base_image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+   "htslib_version": "1.25 (bundled in samtools tarball)",
+   "image_tag": "samx-reference:1.25",
+   "samtools_tarball_sha256": "8bbd2b3cb447953149a74ab0b00e3ec4e88a789a27b8373a31fa6b5b2dee02b1",
+   "samtools_version": "1.25"
+  },
+  "samtools": "samtools 1.25"
+ }
+}

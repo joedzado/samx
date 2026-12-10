@@ -12,10 +12,10 @@ use noodles::bam;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
 
-use super::record::{ReadError, from_bam_block};
+use super::record::{ReadError, from_bam_block, from_fast_block};
 use crate::header::Header;
 use crate::index::bgzf::{Reader as BgzfReader, read_full};
-use crate::io::{AlignmentReader, Format, ReaderOptions};
+use crate::io::{AlignmentReader, Format, ReaderOptions, SamRecord};
 
 type Stream = io::Chain<io::Cursor<Vec<u8>>, Box<dyn Read + Send>>;
 
@@ -81,8 +81,10 @@ impl Input {
             let mut r = BgzfReader::new(&head[..]);
             matches!(r.peek_into(&mut probe), Ok(4)) && &probe == b"BAM\x01"
         };
-        let format_ok =
-            head.starts_with(b"CRAM") || head.starts_with(&[0x1f, 0x8b]) || looks_like_sam(&head);
+        let format_ok = head.starts_with(b"CRAM")
+            || head.starts_with(&[0x1f, 0x8b])
+            || looks_like_sam(&head)
+            || crate::fastq::detect(&head).is_some();
         let chained: Stream = io::Cursor::new(head).chain(stream);
         if is_bam {
             let workers = if threads > 1 { threads as i32 } else { 0 };
@@ -106,6 +108,7 @@ impl Input {
         };
         let buffered: Box<dyn BufRead> = Box::new(BufReader::with_capacity(1 << 16, chained));
         let mut reader = AlignmentReader::from_reader(buffered, &opts).map_err(OpenError::Open)?;
+        reader.set_name_prefix(path);
         let sam = matches!(reader.format(), Format::Sam | Format::SamGz);
         let mut header = reader.read_header().map_err(|_| OpenError::Header)?;
         if sam && header.text().windows(2).any(|w| w == b"\r\n") {
@@ -125,8 +128,27 @@ impl Input {
     }
 
     /// `sam_hdr_read` would have refused the input: plain text that does not look like SAM.
-    pub(super) fn is_unrecognised(&self) -> bool {
+    pub fn is_unrecognised(&self) -> bool {
         !self.format_ok
+    }
+
+    /// `--input-fmt-option` `fastq_*` settings for a FASTQ/FASTA input (ignored by others).
+    pub fn set_fastq_options<'a>(
+        &mut self,
+        list: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<(), String> {
+        match &mut self.inner {
+            Inner::Other { reader, .. } => reader.set_fastq_options(list),
+            Inner::Bam(_) => Ok(()),
+        }
+    }
+
+    /// htslib `CRAM_OPT_DECODE_MD` (`--input-fmt-option decode_md=0` turns it off): CRAM records
+    /// come without generated `MD`/`NM`. Other formats are unaffected. Call before reading.
+    pub fn set_decode_md(&mut self, on: bool) {
+        if let Inner::Other { reader, .. } = &mut self.inner {
+            reader.set_decode_md(on);
+        }
     }
 
     /// The input is SAM text (plain or BGZF): htslib's SAM parser repairs a few inconsistencies.
@@ -148,6 +170,95 @@ impl Input {
                     f(&mut rec).map_err(Ok)?;
                 }
                 Ok(())
+            }
+            Inner::Other { reader, .. }
+                if matches!(reader.format(), Format::Fastq | Format::Fasta) =>
+            {
+                let r = reader.fastx_reader().expect("checked");
+                let mut rec = Vec::new();
+                while r
+                    .read(&mut rec)
+                    .map_err(|e| Err(ReadError(e.to_string())))?
+                {
+                    f(&mut rec).map_err(Ok)?;
+                }
+                Ok(())
+            }
+            Inner::Other { reader, .. } if reader.format() == Format::Cram => {
+                // CRAM records straight to raw BAM records (`raw::cram`, as view reads them):
+                // the same bytes as the RecordBuf + MD/NM + BAM encoder path below.
+                let parsed = header.parsed().clone();
+                let mut rec = Vec::new();
+                let mut stop: Option<Result<E, ReadError>> = None;
+                let res = reader.for_each_raw_cram(&parsed, |raw| {
+                    rec.clear();
+                    rec.extend_from_slice(raw);
+                    if let Err(e) = from_bam_block(&mut rec, n_targets) {
+                        stop = Some(Err(e));
+                        return Ok(false);
+                    }
+                    match f(&mut rec) {
+                        Ok(()) => Ok(true),
+                        Err(e) => {
+                            stop = Some(Ok(e));
+                            Ok(false)
+                        }
+                    }
+                });
+                if let Some(s) = stop {
+                    return Err(s);
+                }
+                res.map(|_| ()).map_err(|e| Err(ReadError(e.to_string())))
+            }
+            Inner::Other { reader, sam: true } => {
+                // SAM lines through `samfast` where it can (byte for byte what the noodles path
+                // below makes of them), the rest through noodles as below.
+                let parsed = header.parsed().clone();
+                let mut w = bam::io::Writer::from(Vec::new());
+                let mut buf = Vec::new();
+                let mut stop: Option<Result<E, ReadError>> = None;
+                let res = reader.for_each_sam(&parsed, |item| {
+                    use noodles::sam::alignment::io::Write as _;
+                    let rec: &mut Vec<u8> = match item {
+                        SamRecord::Raw(raw) => {
+                            from_fast_block(raw);
+                            return match f(raw) {
+                                Ok(()) => Ok(true),
+                                Err(e) => {
+                                    stop = Some(Ok(e));
+                                    Ok(false)
+                                }
+                            };
+                        }
+                        SamRecord::Buf(rb) => {
+                            let normalized = normalize_sam_record(rb);
+                            let rb = normalized.as_ref().unwrap_or(rb);
+                            w.get_mut().clear();
+                            if let Err(e) = w.write_alignment_record(&parsed, rb) {
+                                stop = Some(Err(ReadError(e.to_string())));
+                                return Ok(false);
+                            }
+                            buf.clear();
+                            buf.extend_from_slice(&w.get_ref()[4..]);
+                            &mut buf
+                        }
+                    };
+                    if let Err(e) = from_bam_block(rec, n_targets) {
+                        stop = Some(Err(e));
+                        return Ok(false);
+                    }
+                    match f(rec) {
+                        Ok(()) => Ok(true),
+                        Err(e) => {
+                            stop = Some(Ok(e));
+                            Ok(false)
+                        }
+                    }
+                });
+                if let Some(s) = stop {
+                    return Err(s);
+                }
+                res.map(|_| ()).map_err(|e| Err(ReadError(e.to_string())))
             }
             Inner::Other { reader, sam } => {
                 let sam = *sam;
@@ -284,7 +395,7 @@ fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> io::Result<Header> {
 /// htslib's SAM parser repairs a few inconsistencies on input (same as `samx view`): unknown or
 /// zero positions make the read unmapped, a mapped read without CIGAR is unmapped, and a mate
 /// without position has no reference.
-pub(super) fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
+pub fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
     let mut changed = false;
     let mut out = rec.clone();
     if out.reference_sequence_id().is_some() && out.alignment_start().is_none() {

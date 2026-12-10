@@ -701,6 +701,19 @@ stdout = "text"
 flags = ["-c"]
 
 [[case]]
+id = "empty-stdin"
+args = ["-h", "-"]
+stdin = "view/empty.sam"
+flags = ["-h"]
+
+[[case]]
+id = "empty-stdin-count"
+args = ["-c", "-"]
+stdin = "view/empty.sam"
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
 id = "hdronly-h"
 args = ["-h", "{in:view/hdronly.sam}"]
 stdout = "sam"
@@ -1251,3 +1264,18 @@ id = "reg-range-zero"
 args = ["-c", "{in:htslib/range.bam}", "CHROMOSOME_I:0-5"]
 stdout = "text"
 flags = ["-c"]
+
+[[case]]
+id = "cram-noseq-unmapped"
+args = ["-h", "{in:cramr/noseq.cram}"]
+flags = ["-h"]
+
+[[case]]
+id = "cram-pos0-unmapped"
+args = ["-h", "{in:cramr/pos0.cram}"]
+flags = ["-h"]
+
+[[case]]
+id = "cram-pos0-unmapped-ext-ref"
+args = ["-T", "{in:cramr/ref.fa}", "{in:cramr/pos0-ext.cram}"]
+flags = ["-T"]

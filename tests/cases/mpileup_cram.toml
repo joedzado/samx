@@ -1,0 +1,47 @@
+subcommand = "mpileup"
+# samtools mpileup on CRAM input, the shared CRAM reader's side (samx-core). mpileup/ce#5b.cram
+# is CRAM 2.0 (ce#5b3.cram the same reads in 3.1), and its @SQ lengths are those of the full
+# C. elegans chromosomes while mpileup/ce.fa is cut down: htslib's sanitise_SQ_lines gives the
+# header the .fai lengths when the reference is loaded, so -a/-aa stop at those. mpileup decodes
+# CRAM with decode_md=0: no MD/NM generated, cF still dropped (cramr/embed2.cram stores cF).
+in_scope_flags = []
+
+[[case]]
+id = "v20-aa-end"
+args = ["-f", "{in:mpileup/ce.fa}", "-aa", "-r", "CHROMOSOME_V:4990-", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v20-a-ref"
+args = ["-f", "{in:mpileup/ce.fa}", "-a", "-r", "CHROMOSOME_II", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v20-reference-aa-end"
+args = ["--reference", "{in:mpileup/ce.fa}", "-aa", "-r", "CHROMOSOME_V:4990-", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v20-l"
+args = ["-f", "{in:mpileup/ce.fa}", "-l", "{in:mpileup/regions}", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v20-noref"
+args = ["{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v31-aa-end"
+args = ["-f", "{in:mpileup/ce.fa}", "-aa", "-r", "CHROMOSOME_V:4990-", "{in:mpileup/ce#5b3.cram}"]
+stdout = "text"
+
+[[case]]
+id = "v31-v20-a"
+args = ["-f", "{in:mpileup/ce.fa}", "-a", "-r", "CHROMOSOME_III", "{in:mpileup/ce#5b3.cram}", "{in:mpileup/ce#5b.cram}"]
+stdout = "text"
+
+[[case]]
+id = "cf-dropped"
+args = ["--output-extra", "MD,NM,cF,RG", "-f", "{in:cramr/ref.fa}", "{in:cramr/embed2.cram}"]
+stdout = "text"

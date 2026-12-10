@@ -7,21 +7,25 @@ use crate::{
         slice::Header,
     },
     io::reader::{
-        container::read_block_as,
+        container::read_block_as_with,
         num::{read_itf8, read_itf8_as, read_ltf8_as},
     },
 };
 
-pub(super) fn read_header(src: &mut &[u8]) -> io::Result<Header> {
-    let block = read_block_as(src, ContentType::SliceHeader)?;
+/// samx patch: `legacy` is CRAM 2.x (no block CRC32, an ITF8 record counter).
+pub(super) fn read_header(src: &mut &[u8], legacy: bool) -> io::Result<Header> {
+    let block = read_block_as_with(src, ContentType::SliceHeader, legacy)?;
     let buf = block.decode()?;
-    read_header_inner(&mut &buf[..])
+    read_header_inner(&mut &buf[..], legacy)
 }
 
-fn read_header_inner(src: &mut &[u8]) -> io::Result<Header> {
+fn read_header_inner(src: &mut &[u8], legacy: bool) -> io::Result<Header> {
     let reference_sequence_id = read_itf8(src)?;
     let alignment_start = read_itf8(src)?;
     let alignment_span = read_itf8(src)?;
+
+    // samx patch: htslib rejects a negative start; a slice without a reference keeps it too.
+    let stored_alignment_start = usize::try_from(alignment_start).unwrap_or(0);
 
     let reference_sequence_context = ReferenceSequenceContext::try_from((
         reference_sequence_id,
@@ -30,7 +34,11 @@ fn read_header_inner(src: &mut &[u8]) -> io::Result<Header> {
     ))?;
 
     let record_count = read_itf8_as(src)?;
-    let record_counter = read_ltf8_as(src)?;
+    let record_counter = if legacy {
+        read_itf8_as(src)?
+    } else {
+        read_ltf8_as(src)?
+    };
     let block_count = read_itf8_as(src)?;
 
     let block_content_ids = read_block_content_ids(src)?;
@@ -48,6 +56,7 @@ fn read_header_inner(src: &mut &[u8]) -> io::Result<Header> {
         embedded_reference_bases_block_content_id,
         reference_md5,
         optional_tags,
+        stored_alignment_start,
     })
 }
 
@@ -110,7 +119,7 @@ mod tests {
             0x7e, 0xf7, // reference MD5 (b"ACGTA")
         ];
 
-        let actual = read_header_inner(&mut &src[..])?;
+        let actual = read_header_inner(&mut &src[..], false)?;
 
         let expected = Header {
             reference_sequence_context: ReferenceSequenceContext::some(
@@ -128,6 +137,7 @@ mod tests {
                 0x7e, 0xf7,
             ]),
             optional_tags: Vec::new(),
+            stored_alignment_start: 3,
         };
 
         assert_eq!(actual, expected);

@@ -1,0 +1,115 @@
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	EXTERNAL(id=17)
+	RG	HUFFMAN(codes={1},lengths={0})
+	MQ	HUFFMAN(codes={30},lengths={0})
+	NS	HUFFMAN(codes={0},lengths={0})
+	MF	EXTERNAL(id=21)
+	TS	EXTERNAL(id=22)
+	NP	EXTERNAL(id=23)
+	RL	HUFFMAN(codes={10},lengths={0})
+	FN	HUFFMAN(codes={1},lengths={0})
+	FC	HUFFMAN(codes={98},lengths={0})
+	FP	HUFFMAN(codes={1},lengths={0})
+	TL	HUFFMAN(codes={0},lengths={0})
+	RI	HUFFMAN(codes={0},lengths={0})
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	PGZ	BYTE_ARRAY_STOP(stop=9,id=5261146)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	EXTERNAL(id=16)
+	AP	EXTERNAL(id=17)
+	RG	EXTERNAL(id=18)
+	MQ	HUFFMAN(codes={30},lengths={0})
+	NS	HUFFMAN(codes={-1},lengths={0})
+	MF	HUFFMAN(codes={0},lengths={0})
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	HUFFMAN(codes={0},lengths={0})
+	NF	HUFFMAN(codes={4},lengths={0})
+	RL	EXTERNAL(id=25)
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	DL	HUFFMAN(codes={1},lengths={0})
+	BA	EXTERNAL(id=30)
+	TL	EXTERNAL(id=32)
+	RI	HUFFMAN(codes={1},lengths={0})
+	RS	HUFFMAN(codes={14},lengths={0})
+	PD	HUFFMAN(codes={1},lengths={0})
+	HC	EXTERNAL(id=36)
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	XXB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=5789762)},val_codec={EXTERNAL(id=5789762)}
+	YYC	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5855555)}
+	XAZ	BYTE_ARRAY_STOP(stop=9,id=5783898)
+	XBc	BYTE_ARRAY_LEN(len_codec={HUFFMAN(codes={1},lengths={0})},val_codec={EXTERNAL(id=5784163)}
+	PGZ	BYTE_ARRAY_STOP(stop=9,id=5261146)
+
+Container encodings
+	RN	BYTE_ARRAY_STOP(stop=0,id=11)
+	QS	EXTERNAL(id=12)
+	IN	BYTE_ARRAY_STOP(stop=0,id=13)
+	SC	BYTE_ARRAY_STOP(stop=0,id=14)
+	BF	EXTERNAL(id=15)
+	CF	HUFFMAN(codes={3},lengths={0})
+	AP	BETA(offset=0, nbits=4)
+	RG	EXTERNAL(id=18)
+	MQ	HUFFMAN(codes={30},lengths={0})
+	NS	HUFFMAN(codes={-1},lengths={0})
+	MF	HUFFMAN(codes={0},lengths={0})
+	TS	HUFFMAN(codes={0},lengths={0})
+	NP	HUFFMAN(codes={0},lengths={0})
+	RL	EXTERNAL(id=25)
+	FN	EXTERNAL(id=26)
+	FC	EXTERNAL(id=27)
+	FP	EXTERNAL(id=28)
+	BA	EXTERNAL(id=30)
+	TL	EXTERNAL(id=32)
+	RI	EXTERNAL(id=33)
+	BB	BYTE_ARRAY_LEN(len_codec={EXTERNAL(id=42)},val_codec={EXTERNAL(id=37)}
+	PGZ	BYTE_ARRAY_STOP(stop=9,id=5261146)
+
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method  Data_series
+BLOCK     CORE            4            4 100.00% .       AP
+BLOCK       11           61          113 185.25% g       RN
+BLOCK       12          265           74  27.92% _       QS
+BLOCK       13           16           56 350.00% _       IN
+BLOCK       14            2           22   >999% _       SC
+BLOCK       15           17           74 435.29% _       BF
+BLOCK       16            6           24 400.00% _       CF
+BLOCK       17            8           48 599.99% _       AP
+BLOCK       18           21           57 271.43% _       RG
+BLOCK       21            2           22   >999% _       MF
+BLOCK       22            6           26 433.33% _       TS
+BLOCK       23            2           22   >999% _       NP
+BLOCK       25           13           53 407.69% _       RL
+BLOCK       26           12           52 433.33% _       FN
+BLOCK       27           46           81 176.09% _       FC
+BLOCK       28           46           69 150.00% _       FP
+BLOCK       30           26           60 230.77% _       BA
+BLOCK       32           13           51 392.31% _       TL
+BLOCK       33           11           27 245.45% _       RI
+BLOCK       36            2           22   >999% _       HC
+BLOCK       37          211          157  74.41% _r      BB
+BLOCK       42           19           79 415.79% _       BB
+BLOCK  5261146           72           90 125.00% g_      PGZ
+BLOCK  5783898            5           25 499.99% g       XAZ
+BLOCK  5784163            1           21   >999% _       XBc
+BLOCK  5789762           14           34 242.86% _       XXB
+BLOCK  5855555            1           21   >999% g       YYC
+
+Number of containers                   3
+Number of slices                       3
+Number of sequences                   15
+Number of bases                      250
+Total file size                     3178
+Format overhead size                1794

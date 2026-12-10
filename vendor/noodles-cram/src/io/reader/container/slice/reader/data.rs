@@ -259,6 +259,8 @@ fn read_value(src: Cow<'_, [u8]>, ty: Type) -> io::Result<Value<'_>> {
         Type::Int32 => read_u32_le(&src).map(|n| Value::Int32(n as i32)),
         Type::UInt32 => read_u32_le(&src).map(Value::UInt32),
         Type::Float => read_f32_le(&src).map(Value::Float),
+        // samx patch: the tag-set reader never yields `d` (htslib cannot write it to CRAM).
+        Type::Double => Err(io::Error::from(io::ErrorKind::InvalidData)),
         Type::String => read_string(src).map(Value::String),
         Type::Hex => read_string(src).map(Value::Hex),
         Type::Array => read_array(src).map(Value::Array),

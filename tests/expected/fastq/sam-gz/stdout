@@ -1,0 +1,84 @@
+@p1/1	RG:Z:grp1	BC:Z:ACGTAC-GTTGCA	QT:Z:ABCDEF-FEDCBA	NM:i:0	MD:Z:11	OQ:Z:###########	XA:A:x	Xf:f:1.5	Xd:B:c,1,-2,3	XH:H:1AE3	XI:i:-70000	XS:B:S,1,65535	XF:B:f,0.25,-1e+10	RX:Z:AACC-ggtt	OX:Z:tt+gg	XZ:Z:
+CAACAATATTG
++
+74:FG>A$)4%
+@p1/2	RG:Z:grp1	NM:i:1	MD:Z:5A4	OQ:Z:%%%%%%%%%%	XC:i:255	Xc:i:-5	Xs:i:-300	XU:i:4000000000
+TACATAAAAT
++
+A):3&F%/D/
+@p2/1	RG:Z:grp2
+ACGTNRYKMSWBDHVN
++
+;A.7+21,%ECC0D$%
+@p2/2	RG:Z:grp2	OQ:Z:ABCDEFGHI
+TTTTGGGGC
++
+BBBBBBBBB
+@s1/1	BC:Z:TTAGGC	QT:Z:IIIIII
+ACCTGGAT
++
+9*EC7I%@
+@s2/2	RG:Z:grp1
+ACCCTCAAA
++
+I=@D7<B5B
+@o1	RG:Z:grp2	BC:Z:CCGG
+GCACGCCCATAT
++
+%H=FF8.-G;:F
+@o2
+TAGTAAA
++
+2&*=489
+@o3
+GATTACA
++
+=<D+/*$
+@o4
+GGGAAA
++
+*9B$3I
+@o5
+CATCAT
++
+?=CH+3
+@o6
+TAGTAG
++
+BBBBBB
+@p3/1
+TGTGGAAATT
++
+'H&=2F-+';
+@p3/2
+AAGTCTGGCG
++
+'B=BF*)IHA
+@q1/1	BC:Z:acgt
+ACAAAG
++
+A@4+89
+@q1/2	BC:Z:acgt
+CTGGGC
++
+&8'E.=
+@r:1#ACGT/1	RX:Z:AC-GT
+ACGTA
++
+*4)84
+@r:1#ACGT/2	OX:Z:tt
+TGCAT
++
+B)A%7
+@u#1:2	RX:Z:gg.cc
+AAAAC
++
+.8I(6
+@u3	RX:i:5	OX:Z:CC
+AAAAG
++
+I?6GC
+@z1	RG:Z:grp1
+
++
+

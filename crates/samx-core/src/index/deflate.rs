@@ -90,6 +90,10 @@ impl Drop for Decompressor {
 
 pub struct Compressor(*mut sys::libdeflate_compressor);
 
+// SAFETY: a libdeflate compressor has no thread affinity; it is owned exclusively and only used
+// through `&mut self`, so moving it to another thread is sound.
+unsafe impl Send for Compressor {}
+
 impl Compressor {
     pub fn new(level: i32) -> Self {
         // SAFETY: plain allocation; null is checked.
@@ -121,7 +125,9 @@ impl Drop for Compressor {
     }
 }
 
+/// CRC-32 (the gzip/BGZF one). crc32fast, not `libdeflate_crc32`: libdeflate-sys builds
+/// libdeflate without its PCLMUL path, which made the CRC about 4x slower than crc32fast's
+/// (a third of a level-0 BAM write). The values are the same.
 pub fn crc32(data: &[u8]) -> u32 {
-    // SAFETY: pointer and length describe a live slice.
-    unsafe { sys::libdeflate_crc32(0, data.as_ptr() as *const _, data.len()) }
+    crc32fast::hash(data)
 }

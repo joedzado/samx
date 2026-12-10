@@ -1,0 +1,10 @@
+@HD	VN:1.6
+@SQ	SN:chr1	LN:200
+@SQ	SN:chrX	LN:300
+@SQ	SN:chr2	LN:100
+@SQ	SN:chr3	LN:50
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools view -b -o /out/extra-sq-bam/files/o.bam /data/small/samfmt/extra_sq.bam
+r1	0	chr1	10	30	10M	*	0	0	ACGTACGTAC	IIIIIIIIII	NM:i:0
+r2	16	chr2	20	40	10M	*	0	0	ACGTACGTAC	IIIIIIIIII
+r3	0	chr3	5	20	10M	*	0	0	ACGTACGTAC	IIIIIIIIII
+r4	4	*	0	0	*	*	0	0	ACGTACGTAC	IIIIIIIIII

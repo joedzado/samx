@@ -1,0 +1,29 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE         1491         1491 100.00% raw         AP
+BLOCK       11         5654         5654 100.00% raw         RN
+BLOCK       12        59450          714   1.20% rNx16-cat   QS
+BLOCK       14          420          384  91.43% rNx16-cat   SC
+BLOCK       15         2292         2292 100.00% raw         BF
+BLOCK       16           10           10 100.00% raw         CF
+BLOCK       19          739          739 100.00% raw         MQ
+BLOCK       20         1956         1485  75.92% rNx16-cat   NS
+BLOCK       20          560          560 100.00% raw         NS
+BLOCK       21          967          775  80.14% rNx16-cat   MF
+BLOCK       21          210          210 100.00% raw         MF
+BLOCK       22          232          196  84.48% rNx16-cat   TS
+BLOCK       22           25           25 100.00% raw         TS
+BLOCK       23         1924         1924 100.00% raw         NP
+BLOCK       26          603          603 100.00% raw         FN
+BLOCK       27         3749          233   6.21% rNx16-cat   FC
+BLOCK       28        22303         5786  25.94% r4x16-o0    FP
+BLOCK       30        29250         8410  28.75% rNx16-cat   BA
+BLOCK       31        21578         6337  29.37% rNx16-cat   BS
+BLOCK       31          705          198  28.09% r4x16-o0    BS
+BLOCK       33           54           32  59.26% rNx16-cat   RI
+
+Number of containers                 119
+Number of slices                     119
+Number of sequences                 1189
+Number of bases                    59450
+Total file size                    82607
+Format overhead size               44549

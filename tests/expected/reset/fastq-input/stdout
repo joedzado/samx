@@ -1,0 +1,4 @@
+@HD	VN:1.6
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools reset /data/small/reset/reads.fq
+q1	77	*	0	0	*	*	0	0	ACGT	IIII
+q1	141	*	0	0	*	*	0	0	GG	II

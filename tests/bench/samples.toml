@@ -1,0 +1,12 @@
+# Benchmarks for `verify perf samples` (gate: samx <= 1x samtools wall time on every entry).
+# samples reads headers (and checks indexes / reference names) only.
+
+[[bench]]
+id = "large-headers-indexed"
+args = ["-h", "-i", "{large:HG002.GRCh38.300x_chr20.bam}", "{large:NA12878.final.cram}", "{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-headers-reference"
+args = ["-h", "-f", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:HG002.GRCh38.300x_chr20.bam}", "{large:NA12878.final.cram}"]
+check = "stdout"

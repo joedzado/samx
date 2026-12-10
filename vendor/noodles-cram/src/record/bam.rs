@@ -4,7 +4,7 @@
 use std::io;
 
 use noodles_bam::record::codec::encoder::data::field::{ty, write_value};
-use noodles_sam::alignment::record::data::field::{Tag, Value as SamValue};
+use noodles_sam::alignment::record::data::field::Value as SamValue;
 
 use super::{Feature, Record, ReferenceSequence};
 use crate::record::data::field::Value as CramValue;
@@ -46,7 +46,11 @@ pub struct BamScratch {
     /// Each tag written, with the offset of its first byte in the record (in order; the
     /// trailing `CG` of an overflowing CIGAR is not listed).
     pub fields: Vec<([u8; 2], usize)>,
+    /// samx patch: htslib's `fd->prefix` (the file name without its directory): a record
+    /// stored without a name is named `<prefix>:<number>` (just the number when empty).
+    pub name_prefix: Vec<u8>,
     qual: Vec<u8>,
+    name_buf: Vec<u8>,
 }
 
 fn invalid(msg: &str) -> io::Error {
@@ -83,7 +87,15 @@ impl Record<'_> {
             return Err(invalid("sequence-quality scores length mismatch"));
         }
 
+        let mut name_buf = std::mem::take(&mut scratch.name_buf);
         let name: &[u8] = match self.name {
+            Some(n) if !core_only && self.name_generated && !scratch.name_prefix.is_empty() => {
+                name_buf.clear();
+                name_buf.extend_from_slice(&scratch.name_prefix);
+                name_buf.push(b':');
+                name_buf.extend_from_slice(n);
+                &name_buf
+            }
             Some(n) if !core_only => n,
             _ => b"*",
         };
@@ -129,6 +141,7 @@ impl Record<'_> {
         dst.extend_from_slice(&core);
         dst.extend_from_slice(name);
         dst.push(0);
+        scratch.name_buf = name_buf;
 
         if overflow {
             dst.extend_from_slice(&((l_seq32 << 4) | OP_S).to_le_bytes());
@@ -177,14 +190,18 @@ impl Record<'_> {
         if self.bam_flags.is_unmapped() {
             return;
         }
-        let push = |dst: &mut Vec<u32>, op: u32, len: usize| {
-            if let Some(last) = dst.last_mut()
-                && *last & 0xf == op
-            {
-                *last = ((((*last >> 4) as usize) + len) as u32) << 4 | op;
-            } else {
-                dst.push(((len as u32) << 4) | op);
+        // htslib's `cram_decode_seq`: one op accumulates until a different op comes, and is
+        // written only if it has a length. So adjacent features of one op merge, and an op of
+        // length 0 (e.g. an empty insertion) is dropped without merging its neighbours
+        // (10M 0I 10M decodes as 10M10M).
+        let mut cur = (OP_M, 0usize);
+        let mut add = |dst: &mut Vec<u32>, op: u32, len: usize| {
+            if cur.1 > 0 && cur.0 != op {
+                dst.push(((cur.1 as u32) << 4) | cur.0);
+                cur.1 = 0;
             }
+            cur.0 = op;
+            cur.1 += len;
         };
         let mut read_position = 1;
         for feature in self.features {
@@ -200,16 +217,19 @@ impl Record<'_> {
             };
             let feature_position = usize::from(feature.position());
             if feature_position > read_position {
-                push(dst, OP_M, feature_position - read_position);
+                add(dst, OP_M, feature_position - read_position);
                 read_position = feature_position;
             }
             if matches!(op, OP_I | OP_S) {
                 read_position += len;
             }
-            push(dst, op, len);
+            add(dst, op, len);
         }
         if read_position <= self.read_length {
-            push(dst, OP_M, self.read_length - read_position + 1);
+            add(dst, OP_M, self.read_length - read_position + 1);
+        }
+        if cur.1 > 0 {
+            dst.push(((cur.1 as u32) << 4) | cur.0);
         }
     }
 
@@ -229,7 +249,7 @@ impl Record<'_> {
                 sequence,
             }) => {
                 let offset = start
-                    .checked_sub(usize::from(reference_start))
+                    .checked_sub(reference_start)
                     .ok_or_else(|| invalid("alignment start before embedded reference"))?;
                 (Some(sequence), offset)
             }
@@ -311,38 +331,12 @@ impl Record<'_> {
             dst.extend_from_slice(self.quality_scores);
             return;
         }
-        dst.resize(self.read_length, MISSING_QUALITY);
-        for feature in self.features {
-            match feature {
-                Feature::Scores {
-                    position,
-                    quality_scores,
-                } => {
-                    let start = usize::from(*position) - 1;
-                    if let Some(d) = dst.get_mut(start..start + quality_scores.len()) {
-                        d.copy_from_slice(quality_scores);
-                    }
-                }
-                Feature::ReadBase {
-                    position,
-                    quality_score,
-                    ..
-                }
-                | Feature::QualityScore {
-                    position,
-                    quality_score,
-                } => {
-                    if let Some(d) = dst.get_mut(usize::from(*position) - 1) {
-                        *d = *quality_score;
-                    }
-                }
-                _ => {}
-            }
-        }
+        super::quality_scores::from_features(self.features, self.read_length, dst);
     }
 
-    /// The tags as `Data::try_clone_into_vec` orders them: the stored tags, then the read group
-    /// from the RG data series (replacing a stored `RG` in place).
+    /// The tags as htslib's `cram_decode_aux` gives them: the stored tags as stored (an `RG`
+    /// among them is one the header lacks, or another writer's), then the read group from the
+    /// RG data series.
     fn write_data(&self, dst: &mut Vec<u8>, fields: &mut Vec<([u8; 2], usize)>) -> io::Result<()> {
         let Some(header) = self.header else {
             return Ok(());
@@ -357,24 +351,13 @@ impl Record<'_> {
             ),
             None => None,
         };
-        let mut rg_written = false;
         for (tag, value) in self.data {
-            if *tag == Tag::READ_GROUP
-                && let Some(name) = rg
-            {
-                if !rg_written {
-                    fields.push((*b"RG", dst.len()));
-                    write_rg(dst, name);
-                    rg_written = true;
-                }
-                continue;
-            }
             let t: &[u8; 2] = tag.as_ref();
             fields.push((*t, dst.len()));
             dst.extend_from_slice(t);
             write_typed_value(dst, value)?;
         }
-        if let (Some(name), false) = (rg, rg_written) {
+        if let Some(name) = rg {
             fields.push((*b"RG", dst.len()));
             write_rg(dst, name);
         }

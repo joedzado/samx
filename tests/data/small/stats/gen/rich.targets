@@ -1,0 +1,8 @@
+# comment line
+chrA	1000	3000
+chrA	2500	4000 overlapping
+chrA	9000	9100
+chrA 4001 4500
+nosuch	1	100
+chrC	100	2900
+chrB	1	8000

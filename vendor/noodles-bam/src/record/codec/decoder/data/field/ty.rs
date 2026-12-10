@@ -38,6 +38,8 @@ pub fn read_type(src: &mut &[u8]) -> Result<Type, DecodeError> {
         b'i' => Ok(Type::Int32),
         b'I' => Ok(Type::UInt32),
         b'f' => Ok(Type::Float),
+        // samx patch: htslib's `d` (8-byte little-endian double).
+        b'd' => Ok(Type::Double),
         b'Z' => Ok(Type::String),
         b'H' => Ok(Type::Hex),
         b'B' => Ok(Type::Array),

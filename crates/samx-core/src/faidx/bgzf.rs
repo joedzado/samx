@@ -126,7 +126,7 @@ pub struct ByteReader {
 }
 
 impl ByteReader {
-    pub fn open(path: &str) -> io::Result<Self> {
+    pub fn open(path: impl AsRef<std::path::Path>) -> io::Result<Self> {
         let mut f = File::open(path)?;
         if f.metadata()?.is_dir() {
             return Err(io::Error::other("Is a directory"));

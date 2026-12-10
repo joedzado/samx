@@ -27,3 +27,9 @@ check = "stdout"
 id = "large-sanitize-off"
 args = ["--no-PG", "-z", "off", "{large:chr20_2M.byname.bam}", "-"]
 check = "stdout"
+
+# SAM input (the shared fast SAM parser, samx_core::samfast).
+[[bench]]
+id = "large-sam-mate-score"
+args = ["--no-PG", "-m", "{large:chr20_2M.byname.sam}", "-"]
+check = "stdout"

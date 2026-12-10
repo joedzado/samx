@@ -1,0 +1,7 @@
+# Checksum 2.0 for file: /data/small/checksum/ref.fa
+# Aux tags:          BC,FI,QT,RT,TC
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      combined
+all        all             2  4c094d57  5e710ae1  047d28cd  4c094d57  11bb5cb3
+-          all             2  4c094d57  5e710ae1  047d28cd  4c094d57  11bb5cb3

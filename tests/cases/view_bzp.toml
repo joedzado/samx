@@ -1,0 +1,337 @@
+subcommand = "view"
+# samtools view -B (--remove-B), -z (--sanitize) and -P (--fetch-pairs). Fixtures:
+# tests/data/small/view_bzp (gen.py + make.sh) for -B and -P; -z reuses the fixmate sanitizer
+# targets (tests/data/small/fixmate/pairs.*).
+# -B cases read BAM: samx parses SAM with noodles, which has no B operator.
+# z-bam leaves out z07: bam_trim leaves its CIGAR and SEQ lengths apart, so neither samtools nor
+# samx can read that record back from BAM.
+in_scope_flags = ["-B", "--remove-B", "-z", "--sanitize", "-P", "--fetch-pairs"]
+
+# --- -B ------------------------------------------------------------------------------------
+
+[[case]]
+id = "B-sam"
+args = ["-B", "{in:view_bzp/backs.bam}"]
+flags = ["-B"]
+
+[[case]]
+id = "B-long"
+args = ["--remove-B", "-h", "{in:view_bzp/backs.bam}"]
+flags = ["--remove-B"]
+
+[[case]]
+id = "B-without"
+args = ["{in:view_bzp/backs.bam}"]
+
+[[case]]
+id = "B-bam"
+args = ["-B", "-b", "{in:view_bzp/backs.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "B-min-qlen"
+args = ["-B", "-m", "12", "{in:view_bzp/backs.bam}"]
+
+[[case]]
+id = "B-min-qlen-without"
+args = ["-m", "12", "{in:view_bzp/backs.bam}"]
+
+[[case]]
+id = "B-expr-before"
+args = ["-B", "-e", "qlen >= 14", "{in:view_bzp/backs.bam}"]
+
+[[case]]
+id = "B-expr-unselected"
+args = ["-B", "-e", "qlen >= 14", "-U", "{out:rej.sam}", "{in:view_bzp/backs.bam}"]
+files = [{ name = "rej.sam", compare = "sam" }]
+
+[[case]]
+id = "B-min-qlen-unselected"
+args = ["-B", "-m", "12", "-U", "{out:rej.sam}", "{in:view_bzp/backs.bam}"]
+files = [{ name = "rej.sam", compare = "sam" }]
+
+[[case]]
+id = "B-flags"
+args = ["-B", "-F", "4", "{in:view_bzp/backs.bam}"]
+
+[[case]]
+id = "B-count"
+args = ["-B", "-c", "-m", "10", "{in:view_bzp/backs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "B-region"
+args = ["-B", "{in:view_bzp/pairs.bam}", "chr1:1000-1500"]
+
+[[case]]
+id = "B-long-cigar"
+args = ["-B", "-e", "qname =~ \"^lb_\"", "{in:view_bzp/backs.bam}"]
+
+[[case]]
+id = "B-long-cigar-bam"
+args = ["-B", "-b", "{in:view_bzp/backs.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "B-threads"
+args = ["-B", "-@", "2", "{in:view_bzp/backs.bam}"]
+
+# --- -z ------------------------------------------------------------------------------------
+
+[[case]]
+id = "z-on"
+args = ["-z", "on", "{in:fixmate/pairs.bam}"]
+flags = ["-z"]
+
+[[case]]
+id = "z-all"
+args = ["--sanitize", "all", "{in:fixmate/pairs.bam}"]
+flags = ["--sanitize"]
+
+[[case]]
+id = "z-all-sam"
+args = ["-z", "all", "{in:fixmate/pairs.sam}"]
+
+[[case]]
+id = "z-off"
+args = ["-z", "off", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-star"
+args = ["-z", "*", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-pos-mqual"
+args = ["-z", "pos,mqual", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-unmap"
+args = ["-z", "unmap", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-cigar"
+args = ["-z", "cigar,unmap", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-cigdup"
+args = ["-z", "cigdup", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-cigarx"
+args = ["-z", "cigarx", "{in:fixmate/pairs.sam}"]
+
+[[case]]
+id = "z-aux"
+args = ["-z", "aux", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-off-then-pos"
+args = ["-z", "off,pos,unmap", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-all-then-none"
+args = ["-z", "all,none", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-prefix-keyword"
+args = ["-z", "onwards,mqualx", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-empty"
+args = ["-z", "", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-bad"
+args = ["-z", "nonsense", "{in:fixmate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "z-upper"
+args = ["-z", "ON", "{in:fixmate/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "z-count"
+args = ["-z", "all", "-c", "-F", "4", "{in:fixmate/pairs.bam}"]
+stdout = "text"
+
+[[case]]
+id = "z-filter-after"
+args = ["-z", "all", "-F", "4", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-unmap-unselected"
+args = ["-z", "all", "-q", "1", "-p", "{in:fixmate/pairs.bam}"]
+
+[[case]]
+id = "z-bam"
+args = ["-z", "all", "-b", "-e", "qname != \"z07\"", "{in:fixmate/pairs.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "z-cram"
+args = ["-z", "all", "{in:fixmate/pairs.cram}"]
+
+[[case]]
+id = "z-B"
+args = ["-z", "all", "-B", "{in:view_bzp/backs.bam}"]
+
+[[case]]
+id = "z-region"
+args = ["-z", "all", "{in:view_bzp/pairs.bam}", "chr2"]
+
+[[case]]
+id = "z-add-flags"
+args = ["-z", "all", "--add-flags", "1024", "{in:fixmate/pairs.bam}"]
+
+# --- -P ------------------------------------------------------------------------------------
+
+[[case]]
+id = "P-region"
+args = ["-P", "{in:view_bzp/pairs.bam}", "chr1:1000-2000"]
+flags = ["-P"]
+
+[[case]]
+id = "P-long"
+args = ["--fetch-pairs", "-h", "{in:view_bzp/pairs.bam}", "chr1:5000-5600"]
+flags = ["--fetch-pairs"]
+
+[[case]]
+id = "P-two-regions"
+args = ["-P", "{in:view_bzp/pairs.bam}", "chr1:1000-2000", "chr2:1-3000"]
+
+[[case]]
+id = "P-overlapping-regions"
+args = ["-P", "{in:view_bzp/pairs.bam}", "chr1:1000-2000", "chr1:1500-2500", "chr1:2500-2600"]
+
+[[case]]
+id = "P-whole-ref"
+args = ["-P", "{in:view_bzp/pairs.bam}", "chr2"]
+
+[[case]]
+id = "P-dot"
+args = ["-P", "{in:view_bzp/pairs.bam}", "."]
+
+[[case]]
+id = "P-star"
+args = ["-P", "{in:view_bzp/pairs.bam}", "*"]
+
+[[case]]
+id = "P-dot-and-region"
+args = ["-P", "{in:view_bzp/pairs.bam}", ".", "chr1:1000-1100"]
+
+[[case]]
+id = "P-star-and-region"
+args = ["-P", "{in:view_bzp/pairs.bam}", "chr2:1-400", "*"]
+
+[[case]]
+id = "P-start-only"
+args = ["-P", "{in:view_bzp/pairs.bam}", "chr1:8000"]
+
+[[case]]
+id = "P-unknown-ref"
+args = ["-P", "{in:view_bzp/pairs.bam}", "chrZ:1-100", "chr1:1000-1200"]
+
+[[case]]
+id = "P-bed"
+args = ["-P", "-L", "{in:view_bzp/regions.bed}", "{in:view_bzp/pairs.bam}"]
+
+[[case]]
+id = "P-bed-and-regions"
+args = ["-P", "-L", "{in:view_bzp/regions.bed}", "{in:view_bzp/pairs.bam}", "chr1:1500-5200"]
+
+[[case]]
+id = "P-bed-and-regions-disjoint"
+args = ["-P", "-L", "{in:view_bzp/far.bed}", "{in:view_bzp/pairs.bam}", "chr1:100-500", "chr2:9500-9800"]
+
+[[case]]
+id = "P-bed-and-regions-none-overlap"
+args = ["-P", "-L", "{in:view_bzp/far.bed}", "{in:view_bzp/pairs.bam}", "chr1:100-500"]
+stdout = "none"
+
+[[case]]
+id = "P-region-file"
+args = ["-P", "--region-file", "{in:view_bzp/regions.bed}", "{in:view_bzp/pairs.bam}"]
+
+[[case]]
+id = "P-multi"
+args = ["-P", "-M", "{in:view_bzp/pairs.bam}", "chr1:3000-4100"]
+
+[[case]]
+id = "P-filters"
+args = ["-P", "-q", "10", "-F", "256", "{in:view_bzp/pairs.bam}", "chr1:1000-6000"]
+
+[[case]]
+id = "P-flag-on"
+args = ["-P", "-f", "64", "{in:view_bzp/pairs.bam}", "chr1:1000-6000"]
+
+[[case]]
+id = "P-expr"
+args = ["-P", "-e", "mapq >= 30", "{in:view_bzp/pairs.bam}", "chr1:1000-6000"]
+
+[[case]]
+id = "P-tags"
+args = ["-P", "-x", "XN", "{in:view_bzp/pairs.bam}", "chr1:1000-3000"]
+
+[[case]]
+id = "P-keep-tags"
+args = ["-P", "--keep-tag", "RG", "{in:view_bzp/pairs.bam}", "chr1:1000-3000"]
+
+[[case]]
+id = "P-add-flags-ignored"
+args = ["-P", "--add-flags", "1024", "{in:view_bzp/pairs.bam}", "chr1:1000-3000"]
+
+[[case]]
+id = "P-unselected-ignored"
+args = ["-P", "-q", "50", "-U", "{out:rej.sam}", "{in:view_bzp/pairs.bam}", "chr1:1000-3000"]
+files = [{ name = "rej.sam", compare = "sam" }]
+
+[[case]]
+id = "P-unmap-ignored"
+args = ["-P", "-q", "50", "-p", "{in:view_bzp/pairs.bam}", "chr1:1000-3000"]
+
+[[case]]
+id = "P-sanitize-ignored"
+args = ["-P", "-z", "all", "{in:view_bzp/pairs.bam}", "chr1:1000-3000"]
+
+[[case]]
+id = "P-B"
+args = ["-P", "-B", "{in:view_bzp/pairs.bam}", "chr1:1000-3000"]
+
+[[case]]
+id = "P-counts"
+args = ["-P", "--save-counts", "{out:counts.json}", "-q", "10", "{in:view_bzp/pairs.bam}", "chr1:1000-6000"]
+files = [{ name = "counts.json", compare = "text" }]
+
+[[case]]
+id = "P-bam-out"
+args = ["-P", "-b", "-o", "{out:o.bam}", "{in:view_bzp/pairs.bam}", "chr1:2000-4000"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "P-cram"
+args = ["-P", "{in:view_bzp/pairs.cram}", "chr1:1000-2000", "chr2:1-3000"]
+
+[[case]]
+id = "P-samgz"
+args = ["-P", "{in:view_bzp/pairs.sam.gz}", "chr1:1000-2000", "chr2:1-3000"]
+
+[[case]]
+id = "P-threads"
+args = ["-P", "-@", "2", "{in:view_bzp/pairs.bam}", "chr1:1000-2000"]
+
+[[case]]
+id = "P-no-regions"
+args = ["-P", "{in:view_bzp/pairs.bam}"]
+stdout = "none"
+
+[[case]]
+id = "P-count"
+args = ["-P", "-c", "{in:view_bzp/pairs.bam}", "chr1"]
+stdout = "none"
+
+[[case]]
+id = "P-no-index"
+args = ["-P", "{in:view_bzp/pairs.sam}", "chr1:1000-2000"]
+stdout = "none"

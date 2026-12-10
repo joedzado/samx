@@ -1,0 +1,1641 @@
+subcommand = "mpileup"
+# samtools mpileup. Fixtures: tests/data/small/mpileup (make.sh: samtools 1.25 test/mpileup and
+# files derived from it). st-* are the test.pl commands (big outputs limited by a region). File
+# lists (-b) name /dev/stdin so they work in both test environments.
+# Cases whose exit status is non-zero check the status only.
+in_scope_flags = ["-6", "--illumina1.3+", "-A", "--count-orphans", "-b", "--bam-list", "-B", "--no-BAQ", "--no-baq", "-C", "--adjust-MQ", "--adjust-mq", "-d", "--max-depth", "-E", "--redo-BAQ", "--redo-baq", "-f", "--fasta-ref", "-G", "--exclude-RG", "--exclude-rg", "-l", "--positions", "-q", "--min-MQ", "--min-mq", "-Q", "--min-BQ", "--min-bq", "-r", "--region", "-R", "--ignore-RG", "--ignore-rg", "--rf", "--incl-flags", "--ff", "--excl-flags", "-x", "--ignore-overlaps-removal", "--disable-overlap-removal", "-X", "--customized-index", "-o", "--output", "-O", "--output-BP", "--output-bp", "--output-BP-5", "--output-bp-5", "-s", "--output-MQ", "--output-mq", "--output-QNAME", "--output-qname", "--output-extra", "--output-sep", "--output-empty", "--no-output-ins", "--no-output-ins-mods", "--no-output-del", "--no-output-ends", "--reverse-del", "-M", "--output-mods", "-a", "--input-fmt-option", "--reference", "--verbosity"]
+
+[[case]]
+id = "st-large-seq"
+args = ["-B", "-Q0", "-x", "-f", "{in:mpileup/ce.fa}", "-r", "CHROMOSOME_I:1000-1200", "{in:mpileup/ce#large_seq.bam}"]
+stdout = "text"
+flags = ["-B", "-Q", "-x", "-f", "-r"]
+
+[[case]]
+id = "st-ce-unmap"
+args = ["-Q0", "-x", "-f", "{in:mpileup/ce.fa}", "{in:mpileup/ce#unmap.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-ce-unmap1"
+args = ["-Q0", "-x", "-f", "{in:mpileup/ce.fa}", "{in:mpileup/ce#unmap1.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-ce-unmap2"
+args = ["-Q0", "-x", "-f", "{in:mpileup/ce.fa}", "{in:mpileup/ce#unmap2.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-c1-clip"
+args = ["-Q0", "-x", "-f", "{in:mpileup/c1.fa}", "{in:mpileup/c1#clip.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-c1-pad1"
+args = ["-Q0", "-x", "-f", "{in:mpileup/c1.fa}", "{in:mpileup/c1#pad1.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-c1-pad2"
+args = ["-Q0", "-x", "-f", "{in:mpileup/c1.fa}", "{in:mpileup/c1#pad2.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-c1-pad3"
+args = ["-Q0", "-x", "-f", "{in:mpileup/c1.fa}", "{in:mpileup/c1#pad3.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-xx-minimal"
+args = ["-Q0", "-x", "-f", "{in:mpileup/xx.fa}", "{in:mpileup/xx#minimal.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-xx-triplet"
+args = ["-Q0", "-x", "-f", "{in:mpileup/xx.fa}", "{in:mpileup/xx#triplet.bam}"]
+stdout = "text"
+flags = ["-Q", "-x", "-f"]
+
+[[case]]
+id = "st-x-sam"
+args = ["-x", "{in:mpileup/mpileup.1.sam}"]
+stdout = "text"
+flags = ["-x"]
+
+[[case]]
+id = "st-x-three-sam"
+args = ["-x", "{in:mpileup/mpileup.1.sam}", "{in:mpileup/mpileup.2.sam}", "{in:mpileup/mpileup.3.sam}"]
+stdout = "text"
+flags = ["-x"]
+
+[[case]]
+id = "st-f-sam"
+args = ["-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.sam}"]
+stdout = "text"
+flags = ["-x", "-f"]
+
+[[case]]
+id = "st-B-sam"
+args = ["-x", "-B", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.sam}"]
+stdout = "text"
+flags = ["-x", "-B", "-f"]
+
+[[case]]
+id = "st-overlap50-sam"
+args = ["-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/overlap50.sam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "st-overlap50-x-sam"
+args = ["-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/overlap50.sam}"]
+stdout = "text"
+flags = ["-x", "-f"]
+
+[[case]]
+id = "st-anomalous-sam"
+args = ["-x", "-Q0", "{in:mpileup/anomalous.sam}"]
+stdout = "text"
+flags = ["-x", "-Q"]
+
+[[case]]
+id = "st-anomalous-A-sam"
+args = ["-A", "-x", "-Q0", "{in:mpileup/anomalous.sam}"]
+stdout = "text"
+flags = ["-A", "-x", "-Q"]
+
+[[case]]
+id = "st-l-sam"
+args = ["-l", "{in:mpileup/regions}", "{in:mpileup/ce#5b.sam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "st-l-r-V-sam"
+args = ["-l", "{in:mpileup/regions}", "-r", "CHROMOSOME_V:40-60", "{in:mpileup/ce#5b.sam}"]
+stdout = "text"
+flags = ["-l", "-r"]
+
+[[case]]
+id = "st-l-r-I-sam"
+args = ["-l", "{in:mpileup/regions}", "-r", "CHROMOSOME_I:40-60", "{in:mpileup/ce#5b.sam}"]
+stdout = "text"
+flags = ["-l", "-r"]
+
+[[case]]
+id = "st-r17-sam"
+args = ["-x", "-r", "17", "{in:mpileup/mpileup.1.sam}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-r17-4000-sam"
+args = ["-x", "-r", "17:4000", "{in:mpileup/mpileup.1.sam}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-r17-commas-sam"
+args = ["-x", "-r", "17:4,000-4,010", "{in:mpileup/mpileup.1.sam}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-Q40-a-sam"
+args = ["-Q40", "-r", "17:1-4200", "-f", "{in:mpileup/mpileup.ref.fa}", "-a", "{in:mpileup/mpileup.1.sam}"]
+stdout = "text"
+flags = ["-Q", "-r", "-f", "-a"]
+
+[[case]]
+id = "st-x-bam"
+args = ["-x", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x"]
+
+[[case]]
+id = "st-x-three-bam"
+args = ["-x", "{in:mpileup/mpileup.1.bam}", "{in:mpileup/mpileup.2.bam}", "{in:mpileup/mpileup.3.bam}"]
+stdout = "text"
+flags = ["-x"]
+
+[[case]]
+id = "st-f-bam"
+args = ["-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x", "-f"]
+
+[[case]]
+id = "st-B-bam"
+args = ["-x", "-B", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x", "-B", "-f"]
+
+[[case]]
+id = "st-overlap50-bam"
+args = ["-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/overlap50.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "st-overlap50-x-bam"
+args = ["-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/overlap50.bam}"]
+stdout = "text"
+flags = ["-x", "-f"]
+
+[[case]]
+id = "st-anomalous-bam"
+args = ["-x", "-Q0", "{in:mpileup/anomalous.bam}"]
+stdout = "text"
+flags = ["-x", "-Q"]
+
+[[case]]
+id = "st-anomalous-A-bam"
+args = ["-A", "-x", "-Q0", "{in:mpileup/anomalous.bam}"]
+stdout = "text"
+flags = ["-A", "-x", "-Q"]
+
+[[case]]
+id = "st-l-bam"
+args = ["-l", "{in:mpileup/regions}", "{in:mpileup/ce#5b.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "st-l-r-V-bam"
+args = ["-l", "{in:mpileup/regions}", "-r", "CHROMOSOME_V:40-60", "{in:mpileup/ce#5b.bam}"]
+stdout = "text"
+flags = ["-l", "-r"]
+
+[[case]]
+id = "st-l-r-I-bam"
+args = ["-l", "{in:mpileup/regions}", "-r", "CHROMOSOME_I:40-60", "{in:mpileup/ce#5b.bam}"]
+stdout = "text"
+flags = ["-l", "-r"]
+
+[[case]]
+id = "st-r17-bam"
+args = ["-x", "-r", "17", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-r17-4000-bam"
+args = ["-x", "-r", "17:4000", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-r17-commas-bam"
+args = ["-x", "-r", "17:4,000-4,010", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-Q40-a-bam"
+args = ["-Q40", "-r", "17:1-4200", "-f", "{in:mpileup/mpileup.ref.fa}", "-a", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-Q", "-r", "-f", "-a"]
+
+[[case]]
+id = "st-x-cram"
+args = ["--input-fmt-option", "reference={in:mpileup/mpileup.ref.fa}", "-x", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-x"]
+
+[[case]]
+id = "st-x-three-cram"
+args = ["--input-fmt-option", "reference={in:mpileup/mpileup.ref.fa}", "-x", "{in:mpileup/mpileup.1.cram}", "{in:mpileup/mpileup.2.cram}", "{in:mpileup/mpileup.3.cram}"]
+stdout = "text"
+flags = ["-x"]
+
+[[case]]
+id = "st-f-cram"
+args = ["-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-x", "-f"]
+
+[[case]]
+id = "st-B-cram"
+args = ["-x", "-B", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-x", "-B", "-f"]
+
+[[case]]
+id = "st-overlap50-cram"
+args = ["-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/overlap50.cram}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "st-overlap50-x-cram"
+args = ["-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/overlap50.cram}"]
+stdout = "text"
+flags = ["-x", "-f"]
+
+[[case]]
+id = "st-anomalous-cram"
+args = ["-x", "-Q0", "{in:mpileup/anomalous.cram}"]
+stdout = "text"
+flags = ["-x", "-Q"]
+
+[[case]]
+id = "st-anomalous-A-cram"
+args = ["-A", "-x", "-Q0", "{in:mpileup/anomalous.cram}"]
+stdout = "text"
+flags = ["-A", "-x", "-Q"]
+
+[[case]]
+id = "st-l-cram"
+args = ["-l", "{in:mpileup/regions}", "{in:mpileup/ce#5b3.cram}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "st-l-r-V-cram"
+args = ["-l", "{in:mpileup/regions}", "-r", "CHROMOSOME_V:40-60", "{in:mpileup/ce#5b3.cram}"]
+stdout = "text"
+flags = ["-l", "-r"]
+
+[[case]]
+id = "st-l-r-I-cram"
+args = ["-l", "{in:mpileup/regions}", "-r", "CHROMOSOME_I:40-60", "{in:mpileup/ce#5b3.cram}"]
+stdout = "text"
+flags = ["-l", "-r"]
+
+[[case]]
+id = "st-r17-cram"
+args = ["--input-fmt-option", "reference={in:mpileup/mpileup.ref.fa}", "-x", "-r", "17", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-r17-4000-cram"
+args = ["--input-fmt-option", "reference={in:mpileup/mpileup.ref.fa}", "-x", "-r", "17:4000", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-r17-commas-cram"
+args = ["--input-fmt-option", "reference={in:mpileup/mpileup.ref.fa}", "-x", "-r", "17:4,000-4,010", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-x", "-r"]
+
+[[case]]
+id = "st-Q40-a-cram"
+args = ["-Q40", "-r", "17:1-4200", "-f", "{in:mpileup/mpileup.ref.fa}", "-a", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-Q", "-r", "-f", "-a"]
+
+[[case]]
+id = "st-6"
+args = ["-x", "-6", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x", "-6", "-f"]
+
+[[case]]
+id = "st-E"
+args = ["-x", "-E", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x", "-E", "-f"]
+
+[[case]]
+id = "st-R"
+args = ["-x", "-R", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-x", "-R", "-f"]
+
+[[case]]
+id = "st-6-overlapIllumina"
+args = ["-x", "-6", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/overlapIllumina.bam}"]
+stdout = "text"
+flags = ["-x", "-6", "-f"]
+
+[[case]]
+id = "st-B-Q1-bam"
+args = ["-B", "-x", "-Q1", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-B", "-x", "-Q", "-f"]
+
+[[case]]
+id = "st-B-Q1-cram"
+args = ["-B", "-x", "-Q1", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-B", "-x", "-Q", "-f"]
+
+[[case]]
+id = "st-1read-q61"
+args = ["-q", "61", "{in:mpileup/1read.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "st-1read-q60"
+args = ["-q", "60", "{in:mpileup/1read.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "st-1read-Q7"
+args = ["-Q", "7", "{in:mpileup/1read.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "st-1read-Q8"
+args = ["-Q", "8", "{in:mpileup/1read.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "st-mpileup-E"
+args = ["-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup-E.bam}"]
+stdout = "text"
+flags = ["-x", "-f"]
+
+[[case]]
+id = "st-mpileup-E-E"
+args = ["-E", "-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup-E.bam}"]
+stdout = "text"
+flags = ["-E", "-x", "-f"]
+
+[[case]]
+id = "st-G"
+args = ["-G", "{in:mpileup/rg_excl.txt}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-G"]
+
+[[case]]
+id = "st-stdin-f16-rev"
+args = ["-x", "-"]
+stdout = "text"
+flags = ["-x"]
+stdin = "mpileup/m1_rev.sam"
+
+[[case]]
+id = "st-stdin-rf"
+args = ["-x", "--rf", "0x10", "-"]
+stdout = "text"
+flags = ["-x", "--rf"]
+stdin = "mpileup/mpileup.1.sam"
+
+[[case]]
+id = "st-stdin-F16-fwd"
+args = ["-x", "-"]
+stdout = "text"
+flags = ["-x"]
+stdin = "mpileup/m1_fwd.sam"
+
+[[case]]
+id = "st-stdin-ff"
+args = ["-x", "--ff", "0x714", "-"]
+stdout = "text"
+flags = ["-x", "--ff"]
+stdin = "mpileup/mpileup.1.sam"
+
+[[case]]
+id = "st-deep-d8500"
+args = ["-x", "-d", "8500", "-B", "-f", "{in:mpileup/mpileup.ref.fa}", "-r", "17:100-110", "{in:mpileup/deep.bam}"]
+stdout = "text"
+flags = ["-x", "-d", "-B", "-f", "-r"]
+
+[[case]]
+id = "st-s"
+args = ["-Q0", "-s", "-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-Q", "-s", "-x", "-f"]
+
+[[case]]
+id = "st-O"
+args = ["-Q0", "-O", "-x", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-Q", "-O", "-x", "-f"]
+
+[[case]]
+id = "st-output-BP"
+args = ["--output-BP", "{in:mpileup/output-BP.sam}"]
+stdout = "text"
+flags = ["--output-BP"]
+
+[[case]]
+id = "st-output-BP-5"
+args = ["--output-BP-5", "{in:mpileup/output-BP.sam}"]
+stdout = "text"
+flags = ["--output-BP-5"]
+
+[[case]]
+id = "st-reverse-del"
+args = ["--reverse-del", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["--reverse-del"]
+
+[[case]]
+id = "st-output-extra-view001"
+args = ["-O", "--output-extra", "POS,FLAG,NM,QNAME,RG,ENDPOS", "{in:mpileup/view.001.sam}"]
+stdout = "text"
+flags = ["-O", "--output-extra"]
+
+[[case]]
+id = "st-xx-a-1"
+args = ["-ABQ0", "-a", "{in:mpileup/xx#depth1.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q", "-a"]
+
+[[case]]
+id = "st-xx-a-2"
+args = ["-ABQ0", "-a", "{in:mpileup/xx#depth2.sam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "st-xx-a-12"
+args = ["-ABQ0", "-a", "{in:mpileup/xx#depth1.sam}", "{in:mpileup/xx#depth2.sam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "st-xx-aa-1"
+args = ["-ABQ0", "-aa", "{in:mpileup/xx#depth1.sam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "st-xx-aa-2"
+args = ["-ABQ0", "-aa", "{in:mpileup/xx#depth2.sam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "st-xx-aa-12"
+args = ["-ABQ0", "-aa", "{in:mpileup/xx#depth1.sam}", "{in:mpileup/xx#depth2.sam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "st-xx-a-r"
+args = ["-ABQ0", "-a", "-r", "xx:5-16", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx#depth2.bam}"]
+stdout = "text"
+flags = ["-a", "-r"]
+
+[[case]]
+id = "st-xx-a-l"
+args = ["-ABQ0", "-a", "-l", "{in:mpileup/xx.bed}", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx#depth2.bam}"]
+stdout = "text"
+flags = ["-a", "-l"]
+
+[[case]]
+id = "st-xx-a-r2"
+args = ["-ABQ0", "-a", "-r", "xx:8-13", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx#depth2.bam}"]
+stdout = "text"
+flags = ["-a", "-r"]
+
+[[case]]
+id = "st-xx-a-l2"
+args = ["-ABQ0", "-a", "-l", "{in:mpileup/xx.bed2}", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx#depth2.bam}"]
+stdout = "text"
+flags = ["-a", "-l"]
+
+[[case]]
+id = "st-xx-a-a-r"
+args = ["-ABQ0", "-a", "-a", "-r", "xx:5-16", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx#depth2.bam}"]
+stdout = "text"
+flags = ["-a", "-r"]
+
+[[case]]
+id = "st-xx-a-a-l"
+args = ["-ABQ0", "-a", "-a", "-l", "{in:mpileup/xx.bed}", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx#depth2.bam}"]
+stdout = "text"
+flags = ["-a", "-l"]
+
+[[case]]
+id = "st-xx-a-s"
+args = ["-ABQ0", "-a", "-s", "{in:mpileup/xx#depth1.sam}", "{in:mpileup/xx#depth2.sam}"]
+stdout = "text"
+flags = ["-a", "-s"]
+
+[[case]]
+id = "st-xx-a-O"
+args = ["-ABQ0", "-a", "-O", "{in:mpileup/xx#depth1.sam}", "{in:mpileup/xx#depth2.sam}"]
+stdout = "text"
+flags = ["-a", "-O"]
+
+[[case]]
+id = "st-xx-a-sO"
+args = ["-ABQ0", "-a", "-sO", "{in:mpileup/xx#depth1.sam}", "{in:mpileup/xx#depth2.sam}"]
+stdout = "text"
+flags = ["-a", "-s", "-O"]
+
+[[case]]
+id = "st-xx3"
+args = ["-ABQ0", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st-xx3-xy"
+args = ["-ABQ0", "-r", "xy:5-6", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "st-xx3-4-10"
+args = ["-ABQ0", "-r", "xx:4-10", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "st-xx3-9"
+args = ["-ABQ0", "-r", "xx:9", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "st-xx3-a"
+args = ["-ABQ0", "-a", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "st-xx3-xy-a"
+args = ["-ABQ0", "-a", "-r", "xy:5-6", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r", "-a"]
+
+[[case]]
+id = "st-xx3-4-10-a"
+args = ["-ABQ0", "-a", "-r", "xx:4-10", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r", "-a"]
+
+[[case]]
+id = "st-xx3-9-a"
+args = ["-ABQ0", "-a", "-r", "xx:9", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r", "-a"]
+
+[[case]]
+id = "st-xx3-aa"
+args = ["-ABQ0", "-aa", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "st-xx3-xy-aa"
+args = ["-ABQ0", "-aa", "-r", "xy:5-6", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r", "-a"]
+
+[[case]]
+id = "st-xx3-4-10-aa"
+args = ["-ABQ0", "-aa", "-r", "xx:4-10", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r", "-a"]
+
+[[case]]
+id = "st-xx3-9-aa"
+args = ["-ABQ0", "-aa", "-r", "xx:9", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r", "-a"]
+
+[[case]]
+id = "st-xx3-l3"
+args = ["-ABQ0", "-l", "{in:mpileup/xx.bed3}", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "st-xx3-aa-l3"
+args = ["-ABQ0", "-aa", "-l", "{in:mpileup/xx.bed3}", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-a", "-l"]
+
+[[case]]
+id = "st-mp2018-aB"
+args = ["-aB", "-f", "{in:mpileup/mp_2018.fa}", "{in:mpileup/mp_2018.sam}"]
+stdout = "text"
+flags = ["-a", "-B", "-f"]
+
+[[case]]
+id = "st-mp2018-aaB"
+args = ["-aaB", "-f", "{in:mpileup/mp_2018.fa}", "{in:mpileup/mp_2018.sam}"]
+stdout = "text"
+flags = ["-a", "-B", "-f"]
+
+[[case]]
+id = "st-mp-D"
+args = ["-ABQ0", "-f", "{in:mpileup/mp.fa}", "{in:mpileup/mp_D.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q", "-f"]
+
+[[case]]
+id = "st-mp-DI"
+args = ["-ABQ0", "-f", "{in:mpileup/mp.fa}", "{in:mpileup/mp_DI.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q", "-f"]
+
+[[case]]
+id = "st-mp-I"
+args = ["-ABQ0", "-f", "{in:mpileup/mp.fa}", "{in:mpileup/mp_I.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q", "-f"]
+
+[[case]]
+id = "st-mp-ID"
+args = ["-ABQ0", "-f", "{in:mpileup/mp.fa}", "{in:mpileup/mp_ID.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q", "-f"]
+
+[[case]]
+id = "st-mp-N"
+args = ["-ABQ0", "-f", "{in:mpileup/mp.fa}", "{in:mpileup/mp_N.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q", "-f"]
+
+[[case]]
+id = "st-mp-N2"
+args = ["-ABQ0", "-f", "{in:mpileup/mp.fa}", "{in:mpileup/mp_N2.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q", "-f"]
+
+[[case]]
+id = "st-mp-P"
+args = ["-ABQ0", "-f", "{in:mpileup/mp.fa}", "{in:mpileup/mp_P.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q", "-f"]
+
+[[case]]
+id = "st-mp-ID-rev"
+args = ["-ABQ0", "--reverse-del", "-f", "{in:mpileup/mp.fa}", "{in:mpileup/mp_ID_rev.sam}"]
+stdout = "text"
+flags = ["--reverse-del"]
+
+[[case]]
+id = "st-no-output-del"
+args = ["--no-output-del", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--no-output-del"]
+
+[[case]]
+id = "st-no-output-del2"
+args = ["--no-output-del", "--no-output-del", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--no-output-del"]
+
+[[case]]
+id = "st-no-output-ins"
+args = ["--no-output-ins", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--no-output-ins"]
+
+[[case]]
+id = "st-no-output-ins2"
+args = ["--no-output-ins", "--no-output-ins", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--no-output-ins"]
+
+[[case]]
+id = "st-no-output-del-ins2"
+args = ["--no-output-del", "--no-output-del", "--no-output-ins", "--no-output-ins", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--no-output-del", "--no-output-ins"]
+
+[[case]]
+id = "st-no-output-ends"
+args = ["--no-output-ends", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--no-output-ends"]
+
+[[case]]
+id = "st-output-mods"
+args = ["-x", "-Q0", "--output-mods", "{in:mpileup/mod1.sam}"]
+stdout = "text"
+flags = ["--output-mods"]
+
+[[case]]
+id = "st-no-output-ins-mods"
+args = ["-x", "-Q0", "--output-mods", "--no-output-ins-mods", "{in:mpileup/mod1.sam}"]
+stdout = "text"
+flags = ["--output-mods", "--no-output-ins-mods"]
+
+[[case]]
+id = "b-list"
+args = ["-b", "{in:mpileup/list_stdin.txt}", "-f", "{in:mpileup/mpileup.ref.fa.gz}"]
+stdout = "text"
+flags = ["-b", "-f"]
+stdin = "mpileup/small.bam"
+
+[[case]]
+id = "b-list-two"
+args = ["-b", "{in:mpileup/list_stdin2.txt}", "-f", "{in:mpileup/mpileup.ref.fa.gz}"]
+stdout = "text"
+flags = ["-b", "-f"]
+stdin = "mpileup/small.bam"
+
+[[case]]
+id = "b-list-cram"
+args = ["-b", "{in:mpileup/list_stdin.txt}", "-f", "{in:mpileup/mpileup.ref.fa.gz}"]
+stdout = "text"
+flags = ["-b", "-f"]
+stdin = "mpileup/mpileup.1.cram"
+
+[[case]]
+id = "b-urllist"
+args = ["-b", "{in:mpileup/urllist_stdin.txt}", "-f", "{in:mpileup/mpileup.ref.fa.gz}"]
+stdout = "text"
+flags = ["-b", "-f"]
+stdin = "mpileup/small.bam"
+
+[[case]]
+id = "b-list-blank"
+args = ["-b", "{in:mpileup/list_blank.txt}"]
+stdout = "text"
+flags = ["-b"]
+stdin = "mpileup/small.bam"
+
+[[case]]
+id = "b-list-missing"
+args = ["-b", "{in:mpileup/list_missing.txt}"]
+stdout = "text"
+flags = ["-b"]
+stdin = "mpileup/small.bam"
+
+[[case]]
+id = "b-nonexist"
+args = ["-b", "{in:mpileup/nonexist.list}"]
+stdout = "text"
+flags = ["-b"]
+
+[[case]]
+id = "b-empty"
+args = ["-b", "/dev/null"]
+stdout = "text"
+flags = ["-b"]
+
+[[case]]
+id = "b-and-X"
+args = ["-X", "-b", "{in:mpileup/list_stdin.txt}"]
+stdout = "text"
+flags = ["-b", "-X"]
+stdin = "mpileup/small.bam"
+
+[[case]]
+id = "ff-0x14-bgzf-ref-bam"
+args = ["-B", "--ff", "0x14", "-f", "{in:mpileup/mpileup.ref.fa.gz}", "-r17:1050-1060", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["-B", "--ff", "-f", "-r"]
+
+[[case]]
+id = "ff-0x14-bgzf-ref-cram"
+args = ["-B", "--ff", "0x14", "-f", "{in:mpileup/mpileup.ref.fa.gz}", "-r17:1050-1060", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-B", "--ff", "-f", "-r"]
+
+[[case]]
+id = "overlap"
+args = ["-r", "chr3:128814150-128814250", "{in:mpileup/overlap.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "beyond-ref-a"
+args = ["-Ba", "-f", "{in:mpileup/beyond_ref.fa}", "{in:mpileup/beyond_ref.sam}"]
+stdout = "text"
+flags = ["-B", "-a", "-f"]
+
+[[case]]
+id = "beyond-ref-aa"
+args = ["-Baa", "-f", "{in:mpileup/beyond_ref.fa}", "{in:mpileup/beyond_ref.sam}"]
+stdout = "text"
+flags = ["-B", "-a", "-f"]
+
+[[case]]
+id = "issue2363"
+args = ["-B", "-f", "{in:mpileup/Issue2363.fa}", "{in:mpileup/Issue2363.sam}"]
+stdout = "text"
+flags = ["-B", "-f"]
+
+[[case]]
+id = "multi-bam"
+args = ["-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.bam}", "{in:mpileup/mpileup.2.bam}", "{in:mpileup/mpileup.3.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "multi-mixed"
+args = ["-f", "{in:mpileup/mpileup.ref.fa}", "-r", "17:1-1500", "{in:mpileup/mpileup.1.cram}", "{in:mpileup/mpileup.2.bam}", "{in:mpileup/mpileup.3.sam.gz}"]
+stdout = "text"
+flags = ["-f", "-r"]
+
+[[case]]
+id = "multi-mixed-seq"
+args = ["-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.cram}", "{in:mpileup/mpileup.2.sam}", "{in:mpileup/mpileup.3.sam.gz}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "r-samgz-cram"
+args = ["-f", "{in:mpileup/mpileup.ref.fa}", "-r", "17:1000-2000", "{in:mpileup/mpileup.1.sam.gz}", "{in:mpileup/mpileup.2.cram}"]
+stdout = "text"
+flags = ["-f", "-r"]
+
+[[case]]
+id = "C50"
+args = ["-C", "50", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-C", "-f"]
+
+[[case]]
+id = "C20-q30"
+args = ["-C", "20", "-q", "30", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-C", "-q", "-f"]
+
+[[case]]
+id = "C5"
+args = ["-C", "5", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-C", "-f"]
+
+[[case]]
+id = "E-C50-Q20"
+args = ["-E", "-C", "50", "-Q", "20", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.2.bam}"]
+stdout = "text"
+flags = ["-E", "-C", "-Q", "-f"]
+
+[[case]]
+id = "d1"
+args = ["-d", "1", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-d", "-f"]
+
+[[case]]
+id = "d0-deep"
+args = ["-d", "0", "-B", "-r", "17:100-105", "{in:mpileup/deep.bam}"]
+stdout = "text"
+flags = ["-d", "-B", "-r"]
+
+[[case]]
+id = "d5-deep"
+args = ["-d", "5", "-B", "{in:mpileup/deep.sam}"]
+stdout = "text"
+flags = ["-d", "-B"]
+
+[[case]]
+id = "d-negative"
+args = ["-d", "-3", "-B", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-d", "-B"]
+
+[[case]]
+id = "d100-deep"
+args = ["-d", "100", "-x", "-B", "{in:mpileup/deep.sam}"]
+stdout = "text"
+flags = ["-d", "-x", "-B"]
+
+[[case]]
+id = "M"
+args = ["-x", "-Q0", "-M", "{in:mpileup/mod1.sam}"]
+stdout = "text"
+flags = ["-M"]
+
+[[case]]
+id = "M-bam"
+args = ["-x", "-Q0", "-M", "{in:mpileup/mod1.bam}"]
+stdout = "text"
+flags = ["-M"]
+
+[[case]]
+id = "M-no-ins"
+args = ["-x", "-Q0", "-M", "--no-output-ins", "{in:mpileup/mod1.sam}"]
+stdout = "text"
+flags = ["-M", "--no-output-ins"]
+
+[[case]]
+id = "M-no-ins2"
+args = ["-x", "-Q0", "-M", "--no-output-ins", "--no-output-ins", "{in:mpileup/mod1.sam}"]
+stdout = "text"
+flags = ["-M", "--no-output-ins"]
+
+[[case]]
+id = "M-s-O-BP5"
+args = ["-x", "-Q0", "-M", "-s", "-O", "--output-BP-5", "{in:mpileup/mod1.sam}"]
+stdout = "text"
+flags = ["-M", "-s", "-O", "--output-BP-5"]
+
+[[case]]
+id = "M-rev-del-no-ins-mods"
+args = ["-x", "-Q0", "-M", "--reverse-del", "--no-output-ins-mods", "{in:mpileup/mod1.sam}"]
+stdout = "text"
+flags = ["-M", "--reverse-del", "--no-output-ins-mods"]
+
+[[case]]
+id = "extra-fields"
+args = ["--output-extra", "QNAME,FLAG,RNAME,POS,MAPQ,RNEXT,PNEXT,RLEN,ENDPOS", "-r", "17:100-400", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "extra-cigar-seq"
+args = ["--output-extra", "CIGAR,TLEN,SEQ,QUAL,RG,XYZ,MD,NM", "-r", "17:100-300", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+flags = ["--output-extra", "-r"]
+
+[[case]]
+id = "extra-sep-empty"
+args = ["--output-extra", "RG,X0,XT,AM", "--output-sep", ";", "--output-empty", "-", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--output-extra", "--output-sep", "--output-empty"]
+
+[[case]]
+id = "extra-twice"
+args = ["--output-extra", "RG", "--output-extra", "NM,MD", "-s", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--output-extra", "-s"]
+
+[[case]]
+id = "extra-comma"
+args = ["--output-extra", ",", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "QNAME-s-O-BP5-a"
+args = ["--output-QNAME", "-s", "-O", "--output-BP-5", "-a", "-r", "17:300-700", "{in:mpileup/small.bam}", "{in:mpileup/mpileup.2.bam}"]
+stdout = "text"
+flags = ["--output-QNAME", "-s", "-O", "--output-BP-5", "-a"]
+
+[[case]]
+id = "qname-r-aa"
+args = ["--output-qname", "-r", "17:500-600", "-a", "-a", "{in:mpileup/mpileup.3.bam}"]
+stdout = "text"
+flags = ["--output-qname", "-r", "-a"]
+
+[[case]]
+id = "extra-view001-bam"
+args = ["-O", "--output-extra", "XA,XB,XC,XD,XE,XF,XG,XH,XI,XJ,XK,XL,XM,XN,XO,XP,XQ,XR,XS,XT,XU,XV,XW,XX,XY,XZ,BC,B0,B1,B2,B3,B4,B5,B6,Z0,Z1,Z2,H0,A0,F0,F1,F2,F3", "{in:mpileup/view.001.bam}"]
+stdout = "text"
+flags = ["-O", "--output-extra"]
+
+[[case]]
+id = "rf-names"
+args = ["--rf", "PAIRED,READ1", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "incl-excl-flags"
+args = ["--incl-flags", "64", "--excl-flags", "0", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--incl-flags", "--excl-flags"]
+
+[[case]]
+id = "rf-bogus"
+args = ["--rf", "BOGUS", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--rf"]
+
+[[case]]
+id = "ff-list"
+args = ["--ff", "0x10,0x20", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--ff"]
+
+[[case]]
+id = "G-R"
+args = ["-G", "{in:mpileup/rg_excl.txt}", "-R", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-G", "-R"]
+
+[[case]]
+id = "G-nonexist"
+args = ["-G", "{in:mpileup/nonexist.txt}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-G"]
+
+[[case]]
+id = "B-E"
+args = ["-B", "-E", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-B", "-E"]
+
+[[case]]
+id = "X-bai"
+args = ["-X", "{in:mpileup/x.bam}", "{in:mpileup/x_custom.bai}", "-r", "17:100-200"]
+stdout = "text"
+flags = ["-X", "-r"]
+
+[[case]]
+id = "X-csi"
+args = ["-X", "{in:mpileup/mpileup.2.bam}", "{in:mpileup/m2.csi}", "-r", "17:100-200"]
+stdout = "text"
+flags = ["-X", "-r"]
+
+[[case]]
+id = "X-odd"
+args = ["-X", "{in:mpileup/x.bam}", "-r", "17:100-200"]
+stdout = "text"
+flags = ["-X", "-r"]
+
+[[case]]
+id = "X-no-region"
+args = ["--customized-index", "{in:mpileup/x.bam}", "{in:mpileup/x_custom.bai}"]
+stdout = "text"
+flags = ["--customized-index"]
+
+[[case]]
+id = "o"
+args = ["-o", "{out:out.txt}", "{in:mpileup/small.bam}"]
+stdout = "text"
+files = [{ name = "out.txt", compare = "text" }]
+flags = ["-o"]
+
+[[case]]
+id = "output-r"
+args = ["--output", "{out:out.txt}", "-r", "17:10-20", "{in:mpileup/mpileup.1.bam}"]
+stdout = "text"
+files = [{ name = "out.txt", compare = "text" }]
+flags = ["--output", "-r"]
+
+[[case]]
+id = "o-bad-dir"
+args = ["-o", "/nonexistent/dir/x", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-o"]
+
+[[case]]
+id = "cram-reference"
+args = ["--reference", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "cram-fmt-option"
+args = ["--input-fmt-option", "reference={in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "fmt-option-bogus"
+args = ["--input-fmt-option", "bogus=1", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "0", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-bad"
+args = ["--verbosity", "x", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "threads"
+args = ["--threads", "2", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "at-threads"
+args = ["-@", "2", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "input-fmt"
+args = ["--input-fmt", "sam", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "output-fmt"
+args = ["--output-fmt", "sam", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bogus-option"
+args = ["--bogus", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "B-only"
+args = ["-B"]
+stdout = "text"
+flags = ["-B"]
+
+[[case]]
+id = "nonexist-bam"
+args = ["{in:mpileup/nonexist.bam}"]
+stdout = "text"
+
+[[case]]
+id = "r-unindexed-sam"
+args = ["-r", "17:100-200", "{in:mpileup/mpileup.1.sam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-stdin"
+args = ["-r", "17:100-200", "-"]
+stdout = "text"
+flags = ["-r"]
+stdin = "mpileup/mpileup.1.bam"
+
+[[case]]
+id = "stdin-bam"
+args = ["-"]
+stdout = "text"
+stdin = "mpileup/small.bam"
+
+[[case]]
+id = "r-nosuchref"
+args = ["-r", "nosuchref", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-backwards"
+args = ["-r", "17:300-200", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-dot"
+args = ["-r", ".", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-star"
+args = ["-r", "*", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "r-dot-cram"
+args = ["--input-fmt-option", "reference={in:mpileup/mpileup.ref.fa}", "-r", ".", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "cram-noref"
+args = ["{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+
+[[case]]
+id = "r-dot-aa"
+args = ["-aa", "-r", ".", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-a", "-r"]
+
+[[case]]
+id = "r-cram-aa"
+args = ["-aa", "-r", "17:50-60", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-a", "-r", "-f"]
+
+[[case]]
+id = "r-cram-a-chrom"
+args = ["-a", "-r", "17", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/mpileup.1.cram}"]
+stdout = "text"
+flags = ["-a", "-r", "-f"]
+
+[[case]]
+id = "l-a-5b"
+args = ["-l", "{in:mpileup/regions}", "-a", "{in:mpileup/ce#5b.bam}"]
+stdout = "text"
+flags = ["-l", "-a"]
+
+[[case]]
+id = "l-aa-5b-sam"
+args = ["-l", "{in:mpileup/regions}", "-aa", "{in:mpileup/ce#5b.sam}"]
+stdout = "text"
+flags = ["-l", "-a"]
+
+[[case]]
+id = "l-aa-xx"
+args = ["-l", "{in:mpileup/xx.bed}", "-aa", "{in:mpileup/xx#depth1.sam}", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-l", "-a"]
+
+[[case]]
+id = "l-nonexist"
+args = ["-l", "{in:mpileup/nonexist.bed}", "{in:mpileup/xx#depth1.sam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "6-Q0-B-overlapIllumina"
+args = ["-6", "-Q", "0", "-B", "{in:mpileup/overlapIllumina.bam}"]
+stdout = "text"
+flags = ["-6", "-Q", "-B"]
+
+[[case]]
+id = "anomalous-q0-Q0-A-x-B"
+args = ["-q", "0", "-Q", "0", "-A", "-x", "-B", "{in:mpileup/anomalous.sam}"]
+stdout = "text"
+flags = ["-q", "-Q", "-A", "-x", "-B"]
+
+[[case]]
+id = "indels-s-O-BP5-QNAME"
+args = ["-s", "-O", "--output-BP-5", "--output-QNAME", "-Q", "0", "-B", "-A", "{in:mpileup/indels.sam}"]
+stdout = "text"
+flags = ["-s", "-O", "--output-BP-5", "--output-QNAME"]
+
+[[case]]
+id = "indels-revdel-nodel-noins"
+args = ["--reverse-del", "--no-output-del", "--no-output-ins", "-A", "-B", "{in:mpileup/indels.bam}"]
+stdout = "text"
+flags = ["--reverse-del", "--no-output-del", "--no-output-ins"]
+
+[[case]]
+id = "indels-noends-nodel2"
+args = ["--no-output-ends", "--no-output-del", "--no-output-del", "-A", "-B", "{in:mpileup/indels.cram}"]
+stdout = "text"
+flags = ["--no-output-ends", "--no-output-del"]
+
+[[case]]
+id = "indels-A-f"
+args = ["-A", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/indels.sam}"]
+stdout = "text"
+flags = ["-A", "-f"]
+
+[[case]]
+id = "xx-triplet-minimal"
+args = ["-x", "-f", "{in:mpileup/xx.fa}", "-Q0", "{in:mpileup/xx#triplet.bam}", "{in:mpileup/xx#minimal.bam}"]
+stdout = "text"
+flags = ["-x", "-f", "-Q"]
+
+[[case]]
+id = "c1-multi"
+args = ["-Q0", "-f", "{in:mpileup/c1.fa}", "{in:mpileup/c1#pad1.bam}", "{in:mpileup/c1#pad2.bam}", "{in:mpileup/c1#pad3.bam}", "{in:mpileup/c1#clip.bam}"]
+stdout = "text"
+flags = ["-Q", "-f"]
+
+[[case]]
+id = "ce-unmap-multi"
+args = ["-Q0", "-f", "{in:mpileup/ce.fa}", "{in:mpileup/ce#unmap.bam}", "{in:mpileup/ce#unmap1.bam}", "{in:mpileup/ce#unmap2.bam}"]
+stdout = "text"
+flags = ["-Q", "-f"]
+
+[[case]]
+id = "large-seq-E"
+args = ["-E", "-Q0", "-f", "{in:mpileup/ce.fa}", "-r", "CHROMOSOME_I:1000-1200", "{in:mpileup/ce#large_seq.bam}"]
+stdout = "text"
+flags = ["-E", "-Q", "-f", "-r"]
+
+[[case]]
+id = "large-seq-B-r"
+args = ["-B", "-Q0", "{in:mpileup/ce#large_seq.bam}", "-r", "CHROMOSOME_I:1000-1200"]
+stdout = "text"
+flags = ["-B", "-Q", "-r"]
+
+[[case]]
+id = "mp-multi"
+args = ["-f", "{in:mpileup/mp.fa}", "-Q0", "-A", "{in:mpileup/mp_D.sam}", "{in:mpileup/mp_DI.sam}", "{in:mpileup/mp_I.sam}", "{in:mpileup/mp_ID.sam}", "{in:mpileup/mp_N.sam}", "{in:mpileup/mp_N2.sam}", "{in:mpileup/mp_P.sam}", "{in:mpileup/mp_ID_rev.sam}"]
+stdout = "text"
+flags = ["-f", "-Q", "-A"]
+
+[[case]]
+id = "mp-revdel-s-O"
+args = ["-f", "{in:mpileup/mp.fa}", "-Q0", "-A", "--reverse-del", "-s", "-O", "{in:mpileup/mp_ID_rev.sam}", "{in:mpileup/mp_N2.sam}"]
+stdout = "text"
+flags = ["--reverse-del", "-s", "-O"]
+
+[[case]]
+id = "mp2018-aa"
+args = ["-aa", "-f", "{in:mpileup/mp_2018.fa}", "{in:mpileup/mp_2018.sam}"]
+stdout = "text"
+flags = ["-a", "-f"]
+
+[[case]]
+id = "mp2018-aaa"
+args = ["-a", "-a", "-a", "-f", "{in:mpileup/mp_2018.fa}", "{in:mpileup/mp_2018.sam}"]
+stdout = "text"
+flags = ["-a", "-f"]
+
+[[case]]
+id = "f-nonexist"
+args = ["-f", "{in:mpileup/nonexist.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-f"]
+
+[[case]]
+id = "Q100-s-O"
+args = ["-Q", "100", "-s", "-O", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-Q", "-s", "-O"]
+
+[[case]]
+id = "Q-negative"
+args = ["-Q", "-5", "-B", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-Q", "-B", "-f"]
+
+[[case]]
+id = "long-filters"
+args = ["-q", "-1", "--min-MQ=20", "--min-BQ", "30", "--adjust-MQ", "40", "--max-depth", "50", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--min-MQ", "--min-BQ", "--adjust-MQ", "--max-depth"]
+
+[[case]]
+id = "long-filters-lower"
+args = ["--min-mq", "20", "--min-bq", "30", "--adjust-mq", "40", "-f", "{in:mpileup/mpileup.ref.fa}", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--min-mq", "--min-bq", "--adjust-mq"]
+
+[[case]]
+id = "long-flags"
+args = ["--count-orphans", "--no-BAQ", "--illumina1.3+", "--ignore-RG", "--disable-overlap-removal", "--output-MQ", "--output-BP", "--positions", "{in:mpileup/xx.bed}", "--region", "xx:1-20", "{in:mpileup/xx#depth1.bam}"]
+stdout = "text"
+flags = ["--count-orphans", "--no-BAQ", "--illumina1.3+", "--ignore-RG", "--disable-overlap-removal", "--output-MQ", "--output-BP", "--positions", "--region"]
+
+[[case]]
+id = "long-flags-lower"
+args = ["--no-baq", "--ignore-rg", "--output-mq", "--output-bp", "--output-bp-5", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--no-baq", "--ignore-rg", "--output-mq", "--output-bp", "--output-bp-5"]
+
+[[case]]
+id = "long-flags2"
+args = ["--ignore-overlaps-removal", "--redo-BAQ", "--fasta-ref", "{in:mpileup/mpileup.ref.fa}", "--exclude-RG", "{in:mpileup/rg_excl.txt}", "--output-mods", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--ignore-overlaps-removal", "--redo-BAQ", "--fasta-ref", "--exclude-RG", "--output-mods"]
+
+[[case]]
+id = "long-flags2-lower"
+args = ["--redo-baq", "--fasta-ref", "{in:mpileup/mpileup.ref.fa}", "--exclude-rg", "{in:mpileup/rg_excl.txt}", "--bam-list", "{in:mpileup/list_stdin.txt}"]
+stdout = "text"
+flags = ["--redo-baq", "--exclude-rg", "--bam-list"]
+stdin = "mpileup/small.bam"
+
+[[case]]
+id = "abbrev-unique"
+args = ["--ignore-overlaps", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "abbrev-ambiguous"
+args = ["--output-b", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "abbrev-ambiguous2"
+args = ["--no-output", "{in:mpileup/small.bam}"]
+stdout = "text"
+
+[[case]]
+id = "hdr-mismatch-sam"
+args = ["-ABQ0", "{in:mpileup/xx#depth3.bam}", "{in:mpileup/xx#depth1.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q"]
+
+[[case]]
+id = "hdr-mismatch-bam"
+args = ["-ABQ0", "{in:mpileup/xx#depth3.bam}", "{in:mpileup/xx#depth1.bam}"]
+stdout = "text"
+
+[[case]]
+id = "hdr-mismatch-bam2"
+args = ["-ABQ0", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx#depth3.sam}"]
+stdout = "text"
+
+[[case]]
+id = "hdr-mismatch-r"
+args = ["-ABQ0", "-r", "xx:1-20", "{in:mpileup/xx#depth1.bam}", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "hdr-mismatch-aa"
+args = ["-ABQ0", "-aa", "{in:mpileup/xx#depth3.bam}", "{in:mpileup/xx#depth2.sam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "hdr-mismatch-a"
+args = ["-ABQ0", "-a", "{in:mpileup/xx#depth2.sam}", "{in:mpileup/xx#depth3.bam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "x-flag"
+args = ["-x", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["-x"]
+
+[[case]]
+id = "output-sep-only"
+args = ["--output-sep", "|", "--output-extra", "FLAG,MAPQ", "{in:mpileup/small.bam}"]
+stdout = "text"
+flags = ["--output-sep", "--output-extra"]
+
+[[case]]
+id = "depth-del"
+args = ["-A", "-B", "-Q0", "{in:mpileup/depth_del.sam}"]
+stdout = "text"
+flags = ["-A", "-B", "-Q"]
+
+[[case]]
+id = "xx-depth4"
+args = ["-ABQ0", "-aa", "{in:mpileup/xx#depth4.sam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "xx-depth5"
+args = ["-ABQ0", "-a", "{in:mpileup/xx#depth5.sam}"]
+stdout = "text"
+flags = ["-a"]
+
+[[case]]
+id = "output-extra-float-tags"
+args = ["--output-extra", "XF,XI,XA,XH,XB,ZZ", "{in:mpileup/ftag.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "output-extra-float-tags-sep"
+args = ["--output-extra", "XF,QNAME", "--output-sep", "|", "--output-empty", "-", "{in:mpileup/ftag.sam}"]
+stdout = "text"
+flags = ["--output-extra", "--output-sep", "--output-empty"]
+
+# Region reads apply bam_read1's reference id checks against the file's own header too
+# (ids_tid: a tid of -5; ids_mtid: a mate id past n_targets).
+[[case]]
+id = "ids-tid-region"
+args = ["-r", "c1", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-tid-region-part"
+args = ["-r", "c1:1-25", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-tid-region-c2"
+args = ["-r", "c2", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-tid-region-dot"
+args = ["-r", ".", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "ids-tid-seq"
+args = ["{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+
+[[case]]
+id = "ids-mtid-region"
+args = ["-r", "c1", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-mtid-region-part"
+args = ["-r", "c1:1-25", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-mtid-region-c2"
+args = ["-r", "c2", "--output-extra", "QNAME,RNEXT", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-r", "--output-extra"]
+
+[[case]]
+id = "ids-mtid-region-dot"
+args = ["-r", ".", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-r"]
+
+[[case]]
+id = "ids-mtid-seq"
+args = ["{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+
+# SAM inputs after the first are parsed with the first input's header (names missing from
+# their own header resolve; a first input without @SQ fails).
+[[case]]
+id = "sam-h0-nosq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.sam}", "{in:mpileup/nosq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-partsq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.sam}", "{in:mpileup/partsq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-nohdr-partsq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.sam}", "{in:mpileup/nohdr.sam}", "{in:mpileup/partsq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-first-nosq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/nosq.sam}", "{in:mpileup/hsq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-first-partsq"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/partsq.sam}", "{in:mpileup/hsq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-bam-first"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.bam}", "{in:mpileup/nosq.sam}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+[[case]]
+id = "sam-h0-sam-gz"
+args = ["--output-extra", "QNAME,RNAME,RNEXT,PNEXT", "{in:mpileup/hsq.sam}", "{in:mpileup/nosq.sam.gz}"]
+stdout = "text"
+flags = ["--output-extra"]
+
+# -C on reads past 2^31 query bases (SEQ *): cap_mapq's int arithmetic wraps like samtools'.
+[[case]]
+id = "capq-wrap"
+args = ["-B", "-C", "50", "-f", "{in:mpileup/capwrap.fa}", "--output-extra", "QNAME,MAPQ", "{in:mpileup/capwrap.sam}"]
+stdout = "text"
+flags = ["-B", "-C", "-f", "--output-extra"]
+
+[[case]]
+id = "capq-wrap-q44"
+args = ["-q", "44", "-B", "-C", "50", "-f", "{in:mpileup/capwrap.fa}", "--output-extra", "QNAME,MAPQ", "{in:mpileup/capwrap.sam}"]
+stdout = "text"
+flags = ["-q", "-B", "-C", "-f", "--output-extra"]
+
+[[case]]
+id = "capq-wrap-q51"
+args = ["-q", "51", "-B", "-C", "50", "-f", "{in:mpileup/capwrap.fa}", "--output-extra", "QNAME,MAPQ", "{in:mpileup/capwrap.sam}"]
+stdout = "text"
+flags = ["-q", "-B", "-C", "-f", "--output-extra"]

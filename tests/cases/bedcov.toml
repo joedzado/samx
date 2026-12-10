@@ -1,0 +1,640 @@
+subcommand = "bedcov"
+# samtools bedcov. Fixtures: tests/data/small/bedcov (gen.py + make.sh; bedcov.* are samtools
+# test/bedcov). -H prints input paths, so -H cases read the BAM as /dev/stdin with -X.
+# Cases whose exit status is non-zero check the status only.
+in_scope_flags = ["-Q", "--min-MQ", "--min-mq", "-X", "-g", "-G", "-j", "-d", "--max-depth", "-H", "-c", "--input-fmt-option", "--reference", "--verbosity"]
+
+[[case]]
+id = "st-basic"
+args = ["{in:bedcov/bedcov.bed}", "{in:bedcov/bedcov.bam}"]
+stdout = "text"
+
+[[case]]
+id = "st-j"
+args = ["-j", "{in:bedcov/bedcov.bed}", "{in:bedcov/bedcov.bam}"]
+stdout = "text"
+flags = ["-j"]
+
+[[case]]
+id = "st-gG"
+args = ["-g512", "-G2048", "{in:bedcov/bedcov_gG.bed}", "{in:bedcov/bedcov.bam}"]
+stdout = "text"
+flags = ["-g", "-G"]
+
+[[case]]
+id = "st-c"
+args = ["-c", "{in:bedcov/bedcov_gG.bed}", "{in:bedcov/bedcov.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "st-d"
+args = ["-d", "3", "{in:bedcov/bedcov.bed}", "{in:bedcov/bedcov.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "bam"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "multi"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}", "{in:bedcov/c.bam}"]
+stdout = "text"
+
+[[case]]
+id = "multi-c-first"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/c.bam}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "cram-reference"
+args = ["--reference", "{in:bedcov/ref.fa}", "{in:bedcov/regions.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "cram-fmt-option"
+args = ["--input-fmt-option", "reference={in:bedcov/ref.fa}", "{in:bedcov/regions.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "cram-bam-mixed"
+args = ["--reference", "{in:bedcov/ref.fa}", "{in:bedcov/regions.bed}", "{in:bedcov/a.cram}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "samgz-csi"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "bam-csi"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/acsi.bam}"]
+stdout = "text"
+
+[[case]]
+id = "sam-noindex"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/a.sam}"]
+stdout = "text"
+
+[[case]]
+id = "bam-noindex"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/noidx.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bam-missing"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/nosuch.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bam-missing-second"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/nosuch.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-missing"
+args = ["{in:bedcov/nosuch.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-dash"
+args = ["-", "{in:bedcov/a.bam}"]
+stdout = "text"
+stdin = "bedcov/regions.bed"
+
+[[case]]
+id = "X"
+args = ["-X", "{in:bedcov/regions.bed}", "{in:bedcov/x.bam}", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "X-two"
+args = ["-X", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}", "{in:bedcov/a.bam.bai}", "{in:bedcov/b.bam.bai}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "X-odd"
+args = ["-X", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}", "{in:bedcov/a.bam.bai}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "X-swapped"
+args = ["-X", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/a.bam.bai}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "X-wrong-index"
+args = ["-X", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam.bai}"]
+stdout = "text"
+flags = ["-X"]
+
+[[case]]
+id = "bed-gz"
+args = ["{in:bedcov/regions.bed.gz}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-bgzf"
+args = ["{in:bedcov/regions.bgz.bed.gz}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-comments"
+args = ["{in:bedcov/comments.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-bad"
+args = ["{in:bedcov/bad.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-nul"
+args = ["{in:bedcov/zero_byte.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-nul-line"
+args = ["{in:bedcov/zero_line.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-huge"
+args = ["{in:bedcov/huge.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-many"
+args = ["{in:bedcov/many.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-empty"
+args = ["{in:bedcov/empty.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-wide"
+args = ["{in:bedcov/wide.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bed-hdr-noH"
+args = ["{in:bedcov/hdr.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "H-generated"
+args = ["-H", "-X", "{in:bedcov/regions.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "H-own"
+args = ["-H", "-X", "{in:bedcov/hdr.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "H-late"
+args = ["-H", "-X", "{in:bedcov/hdr_late.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "H-space"
+args = ["-H", "-X", "{in:bedcov/hdr_space.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "H-wide"
+args = ["-H", "-X", "{in:bedcov/wide.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "H-empty"
+args = ["-H", "-X", "{in:bedcov/empty.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "H-comments"
+args = ["-H", "-X", "{in:bedcov/comments.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "H-d-c"
+args = ["-H", "-d", "2", "-c", "-X", "{in:bedcov/hdr.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X", "-d", "-c"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "H-d-c-generated"
+args = ["-H", "-c", "-d", "0", "-X", "{in:bedcov/regions.bed}", "/dev/stdin", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-H", "-X", "-d", "-c"]
+stdin = "bedcov/x.bam"
+
+[[case]]
+id = "Q30"
+args = ["-Q", "30", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "min-MQ"
+args = ["--min-MQ", "20", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--min-MQ"]
+
+[[case]]
+id = "min-mq-lower"
+args = ["--min-mq=60", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--min-mq"]
+
+[[case]]
+id = "Q-negative"
+args = ["-Q", "-1", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "g-unmap"
+args = ["-g", "UNMAP", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-g"]
+
+[[case]]
+id = "g-dup-secondary"
+args = ["-g", "DUP,SECONDARY", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-g"]
+
+[[case]]
+id = "g-all"
+args = ["-g", "0x704", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-g"]
+
+[[case]]
+id = "g-bogus"
+args = ["-g", "BOGUS", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-g"]
+
+[[case]]
+id = "G-reverse"
+args = ["-G", "0x10", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-G"]
+
+[[case]]
+id = "G-read2"
+args = ["-G", "READ2", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-G"]
+
+[[case]]
+id = "G-too-big"
+args = ["-G", "0x1000", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-G"]
+
+[[case]]
+id = "G-negative"
+args = ["-G", "-1", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-G"]
+
+[[case]]
+id = "gG-numeric"
+args = ["-g", "1024", "-G", "2048", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-g", "-G"]
+
+[[case]]
+id = "j"
+args = ["-j", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-j"]
+
+[[case]]
+id = "d0"
+args = ["-d", "0", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d5"
+args = ["-d", "5", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "d-j"
+args = ["-d", "3", "-j", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-d", "-j"]
+
+[[case]]
+id = "d-negative"
+args = ["-d", "-1", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-d"]
+
+[[case]]
+id = "c-multi"
+args = ["-c", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}", "{in:bedcov/c.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "c-d-j"
+args = ["-c", "-d", "2", "-j", "{in:bedcov/many.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d", "-j"]
+
+[[case]]
+id = "max-depth"
+args = ["--max-depth", "50", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--max-depth"]
+
+[[case]]
+id = "max-depth-0"
+args = ["--max-depth", "0", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--max-depth"]
+
+[[case]]
+id = "max-depth-1-c"
+args = ["--max-depth", "1", "-c", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--max-depth", "-c"]
+
+[[case]]
+id = "max-depth-below-d"
+args = ["--max-depth", "10", "-d", "100", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--max-depth", "-d"]
+
+[[case]]
+id = "max-depth-eq"
+args = ["--max-depth=200", "-j", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["--max-depth", "-j"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "0", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "verbosity-bad"
+args = ["--verbosity", "x", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "threads"
+args = ["--threads", "2", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "at-threads"
+args = ["-@", "2", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "input-fmt"
+args = ["--input-fmt", "bam", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "output-fmt"
+args = ["--output-fmt", "sam", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "bogus-option"
+args = ["--bogus", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "one-arg"
+args = ["{in:bedcov/regions.bed}"]
+stdout = "text"
+
+[[case]]
+id = "options-after-files"
+args = ["{in:bedcov/regions.bed}", "{in:bedcov/a.bam}", "-c", "-j"]
+stdout = "text"
+flags = ["-c", "-j"]
+
+[[case]]
+id = "double-dash"
+args = ["--", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+# BED ends below 0 (beg <= end < 0): hts_itr_query gives no iterator and bedcov's sam_read1
+# reads on from where the last query left the file (to EOF); CRAM reads nothing.
+# neg-* run on BAM and BGZF SAM; a few on CRAM, two inputs, -X and a CSI index.
+[[case]]
+id = "neg-first-bam"
+args = ["-c", "{in:bedcov/neg_first.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-first-sam-gz"
+args = ["-c", "{in:bedcov/neg_first.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-mid-bam"
+args = ["-c", "{in:bedcov/neg_mid.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-mid-sam-gz"
+args = ["-c", "{in:bedcov/neg_mid.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-mix-bam"
+args = ["-c", "{in:bedcov/neg_mix.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-mix-sam-gz"
+args = ["-c", "{in:bedcov/neg_mix.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-back-bam"
+args = ["-c", "{in:bedcov/neg_back.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-back-sam-gz"
+args = ["-c", "{in:bedcov/neg_back.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-twice-bam"
+args = ["-c", "{in:bedcov/neg_twice.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-twice-sam-gz"
+args = ["-c", "{in:bedcov/neg_twice.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-chr3-bam"
+args = ["-c", "{in:bedcov/neg_chr3.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-chr3-sam-gz"
+args = ["-c", "{in:bedcov/neg_chr3.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-after-bam"
+args = ["-c", "{in:bedcov/neg_after.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-after-sam-gz"
+args = ["-c", "{in:bedcov/neg_after.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-edge-bam"
+args = ["-c", "{in:bedcov/neg_edge.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-edge-sam-gz"
+args = ["-c", "{in:bedcov/neg_edge.bed}", "{in:bedcov/a.sam.gz}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "neg-first-cram"
+args = ["-c", "--reference", "{in:bedcov/ref.fa}", "{in:bedcov/neg_first.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["-c", "--reference"]
+
+[[case]]
+id = "neg-mix-cram"
+args = ["-c", "--reference", "{in:bedcov/ref.fa}", "{in:bedcov/neg_mix.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["-c", "--reference"]
+
+[[case]]
+id = "neg-edge-cram"
+args = ["-c", "--reference", "{in:bedcov/ref.fa}", "{in:bedcov/neg_edge.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["-c", "--reference"]
+
+[[case]]
+id = "neg-first-two-d"
+args = ["-c", "-d", "1", "{in:bedcov/neg_first.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d"]
+
+[[case]]
+id = "neg-mix-two-d"
+args = ["-c", "-d", "1", "{in:bedcov/neg_mix.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d"]
+
+[[case]]
+id = "neg-after-two-d"
+args = ["-c", "-d", "1", "{in:bedcov/neg_after.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d"]
+
+[[case]]
+id = "neg-edge-two-d"
+args = ["-c", "-d", "1", "{in:bedcov/neg_edge.bed}", "{in:bedcov/a.bam}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["-c", "-d"]
+
+[[case]]
+id = "neg-mix-default"
+args = ["{in:bedcov/neg_mix.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+
+[[case]]
+id = "neg-mid-X"
+args = ["-c", "-X", "{in:bedcov/neg_mid.bed}", "{in:bedcov/x.bam}", "{in:bedcov/x_custom.bai}"]
+stdout = "text"
+flags = ["-c", "-X"]
+
+[[case]]
+id = "neg-mid-csi"
+args = ["-c", "{in:bedcov/neg_mid.bed}", "{in:bedcov/acsi.bam}"]
+stdout = "text"
+flags = ["-c"]
+# Region reads apply bam_read1's reference id checks against the file's own header (a tid
+# below -1, a mate id past n_targets): error after the records before.
+[[case]]
+id = "ids-tid-below-minus-1"
+args = ["-c", "{in:mpileup/ids.bed}", "{in:mpileup/ids_tid.bam}"]
+stdout = "text"
+flags = ["-c"]
+
+[[case]]
+id = "ids-mtid-past-targets"
+args = ["-c", "{in:mpileup/ids.bed}", "{in:mpileup/ids_mtid.bam}"]
+stdout = "text"
+flags = ["-c"]

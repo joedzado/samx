@@ -1,0 +1,355 @@
+# Summary statistics, used for scaling the plots.
+SS	Samtools version: 1.25
+SS	Command line: ampliconstats --reference /data/small/amplicon/edge/ref.fa /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam /data/small/amplicon/edge/edge.cram /data/small/amplicon/edge/edge.bam /data/small/amplicon/edge/edge2.bam
+SS	Number of files:	4
+SS	Number of amplicons:	chr1	8
+SS	Reference length:	chr1	3000
+SS	Number of amplicons:	chr2	4
+SS	Reference length:	chr2	2500
+SS	End of summary
+# Amplicon locations from BED file.
+# LEFT/RIGHT are <start>-<end> format and comma-separated for alt-primers.
+#
+# AMPLICON	REF	NUMBER	LEFT	RIGHT
+AMPLICON	chr1	1	101-122	427-450
+AMPLICON	chr1	2	401-422	727-750
+AMPLICON	chr1	3	701-722,707-728	1027-1050
+AMPLICON	chr1	4	1001-1022	1327-1350
+AMPLICON	chr1	5	1301-1322	1627-1650
+AMPLICON	chr1	6	1601-1622	1927-1950
+AMPLICON	chr1	7	1901-1922	2227-2250
+AMPLICON	chr1	8	2201-2222	2527-2550
+AMPLICON	chr2	9	61-82	367-390
+AMPLICON	chr2	10	341-362	647-670
+AMPLICON	chr2	11	621-642	927-950
+AMPLICON	chr2	12	901-922	1207-1230
+# Summary stats.
+# Use 'grep ^FSS | cut -f 2-' to extract this part.
+FSS	edge	chr1	raw total sequences:	370
+FSS	edge	chr1	filtered sequences:	40
+FSS	edge	chr1	failed primer match:	42
+FSS	edge	chr1	matching sequences:	288
+FSS	edge	chr1	consensus depth count < 1 and >= 1:	27	2373
+FSS	edge	chr2	raw total sequences:	184
+FSS	edge	chr2	filtered sequences:	20
+FSS	edge	chr2	failed primer match:	22
+FSS	edge	chr2	matching sequences:	142
+FSS	edge	chr2	consensus depth count < 1 and >= 1:	0	1123
+# Absolute matching read counts per amplicon.
+# Use 'grep ^FREADS | cut -f 2-' to extract this part.
+FREADS	edge	35	37	43	35	35	35	35	33	35	37	37	33
+FVDEPTH	edge	0	0	0	0	0	0	0	0	0	0	0	0
+# Read percentage of distribution between amplicons.
+# Use 'grep ^FRPERC | cut -f 2-' to extract this part.
+FRPERC	edge	8.140	8.605	10.000	8.140	8.140	8.140	8.140	7.674	8.140	8.605	8.605	7.674
+# Read depth per amplicon.
+# Use 'grep ^FDEPTH | cut -f 2-' to extract this part.
+FDEPTH	edge	13.5	14.4	16.7	13.5	13.4	13.5	13.6	13.4	14.5	15.3	15.3	14.2
+# Percentage coverage per amplicon
+# Use 'grep ^FPCOV | cut -f 2-' to extract this part.
+FPCOV-1	edge	100.00	99.34	98.32	100.00	99.67	97.03	98.35	98.35	100.00	100.00	100.00	100.00
+# Depth per reference base for ALL data.
+# Use 'grep ^FDP_ALL | cut -f 2-' to extract this part.
+FDP_ALL	edge	chr1	0,92	1,8	15,1	16,2	17,1	19,3	20,15	19,4	18,74	17,42	16,4	15,1	11,1	10,2	7,2	6,1	5,1	4,1	3,1	1,35	2,4	5,3	6,1	7,1	9,1	10,1	12,1	13,2	14,2	15,2	16,21	17,62	18,4	19,2	22,1	23,1	36,2	37,2	38,3	39,3	38,12	37,1	38,20	37,6	35,1	23,3	22,1	21,5	20,41	19,40	18,4	17,2	15,2	13,1	11,1	6,4	5,1	4,1	3,1	2,5	1,29	2,4	3,1	4,2	6,1	7,1	10,2	11,1	14,1	15,5	16,21	17,62	18,4	19,1	20,1	21,1	22,1	34,2	35,2	36,2	39,1	40,3	39,12	38,1	39,20	38,4	35,2	34,1	25,1	23,2	22,6	21,41	20,44	19,1	18,1	17,1	14,1	11,2	7,1	6,1	5,1	2,4	1,38	3,4	4,1	11,1	13,1	14,1	18,1	21,26	22,62	23,6	24,2	38,2	40,1	41,4	42,3	41,12	40,1	41,20	40,7	24,1	22,1	20,2	19,5	18,41	17,40	16,6	15,1	12,1	9,2	7,2	3,3	2,4	1,32	2,3	3,1	6,3	7,2	9,2	11,1	12,1	13,1	14,1	15,4	16,20	17,62	18,4	19,1	20,2	21,1	34,1	35,1	36,5	37,3	36,12	35,1	36,20	35,5	34,1	33,1	21,4	19,5	18,41	17,44	16,2	14,1	11,1	10,1	9,1	5,1	4,2	3,2	2,2	1,37	2,2	4,2	5,2	7,1	8,1	9,1	12,1	13,1	15,6	16,19	17,62	18,4	19,1	21,1	22,1	24,1	35,2	36,5	37,3	36,12	35,1	36,20	35,3	34,4	23,1	22,1	21,1	20,1	19,5	18,41	17,39	16,4	15,3	12,1	11,2	10,1	7,1	6,1	5,1	4,1	3,1	1,33	2,4	3,3	4,2	5,1	6,2	9,2	12,1	13,2	14,1	15,3	16,21	17,62	18,6	19,1	20,1	34,1	36,6	37,3	36,12	35,1	36,20	35,3	34,1	33,2	32,1	23,2	21,1	19,6	18,41	17,39	16,8	14,2	12,1	6,1	5,1	3,3	2,2	1,35	2,1	3,1	4,1	6,2	8,3	11,1	12,1	13,1	14,4	15,5	16,18	17,62	18,7	19,1	34,2	35,1	36,4	37,3	36,12	35,1	36,20	35,3	34,1	31,3	20,4	19,5	18,41	17,39	16,8	14,1	9,1	8,1	7,2	5,2	4,1	3,2	2,1	1,33	2,4	3,1	4,2	5,1	7,1	10,1	11,1	12,2	15,5	16,21	17,80	16,13	17,3	18,17	17,3	16,1	15,3	2,4	1,5	0,441
+FDP_ALL	edge	chr2	0,52	1,5	2,3	15,2	16,1	18,1	19,3	20,15	19,4	18,74	17,42	16,3	15,2	14,1	13,2	9,2	8,1	5,1	4,1	1,20	4,2	5,1	6,1	7,1	9,1	10,1	11,1	12,3	14,1	15,2	16,21	17,62	18,4	19,2	20,1	21,1	34,1	36,2	37,1	38,3	39,3	38,12	37,1	38,20	37,3	36,1	35,3	24,2	23,2	21,5	20,41	19,43	18,1	17,3	15,1	13,1	12,1	7,1	6,2	5,2	3,1	2,1	1,18	2,1	3,1	4,1	6,2	9,1	10,1	11,1	12,1	15,4	16,22	17,62	18,4	19,3	20,1	32,3	35,1	36,3	37,3	36,12	35,1	36,20	35,3	34,1	32,3	22,1	21,1	20,2	19,5	18,41	17,41	16,1	15,3	14,2	12,1	10,1	9,1	7,1	6,1	3,3	2,2	1,16	2,2	4,2	5,1	6,2	13,1	14,1	15,1	16,1	18,26	19,62	20,4	21,1	23,3	36,1	37,1	38,5	39,3	38,12	37,1	38,20	37,3	36,1	35,2	33,1	21,2	20,1	19,6	18,41	17,40	16,3	15,1	14,1	13,3	10,2	5,5	3,1	2,1	1,17	2,1	3,2	5,3	6,1	8,1	11,1	13,1	14,3	15,3	16,20	17,80	16,13	17,3	18,17	17,6	14,1	3,2	2,2	1,5	0,1261
+# Depth per reference base for full-length valid amplicon data.
+# Use 'grep ^FDP_VALID | cut -f 2-' to extract this part.
+FDP_VALID	edge	chr1	0,3000
+FDP_VALID	edge	chr2	0,2500
+# Distribution of aligned template coordinates.
+# Use 'grep ^FTCOORD | cut -f 2-' to extract this part.
+FTCOORD	edge	1
+FTCOORD	edge	2
+FTCOORD	edge	3
+FTCOORD	edge	4
+FTCOORD	edge	5
+FTCOORD	edge	6
+FTCOORD	edge	7
+FTCOORD	edge	8
+FTCOORD	edge	9
+FTCOORD	edge	10
+FTCOORD	edge	11
+FTCOORD	edge	12
+# Classification of amplicon status.  Columns are
+# number with both primers from this amplicon, number with
+# primers from different amplicon, and number with a position
+# not matching any valid amplicon primer site
+# Use 'grep ^FAMP | cut -f 2-' to extract this part.
+FAMP	edge	0	171	44	52
+FAMP	edge	1	14	4	4
+FAMP	edge	2	14	6	4
+FAMP	edge	3	17	4	4
+FAMP	edge	4	14	4	4
+FAMP	edge	5	14	4	4
+FAMP	edge	6	14	4	4
+FAMP	edge	7	14	4	4
+FAMP	edge	8	14	0	6
+FAMP	edge	9	14	4	4
+FAMP	edge	10	14	6	4
+FAMP	edge	11	14	4	4
+FAMP	edge	12	14	0	6
+# Summary stats.
+# Use 'grep ^FSS | cut -f 2-' to extract this part.
+FSS	edge	chr1	raw total sequences:	370
+FSS	edge	chr1	filtered sequences:	40
+FSS	edge	chr1	failed primer match:	42
+FSS	edge	chr1	matching sequences:	288
+FSS	edge	chr1	consensus depth count < 1 and >= 1:	27	2373
+FSS	edge	chr2	raw total sequences:	184
+FSS	edge	chr2	filtered sequences:	20
+FSS	edge	chr2	failed primer match:	22
+FSS	edge	chr2	matching sequences:	142
+FSS	edge	chr2	consensus depth count < 1 and >= 1:	0	1123
+# Absolute matching read counts per amplicon.
+# Use 'grep ^FREADS | cut -f 2-' to extract this part.
+FREADS	edge	35	37	43	35	35	35	35	33	35	37	37	33
+FVDEPTH	edge	0	0	0	0	0	0	0	0	0	0	0	0
+# Read percentage of distribution between amplicons.
+# Use 'grep ^FRPERC | cut -f 2-' to extract this part.
+FRPERC	edge	8.140	8.605	10.000	8.140	8.140	8.140	8.140	7.674	8.140	8.605	8.605	7.674
+# Read depth per amplicon.
+# Use 'grep ^FDEPTH | cut -f 2-' to extract this part.
+FDEPTH	edge	13.5	14.4	16.7	13.5	13.4	13.5	13.6	13.4	14.5	15.3	15.3	14.2
+# Percentage coverage per amplicon
+# Use 'grep ^FPCOV | cut -f 2-' to extract this part.
+FPCOV-1	edge	100.00	99.34	98.32	100.00	99.67	97.03	98.35	98.35	100.00	100.00	100.00	100.00
+# Depth per reference base for ALL data.
+# Use 'grep ^FDP_ALL | cut -f 2-' to extract this part.
+FDP_ALL	edge	chr1	0,92	1,8	15,1	16,2	17,1	19,3	20,15	19,4	18,74	17,42	16,4	15,1	11,1	10,2	7,2	6,1	5,1	4,1	3,1	1,35	2,4	5,3	6,1	7,1	9,1	10,1	12,1	13,2	14,2	15,2	16,21	17,62	18,4	19,2	22,1	23,1	36,2	37,2	38,3	39,3	38,12	37,1	38,20	37,6	35,1	23,3	22,1	21,5	20,41	19,40	18,4	17,2	15,2	13,1	11,1	6,4	5,1	4,1	3,1	2,5	1,29	2,4	3,1	4,2	6,1	7,1	10,2	11,1	14,1	15,5	16,21	17,62	18,4	19,1	20,1	21,1	22,1	34,2	35,2	36,2	39,1	40,3	39,12	38,1	39,20	38,4	35,2	34,1	25,1	23,2	22,6	21,41	20,44	19,1	18,1	17,1	14,1	11,2	7,1	6,1	5,1	2,4	1,38	3,4	4,1	11,1	13,1	14,1	18,1	21,26	22,62	23,6	24,2	38,2	40,1	41,4	42,3	41,12	40,1	41,20	40,7	24,1	22,1	20,2	19,5	18,41	17,40	16,6	15,1	12,1	9,2	7,2	3,3	2,4	1,32	2,3	3,1	6,3	7,2	9,2	11,1	12,1	13,1	14,1	15,4	16,20	17,62	18,4	19,1	20,2	21,1	34,1	35,1	36,5	37,3	36,12	35,1	36,20	35,5	34,1	33,1	21,4	19,5	18,41	17,44	16,2	14,1	11,1	10,1	9,1	5,1	4,2	3,2	2,2	1,37	2,2	4,2	5,2	7,1	8,1	9,1	12,1	13,1	15,6	16,19	17,62	18,4	19,1	21,1	22,1	24,1	35,2	36,5	37,3	36,12	35,1	36,20	35,3	34,4	23,1	22,1	21,1	20,1	19,5	18,41	17,39	16,4	15,3	12,1	11,2	10,1	7,1	6,1	5,1	4,1	3,1	1,33	2,4	3,3	4,2	5,1	6,2	9,2	12,1	13,2	14,1	15,3	16,21	17,62	18,6	19,1	20,1	34,1	36,6	37,3	36,12	35,1	36,20	35,3	34,1	33,2	32,1	23,2	21,1	19,6	18,41	17,39	16,8	14,2	12,1	6,1	5,1	3,3	2,2	1,35	2,1	3,1	4,1	6,2	8,3	11,1	12,1	13,1	14,4	15,5	16,18	17,62	18,7	19,1	34,2	35,1	36,4	37,3	36,12	35,1	36,20	35,3	34,1	31,3	20,4	19,5	18,41	17,39	16,8	14,1	9,1	8,1	7,2	5,2	4,1	3,2	2,1	1,33	2,4	3,1	4,2	5,1	7,1	10,1	11,1	12,2	15,5	16,21	17,80	16,13	17,3	18,17	17,3	16,1	15,3	2,4	1,5	0,441
+FDP_ALL	edge	chr2	0,52	1,5	2,3	15,2	16,1	18,1	19,3	20,15	19,4	18,74	17,42	16,3	15,2	14,1	13,2	9,2	8,1	5,1	4,1	1,20	4,2	5,1	6,1	7,1	9,1	10,1	11,1	12,3	14,1	15,2	16,21	17,62	18,4	19,2	20,1	21,1	34,1	36,2	37,1	38,3	39,3	38,12	37,1	38,20	37,3	36,1	35,3	24,2	23,2	21,5	20,41	19,43	18,1	17,3	15,1	13,1	12,1	7,1	6,2	5,2	3,1	2,1	1,18	2,1	3,1	4,1	6,2	9,1	10,1	11,1	12,1	15,4	16,22	17,62	18,4	19,3	20,1	32,3	35,1	36,3	37,3	36,12	35,1	36,20	35,3	34,1	32,3	22,1	21,1	20,2	19,5	18,41	17,41	16,1	15,3	14,2	12,1	10,1	9,1	7,1	6,1	3,3	2,2	1,16	2,2	4,2	5,1	6,2	13,1	14,1	15,1	16,1	18,26	19,62	20,4	21,1	23,3	36,1	37,1	38,5	39,3	38,12	37,1	38,20	37,3	36,1	35,2	33,1	21,2	20,1	19,6	18,41	17,40	16,3	15,1	14,1	13,3	10,2	5,5	3,1	2,1	1,17	2,1	3,2	5,3	6,1	8,1	11,1	13,1	14,3	15,3	16,20	17,80	16,13	17,3	18,17	17,6	14,1	3,2	2,2	1,5	0,1261
+# Depth per reference base for full-length valid amplicon data.
+# Use 'grep ^FDP_VALID | cut -f 2-' to extract this part.
+FDP_VALID	edge	chr1	0,3000
+FDP_VALID	edge	chr2	0,2500
+# Distribution of aligned template coordinates.
+# Use 'grep ^FTCOORD | cut -f 2-' to extract this part.
+FTCOORD	edge	1
+FTCOORD	edge	2
+FTCOORD	edge	3
+FTCOORD	edge	4
+FTCOORD	edge	5
+FTCOORD	edge	6
+FTCOORD	edge	7
+FTCOORD	edge	8
+FTCOORD	edge	9
+FTCOORD	edge	10
+FTCOORD	edge	11
+FTCOORD	edge	12
+# Classification of amplicon status.  Columns are
+# number with both primers from this amplicon, number with
+# primers from different amplicon, and number with a position
+# not matching any valid amplicon primer site
+# Use 'grep ^FAMP | cut -f 2-' to extract this part.
+FAMP	edge	0	171	44	52
+FAMP	edge	1	14	4	4
+FAMP	edge	2	14	6	4
+FAMP	edge	3	17	4	4
+FAMP	edge	4	14	4	4
+FAMP	edge	5	14	4	4
+FAMP	edge	6	14	4	4
+FAMP	edge	7	14	4	4
+FAMP	edge	8	14	0	6
+FAMP	edge	9	14	4	4
+FAMP	edge	10	14	6	4
+FAMP	edge	11	14	4	4
+FAMP	edge	12	14	0	6
+# Summary stats.
+# Use 'grep ^FSS | cut -f 2-' to extract this part.
+FSS	edge	chr1	raw total sequences:	370
+FSS	edge	chr1	filtered sequences:	40
+FSS	edge	chr1	failed primer match:	42
+FSS	edge	chr1	matching sequences:	288
+FSS	edge	chr1	consensus depth count < 1 and >= 1:	27	2373
+FSS	edge	chr2	raw total sequences:	184
+FSS	edge	chr2	filtered sequences:	20
+FSS	edge	chr2	failed primer match:	22
+FSS	edge	chr2	matching sequences:	142
+FSS	edge	chr2	consensus depth count < 1 and >= 1:	0	1123
+# Absolute matching read counts per amplicon.
+# Use 'grep ^FREADS | cut -f 2-' to extract this part.
+FREADS	edge	35	37	43	35	35	35	35	33	35	37	37	33
+FVDEPTH	edge	0	0	0	0	0	0	0	0	0	0	0	0
+# Read percentage of distribution between amplicons.
+# Use 'grep ^FRPERC | cut -f 2-' to extract this part.
+FRPERC	edge	8.140	8.605	10.000	8.140	8.140	8.140	8.140	7.674	8.140	8.605	8.605	7.674
+# Read depth per amplicon.
+# Use 'grep ^FDEPTH | cut -f 2-' to extract this part.
+FDEPTH	edge	13.5	14.4	16.7	13.5	13.4	13.5	13.6	13.4	14.5	15.3	15.3	14.2
+# Percentage coverage per amplicon
+# Use 'grep ^FPCOV | cut -f 2-' to extract this part.
+FPCOV-1	edge	100.00	99.34	98.32	100.00	99.67	97.03	98.35	98.35	100.00	100.00	100.00	100.00
+# Depth per reference base for ALL data.
+# Use 'grep ^FDP_ALL | cut -f 2-' to extract this part.
+FDP_ALL	edge	chr1	0,92	1,8	15,1	16,2	17,1	19,3	20,15	19,4	18,74	17,42	16,4	15,1	11,1	10,2	7,2	6,1	5,1	4,1	3,1	1,35	2,4	5,3	6,1	7,1	9,1	10,1	12,1	13,2	14,2	15,2	16,21	17,62	18,4	19,2	22,1	23,1	36,2	37,2	38,3	39,3	38,12	37,1	38,20	37,6	35,1	23,3	22,1	21,5	20,41	19,40	18,4	17,2	15,2	13,1	11,1	6,4	5,1	4,1	3,1	2,5	1,29	2,4	3,1	4,2	6,1	7,1	10,2	11,1	14,1	15,5	16,21	17,62	18,4	19,1	20,1	21,1	22,1	34,2	35,2	36,2	39,1	40,3	39,12	38,1	39,20	38,4	35,2	34,1	25,1	23,2	22,6	21,41	20,44	19,1	18,1	17,1	14,1	11,2	7,1	6,1	5,1	2,4	1,38	3,4	4,1	11,1	13,1	14,1	18,1	21,26	22,62	23,6	24,2	38,2	40,1	41,4	42,3	41,12	40,1	41,20	40,7	24,1	22,1	20,2	19,5	18,41	17,40	16,6	15,1	12,1	9,2	7,2	3,3	2,4	1,32	2,3	3,1	6,3	7,2	9,2	11,1	12,1	13,1	14,1	15,4	16,20	17,62	18,4	19,1	20,2	21,1	34,1	35,1	36,5	37,3	36,12	35,1	36,20	35,5	34,1	33,1	21,4	19,5	18,41	17,44	16,2	14,1	11,1	10,1	9,1	5,1	4,2	3,2	2,2	1,37	2,2	4,2	5,2	7,1	8,1	9,1	12,1	13,1	15,6	16,19	17,62	18,4	19,1	21,1	22,1	24,1	35,2	36,5	37,3	36,12	35,1	36,20	35,3	34,4	23,1	22,1	21,1	20,1	19,5	18,41	17,39	16,4	15,3	12,1	11,2	10,1	7,1	6,1	5,1	4,1	3,1	1,33	2,4	3,3	4,2	5,1	6,2	9,2	12,1	13,2	14,1	15,3	16,21	17,62	18,6	19,1	20,1	34,1	36,6	37,3	36,12	35,1	36,20	35,3	34,1	33,2	32,1	23,2	21,1	19,6	18,41	17,39	16,8	14,2	12,1	6,1	5,1	3,3	2,2	1,35	2,1	3,1	4,1	6,2	8,3	11,1	12,1	13,1	14,4	15,5	16,18	17,62	18,7	19,1	34,2	35,1	36,4	37,3	36,12	35,1	36,20	35,3	34,1	31,3	20,4	19,5	18,41	17,39	16,8	14,1	9,1	8,1	7,2	5,2	4,1	3,2	2,1	1,33	2,4	3,1	4,2	5,1	7,1	10,1	11,1	12,2	15,5	16,21	17,80	16,13	17,3	18,17	17,3	16,1	15,3	2,4	1,5	0,441
+FDP_ALL	edge	chr2	0,52	1,5	2,3	15,2	16,1	18,1	19,3	20,15	19,4	18,74	17,42	16,3	15,2	14,1	13,2	9,2	8,1	5,1	4,1	1,20	4,2	5,1	6,1	7,1	9,1	10,1	11,1	12,3	14,1	15,2	16,21	17,62	18,4	19,2	20,1	21,1	34,1	36,2	37,1	38,3	39,3	38,12	37,1	38,20	37,3	36,1	35,3	24,2	23,2	21,5	20,41	19,43	18,1	17,3	15,1	13,1	12,1	7,1	6,2	5,2	3,1	2,1	1,18	2,1	3,1	4,1	6,2	9,1	10,1	11,1	12,1	15,4	16,22	17,62	18,4	19,3	20,1	32,3	35,1	36,3	37,3	36,12	35,1	36,20	35,3	34,1	32,3	22,1	21,1	20,2	19,5	18,41	17,41	16,1	15,3	14,2	12,1	10,1	9,1	7,1	6,1	3,3	2,2	1,16	2,2	4,2	5,1	6,2	13,1	14,1	15,1	16,1	18,26	19,62	20,4	21,1	23,3	36,1	37,1	38,5	39,3	38,12	37,1	38,20	37,3	36,1	35,2	33,1	21,2	20,1	19,6	18,41	17,40	16,3	15,1	14,1	13,3	10,2	5,5	3,1	2,1	1,17	2,1	3,2	5,3	6,1	8,1	11,1	13,1	14,3	15,3	16,20	17,80	16,13	17,3	18,17	17,6	14,1	3,2	2,2	1,5	0,1261
+# Depth per reference base for full-length valid amplicon data.
+# Use 'grep ^FDP_VALID | cut -f 2-' to extract this part.
+FDP_VALID	edge	chr1	0,3000
+FDP_VALID	edge	chr2	0,2500
+# Distribution of aligned template coordinates.
+# Use 'grep ^FTCOORD | cut -f 2-' to extract this part.
+FTCOORD	edge	1
+FTCOORD	edge	2
+FTCOORD	edge	3
+FTCOORD	edge	4
+FTCOORD	edge	5
+FTCOORD	edge	6
+FTCOORD	edge	7
+FTCOORD	edge	8
+FTCOORD	edge	9
+FTCOORD	edge	10
+FTCOORD	edge	11
+FTCOORD	edge	12
+# Classification of amplicon status.  Columns are
+# number with both primers from this amplicon, number with
+# primers from different amplicon, and number with a position
+# not matching any valid amplicon primer site
+# Use 'grep ^FAMP | cut -f 2-' to extract this part.
+FAMP	edge	0	171	44	52
+FAMP	edge	1	14	4	4
+FAMP	edge	2	14	6	4
+FAMP	edge	3	17	4	4
+FAMP	edge	4	14	4	4
+FAMP	edge	5	14	4	4
+FAMP	edge	6	14	4	4
+FAMP	edge	7	14	4	4
+FAMP	edge	8	14	0	6
+FAMP	edge	9	14	4	4
+FAMP	edge	10	14	6	4
+FAMP	edge	11	14	4	4
+FAMP	edge	12	14	0	6
+# Summary stats.
+# Use 'grep ^FSS | cut -f 2-' to extract this part.
+FSS	edge2	chr1	raw total sequences:	274
+FSS	edge2	chr1	filtered sequences:	40
+FSS	edge2	chr1	failed primer match:	42
+FSS	edge2	chr1	matching sequences:	192
+FSS	edge2	chr1	consensus depth count < 1 and >= 1:	28	2372
+FSS	edge2	chr2	raw total sequences:	136
+FSS	edge2	chr2	filtered sequences:	20
+FSS	edge2	chr2	failed primer match:	22
+FSS	edge2	chr2	matching sequences:	94
+FSS	edge2	chr2	consensus depth count < 1 and >= 1:	0	1123
+# Absolute matching read counts per amplicon.
+# Use 'grep ^FREADS | cut -f 2-' to extract this part.
+FREADS	edge2	23	25	31	23	23	23	23	21	23	25	25	21
+FVDEPTH	edge2	0	0	0	0	0	0	0	0	0	0	0	0
+# Read percentage of distribution between amplicons.
+# Use 'grep ^FRPERC | cut -f 2-' to extract this part.
+FRPERC	edge2	8.042	8.741	10.839	8.042	8.042	8.042	8.042	7.343	8.042	8.741	8.741	7.343
+# Read depth per amplicon.
+# Use 'grep ^FDEPTH | cut -f 2-' to extract this part.
+FDEPTH	edge2	8.5	9.3	11.9	8.5	8.5	8.4	8.5	8.3	9.1	10.0	10.0	8.9
+# Percentage coverage per amplicon
+# Use 'grep ^FPCOV | cut -f 2-' to extract this part.
+FPCOV-1	edge2	100.00	98.68	99.66	99.01	99.34	97.69	98.68	97.69	100.00	100.00	100.00	100.00
+# Depth per reference base for ALL data.
+# Use 'grep ^FDP_ALL | cut -f 2-' to extract this part.
+FDP_ALL	edge2	chr1	0,92	1,5	4,1	5,2	13,7	14,15	13,4	12,74	11,41	10,2	9,2	8,3	5,2	4,2	3,2	2,1	1,38	2,7	5,1	6,1	8,2	9,7	10,19	11,62	12,5	13,3	25,3	26,4	27,3	26,12	25,1	26,20	25,6	24,1	17,2	16,2	15,5	14,41	13,39	12,7	10,1	9,1	8,2	4,2	3,4	2,2	1,37	3,4	4,1	5,2	8,1	9,8	10,19	11,62	12,5	13,3	24,6	27,1	28,3	27,12	26,1	27,20	26,7	17,4	16,5	15,41	14,42	13,5	12,1	10,2	6,2	5,3	4,1	3,5	1,34	5,1	6,2	7,2	11,1	12,2	13,1	14,3	15,23	16,62	17,6	19,2	28,4	29,3	30,3	29,12	28,1	29,20	28,7	14,3	13,6	12,41	11,42	10,4	8,2	6,2	4,5	2,4	1,33	2,3	4,1	5,4	6,1	7,1	8,2	9,5	10,21	11,62	12,7	13,1	23,3	24,4	25,3	24,12	23,1	24,20	23,4	22,3	15,1	14,1	13,7	12,41	11,46	10,1	8,3	3,5	2,4	1,33	2,3	5,6	6,2	8,3	9,6	10,18	11,62	12,8	23,2	24,5	25,3	24,12	23,1	24,20	23,4	22,3	14,4	13,5	12,41	11,39	10,8	7,1	6,1	5,1	2,3	1,40	2,5	4,1	5,1	7,4	9,5	10,21	11,62	12,5	14,2	15,1	22,1	23,1	24,5	25,3	24,12	23,1	24,20	23,5	22,2	14,4	13,5	12,41	11,40	10,6	9,1	7,3	5,2	3,1	2,3	1,36	2,1	3,7	4,1	5,1	6,1	7,1	8,2	9,7	10,17	11,62	12,8	23,1	24,6	25,3	24,12	23,1	24,20	23,4	22,1	21,2	17,1	15,1	14,2	13,5	12,41	11,41	10,6	9,1	8,1	7,1	2,5	1,40	2,1	3,4	7,2	8,1	9,7	10,20	11,80	10,13	11,3	12,17	11,7	2,1	1,8	0,441
+FDP_ALL	edge2	chr2	0,52	1,8	10,2	11,1	12,1	13,3	14,15	13,4	12,74	11,39	10,7	9,3	7,1	5,1	4,1	2,5	1,20	2,1	5,2	6,3	8,1	10,26	11,62	12,5	14,3	26,7	27,3	26,12	25,1	26,20	25,3	23,4	15,9	14,41	13,38	12,7	11,1	9,1	8,1	7,2	3,2	2,5	1,18	4,1	5,2	6,2	9,9	10,21	11,62	12,8	24,7	25,3	24,12	23,1	24,20	23,3	22,4	13,9	12,41	11,39	10,9	8,1	7,1	3,3	2,2	1,18	2,5	3,2	5,2	11,5	12,23	13,62	14,8	24,2	25,2	26,3	27,3	26,12	25,1	26,20	25,7	13,9	12,41	11,42	10,4	9,1	8,1	6,2	4,1	3,1	2,7	1,15	2,1	3,5	5,1	6,2	7,1	8,3	9,2	10,21	11,80	10,13	11,3	12,17	11,7	3,1	2,3	1,5	0,1261
+# Depth per reference base for full-length valid amplicon data.
+# Use 'grep ^FDP_VALID | cut -f 2-' to extract this part.
+FDP_VALID	edge2	chr1	0,3000
+FDP_VALID	edge2	chr2	0,2500
+# Distribution of aligned template coordinates.
+# Use 'grep ^FTCOORD | cut -f 2-' to extract this part.
+FTCOORD	edge2	1
+FTCOORD	edge2	2
+FTCOORD	edge2	3
+FTCOORD	edge2	4
+FTCOORD	edge2	5
+FTCOORD	edge2	6
+FTCOORD	edge2	7
+FTCOORD	edge2	8
+FTCOORD	edge2	9
+FTCOORD	edge2	10
+FTCOORD	edge2	11
+FTCOORD	edge2	12
+# Classification of amplicon status.  Columns are
+# number with both primers from this amplicon, number with
+# primers from different amplicon, and number with a position
+# not matching any valid amplicon primer site
+# Use 'grep ^FAMP | cut -f 2-' to extract this part.
+FAMP	edge2	0	99	44	52
+FAMP	edge2	1	8	4	4
+FAMP	edge2	2	8	6	4
+FAMP	edge2	3	11	4	4
+FAMP	edge2	4	8	4	4
+FAMP	edge2	5	8	4	4
+FAMP	edge2	6	8	4	4
+FAMP	edge2	7	8	4	4
+FAMP	edge2	8	8	0	6
+FAMP	edge2	9	8	4	4
+FAMP	edge2	10	8	6	4
+FAMP	edge2	11	8	4	4
+FAMP	edge2	12	8	0	6
+# Summary stats.
+# Use 'grep ^CSS | cut -f 2-' to extract this part.
+CSS	COMBINED	chr1	raw total sequences:	1384
+CSS	COMBINED	chr1	filtered sequences:	160
+CSS	COMBINED	chr1	failed primer match:	168
+CSS	COMBINED	chr1	matching sequences:	1056
+CSS	COMBINED	chr1	consensus depth count < 1 and >= 1:	2400	0
+CSS	COMBINED	chr2	raw total sequences:	688
+CSS	COMBINED	chr2	filtered sequences:	80
+CSS	COMBINED	chr2	failed primer match:	88
+CSS	COMBINED	chr2	matching sequences:	520
+CSS	COMBINED	chr2	consensus depth count < 1 and >= 1:	1123	0
+# Absolute matching read counts per amplicon.
+# Use 'grep ^CREADS | cut -f 2-' to extract this part.
+CREADS	COMBINED	128	136	160	128	128	128	128	120	128	136	136	120
+CVDEPTH	COMBINED	0	0	0	0	0	0	0	0	0	0	0	0
+CREADS	MEAN	32.0	34.0	40.0	32.0	32.0	32.0	32.0	30.0	32.0	34.0	34.0	30.0
+CREADS	STDDEV	5.2	5.2	5.2	5.2	5.2	5.2	5.2	5.2	5.2	5.2	5.2	5.2
+# Read percentage of distribution between amplicons.
+# Use 'grep ^CRPERC | cut -f 2-' to extract this part.
+CRPERC	COMBINED	8.115	8.639	10.210	8.115	8.115	8.115	8.115	7.591	8.115	8.639	8.639	7.591
+CRPERC	MEAN	8.115	8.639	10.210	8.115	8.115	8.115	8.115	7.591	8.115	8.639	8.639	7.591
+CRPERC	STDDEV	0.042	0.059	0.363	0.042	0.042	0.042	0.042	0.144	0.042	0.059	0.059	0.144
+# Read depth per amplicon.
+# Use 'grep ^CDEPTH | cut -f 2-' to extract this part.
+CDEPTH	COMBINED	49.1	52.4	62.1	49.1	48.9	48.9	49.2	48.4	52.6	56.0	56.0	51.5
+CDEPTH	MEAN	12.3	13.1	15.5	12.3	12.2	12.2	12.3	12.1	13.1	14.0	14.0	12.9
+CDEPTH	STDDEV	2.2	2.2	2.1	2.2	2.1	2.2	2.2	2.2	2.4	2.3	2.3	2.3
+CPCOV-1	MEAN	100.0	99.2	98.7	99.8	99.6	97.2	98.4	98.2	100.0	100.0	100.0	100.0
+CPCOV-1	STDDEV	0.0	0.3	0.6	0.4	0.1	0.3	0.1	0.3	0.0	0.0	0.0	0.0
+# Depth per reference base for ALL data.
+# Use 'grep ^CDP_ALL | cut -f 2-' to extract this part.
+CDP_ALL	COMBINED	chr1	0,92	4,5	7,1	8,2	58,1	61,2	64,1	70,3	74,15	70,4	66,74	62,41	61,1	58,1	57,2	56,1	53,1	41,1	35,2	25,2	21,1	18,1	14,1	10,1	4,35	7,2	8,2	17,3	20,1	23,1	32,1	36,1	44,1	47,1	48,1	51,2	54,2	57,2	58,19	62,62	66,4	69,1	70,1	79,1	82,1	133,2	136,2	140,3	144,3	140,12	136,1	140,20	136,6	129,1	86,2	85,1	82,1	78,5	74,41	70,39	69,1	66,4	63,2	55,1	54,1	47,1	41,1	22,2	21,2	18,1	15,1	11,1	8,1	7,4	4,29	7,4	12,1	15,2	21,1	25,1	35,2	41,1	51,1	54,5	57,2	58,19	62,62	66,4	69,1	73,1	76,1	79,1	126,2	129,2	132,2	144,1	148,3	144,12	140,1	144,20	140,4	131,2	128,1	92,1	86,2	83,1	82,5	78,41	74,42	73,2	70,1	67,1	64,1	54,1	43,2	27,1	24,1	20,1	11,2	10,1	9,1	6,4	4,34	14,1	15,2	16,1	19,1	44,1	51,1	54,1	67,1	77,3	78,23	82,62	86,6	91,2	142,2	148,1	151,4	156,3	152,12	148,1	152,20	148,7	86,1	80,1	74,1	73,1	70,5	66,41	62,40	59,2	58,4	53,1	44,1	33,2	25,2	13,3	8,4	4,32	7,1	8,2	11,1	22,1	23,2	26,2	33,1	34,1	41,1	44,1	48,1	51,1	54,3	55,1	58,20	62,62	66,4	69,1	72,2	76,1	125,1	128,1	131,5	136,3	132,12	128,1	132,20	127,5	124,1	121,1	78,1	77,1	76,2	70,5	66,41	62,44	59,2	52,1	41,1	38,1	35,1	18,1	15,2	12,2	8,2	5,2	4,33	5,2	8,1	11,1	17,2	20,2	26,1	30,1	33,1	44,1	47,1	53,1	54,5	57,1	58,18	62,62	66,4	69,1	75,1	78,1	84,1	128,2	132,5	136,3	132,12	128,1	132,20	128,3	124,4	83,1	80,1	77,1	74,1	70,5	66,41	62,39	58,4	55,3	46,1	40,1	39,1	35,1	23,1	20,1	17,1	13,1	10,1	4,33	7,4	10,1	11,2	14,2	17,1	22,1	23,1	34,2	43,1	46,1	48,1	51,1	54,3	58,21	62,62	66,5	68,1	71,1	75,1	124,1	131,6	136,3	132,12	128,1	132,20	128,3	125,1	121,2	118,1	83,2	77,1	71,1	70,5	66,41	62,39	59,1	58,6	57,1	49,2	43,1	23,1	20,1	12,1	11,2	8,1	7,1	4,35	8,1	12,1	15,1	21,2	27,3	37,1	41,1	45,1	49,1	50,2	51,1	54,5	57,1	58,17	62,62	66,7	69,1	125,2	129,1	132,4	136,3	132,12	128,1	132,20	128,3	125,1	114,3	77,1	75,1	74,2	70,5	66,41	62,39	59,2	58,6	51,1	35,1	31,1	23,2	17,2	14,1	10,2	7,1	4,33	7,4	11,1	15,2	18,1	24,1	37,1	40,1	44,1	45,1	54,5	57,1	58,20	62,80	58,13	62,3	66,17	62,3	59,1	56,3	8,1	7,3	4,5	0,441
+CDP_ALL	COMBINED	chr2	0,52	4,5	7,3	55,2	59,1	66,1	70,3	74,15	70,4	66,74	62,39	61,3	58,3	55,1	54,1	51,1	48,1	46,1	32,1	31,1	26,1	17,1	14,1	5,2	4,18	13,2	17,1	23,1	26,1	33,1	36,1	39,1	44,1	46,2	52,1	55,2	58,21	62,62	66,4	69,1	71,1	74,1	77,1	128,1	134,2	137,1	140,3	144,3	140,12	136,1	140,20	136,3	131,1	128,3	87,2	84,2	78,5	74,41	70,38	69,5	66,1	63,1	62,1	60,1	53,1	46,1	43,1	24,1	21,1	20,1	17,2	11,1	8,1	4,18	10,1	14,1	17,1	24,2	36,1	39,1	42,1	45,1	54,4	57,1	58,21	62,62	66,4	69,3	72,1	120,3	129,1	132,3	136,3	132,12	128,1	132,20	128,3	124,1	118,3	79,1	76,1	73,2	70,5	66,41	62,39	61,2	58,1	55,3	52,2	46,1	38,1	34,1	24,1	21,1	12,1	11,2	7,2	4,16	8,2	14,2	17,1	21,2	44,1	47,1	56,1	59,1	65,3	66,23	70,62	74,4	77,1	83,3	132,1	135,1	139,5	144,3	140,12	136,1	140,20	136,3	133,1	130,2	124,1	76,2	73,1	70,6	66,41	62,40	59,2	58,1	55,1	52,1	49,1	48,1	47,1	36,2	19,1	18,1	17,3	11,1	8,1	5,2	4,15	8,1	12,2	18,3	23,1	30,1	39,1	46,1	50,3	54,2	55,1	58,20	62,80	58,13	62,3	66,17	62,6	53,1	12,1	11,1	8,2	4,5	0,1261
+# Depth per reference base for full-length valid amplicon data.
+# Use 'grep ^CDP_VALID | cut -f 2-' to extract this part.
+CDP_VALID	COMBINED	chr1	0,3000
+CDP_VALID	COMBINED	chr2	0,2500
+# Distribution of aligned template coordinates.
+# Use 'grep ^CTCOORD | cut -f 2-' to extract this part.
+CTCOORD	COMBINED	1	101,450,30,0
+CTCOORD	COMBINED	2	401,750,23,0
+CTCOORD	COMBINED	3	707,1050,12,0	701,1050,27,0
+CTCOORD	COMBINED	4	1001,1350,31,0
+CTCOORD	COMBINED	5	1301,1650,26,0
+CTCOORD	COMBINED	6	1601,1950,23,0
+CTCOORD	COMBINED	7	1901,2250,25,0
+CTCOORD	COMBINED	8	2201,2550,32,0
+CTCOORD	COMBINED	9	61,390,28,0
+CTCOORD	COMBINED	10	341,670,23,0
+CTCOORD	COMBINED	11	621,950,28,0
+CTCOORD	COMBINED	12	901,1230,29,0
+# Classification of amplicon status.  Columns are
+# number with both primers from this amplicon, number with
+# primers from different amplicon, and number with a position
+# not matching any valid amplicon primer site
+# Use 'grep ^CAMP | cut -f 2-' to extract this part.
+CAMP	COMBINED	0	612	176	208
+CAMP	COMBINED	1	50	16	16
+CAMP	COMBINED	2	50	24	16
+CAMP	COMBINED	3	62	16	16
+CAMP	COMBINED	4	50	16	16
+CAMP	COMBINED	5	50	16	16
+CAMP	COMBINED	6	50	16	16
+CAMP	COMBINED	7	50	16	16
+CAMP	COMBINED	8	50	0	24
+CAMP	COMBINED	9	50	16	16
+CAMP	COMBINED	10	50	24	16
+CAMP	COMBINED	11	50	16	16
+CAMP	COMBINED	12	50	0	24

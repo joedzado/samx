@@ -6,6 +6,8 @@ use super::bed::Bed;
 use super::expr;
 use super::getopt::{self, Ev, code};
 use super::util;
+use crate::cmd::htsopts::{self, OutFmt, Written};
+use samx_core::fastq::Kind as FastxKind;
 
 /// Exit status after the diagnostic has already been printed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,21 +32,15 @@ pub fn errno_text(e: &std::io::Error) -> String {
     }
 }
 
-/// Explicit output format from `-O` / `--output-fmt`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FmtKind {
-    Sam,
-    Bam,
-    Cram,
-}
-
 /// Global (`sam_global_args`) options.
 #[derive(Default, Debug)]
 pub struct Global {
-    /// `-O`: format and whether bgzf compression was requested (`sam.gz`).
-    pub out_format: Option<(FmtKind, bool)>,
+    /// `-O`: the explicit output format.
+    pub out_format: Option<OutFmt>,
     /// `--output-fmt-option` / `-O fmt,opt` list, in order.
     pub out_opts: Vec<(String, String)>,
+    /// `--input-fmt-option` list, in order.
+    pub in_opts: Vec<(String, String)>,
     pub reference: Option<String>,
     pub nthreads: i32,
     /// `-@` was given; without it samx picks [`samx_core::threads::default_extra`].
@@ -96,7 +92,8 @@ pub struct Settings {
     pub fn_counts: Option<String>,
     pub is_count: bool,
     pub fetch_pairs: bool,
-    pub sanitize: bool,
+    /// `-z` fix flags (`bam_sanitize_options`); 0 when off.
+    pub sanitize: u32,
     pub exclude_no_rg: bool,
     pub remove_ur: bool,
     pub is_header: bool,
@@ -146,7 +143,7 @@ impl Settings {
             fn_counts: None,
             is_count: false,
             fetch_pairs: false,
-            sanitize: false,
+            sanitize: 0,
             exclude_no_rg: false,
             remove_ur: false,
             is_header: false,
@@ -399,10 +396,12 @@ fn parse_out_format(g: &mut Global, s: &str) -> bool {
     // scan_keyword keeps at most 8 characters, lower-cased.
     let kw: String = kw.chars().take(8).collect::<String>().to_ascii_lowercase();
     let fmt = match kw.as_str() {
-        "sam" => (FmtKind::Sam, false),
-        "sam.gz" => (FmtKind::Sam, true),
-        "bam" => (FmtKind::Bam, true),
-        "cram" => (FmtKind::Cram, true),
+        "sam" => OutFmt::Sam { bgzf: false },
+        "sam.gz" => OutFmt::Sam { bgzf: true },
+        "bam" => OutFmt::Bam,
+        "cram" => OutFmt::Cram,
+        "fastq" | "fq" | "fastq.gz" | "fq.gz" => OutFmt::Fastx(FastxKind::Fastq),
+        "fasta" | "fa" | "fasta.gz" | "fa.gz" => OutFmt::Fastx(FastxKind::Fasta),
         _ => return false,
     };
     g.out_format = Some(fmt);
@@ -416,7 +415,7 @@ fn parse_out_format(g: &mut Global, s: &str) -> bool {
 
 fn global_post(g: &mut Global) {
     // SAM with a compression level implies bgzf-compressed SAM.
-    if let Some((FmtKind::Sam, bgzf)) = &mut g.out_format
+    if let Some(OutFmt::Sam { bgzf }) = &mut g.out_format
         && g.out_opts.iter().any(|(n, _)| n == "level")
     {
         *bgzf = true;
@@ -549,18 +548,13 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
                 s.fetch_pairs = true;
                 s.multi_region = true;
             }
-            _ if ch == 'z' => {
-                const KEYWORDS: &[&str] = &[
-                    "unmap", "pos", "mqual", "cigar", "cigdup", "cigarx", "aux", "off", "on", "all",
-                ];
-                for kw in optarg.split(',') {
-                    if !KEYWORDS.iter().any(|k| k.eq_ignore_ascii_case(kw)) {
-                        eprintln!("samtools sanitize: Unrecognised keyword {kw}");
-                        return Err(Exit(1));
-                    }
+            _ if ch == 'z' => match crate::cmd::fixmate::sanitize::sanitize_options(optarg) {
+                Ok(f) => s.sanitize = f,
+                Err(m) => {
+                    eprint!("samx sanitize: {m}");
+                    return Err(Exit(1));
                 }
-                s.sanitize = !optarg.split(',').all(|k| k.eq_ignore_ascii_case("off"));
-            }
+            },
             _ if ch == 'L' || c == code::REGION_FILE => {
                 if c == code::REGION_FILE {
                     s.multi_region = true;
@@ -706,8 +700,7 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
                 global_post(&mut s.ga);
             }
             code::INPUT_FMT_OPTION => {
-                let mut sink = Vec::new();
-                if !add_fmt_option(&mut sink, optarg) {
+                if !add_fmt_option(&mut s.ga.in_opts, optarg) {
                     return Err(usage_error());
                 }
             }
@@ -756,6 +749,8 @@ pub enum OutKind {
     SamGz,
     Bam,
     Cram,
+    /// FASTQ or FASTA, BGZF-compressed when `true`.
+    Fastx(FastxKind, bool),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -768,36 +763,11 @@ pub struct OutSpec {
     pub header: bool,
 }
 
-/// `.bam`/`.cram`/`.sam.gz` extension mapping (htslib `find_file_extension` + `sam_open_mode`).
-fn mode_from_suffix(path: &str) -> Option<char> {
-    let bytes = path.as_bytes();
-    // `at(len)` is the C string's NUL terminator.
-    let at = |i: usize| bytes.get(i).copied().unwrap_or(0);
-    let delim = bytes.len();
-    let mut ext = delim;
-    while ext > 0 && at(ext) != b'.' && at(ext) != b'/' {
-        ext -= 1;
-    }
-    if at(ext) == b'.'
-        && ext > 0
-        && ((delim - ext == 3 && at(ext + 1) == b'g' && at(ext + 2) == b'z')
-            || (delim - ext == 4 && &bytes[ext + 1..] == b"bgz"))
-    {
-        ext -= 1;
-        while ext > 0 && at(ext) != b'.' && at(ext) != b'/' {
-            ext -= 1;
-        }
-    }
-    if at(ext) != b'.' || delim - ext > 9 || delim - ext < 3 {
-        return None;
-    }
-    let e = path[ext + 1..].to_ascii_lowercase();
-    match e.as_str() {
-        "bam" => Some('b'),
-        "cram" => Some('c'),
-        "sam.gz" => Some('z'),
-        _ => None,
-    }
+/// Whether the `-u` warning applies to `path`: its extension asks for compression
+/// (`z`, `fz`, `Fz`).
+pub fn suffix_compressed(path: Option<&str>) -> bool {
+    path.and_then(htsopts::mode_from_extension)
+        .is_some_and(|m| m.ends_with('z'))
 }
 
 fn is_sam(path: Option<&str>) -> bool {
@@ -808,25 +778,28 @@ impl Settings {
     /// Output format for `path` (samtools' `out_mode` / `out_un_mode` logic plus the `-O`
     /// override applied by `hts_open_format`).
     pub fn out_spec(&self, path: Option<&str>) -> OutSpec {
-        let mut m1: Option<char> = path.and_then(mode_from_suffix);
+        // out_mode: the extension's letters, then `-b`/`-C` over the first one (or BAM for
+        // `-1`/`-u` without a known extension); `hts_open_format` then applies `-O`.
+        let mut letters = path
+            .and_then(htsopts::mode_from_extension)
+            .unwrap_or("")
+            .to_string();
         if let Some(of) = self.out_format {
-            m1 = Some(of);
-        } else if self.compress_level >= 0 && m1.is_none() && !is_sam(path) {
-            m1 = Some('b');
-        }
-        let mut letter = m1;
-        if let Some((fmt, bgzf)) = self.ga.out_format {
-            match fmt {
-                FmtKind::Sam => letter = if bgzf { Some('z') } else { None },
-                FmtKind::Bam => letter = Some('b'),
-                FmtKind::Cram => letter = Some('c'),
+            if letters.is_empty() {
+                letters.push(of);
+            } else {
+                letters.replace_range(0..1, of.encode_utf8(&mut [0; 4]));
             }
+        } else if self.compress_level >= 0 && letters.is_empty() && !is_sam(path) {
+            letters.push('b');
         }
-        let kind = match letter {
-            Some('b') => OutKind::Bam,
-            Some('c') => OutKind::Cram,
-            Some('z') => OutKind::SamGz,
-            _ => OutKind::Sam,
+        let m1 = letters.chars().next();
+        let kind = match htsopts::written_format(&letters, self.ga.out_format) {
+            Written::Bam => OutKind::Bam,
+            Written::Cram => OutKind::Cram,
+            Written::Sam { bgzf: true } => OutKind::SamGz,
+            Written::Sam { bgzf: false } => OutKind::Sam,
+            Written::Fastx(k, z) => OutKind::Fastx(k, z),
         };
         let level_opt = self
             .ga
@@ -845,7 +818,7 @@ impl Settings {
             .map(|l| l.min(9) as u8);
         let header = self.is_header
             || matches!(m1, Some('b') | Some('c'))
-            || matches!(self.ga.out_format, Some((FmtKind::Bam | FmtKind::Cram, _)));
+            || matches!(self.ga.out_format, Some(f) if !matches!(f, OutFmt::Sam { .. }));
         OutSpec {
             kind,
             level,

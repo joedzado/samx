@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000
+@SQ	SN:chr2	LN:500
+r1	99	chr1	5	60	2S3M1D2M	=	20	30	ACGTACg	IIIII#I	NM:i:-1	XZ:Z:a b	XA:A:x	XF:f:1.5	XH:H:1AE3	XI:i:70000	Xs:i:-300
+r2	4	*	0	0	*	*	0	0	NNuu.	*
+r3	4096	chr2	10	3	5M	chr1	1	0	ACGTA	FFFFF	XB:B:c,1,2
+r4	0	chr1	0	60	5M	*	0	0	ACGTA	*
+r5	16	chr2	490	60	5M5N5M	*	0	0	ACGTAACGTA	!!!!!~~~~~	XX:i:1	XX:i:2

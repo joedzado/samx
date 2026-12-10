@@ -1,0 +1,496 @@
+subcommand = "depad"
+# samtools depad. Fixtures: tests/data/small/depad (make.sh): samtools' own test_depad data
+# (p.*), two padded references with embedded reference records, reads that start on or insert
+# into pads, clips, =/X/N, mates on the same and the other reference, a depadded CIGAR over 65535
+# operations (big.*), and every error path of padding.c. Outputs written with --no-PG and
+# compare = "text" are byte-for-byte BGZF (indexes too).
+# Not covered: -s after -u or -1, which trips samtools' assert(compress_level == -1) (exit 134);
+# samx exits 1 (KNOWN_DIFFERENCES #2, crates/samx/tests/depad_s_after_u.rs).
+# Not covered: CRAM output (-C and the cram output formats; blocked on the CRAM writer). The CRAM input cases are blocked on the
+# CRAM reader fixes of the cram-write branch (MD/NM added to no_ref slices; a no_ref container
+# without a Bases encoding).
+in_scope_flags = ["-s", "-S", "-u", "-1", "-o", "-T", "-?", "--no-PG", "--reference", "--write-index", "--output-fmt", "--output-fmt-option", "--input-fmt", "--input-fmt-option", "--threads", "--verbosity"]
+
+[[case]]
+id = "t-p_sam-bam"
+args = ["-T", "{in:depad/p.fa}", "{in:depad/p.sam}", "--no-PG"]
+stdout = "bam"
+
+[[case]]
+id = "t-p_sam-s"
+args = ["-T", "{in:depad/p.fa}", "-s", "{in:depad/p.sam}", "--no-PG"]
+
+[[case]]
+id = "t-p_sam-u"
+args = ["-T", "{in:depad/p.fa}", "-u", "{in:depad/p.sam}", "--no-PG"]
+stdout = "bam"
+
+[[case]]
+id = "t-p_sam-1"
+args = ["-T", "{in:depad/p.fa}", "-1", "{in:depad/p.sam}", "--no-PG"]
+stdout = "bam"
+
+[[case]]
+id = "t-p_bam-bam"
+args = ["-T", "{in:depad/p.fa}", "{in:depad/p.bam}", "--no-PG"]
+stdout = "bam"
+
+[[case]]
+id = "t-p_bam-s"
+args = ["-T", "{in:depad/p.fa}", "-s", "{in:depad/p.bam}", "--no-PG"]
+flags = ["-s"]
+
+[[case]]
+id = "t-p_bam-u"
+args = ["-T", "{in:depad/p.fa}", "-u", "{in:depad/p.bam}", "--no-PG"]
+stdout = "bam"
+
+[[case]]
+id = "t-p_bam-1"
+args = ["-T", "{in:depad/p.fa}", "-1", "{in:depad/p.bam}", "--no-PG"]
+stdout = "bam"
+
+[[case]]
+id = "p-noT-s"
+args = ["-s", "{in:depad/p.sam}"]
+
+[[case]]
+id = "p-noT-bam"
+args = ["{in:depad/p.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "p-pg"
+args = ["-s", "-T", "{in:depad/p.fa}", "{in:depad/p.sam}"]
+
+[[case]]
+id = "p-sgz"
+args = ["-s", "-T", "{in:depad/m.fa}", "{in:depad/m.sam.gz}"]
+
+# blocked-on-cram-write
+# [[case]]
+# id = "p-cram-in"
+# args = ["-s", "-T", "{in:depad/p.fa}", "{in:depad/p.cram}"]
+
+# blocked-on-cram-write
+# [[case]]
+# id = "m-cram-in"
+# args = ["-s", "{in:depad/m.cram}"]
+
+[[case]]
+id = "m-noT-s"
+args = ["-s", "{in:depad/m.sam}"]
+
+[[case]]
+id = "m-noT-bam"
+args = ["--no-PG", "{in:depad/m.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "m-T-s"
+args = ["-s", "-T", "{in:depad/m.fa}", "{in:depad/m.sam}"]
+
+[[case]]
+id = "m-T-bam"
+args = ["--no-PG", "-T", "{in:depad/m.fa}", "{in:depad/m.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "m-T2-s"
+args = ["-s", "-T", "{in:depad/m2.fa}", "{in:depad/m.sam}"]
+
+[[case]]
+id = "m-T2-bam"
+args = ["--no-PG", "-T", "{in:depad/m2.fa}", "{in:depad/m.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "m-Tgz-s"
+args = ["-s", "-T", "{in:depad/mz.fa.gz}", "{in:depad/m.sam}"]
+
+[[case]]
+id = "m-Tgz-bam"
+args = ["--no-PG", "-T", "{in:depad/mz.fa.gz}", "{in:depad/m.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "m-T3-s"
+args = ["-s", "-T", "{in:depad/m3.fa}", "{in:depad/m.sam}"]
+
+[[case]]
+id = "m-T3-noemb"
+args = ["-s", "-T", "{in:depad/m3.fa}", "{in:depad/noemb.sam}"]
+
+[[case]]
+id = "m-noemb-T"
+args = ["-s", "-T", "{in:depad/m.fa}", "{in:depad/noemb.sam}"]
+
+[[case]]
+id = "m-noemb-noT"
+args = ["-s", "{in:depad/noemb.sam}"]
+
+[[case]]
+id = "m-xm-T"
+args = ["-s", "-T", "{in:depad/m.fa}", "{in:depad/xm.sam}"]
+
+[[case]]
+id = "m-xm-bam-T"
+args = ["-T", "{in:depad/m.fa}", "{in:depad/xm.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "m-xm-noT"
+args = ["-s", "{in:depad/xm.sam}"]
+
+[[case]]
+id = "m-xm-noemb-T"
+args = ["-s", "-T", "{in:depad/m.fa}", "{in:depad/xm_noemb.sam}"]
+
+[[case]]
+id = "m-xm-noemb-noT"
+args = ["-s", "{in:depad/xm_noemb.sam}"]
+
+[[case]]
+id = "big-s"
+args = ["-s", "-T", "{in:depad/big.fa}", "{in:depad/big.sam}"]
+
+[[case]]
+id = "big-bam"
+args = ["--no-PG", "-T", "{in:depad/big.fa}", "{in:depad/big.bam}"]
+stdout = "bam"
+
+[[case]]
+id = "big-bytes"
+args = ["--no-PG", "-T", "{in:depad/big.fa}", "{in:depad/big.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "empty"
+args = ["-s", "{in:depad/empty.sam}"]
+
+[[case]]
+id = "empty-T"
+args = ["-s", "-T", "{in:depad/m.fa}", "{in:depad/empty.sam}"]
+
+[[case]]
+id = "nohdr"
+args = ["-s", "{in:depad/nohdr.sam}"]
+
+[[case]]
+id = "e-op"
+args = ["-s", "{in:depad/e_op.sam}"]
+
+[[case]]
+id = "e-refop"
+args = ["-s", "{in:depad/e_refop.sam}"]
+
+[[case]]
+id = "e-len"
+args = ["-s", "{in:depad/e_len.sam}"]
+
+[[case]]
+id = "e-norname"
+args = ["-s", "{in:depad/e_norname.sam}"]
+
+[[case]]
+id = "e-refN"
+args = ["-s", "{in:depad/e_refN.sam}"]
+
+[[case]]
+id = "e-mis"
+args = ["-s", "-T", "{in:depad/e_mis.fa}", "{in:depad/m.sam}"]
+
+[[case]]
+id = "e-short-emb"
+args = ["-s", "-T", "{in:depad/e_short.fa}", "{in:depad/m.sam}"]
+
+[[case]]
+id = "e-short-noemb"
+args = ["-s", "-T", "{in:depad/e_short.fa}", "{in:depad/noemb.sam}"]
+
+[[case]]
+id = "e-char"
+args = ["-s", "-T", "{in:depad/e_char.fa}", "{in:depad/noemb.sam}"]
+
+[[case]]
+id = "e-char-xm"
+args = ["-s", "-T", "{in:depad/e_char.fa}", "{in:depad/xm_noemb.sam}"]
+
+[[case]]
+id = "e-fa-missing"
+args = ["-s", "-T", "/nonexistent/nope.fa", "{in:depad/m.sam}"]
+
+[[case]]
+id = "e-fa-missing-noemb"
+args = ["-s", "-T", "/nonexistent/nope.fa", "{in:depad/noemb.sam}"]
+
+[[case]]
+id = "e-in-missing"
+args = ["-s", "/nonexistent/nope.bam"]
+
+[[case]]
+id = "e-trunc"
+args = ["-s", "{in:depad/trunc.bam}"]
+
+[[case]]
+id = "e-trunc-hdr"
+args = ["-s", "{in:depad/trunc2.bam}"]
+
+[[case]]
+id = "e-out-dir"
+args = ["-o", "/nonexistent/dir/o.bam", "{in:depad/m.sam}"]
+
+[[case]]
+id = "opt-S"
+args = ["-S", "-s", "{in:depad/m.sam}"]
+flags = ["-S"]
+
+[[case]]
+id = "opt-o-sam"
+args = ["-T", "{in:depad/m.fa}", "{in:depad/m.sam}", "-o", "{out:o.sam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "sam" }]
+flags = ["-o"]
+
+[[case]]
+id = "opt-o-bam"
+args = ["-T", "{in:depad/m.fa}", "{in:depad/m.sam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "opt-o-bytes"
+args = ["--no-PG", "-T", "{in:depad/m.fa}", "{in:depad/m.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "opt-o-u-bytes"
+args = ["--no-PG", "-u", "{in:depad/m.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "opt-o-1-bytes"
+args = ["--no-PG", "-1", "{in:depad/p.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "opt-stdout-bytes"
+args = ["--no-PG", "-T", "{in:depad/m.fa}", "{in:depad/m.bam}"]
+stdout = "text"
+
+[[case]]
+id = "opt-o-sgz"
+args = ["--no-PG", "{in:depad/m.sam}", "-o", "{out:o.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }]
+
+[[case]]
+id = "opt-o-unknown-ext"
+args = ["--no-PG", "{in:depad/m.sam}", "-o", "{out:o.xyz}"]
+stdout = "text"
+files = [{ name = "o.xyz", compare = "text" }]
+
+[[case]]
+id = "opt-o-s-bamext"
+args = ["-s", "{in:depad/m.sam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "sam" }]
+
+[[case]]
+id = "opt-o-u-samext"
+args = ["--no-PG", "-u", "{in:depad/m.sam}", "-o", "{out:o.sam}"]
+stdout = "text"
+files = [{ name = "o.sam", compare = "text" }]
+
+[[case]]
+id = "opt-s-u"
+args = ["-s", "-u", "{in:depad/m.sam}"]
+flags = ["-u"]
+
+[[case]]
+id = "opt-s-1"
+args = ["-s", "-1", "{in:depad/m.sam}"]
+flags = ["-1"]
+
+[[case]]
+id = "opt-nopg"
+args = ["--no-PG", "-s", "{in:depad/m.sam}"]
+flags = ["--no-PG"]
+
+[[case]]
+id = "opt-help-run"
+args = ["-?", "-s", "{in:depad/m.sam}"]
+flags = ["-?"]
+
+[[case]]
+id = "opt-help"
+args = ["-?"]
+
+[[case]]
+id = "opt-noargs"
+args = []
+
+[[case]]
+id = "opt-bad"
+args = ["-Z", "-s", "{in:depad/m.sam}"]
+
+[[case]]
+id = "opt-bad-noarg"
+args = ["-Z"]
+
+[[case]]
+id = "opt-T-long"
+args = ["--reference", "{in:depad/m.fa}", "-s", "{in:depad/xm.sam}"]
+flags = ["--reference", "-T"]
+
+[[case]]
+id = "opt-T-missing-arg"
+args = ["-s", "{in:depad/m.sam}", "-T"]
+
+[[case]]
+id = "opt-outfmt-sam"
+args = ["--output-fmt", "sam", "{in:depad/m.sam}"]
+flags = ["--output-fmt"]
+
+[[case]]
+id = "opt-outfmt-bam"
+args = ["--output-fmt", "bam", "-s", "{in:depad/m.sam}"]
+
+[[case]]
+id = "opt-outfmt-opt"
+args = ["--no-PG", "--output-fmt-option", "level=0", "{in:depad/m.sam}"]
+stdout = "text"
+flags = ["--output-fmt-option"]
+
+[[case]]
+id = "opt-infmt"
+args = ["--input-fmt", "sam", "-s", "{in:depad/m.sam}"]
+flags = ["--input-fmt"]
+
+[[case]]
+id = "opt-infmt-opt"
+args = ["--input-fmt-option", "decode_md=0", "-s", "{in:depad/m.sam}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "opt-threads"
+args = ["--threads", "2", "-s", "{in:depad/m.sam}"]
+flags = ["--threads"]
+
+[[case]]
+id = "opt-at"
+args = ["-@", "2", "-s", "{in:depad/m.sam}"]
+
+[[case]]
+id = "opt-verbosity"
+args = ["--verbosity", "0", "-s", "-T", "{in:depad/m.fa}", "{in:depad/m.sam}"]
+flags = ["--verbosity"]
+
+[[case]]
+id = "opt-O"
+args = ["-O", "sam", "{in:depad/m.sam}"]
+
+[[case]]
+id = "opt-stdin"
+args = ["-s", "-"]
+stdin = "depad/m.sam"
+
+[[case]]
+id = "opt-stdin-bam"
+args = ["-s", "-T", "{in:depad/m.fa}", "-"]
+stdin = "depad/m.bam"
+
+[[case]]
+id = "opt-two-pos"
+args = ["-s", "{in:depad/m.sam}", "{in:depad/p.sam}"]
+
+[[case]]
+id = "opt-o-twice"
+args = ["--no-PG", "-o", "{out:a.sam}", "-o", "{out:b.sam}", "{in:depad/m.sam}"]
+stdout = "text"
+files = [{ name = "b.sam", compare = "text" }]
+
+[[case]]
+id = "idx-csi"
+args = ["--no-PG", "--write-index", "-T", "{in:depad/m.fa}", "{in:depad/m.sam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+flags = ["--write-index"]
+
+[[case]]
+id = "idx-bai"
+args = ["--no-PG", "--write-index", "{in:depad/p.bam}", "-o", "{out:o.bam}##idx##{out:o.bam.bai}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.bai", compare = "text" }]
+
+[[case]]
+id = "idx-sgz"
+args = ["--no-PG", "--write-index", "-T", "{in:depad/m.fa}", "{in:depad/xm.sam}", "-o", "{out:o.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+
+[[case]]
+id = "idx-csi-sorted"
+args = ["--no-PG", "--write-index", "-T", "{in:depad/m.fa}", "{in:depad/ms.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "idx-bai-sorted"
+args = ["--no-PG", "--write-index", "-T", "{in:depad/m.fa}", "{in:depad/xms.sam}", "-o", "{out:o.bam}##idx##{out:o.bam.bai}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.bai", compare = "text" }]
+
+[[case]]
+id = "idx-sgz-sorted"
+args = ["--no-PG", "--write-index", "-T", "{in:depad/m.fa}", "{in:depad/ms.bam}", "-o", "{out:o.sam.gz}"]
+stdout = "text"
+files = [{ name = "o.sam.gz", compare = "text" }, { name = "o.sam.gz.csi", compare = "text" }]
+
+[[case]]
+id = "idx-u-sorted"
+args = ["--no-PG", "-u", "--write-index", "-T", "{in:depad/m.fa}", "{in:depad/ms.bam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "idx-stdout"
+args = ["--write-index", "-s", "{in:depad/m.sam}"]
+
+[[case]]
+id = "idx-sam"
+args = ["--write-index", "{in:depad/m.sam}", "-o", "{out:o.sam}"]
+
+[[case]]
+id = "idx-big"
+args = ["--no-PG", "--write-index", "-T", "{in:depad/big.fa}", "{in:depad/big.sam}", "-o", "{out:o.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
+
+# blocked-on-cram-write
+# [[case]]
+# id = "cram-C"
+# args = ["-C", "{in:depad/m.sam}"]
+# flags = ["-C"]
+
+# blocked-on-cram-write
+# [[case]]
+# id = "cram-ext"
+# args = ["--no-PG", "{in:depad/m.sam}", "-o", "{out:o.cram}"]
+
+# blocked-on-cram-write
+# [[case]]
+# id = "cram-outfmt"
+# args = ["--output-fmt", "cram", "{in:depad/p.sam}"]
+
+# --input-fmt-option decode_md=0 on CRAM input (depad stops at the first read with an I, after
+# writing the first one).
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "-s", "-T", "{in:cramr/ref.fa}", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
+stdout = "text"
+stdout_on_error = true

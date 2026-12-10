@@ -53,7 +53,9 @@ where
 
         let compression_header = self.container.compression_header()?;
 
-        self.records.reserve(self.container.header().record_count());
+        // samx patch: the record count is the header's word; reserve a bounded amount.
+        self.records
+            .reserve(self.container.header().record_count().min(1 << 16));
 
         for result in self.container.slices() {
             let slice = result?;
@@ -131,6 +133,41 @@ where
             &compression_header,
             &core_data_src,
             &external_data_srcs,
+        )?;
+
+        if !records.for_each_consume(f)? {
+            return Ok(false);
+        }
+    }
+
+    Ok(true)
+}
+
+/// samx patch: [`visit_container_with`] (full decoding) with the tag values left unread where
+/// that is safe (`skip::tags`): records come
+/// without their stored tags (the read group from the RG series is still set).
+pub fn visit_container_without_tags<F>(
+    header: &sam::Header,
+    container: &Container,
+    reference_sequence_repository: &fasta::Repository,
+    f: &mut F,
+) -> io::Result<bool>
+where
+    F: FnMut(&crate::Record<'_>) -> io::Result<bool>,
+{
+    let compression_header = container.compression_header()?;
+    let (skip, blocks) = super::container::slice::reader::skip::tags(&compression_header);
+
+    for result in container.slices() {
+        let slice = result?;
+        let (core_data_src, external_data_srcs) = slice.decode_blocks_except(&blocks)?;
+        let records = slice.records_with(
+            Some(reference_sequence_repository.clone()),
+            header,
+            &compression_header,
+            &core_data_src,
+            &external_data_srcs,
+            skip,
         )?;
 
         if !records.for_each_consume(f)? {

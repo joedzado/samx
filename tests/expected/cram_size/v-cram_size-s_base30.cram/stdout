@@ -1,0 +1,34 @@
+#   Content_ID  Uncomp.size    Comp.size   Ratio Method      Data_series
+BLOCK     CORE          120          120 100.00% raw         QQ BS FC RL NF TS RG BF
+BLOCK       10           90           47  52.22% r4x8-o0     RI
+BLOCK       11           93           93 100.00% raw         AP
+BLOCK       12           96           52  54.17% gzip        NP MF NS
+BLOCK       13           99           51  51.52% r4x8-o1     TC TN
+BLOCK       14          102          102 100.00% raw         FN
+BLOCK       15          105           55  52.38% gzip        FP
+BLOCK       16          108           56  51.85% r4x8-o0     IN
+BLOCK       17          111          111 100.00% raw         SC
+BLOCK       18          114           58  50.88% gzip        DL
+BLOCK       19          117           60  51.28% r4x8-o1     BB
+BLOCK       20          120          120 100.00% raw         BB
+BLOCK       21          123           61  49.59% gzip        HC PD RS
+BLOCK       22          126           65  51.59% r4x8-o0     MQ
+BLOCK       23          129          129 100.00% raw         RN
+BLOCK       24          132           64  48.48% gzip        QS
+BLOCK       25          135           69  51.11% r4x8-o1     QQ
+BLOCK       26          138          138 100.00% raw         TL
+BLOCK       30          150           70  46.67% gzip        XAc
+BLOCK       31          153           78  50.98% r4x8-o1     Y8c
+BLOCK       32          156          156 100.00% raw         Y8c
+BLOCK       33          159           73  45.91% gzip        NMC ZZi
+BLOCK       34          162           83  51.23% r4x8-o0     MDZ
+BLOCK       35          165          165 100.00% raw         OQB
+BLOCK       36          168           76  45.24% gzip        Xai
+BLOCK       37          171           87  50.88% r4x8-o1     XAZ
+
+Number of containers                   2
+Number of slices                       2
+Number of sequences                   20
+Number of bases                     2000
+Total file size                     3696
+Format overhead size                1457

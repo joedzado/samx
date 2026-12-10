@@ -17,6 +17,9 @@ pub enum Type {
     UInt32,
     /// Single-precision floating-point (`f`).
     Float,
+    /// samx patch: double-precision floating-point (`d`). Not in the SAM spec, but htslib reads
+    /// and writes it in SAM and BAM.
+    Double,
     /// String (`Z`).
     String,
     /// Hex string (`H`).

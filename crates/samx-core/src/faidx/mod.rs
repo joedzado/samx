@@ -11,6 +11,7 @@ mod tests;
 
 use std::fs::File;
 use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 use crate::region::parse_decimal;
 use bgzf::{ByteReader, FileKind, gzi_bytes, parse_gzi};
@@ -24,10 +25,13 @@ fn strerror(e: &io::Error) -> String {
     }
 }
 
-/// `fai_build3_core`: index `fn_`, writing the `.fai` (and the `.gzi` for BGZF input).
-pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(), ()> {
+/// `fai_build3_core`: index `fn_`, writing the `.fai` (and the `.gzi` for BGZF input). The
+/// default index names add `.fai` / `.gzi` to `fn_`, whatever bytes it holds.
+pub fn build3(fn_: impl AsRef<Path>, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(), ()> {
     const F: &str = "fai_build3_core";
-    let mut r = match ByteReader::open(fn_) {
+    let path = fn_.as_ref();
+    let fn_ = path.display();
+    let mut r = match ByteReader::open(path) {
         Ok(r) => r,
         Err(e) => {
             log_error(
@@ -60,26 +64,18 @@ pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(),
     }
     let fasta = idx.format == Some(Format::Fasta);
     let file_type = if fasta { "FASTA" } else { "FASTQ" };
-    let fai_default;
-    let fnfai = match fnfai {
-        Some(s) => s,
-        None => {
-            fai_default = format!("{fn_}.fai");
-            &fai_default
-        }
+    let with_suffix = |suffix: &str| {
+        let mut p = path.as_os_str().to_owned();
+        p.push(suffix);
+        PathBuf::from(p)
     };
-    let gzi_default;
-    let fngzi = match fngzi {
-        Some(s) => s,
-        None => {
-            gzi_default = format!("{fn_}.gzi");
-            &gzi_default
-        }
-    };
+    let fnfai = fnfai.map_or_else(|| with_suffix(".fai"), PathBuf::from);
+    let fngzi = fngzi.map_or_else(|| with_suffix(".gzi"), PathBuf::from);
     if compressed {
         // Only BGZF reaches here (gzip fails above).
         let bytes = gzi_bytes(r.built_gzi());
-        if let Err(e) = write_file(fngzi, &bytes) {
+        if let Err(e) = write_file(&fngzi, &bytes) {
+            let fngzi = fngzi.display();
             log_error(
                 "bgzf_index_dump",
                 format!("Error opening {fngzi} : {}", strerror(&e)),
@@ -93,7 +89,8 @@ pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(),
     if idx.save(&mut buf, fasta).is_err() {
         return Err(());
     }
-    if let Err(e) = write_file(fnfai, &buf) {
+    if let Err(e) = write_file(&fnfai, &buf) {
+        let fnfai = fnfai.display();
         log_error(
             F,
             format!(
@@ -107,8 +104,9 @@ pub fn build3(fn_: &str, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(),
 }
 
 /// `hopen(name, "wb")` + write + close. `-` is standard output like htslib.
-pub fn write_file(name: &str, data: &[u8]) -> io::Result<()> {
-    if name == "-" {
+pub fn write_file(name: impl AsRef<Path>, data: &[u8]) -> io::Result<()> {
+    let name = name.as_ref();
+    if name == Path::new("-") {
         let mut o = io::stdout().lock();
         o.write_all(data)?;
         return o.flush();
@@ -310,10 +308,57 @@ impl Faidx {
         self.retrieve(&r.entry, r.entry.seq_offset, r.beg, r.end)
     }
 
+    /// `faidx_fetch_seq64`: bases `p_beg_i..=p_end_i` (0-based) of sequence `c_name`, positions
+    /// adjusted as `faidx_adjust_position` does.
+    pub fn fetch_seq64(
+        &mut self,
+        c_name: &[u8],
+        mut p_beg_i: i64,
+        mut p_end_i: i64,
+    ) -> Result<Vec<u8>, FetchError> {
+        let Some(id) = self.index.id(c_name) else {
+            log_error(
+                "faidx_adjust_position",
+                format!(
+                    "The sequence \"{}\" was not found",
+                    String::from_utf8_lossy(c_name)
+                ),
+            );
+            return Err(FetchError::NotFound);
+        };
+        let entry = self.index.entries[id].clone();
+        let len = entry.len as i64;
+        if p_end_i < p_beg_i {
+            p_beg_i = p_end_i;
+        }
+        if p_beg_i < 0 {
+            p_beg_i = 0;
+        } else if entry.len <= p_beg_i as u64 {
+            p_beg_i = len;
+        }
+        if p_end_i < 0 {
+            p_end_i = 0;
+        } else if entry.len <= p_end_i as u64 {
+            p_end_i = len.wrapping_sub(1);
+        }
+        self.retrieve(&entry, entry.seq_offset, p_beg_i, p_end_i.wrapping_add(1))
+    }
+
     /// `fai_fetchqual64`.
     pub fn fetch_qual(&mut self, region: &[u8]) -> Result<Vec<u8>, FetchError> {
         let r = self.get_val(region)?;
         self.retrieve(&r.entry, r.entry.qual_offset, r.beg, r.end)
+    }
+
+    /// `faidx_fetch_seq64(fai, name, 0, HTS_POS_MAX)`: the whole sequence called exactly `name`
+    /// (no region parsing), or `None` when there is none or it cannot be read.
+    pub fn fetch_seq_whole(&mut self, name: &[u8]) -> Option<Vec<u8>> {
+        let entry = self.index.entries[self.index.id(name)?].clone();
+        if entry.len == 0 {
+            return Some(Vec::new());
+        }
+        self.retrieve(&entry, entry.seq_offset, 0, entry.len as i64)
+            .ok()
     }
 
     /// `fai_retrieve`.
@@ -350,7 +395,6 @@ impl Faidx {
             return Err(FetchError::Failed);
         }
         let total = ue.wrapping_sub(ub);
-        let mut buf: Vec<u8> = Vec::new();
         let first_blen = blen - ub % blen;
         let fail = |short: bool| {
             log_error(
@@ -372,29 +416,36 @@ impl Faidx {
             if read_chunk(&mut self.reader, remaining, &mut tmp).is_none() {
                 return fail(self.reader.last_error().is_none());
             }
-            buf.extend_from_slice(&tmp);
-            return Ok(buf);
+            return Ok(tmp);
         }
+        // htslib reads the first (partial) line, then whole lines while more than a line of bases
+        // remains, then the rest; it keeps the first `blen` bytes of each line. Read the same
+        // bytes in one go and keep the same ones, in place.
         let first_line = line_len - ub % blen;
-        if read_chunk(&mut self.reader, first_line, &mut tmp).is_none() {
+        remaining -= first_blen;
+        let middle = remaining.saturating_sub(1) / blen;
+        let last = remaining - middle * blen;
+        let span = middle
+            .checked_mul(line_len)
+            .and_then(|m| m.checked_add(first_line))
+            .and_then(|m| m.checked_add(last))
+            .unwrap_or(u64::MAX);
+        // Most of a chromosome at once; past that the buffer grows only as data arrives.
+        tmp.reserve(span.min(1 << 28) as usize);
+        if read_chunk(&mut self.reader, span, &mut tmp).is_none() {
             return fail(self.reader.last_error().is_none());
         }
-        buf.extend_from_slice(&tmp[..first_blen as usize]);
-        remaining -= first_blen;
-        while remaining > blen {
-            if read_chunk(&mut self.reader, line_len, &mut tmp).is_none() {
-                return fail(self.reader.last_error().is_none());
-            }
-            buf.extend_from_slice(&tmp[..blen as usize]);
-            remaining -= blen;
+        let (blen, line_len) = (blen as usize, line_len as usize);
+        let mut w = first_blen as usize;
+        let mut r = first_line as usize;
+        for _ in 0..middle {
+            tmp.copy_within(r..r + blen, w);
+            w += blen;
+            r += line_len;
         }
-        if remaining > 0 {
-            if read_chunk(&mut self.reader, remaining, &mut tmp).is_none() {
-                return fail(self.reader.last_error().is_none());
-            }
-            buf.extend_from_slice(&tmp);
-        }
-        Ok(buf)
+        tmp.copy_within(r..r + last as usize, w);
+        tmp.truncate(w + last as usize);
+        Ok(tmp)
     }
 }
 

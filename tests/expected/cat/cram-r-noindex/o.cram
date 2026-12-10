@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:5000	M5:2096b920c16601eedf04de3475628123	UR:/d/cat/../merge/ref.fa
+@SQ	SN:chr2	LN:4000	M5:2e17a2c066068a5d34d09dd7979784a7	UR:/d/cat/../merge/ref.fa
+@SQ	SN:chr3	LN:3000	M5:699cb5c58b7e4de7b33568cb76e4ed66	UR:/d/cat/../merge/ref.fa
+@SQ	SN:chr4	LN:500	M5:8f31da16a9dba362f72d5f53fae6d821	UR:/d/cat/../merge/ref.fa
+@RG	ID:L2	SM:s1	LB:lib
+@PG	ID:aln1	PN:aln	VN:1
+@CO	file big2

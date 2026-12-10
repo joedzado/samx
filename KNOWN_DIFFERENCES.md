@@ -12,6 +12,47 @@ the case suites; each is listed here with samtools' behaviour:
 - `collate -o x.bam##idx##y`: samtools loops forever.
 - `dict -o missing_dir/x.dict`: samtools segfaults (exit 139).
 - `import` of a SAM file without a header: samtools segfaults.
+- `checksum` with named tags (the default `BC,FI,QT,RT,TC`, or `-t XX,...`) on a record holding a tag
+  whose name is outside `0`..`z`: samtools loops forever (`hash_aux` never steps past the tag). samx
+  prints `[checksum] Illegal tag name ...` and exits 1. (`-t '*'` and `-a` skip such tags, as
+  samtools does.)
+- `consensus` on a read whose zero-length `D` or `N` CIGAR operation is reached inside the
+  position walk (the first operation, or one right after an `S`, `I`, `P` or `H`; e.g. `0D12M`,
+  `2S0N10M`): samtools never finishes (`cigar_len` steps from 0 to -1 and counts down through
+  every int, a column per step). samx: `samx consensus: read "<name>" has a zero-length D CIGAR
+  operation, which samtools never finishes on`, exit 1. A zero-length `D`/`N` between other
+  operations (`6M0D6M`) is passed over as in samtools. Tested in
+  `crates/samx/tests/consensus_stuck.rs`.
+- `consensus` on a read with a CIGAR operation past `X` (`B`, codes 9-15) of non-zero length, e.g.
+  `5M3B5M` or `3B10M` (also with `-r` ending before it, and with `-@`): samtools prints
+  `Unhandled cigar_op 9` at every later column and never finishes. samx: `samx consensus: read
+  "<name>" has CIGAR operation 9, which samtools never finishes on ("Unhandled cigar_op 9")`,
+  exit 1. A zero-length one (`5M0B5M`, `0B10M`) is passed over as in samtools (one `Unhandled
+  cigar_op` line where samtools prints one). Tested in `crates/samx/tests/consensus_stuck.rs`.
+- `depad -u -s` or `depad -1 -s`: samtools aborts on `assert(compress_level == -1)` (exit 134).
+  samx: `samx depad: -s cannot follow -u or -1 (samtools aborts on an assertion)`, exit 1.
+  Tested in `crates/samx/tests/depad_s_after_u.rs`.
+- `addreplacerg -r` with an escape other than `\t` and `\\` (`\n`, an unknown one, or a trailing
+  `\`): samtools segfaults (`basic_unescape` returns NULL and `get_rg_id` dereferences it).
+- `reheader` to CRAM where an `@SQ` line without `M5` has a `UR` FASTA that lacks its sequence:
+  samtools segfaults while filling in `M5` (`cram_ref_load` passes a NULL file name to `strcmp`).
+- `reheader` to CRAM with a `UR` FASTA whose `.fai` gives a line width but 0 bases per line:
+  samtools dies of a division by zero (exit 136); with a negative length whose first base reads,
+  it segfaults; with a negative line width and no fewer bases per line, on a sequence whose lines
+  it must strip, it loops forever (or segfaults).
+- `phase -k 0` and `-k 64` segfault (exit 139) at the first phase set with two or more het sites;
+  `-k 31` and `-k 32` never finish there (`1<<k` overflows int and the count loops run unbounded).
+  samx: for any `-k` outside 1..=30 it prints the `PS` line, then `samtools phase: Couldn't
+  allocate memory for counts: Cannot allocate memory` and exits 1, as samtools itself does for
+  `-k -1` and `-k 40` (those two are in the suite, `k-neg` and `k40`).
+- `ampliconclip --hard-clip` on a read with fewer bases than the clip removes (a read without
+  SEQ, `*`): samtools segfaults (exit 139). samx: `samx ampliconclip: read "<name>" has fewer bases than its
+  CIGAR clips, which samtools crashes on`, exit 1. Soft clipping such reads works in both.
+- `ampliconclip -f FILE` or `--primer-counts FILE` where FILE cannot be created: samtools prints
+  `[ampliconclip] warning: cannot write stats to FILE.` (or `count summary`) and then writes to
+  the NULL `FILE *` (exit 139). samx prints the same warning, then `samx ampliconclip: cannot
+  write stats to FILE: <reason>, which samtools crashes on`, exit 1 (after writing the reads, as
+  samtools does). Both tested in `crates/samx/tests/ampliconclip_crash.rs`.
 
 ## Proposed (awaiting Ravi)
 
@@ -21,3 +62,93 @@ samx adds `@PG ID:samx PN:samx VN:<samx version> CL:samx …` where samtools add
 misleading provenance. The harness replaces any `@PG` line added by the tool under test with a
 marker, so the line's presence and position are still checked but its content is not.
 Status: proposed, not yet approved.
+
+### `stats` / `ampliconstats`: input and output directories on the command line line
+`samtools stats` and `samtools ampliconstats` print their own (permuted) argv ("# The command
+line was:" / "SS<tab>Command line:"). samx prints the same argv, but the reference run
+happens inside the container, so data paths differ. The `samstats` comparison replaces the
+directory part of input paths (`…/small/` → `<in>/`) and of per-case output paths
+(`…/files/` → `<out>/`) on that one line; everything else, including the program/version line, is
+byte-identical. Harness-only, samx's behaviour does not differ.
+Status: proposed, not yet approved.
+
+### `stats -S`: split order after the record buffer grows
+samtools keys its `-S` hash by pointers into the reused `bam1_t` data buffer. While that buffer
+does not grow (the first record is the longest), samx reproduces the hash (FNV-1a, same buckets)
+and so writes the split files in the same order with the same contents. When a later record is
+longer, htslib reallocates the buffer and the hash keys point into freed memory: samtools then
+reads whatever the allocator left there (undefined behaviour, glibc-dependent), which can merge or
+reorder groups. samx keeps comparing the emulated buffer in place. Cases only use inputs whose
+first record is the longest.
+Status: proposed, not yet approved.
+
+### `head` / `quickcheck`: CRAM 2.1 input
+samx (samx-core / noodles) cannot read CRAM 2.1 files at all (`samx view` fails too), so `head`
+and `quickcheck` report them as unreadable where samtools reads them. CRAM 2.1 cases are left out
+of the suites with a comment. Status: proposed, not yet approved (fix belongs to the CRAM reader).
+
+### `head` / `quickcheck`: htsget redirects
+A valid htsget redirect is not followed (JSON parsing and multipart reads are not implemented);
+only the invalid-redirect case is tested. Status: proposed, not yet approved.
+
+### `head`: some `--input-fmt-option`s when reading records
+`filter`, CRAM `decode_md` / `required_fields` and the `fastq_*` options are refused with
+"not supported yet" and exit 1 when `head` reads records, instead of producing different output.
+Status: proposed, not yet approved.
+
+### `quickcheck` / `head`: `-@` on a truncated BGZF file
+htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
+Status: proposed, not yet approved.
+
+### `cat` CRAM output: RG renumbering keeps the input's preservation map
+When `samtools cat` renumbers the read group of a single-`@RG` CRAM input (`cram_transcode_rg`),
+htslib re-encodes the compression header's preservation map from scratch: `RN` (read names stored)
+becomes 1 and the `RR` ("reference required: no") entry of `no_ref` / embedded-reference
+containers is dropped. Containers of `no_ref` or lossy-name inputs then no longer decode (samtools
+itself fails to read its output). samx rewrites only the RG entry of the data series map and keeps
+the rest of the compression header, so its output decodes to the inputs' records. Cases renumber
+only inputs with an embedded reference, where both decode the same.
+Status: proposed, not yet approved.
+
+### `cat` CRAM output: CRAM 2.1 and 4.0 inputs
+`cram_cat` writes the inputs' CRAM version; samx's CRAM writer writes 3.0 and 3.1 only, so `cat`
+with CRAM 2.1 or 4.0 inputs exits 1 with "CRAM version x.y is not supported". No case covers it.
+Status: proposed, not yet approved.
+
+### 3. Where samtools writes garbage or unreadable output, samx writes valid output
+Some inputs make samtools read past a record or write a file it cannot read back, often with
+exit 0. samx writes well-defined, readable output there instead of exiting with an
+error (an extension of #2, which covers crashes and hangs). Cases so far:
+- `view -B` on a record with SEQ `*` and a `B` CIGAR operation: samtools reads past the record
+  (it prints bases and qualities from beyond it, or fails with "Corrupted aux data"); samx leaves
+  the record unchanged.
+- `view -z` with `-B` on a record with a `B` operation whose alignment runs past the reference end
+  through a deletion or skip: `-z` soft-clips the overhang, deletion included, so the CIGAR asks
+  for more bases than SEQ holds, and samtools' `-B` reads and writes past the record (it prints
+  bases and qualities from beyond it, or segfaults when the overhang is long); samx gives the
+  missing bases as `=` with quality 255.
+- `cat` renumbering read groups on CRAMs without a reference: samtools writes a CRAM it cannot
+  decode.
+Status: approved by Ravi (2026-12-08). These inputs stay out of the suites, since samtools' output
+there is no valid expectation; new cases of this kind go in this list.
+
+### 4. `tview` interactive mode: terminal handling (Ravi, 2026-12-08)
+samx draws the same screens and takes the same keys as samtools' curses tview (checked cell by
+cell in `tests/interactive/tview/`), but drives the terminal with crossterm, which also runs on
+Windows:
+- Ctrl-C: samtools runs in cbreak mode and dies by SIGINT; samx runs in raw mode and exits 130.
+  A shell sees 130 either way.
+- Ctrl-Z, Ctrl-\ and Ctrl-S/Ctrl-Q: samtools gets job control, SIGQUIT and flow control from the
+  terminal; samx ignores these keys.
+- `-d C` with no terminal: samx prints the text view, as the pinned (no-curses) samtools does.
+Status: approved by Ravi (2026-12-08).
+
+### 5. CRAM 4.0 containers without a length field (Ravi left it to the lead, 2026-12-09)
+htslib 1.25 cannot write CRAM 4.0, and cannot read the 4.0 files its own (version-check-opened)
+writer makes: its 4.0 container reader skips the length field the writer stores, so every such file
+fails at open with a CRC error. samx matches that (exit codes covered in `cram_read`). Only on files
+built by hand with the length fields removed and the CRCs recomputed does htslib get further: it
+reads the header (`view -H` and `head -n 0` exit 0, `quickcheck` exits 16) and then fails on the
+first record. No tool writes that layout, so samx fails it at open (exit 1) instead of copying a
+reader that half-works.
+Status: decided by the lead at Ravi's request (2026-12-09).

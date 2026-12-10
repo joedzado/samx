@@ -13,6 +13,14 @@ type Symbols = [u8; 4096];
 pub fn decode(mut src: &[u8]) -> io::Result<Vec<u8>> {
     let (order, _, uncompressed_size) = read_header(&mut src)?;
 
+    // samx patch: as htslib, an output of `INT_MAX` bytes or more is an error.
+    if uncompressed_size >= i32::MAX as usize {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid uncompressed size",
+        ));
+    }
+
     let mut dst = vec![0; uncompressed_size];
 
     match order {
@@ -44,8 +52,11 @@ fn state_cumulative_frequency(s: u32) -> u16 {
     (s & MASK) as u16
 }
 
+// samx patch: unsigned 32-bit arithmetic that wraps, as htslib's.
 fn state_step(s: u32, frequency: u16, offset: u16) -> u32 {
-    u32::from(frequency) * (s >> NORMALIZATION_BITS) + u32::from(offset)
+    u32::from(frequency)
+        .wrapping_mul(s >> NORMALIZATION_BITS)
+        .wrapping_add(u32::from(offset))
 }
 
 pub fn state_renormalize(mut s: u32, src: &mut &[u8]) -> io::Result<u32> {
@@ -55,6 +66,11 @@ pub fn state_renormalize(mut s: u32, src: &mut &[u8]) -> io::Result<u32> {
     }
 
     Ok(s)
+}
+
+fn next_symbol(sym: u8) -> io::Result<u8> {
+    sym.checked_add(1)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid symbol run"))
 }
 
 fn read_u8(src: &mut &[u8]) -> io::Result<u8> {

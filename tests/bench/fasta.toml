@@ -1,0 +1,34 @@
+# Benchmarks for `verify perf fasta` (gate: samx <= 1x samtools wall time on every entry).
+# Inputs as in fastq.toml; FASTA goes to stdout and `check = "stdout"` compares the bytes.
+
+[[bench]]
+id = "small-pairs"
+args = ["{in:fastq/pairs.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-coord"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-byname"
+args = ["{large:chr20_2M.byname.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-byname-4t"
+args = ["{large:chr20_2M.byname.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-cram"
+args = ["--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "large-byname-gz-4t"
+args = ["-o", "/tmp/o.fa.gz", "{large:chr20_2M.byname.bam}"]
+threads = 4
+check = "stdout"

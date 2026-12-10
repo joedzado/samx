@@ -1,0 +1,10 @@
+#SM	PATH
+NA12892	/data/small/samples/s3.bam
+NA12878	/data/small/samples/s3.bam
+NA12891	/data/small/samples/s3.bam
+sample_000	/data/small/samples/s5.bam
+sample_003	/data/small/samples/s5.bam
+sample_001	/data/small/samples/s5.bam
+sample_004	/data/small/samples/s5.bam
+sample_002	/data/small/samples/s5.bam
+.	/data/small/samples/none.bam

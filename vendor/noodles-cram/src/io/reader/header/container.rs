@@ -13,6 +13,8 @@ use crate::io::reader::num::read_i32_le;
 /// A CRAM header container reader.
 pub struct Reader<R> {
     inner: Take<R>,
+    // samx patch: CRAM 1.x: the "container" is the header text itself.
+    text: bool,
 }
 
 impl<R> Reader<R>
@@ -22,6 +24,14 @@ where
     pub(super) fn new(inner: R, len: u64) -> Self {
         Self {
             inner: inner.take(len),
+            text: false,
+        }
+    }
+
+    pub(super) fn new_text(inner: R, len: u64) -> Self {
+        Self {
+            inner: inner.take(len),
+            text: true,
         }
     }
 
@@ -57,6 +67,12 @@ where
     /// # Ok::<_, std::io::Error>(())
     /// ```
     pub fn raw_sam_header_reader(&mut self) -> io::Result<sam_header::Reader<impl Read + '_>> {
+        if self.text {
+            let len = self.inner.limit();
+            let reader: Box<dyn Read + '_> = Box::new(&mut self.inner);
+            return Ok(sam_header::Reader::new(reader, len));
+        }
+
         let mut reader = read_block(&mut self.inner)?;
 
         let len = read_i32_le(&mut reader).and_then(|n| {

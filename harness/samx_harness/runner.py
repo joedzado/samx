@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -59,7 +60,14 @@ def _compare(kind: str, expected: bytes, actual: bytes) -> str | None:
         if e is None or a is None:
             return "not decodable as gzip" + (" (expected)" if e is None else " (actual)")
         expected, actual, kind = e, a, "text"
-    norm = {"sam": normalize.sam, "bam": normalize.sam, "stats": normalize.stats}.get(kind, normalize.text)
+    if kind == "paths":
+        # Standard output arrives with the local data directory already turned into /data/small
+        # (`run_suite`); output files do not.
+        a = normalize.paths(actual, str(DATA / "small").encode())
+        e, a = normalize.paths(expected, b"/data/small"), normalize.paths(a, b"/data/small")
+        return None if e == a else normalize.first_diff(e, a)
+    norm = {"sam": normalize.sam, "bam": normalize.sam, "stats": normalize.stats,
+            "samstats": normalize.samstats}.get(kind, normalize.text)
     e, a = norm(expected), norm(actual)
     if e == a:
         return None
@@ -84,19 +92,37 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                 return CaseResult(c.id, False, "no expected output (run `verify gen`)")
             out_dir = Path(tmp) / c.id / "files"
             out_dir.mkdir(parents=True)
+            for src, dst in c.copy:
+                shutil.copyfile(casemod.data_file(src), out_dir / dst)
             argv = [str(bin_), subcommand, *c.render(str(DATA / "small"), str(out_dir), sep=os.sep)]
             stdin = open(casemod.data_file(c.stdin), "rb") if c.stdin else subprocess.DEVNULL
             try:
-                p = subprocess.run(argv, cwd=out_dir, stdin=stdin, capture_output=True, timeout=300)
+                # The reference container has no COLUMNS or LINES (tview reads COLUMNS).
+                env = {k: v for k, v in os.environ.items() if k not in ("COLUMNS", "LINES")}
+                env.update(c.env)
+                p = subprocess.run(argv, cwd=out_dir, stdin=stdin, capture_output=True,
+                                   timeout=300, env=env)
             finally:
                 if c.stdin:
                     stdin.close()
             problems: list[str] = []
+            if c.stdout not in ("bam", "gz"):
+                # Input paths a command prints (e.g. `quickcheck -v`) as the reference saw them.
+                p.stdout = p.stdout.replace(str(DATA / "small").encode(), b"/data/small")
             exp_exit = int((exp / "exit").read_text().strip())
             if (p.returncode == 0) != (exp_exit == 0) or (exp_exit != 0 and p.returncode != exp_exit):
                 err = p.stderr.decode("utf-8", "replace").strip().splitlines()[:2]
                 problems.append(f"exit {p.returncode} (expected {exp_exit}) {' | '.join(err)}")
             cross = "not-run"
+            if (c.stdout_on_error and exp_exit != 0 and p.returncode == exp_exit
+                    and c.stdout != "none"):
+                # What a failing command printed before it failed (e.g. `quickcheck -v`, or the
+                # records `head` printed before a truncated one).
+                exp_file = exp / "stdout"
+                diff = _compare(c.stdout, exp_file.read_bytes() if exp_file.exists() else b"",
+                                p.stdout)
+                if diff:
+                    problems.append(f"stdout: {diff}")
             if exp_exit == 0 and p.returncode == 0:
                 checks: list[tuple[str, str, bytes | None, Path | None]] = []
                 if c.stdout != "none":

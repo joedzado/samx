@@ -12,6 +12,12 @@ File format:
     files = [{ name = "o.bam", compare = "bam" }]   # extra output files, referenced as {out:o.bam}
     flags = ["-h"]                         # in-scope flags this case covers
     stdin = "htslib/ce#1.sam"              # optional: feed this data file on stdin
+    stdout_on_error = true                 # optional: compare stdout on a nonzero exit too
+    copy = [{ from = "reheader/a.bam", to = "a.bam" }]  # optional: copy data files into the
+                                           # case's output dir first (for in-place edits)
+    env = { COLUMNS = "100" }              # optional: environment variables for the command
+                                           # (COLUMNS and LINES are otherwise unset, as in the
+                                           # reference container)
 
 Placeholders: {in:REL} -> tests/data/small/REL (or /data/small/REL in the reference container),
 {out:NAME} -> per-case output file.
@@ -27,8 +33,13 @@ from pathlib import Path
 from .paths import CASES
 
 PLACEHOLDER = re.compile(r"\{(in|out):([^}]+)\}")
-COMPARE_KINDS = {"sam", "text", "bam", "gz", "stats", "none"}  # gz: compare the decompressed bytes
+COMPARE_KINDS = {"sam", "text", "bam", "gz", "stats", "samstats", "paths", "none"}  # gz: compare the decompressed bytes
 # stats: markdup statistics, byte-identical except the COMMAND line (the command line itself).
+# samstats: `samtools stats` / `ampliconstats` output, byte-identical except data/output directories
+# on its command line.
+# paths: text that prints input paths (samples, checksum, dict UR:file://): byte-identical once the
+# data directory ({in:} root) is replaced by a marker, as it differs between the reference
+# container (/data/small) and a local run.
 
 
 @dataclass
@@ -45,6 +56,9 @@ class Case:
     files: list[OutFile] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
     stdin: str | None = None
+    stdout_on_error: bool = False
+    copy: list[tuple[str, str]] = field(default_factory=list)
+    env: dict[str, str] = field(default_factory=dict)
 
     def render(self, data_root: str, out_dir: str, sep: str = "/") -> list[str]:
         def sub(m: re.Match[str]) -> str:
@@ -85,6 +99,9 @@ def load(name: str) -> Suite:
             files=[OutFile(f["name"], f.get("compare", "sam")) for f in c.get("files", [])],
             flags=list(c.get("flags", [])),
             stdin=c.get("stdin"),
+            stdout_on_error=bool(c.get("stdout_on_error", False)),
+            copy=[(f["from"], f["to"]) for f in c.get("copy", [])],
+            env={str(k): str(v) for k, v in c.get("env", {}).items()},
         )
         for kind in [case.stdout, *(f.compare for f in case.files)]:
             if kind not in COMPARE_KINDS:

@@ -1,11 +1,14 @@
 //! `samx view`: a port of samtools 1.25 `main_samview` (see docs/spec/view.md).
 
 pub(crate) mod bed;
+mod edits;
 pub mod expr;
 mod filter;
+pub mod fuzzing;
 mod getopt;
 mod opts;
-mod util;
+mod pairs;
+pub(crate) mod util;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -14,10 +17,11 @@ use anyhow::Result;
 use noodles::bgzf;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
+use samx_core::cram_write::CramOptions;
 use samx_core::header::{Header, line_tag};
 use samx_core::io::{
-    AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, WriterOptions,
-    open_output,
+    AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, SamRecord,
+    WriterOptions, open_output,
 };
 use samx_core::region::{self, IndexedReader, Region};
 
@@ -39,9 +43,55 @@ impl Write for BgzfOut {
     }
 }
 
-fn make_writer(path: Option<&str>, spec: OutSpec, threads: i32) -> Result<AlignmentWriter, Exit> {
+/// htslib's CRAM settings for a view output: the mode's level digit, `--output-fmt-option`s
+/// (with `-T`'s `reference=`), then `hts_set_fai_filename` and `--remove-UR`.
+fn cram_options(s: &Settings) -> Result<CramOptions, Exit> {
+    let mut o = CramOptions::new((s.compress_level >= 0).then_some(s.compress_level.min(9)));
+    let mut opts = s.ga.out_opts.clone();
+    if let Some(r) = &s.ga.reference {
+        opts.push(("reference".into(), r.clone()));
+    }
+    if let Err(m) = o.apply(&opts) {
+        eprintln!("{m}");
+        return Err(Exit(1));
+    }
+    if let Some(f) = &s.fn_fai {
+        o.set_reference(f);
+    }
+    o.remove_ur |= s.remove_ur;
+    Ok(o)
+}
+
+/// `auto_index`: where `--write-index` puts the `.crai` (`None`: standard output, no index).
+fn crai_path(path: Option<&str>) -> Option<PathBuf> {
+    let name = path.filter(|p| !p.is_empty() && *p != "-")?;
+    Some(match name.split_once("##idx##") {
+        Some((_, idx)) => PathBuf::from(idx),
+        None => PathBuf::from(format!("{name}.crai")),
+    })
+}
+
+fn make_writer(
+    path: Option<&str>,
+    spec: OutSpec,
+    threads: i32,
+    s: &Settings,
+) -> Result<AlignmentWriter, Exit> {
     let name = path.unwrap_or("-");
-    let out = open_output(name).map_err(|e| {
+    let cram = if spec.kind == OutKind::Cram {
+        Some(cram_options(s)?)
+    } else {
+        None
+    };
+    // Standard output gets no index: `run` stops after the header.
+    let crai = if spec.kind == OutKind::Cram && s.ga.write_index {
+        crai_path(path)
+    } else {
+        None
+    };
+    // `hts_open` opens the name before `##idx##`.
+    let file_name = name.split_once("##idx##").map_or(name, |(f, _)| f);
+    let out = open_output(file_name).map_err(|e| {
         let shown = path.unwrap_or("standard output");
         let msg = errno_text(&e);
         if msg.starts_with("failed to open") {
@@ -64,9 +114,29 @@ fn make_writer(path: Option<&str>, spec: OutSpec, threads: i32) -> Result<Alignm
             }
             (Box::new(BgzfOut(b.build_from_writer(out))), OutFormat::Sam)
         }
+        OutKind::Fastx(kind, false) => (out, OutFormat::Fastx(kind)),
+        OutKind::Fastx(kind, true) => {
+            let mut b = bgzf::io::writer::Builder::default();
+            if let Some(l) = level
+                && let Ok(l) = bgzf::io::writer::CompressionLevel::try_from(l)
+            {
+                b = b.set_compression_level(l);
+            }
+            (
+                Box::new(BgzfOut(b.build_from_writer(out))),
+                OutFormat::Fastx(kind),
+            )
+        }
         OutKind::Cram => {
-            error("CRAM output is not supported by samx");
-            return Err(Exit(1));
+            let opts = cram.expect("set for CRAM");
+            // Encoding worker threads: `-@ N` (0: encode on the main thread).
+            return Ok(AlignmentWriter::cram(
+                out,
+                file_name,
+                opts,
+                threads.max(0) as usize,
+                crai,
+            ));
         }
     };
     AlignmentWriter::new(
@@ -81,6 +151,19 @@ fn make_writer(path: Option<&str>, spec: OutSpec, threads: i32) -> Result<Alignm
         error(e);
         Exit(1)
     })
+}
+
+/// `hts_opt_apply` of the output options (`fastq_*` configure FASTQ/FASTA output).
+fn fastq_out_opts(w: &mut AlignmentWriter, s: &Settings, path: Option<&str>) -> Result<(), Exit> {
+    w.set_fastq_options(s.ga.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())))
+        .map_err(|m| {
+            eprintln!("{m}");
+            error(format!(
+                "failed to open \"{}\" for writing",
+                path.unwrap_or("-")
+            ));
+            Exit(1)
+        })
 }
 
 /// htslib's SAM parser repairs a few inconsistencies on input: unknown/zero positions make the
@@ -110,6 +193,25 @@ fn normalize_sam_record(rec: &RecordBuf) -> Option<RecordBuf> {
     changed.then_some(out)
 }
 
+/// A record write that failed (`check_sam_write1`), to the unselected-reads output when `un`.
+#[derive(Debug)]
+struct WriteFailed {
+    un: bool,
+    err: std::io::Error,
+}
+
+impl std::fmt::Display for WriteFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.err.fmt(f)
+    }
+}
+
+impl std::error::Error for WriteFailed {}
+
+fn write_failed(un: bool) -> impl FnOnce(std::io::Error) -> std::io::Error {
+    move |err| std::io::Error::other(WriteFailed { un, err })
+}
+
 struct Ctx<'a> {
     s: &'a Settings,
     header: &'a Header,
@@ -121,12 +223,22 @@ struct Ctx<'a> {
     count: u64,
     processed: u64,
     sam_input: bool,
+    /// SAM input with a filter whose raw and `RecordBuf` forms can disagree (see
+    /// [`sam_fast_ok`]) and nothing that needs a `RecordBuf`: every record is filtered raw.
+    sam_raw: bool,
     unmap: bool,
+    /// Reference lengths by id (`-z`).
+    ref_lens: Vec<i64>,
+    /// Scratch record for `-B` / `-z` edits.
+    buf: Vec<u8>,
 }
 
 impl Ctx<'_> {
     /// `process_one_record`.
     fn process(&mut self, rec: &RecordBuf) -> std::io::Result<()> {
+        if self.sam_raw {
+            return self.process_buf_raw(rec);
+        }
         let normalized;
         let rec = if self.sam_input {
             match normalize_sam_record(rec) {
@@ -140,10 +252,46 @@ impl Ctx<'_> {
             rec
         };
         self.processed += 1;
-        let rejected = match self.filters.rejects(self.header, rec) {
+        if self.s.sanitize != 0 && raw_path(self.s, Format::Bam, self.unmap) {
+            // As BAM input does: encode once, then filter and write the raw record (decoding it
+            // back for the record path costs more than the whole SAM read).
+            let mut raw = std::mem::take(&mut self.buf);
+            edits::to_raw(self.header, rec, &mut raw)?;
+            let r = self.process_raw_edit_inner(&mut raw);
+            self.buf = raw;
+            return r;
+        }
+        let sanitized;
+        let rec = if self.s.sanitize != 0 {
+            let mut raw = std::mem::take(&mut self.buf);
+            edits::to_raw(self.header, rec, &mut raw)?;
+            if crate::cmd::fixmate::sanitize::sanitize(&self.ref_lens, &mut raw, self.s.sanitize)
+                .is_err()
+            {
+                return Err(std::io::Error::other("corrupted aux data"));
+            }
+            sanitized = edits::from_raw(&raw)?;
+            self.buf = raw;
+            &sanitized
+        } else {
+            rec
+        };
+        let mut rejected = match self.filters.rejects_expr(self.header, rec) {
             Ok(r) => r,
             Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
         };
+        let unb;
+        let rec = if !rejected && self.s.remove_b {
+            let mut raw = std::mem::take(&mut self.buf);
+            edits::to_raw(self.header, rec, &mut raw)?;
+            edits::remove_b(&mut raw);
+            unb = edits::from_raw(&raw)?;
+            self.buf = raw;
+            &unb
+        } else {
+            rec
+        };
+        rejected = rejected || self.filters.rejects_fields(self.header, rec);
         if !rejected {
             if !self.s.is_count {
                 let edited = filter::edit_selected(self.s, rec);
@@ -151,29 +299,93 @@ impl Ctx<'_> {
                 self.out
                     .as_mut()
                     .expect("output open when not counting")
-                    .write_record(self.header, r)?;
+                    .write_record(self.header, r)
+                    .map_err(write_failed(false))?;
             }
             self.count += 1;
         } else if self.unmap {
             let r = filter::unmap_record(rec);
             match self.un_out.as_mut() {
-                Some(w) => w.write_record(self.header, &r)?,
+                Some(w) => w
+                    .write_record(self.header, &r)
+                    .map_err(write_failed(true))?,
                 None => self
                     .out
                     .as_mut()
                     .expect("output open when not counting")
-                    .write_record(self.header, &r)?,
+                    .write_record(self.header, &r)
+                    .map_err(write_failed(false))?,
             }
         } else if let Some(w) = self.un_out.as_mut() {
-            w.write_record(self.header, rec)?;
+            w.write_record(self.header, rec)
+                .map_err(write_failed(true))?;
         }
         Ok(())
     }
 }
 
 impl Ctx<'_> {
+    /// `process_aln` on a raw record, with `-B` applied to `rec` after the expression;
+    /// `Ok(true)` rejects it.
+    fn rejects_raw_mut(&self, rec: &mut Vec<u8>) -> std::io::Result<bool> {
+        match self.filters.rejects_raw_expr(self.header, rec) {
+            Ok(true) => return Ok(true),
+            Ok(false) => {}
+            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+        }
+        if self.s.remove_b {
+            edits::remove_b(rec);
+        }
+        Ok(self.filters.rejects_raw_fields(&self.names, rec))
+    }
+
+    /// [`Self::process_raw`] with `-z` / `-B`, which edit the record.
+    fn process_raw_edit(&mut self, rec: &[u8]) -> std::io::Result<()> {
+        self.processed += 1;
+        let mut b = std::mem::take(&mut self.buf);
+        b.clear();
+        b.extend_from_slice(rec);
+        let r = self.process_raw_edit_inner(&mut b);
+        self.buf = b;
+        r
+    }
+
+    fn process_raw_edit_inner(&mut self, b: &mut Vec<u8>) -> std::io::Result<()> {
+        if self.s.sanitize != 0
+            && crate::cmd::fixmate::sanitize::sanitize(&self.ref_lens, b, self.s.sanitize).is_err()
+        {
+            return Err(std::io::Error::other("corrupted aux data"));
+        }
+        if !self.rejects_raw_mut(b)? {
+            if !self.s.is_count {
+                self.out
+                    .as_mut()
+                    .expect("output open when not counting")
+                    .write_raw(&self.names, b)?;
+            }
+            self.count += 1;
+        } else if let Some(w) = self.un_out.as_mut() {
+            w.write_raw(&self.names, b)?;
+        }
+        Ok(())
+    }
+
+    /// [`Self::process_raw`] for a SAM line noodles read: the record as `sam_parse1` builds it
+    /// (htslib's repairs, then encoded).
+    fn process_buf_raw(&mut self, rec: &RecordBuf) -> std::io::Result<()> {
+        let normalized = normalize_sam_record(rec);
+        let mut raw = std::mem::take(&mut self.buf);
+        let r = edits::to_raw(self.header, normalized.as_ref().unwrap_or(rec), &mut raw)
+            .and_then(|()| self.process_raw(&raw));
+        self.buf = raw;
+        r
+    }
+
     /// [`Self::process`] for a raw BAM record (see [`raw_path`]).
     fn process_raw(&mut self, rec: &[u8]) -> std::io::Result<()> {
+        if self.s.remove_b || self.s.sanitize != 0 {
+            return self.process_raw_edit(rec);
+        }
         self.processed += 1;
         let rejected = match self.filters.rejects_raw(self.header, &self.names, rec) {
             Ok(r) => r,
@@ -184,29 +396,46 @@ impl Ctx<'_> {
                 self.out
                     .as_mut()
                     .expect("output open when not counting")
-                    .write_raw(&self.names, rec)?;
+                    .write_raw(&self.names, rec)
+                    .map_err(write_failed(false))?;
             }
             self.count += 1;
         } else if let Some(w) = self.un_out.as_mut() {
-            w.write_raw(&self.names, rec)?;
+            w.write_raw(&self.names, rec).map_err(write_failed(true))?;
         }
         Ok(())
     }
 }
 
 /// Whether records can stay raw (BAM input, as samtools handles them; CRAM records are encoded
-/// to raw BAM records as they are decoded): every filter reads raw fields, and no option
-/// rewrites selected or rejected records.
+/// to raw BAM records as they are decoded; SAM lines `samfast` takes, see [`raw_options`]).
 fn raw_path(s: &Settings, format: Format, unmap: bool) -> bool {
-    matches!(format, Format::Bam | Format::Cram)
-        && !unmap
+    matches!(
+        format,
+        Format::Bam | Format::Cram | Format::Fastq | Format::Fasta
+    ) && raw_options(s, unmap)
+}
+
+/// [`raw_options`] for SAM input, where a line goes raw or through noodles line by line: also no
+/// filter whose raw and `RecordBuf` forms can disagree on the same record (`-d`/`-D` values read
+/// a float tag's bytes as a C string, which can run into the next tag; `-l` and an expression's
+/// `library` look the `RG` up as htslib holds it). Without it, lines noodles reads are encoded
+/// and filtered raw too.
+fn sam_fast_ok(s: &Settings, unmap: bool) -> bool {
+    raw_options(s, unmap)
+        && s.library.is_none()
+        && s.tvhash.is_none()
+        && !s.filter.as_ref().is_some_and(|f| f.mentions(b"library"))
+}
+
+/// No option needs a `RecordBuf`: every filter reads raw fields, and no option rewrites selected
+/// or rejected records.
+fn raw_options(s: &Settings, unmap: bool) -> bool {
+    !unmap
         && s.add_flag == 0
         && s.remove_flag == 0
         && s.keep_tag.is_none()
         && s.remove_tag.is_none()
-        && !s.remove_b
-        && !s.sanitize
-        && !s.fetch_pairs
 }
 
 /// Strip `\r` from header line ends (htslib reads header lines with CRLF terminators).
@@ -226,11 +455,6 @@ pub fn run(argv: &[String]) -> Result<u8> {
 
 fn run_inner(argv: &[String]) -> Result<u8, Exit> {
     let mut s = opts::parse(argv)?;
-
-    if s.remove_b || s.sanitize || s.fetch_pairs {
-        error("-B, -z and -P are not implemented yet");
-        return Err(Exit(1));
-    }
 
     // Positional arguments: input, [index (-X)], regions...
     let pos = std::mem::take(&mut s.positional);
@@ -263,6 +487,15 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         }
         Exit(1)
     })?;
+    if let Err(m) =
+        reader.set_fastq_options(s.ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())))
+    {
+        eprintln!("{m}");
+        error(format!("failed to open \"{}\" for reading", s.fn_in));
+        return Err(Exit(1));
+    }
+    reader.set_decode_md(super::htsopts::decode_md(&s.ga.in_opts));
+    reader.set_hts_thread_pool(s.ga.threads_given && s.ga.nthreads > 0);
     let sam_input = matches!(reader.format(), Format::Sam | Format::SamGz);
     let header_fail = || {
         eprintln!(
@@ -271,7 +504,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         );
         Exit(1)
     };
-    if s.fn_in != "-" && std::fs::metadata(&s.fn_in).is_ok_and(|m| m.len() == 0) {
+    if reader.is_empty_input() {
         return Err(header_fail());
     }
     let mut header = reader.read_header().map_err(|_| header_fail())?;
@@ -334,12 +567,13 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         let spec = s.out_spec(s.fn_out.as_deref());
         if s.compress_level == 0
             && s.out_format.is_none()
-            && spec.kind == OutKind::SamGz
-            && s.fn_out.is_some()
+            && (opts::suffix_compressed(s.fn_out.as_deref())
+                || opts::suffix_compressed(s.fn_un_out.as_deref()))
         {
             eprintln!("[view] Warning option -u ignored due to filename suffix");
         }
-        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.threads())?;
+        let mut w = make_writer(s.fn_out.as_deref(), spec, s.ga.threads(), &s)?;
+        fastq_out_opts(&mut w, &s, s.fn_out.as_deref())?;
         if !s.no_pg {
             header.add_pg(&samx_core::pg::command_line()).map_err(|_| {
                 error("failed to add PG line to the header");
@@ -352,10 +586,19 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
                 Exit(1)
             })?;
         }
+        if spec.kind == OutKind::Cram
+            && s.ga.write_index
+            && crai_path(s.fn_out.as_deref()).is_none()
+        {
+            // `auto_index` fails quietly for standard output; the output is closed.
+            let _ = w.finish();
+            return Err(Exit(1));
+        }
         out = Some(w);
         if let Some(un) = s.fn_un_out.clone() {
             let uspec = s.out_spec(Some(&un));
-            let mut w = make_writer(Some(&un), uspec, s.ga.threads())?;
+            let mut w = make_writer(Some(&un), uspec, s.ga.threads(), &s)?;
+            fastq_out_opts(&mut w, &s, Some(&un))?;
             if uspec.header {
                 w.write_header(&header).map_err(|_| Exit(1))?;
             }
@@ -428,9 +671,20 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
             ret = 1;
         }
     }
-    for w in [out, un_out].into_iter().flatten() {
-        if w.finish().is_err() {
-            error("error closing output");
+    // `check_sam_close`: htslib's close fails with -1.
+    let names = [
+        s.fn_out
+            .as_deref()
+            .map_or("standard output".to_string(), |f| format!("\"{f}\"")),
+        s.fn_un_out
+            .as_deref()
+            .map_or("file".to_string(), |f| format!("\"{f}\"")),
+    ];
+    for (w, name) in [out, un_out].into_iter().zip(names) {
+        if let Some(w) = w
+            && w.finish().is_err()
+        {
+            error(format!("error closing {name}: -1"));
             ret = 1;
         }
     }
@@ -460,7 +714,10 @@ fn run_records(
     let mut indexed = None;
     if need_index {
         match IndexedReader::open_with_header(&s.fn_in, idx_file.as_deref(), ropts, Some(header)) {
-            Ok(ir) => indexed = Some(ir),
+            Ok(mut ir) => {
+                ir.set_decode_md(super::htsopts::decode_md(&s.ga.in_opts));
+                indexed = Some(ir);
+            }
             Err(_) => {
                 error(NO_INDEX_MSG);
                 return Err(Exit(1));
@@ -471,7 +728,7 @@ fn run_records(
     let filters = Filters {
         s,
         libraries: filter::read_group_libraries(header),
-        bed_post_filter: s.multi_region && s.bed.is_some() && !regions.is_empty(),
+        bed_post_filter: s.multi_region && !s.fetch_pairs && s.bed.is_some() && !regions.is_empty(),
     };
     let raw = raw_path(s, reader.format(), unmap);
     let n_targets = header.parsed().reference_sequences().len() as i32;
@@ -485,10 +742,36 @@ fn run_records(
         count: 0,
         processed: 0,
         sam_input,
+        sam_raw: sam_input && raw_options(s, unmap) && !sam_fast_ok(s, unmap),
         unmap,
+        ref_lens: header
+            .parsed()
+            .reference_sequences()
+            .values()
+            .map(|r| usize::from(r.length()) as i64)
+            .collect(),
+        buf: Vec::new(),
     };
 
     let fail = |e: std::io::Error| -> Exit {
+        // `check_sam_write1`, then `stream_view`'s read error, both with htslib's errno.
+        if let Some(w) = e.get_ref().and_then(|x| x.downcast_ref::<WriteFailed>()) {
+            let suffix = match w.err.raw_os_error() {
+                Some(_) => format!(": {}", errno_text(&w.err)),
+                None => String::new(),
+            };
+            let name = if w.un {
+                s.fn_un_out.as_deref()
+            } else {
+                s.fn_out.as_deref()
+            };
+            match name {
+                Some(f) => error(format!("writing to \"{f}\" failed{suffix}")),
+                None => error(format!("writing to standard output failed{suffix}")),
+            }
+            error(format!("error reading file \"{}\"{suffix}", s.fn_in));
+            return Exit(1);
+        }
         error(format!(
             "error reading file \"{}\": {}",
             s.fn_in,
@@ -498,7 +781,10 @@ fn run_records(
     };
 
     let sequential = indexed.is_none() || regions.is_empty();
-    if s.multi_region {
+    if s.fetch_pairs {
+        let ir = indexed.as_mut().expect("index opened for -P");
+        pairs::run(&mut ctx, ir, reader.format(), regions)?;
+    } else if s.multi_region {
         let mut list: Vec<Region> = Vec::new();
         for r in regions {
             match region::parse(r, header) {
@@ -549,6 +835,11 @@ fn run_records(
         while samx_core::raw::next_record(stream, n_targets, &mut rec).map_err(fail)? {
             ctx.process_raw(&rec).map_err(fail)?;
         }
+    } else if sequential && let Some(r) = reader.fastx_reader().filter(|_| raw) {
+        let mut rec = Vec::new();
+        while r.read(&mut rec).map_err(fail)? {
+            ctx.process_raw(&rec).map_err(fail)?;
+        }
     } else if sequential
         && raw
         && reader.format() == Format::Cram
@@ -561,13 +852,26 @@ fn run_records(
             .is_some()
     {
     } else if sequential {
-        let parsed = header.parsed().clone();
-        reader
-            .for_each_record(&parsed, |rec| {
-                ctx.process(rec)?;
-                Ok(true)
-            })
-            .map_err(fail)?;
+        // SAM lines `samfast` takes stay raw; the rest (and other formats) are `RecordBuf`s.
+        let fast = raw_options(s, unmap)
+            && reader
+                .for_each_sam(header.parsed(), |rec| {
+                    match rec {
+                        SamRecord::Raw(r) => ctx.process_raw(r)?,
+                        SamRecord::Buf(b) => ctx.process(b)?,
+                    }
+                    Ok(true)
+                })
+                .map_err(fail)?;
+        if !fast {
+            let parsed = header.parsed().clone();
+            reader
+                .for_each_record(&parsed, |rec| {
+                    ctx.process(rec)?;
+                    Ok(true)
+                })
+                .map_err(fail)?;
+        }
     } else {
         let Some(ir) = indexed.as_mut() else {
             unreachable!("index opened for regions")
@@ -615,6 +919,6 @@ fn count_needs_core_fields_only(s: &Settings) -> bool {
         && s.filter.is_none()
         && s.min_qlen <= 0
         && s.subsam_frac <= 0.0
-        && !s.sanitize
+        && s.sanitize == 0
         && !s.fetch_pairs
 }

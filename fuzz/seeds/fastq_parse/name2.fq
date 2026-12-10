@@ -1,0 +1,12 @@
+ @SRR123.1 HWI-ST:1:2:3:4 length=4
+ACGT
++SRR123.1 HWI-ST:1:2:3:4 length=4
+IIII
+@SRR123.2
+ACGT
++
+IIII
+@SRR123.3 other/1 length=2
+AC
++
+II

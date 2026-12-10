@@ -30,7 +30,8 @@ use crate::container::compression_header::preservation_map::SubstitutionMatrix;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ReferenceSequence<'c> {
     Embedded {
-        reference_start: Position,
+        // samx patch: the slice's stored alignment start (htslib allows 0).
+        reference_start: usize,
         sequence: &'c [u8],
     },
     External {
@@ -52,6 +53,12 @@ pub struct Record<'c> {
     pub(crate) alignment_span_delta: isize,
     pub(crate) read_group_id: Option<usize>,
     pub(crate) name: Option<&'c [u8]>,
+    /// samx patch: `name` is a number generated for a record stored without a name (htslib
+    /// prefixes it with the file name, see [`bam::BamScratch::name_prefix`]).
+    pub(crate) name_generated: bool,
+    // samx patch: indices into the slice reference around the alignment start known to hold
+    // no `N` (empty: unknown).
+    pub(crate) reference_n_free: (usize, usize),
     pub(crate) mate_reference_sequence_id: Option<usize>,
     pub(crate) mate_alignment_start: Option<Position>,
     pub(crate) template_length: i32,
@@ -62,7 +69,35 @@ pub struct Record<'c> {
     pub(crate) quality_scores: &'c [u8],
 }
 
-impl Record<'_> {
+impl<'c> Record<'c> {
+    /// samx patch: the reference the record's bases were resolved against, as `(bases, start)`
+    /// with `bases[0]` at 1-based reference position `start`: the slice's embedded reference
+    /// (from the slice's alignment start) or the external one (from 1). `None` without one: a
+    /// slice without a reference, or a record whose bases are not resolved against one
+    /// (unmapped, no sequence).
+    pub fn slice_reference(&self) -> Option<(&'c [u8], usize)> {
+        match self.reference_sequence? {
+            ReferenceSequence::Embedded {
+                reference_start,
+                sequence,
+            } => Some((sequence, reference_start)),
+            ReferenceSequence::External { sequence } => Some((sequence, 1)),
+        }
+    }
+
+    /// samx patch: the read group from the RG data series (an index into the header's read
+    /// groups), which `encode_bam` writes after the stored tags.
+    pub fn series_read_group(&self) -> Option<usize> {
+        self.read_group_id
+    }
+
+    /// samx patch: indices into [`Self::slice_reference`]'s bases, around the alignment start,
+    /// where the reader found no `N` (either case) when it set up the slice; an empty range
+    /// when it did not look.
+    pub fn slice_reference_n_free(&self) -> std::ops::Range<usize> {
+        self.reference_n_free.0..self.reference_n_free.1
+    }
+
     pub(crate) fn alignment_span(&self) -> Option<usize> {
         if self.bam_flags.is_unmapped() {
             return None;
@@ -102,6 +137,8 @@ impl Default for Record<'_> {
             alignment_span_delta: 0,
             read_group_id: None,
             name: None,
+            name_generated: false,
+            reference_n_free: (0, 0),
             mate_reference_sequence_id: None,
             mate_alignment_start: None,
             template_length: 0,
@@ -165,20 +202,24 @@ impl sam::alignment::Record for Record<'_> {
         if self.bam_flags.is_unmapped() || self.cram_flags.sequence_is_missing() {
             Box::new(Bases(self.sequence))
         } else {
-            let (reference_sequence, alignment_start) = match self.reference_sequence.as_ref() {
+            // samx patch: a mapped read with no alignment start, or one before the embedded
+            // reference, was an unwrap or underflow panic; its reference bases are `N`.
+            let located = match self.reference_sequence.as_ref() {
                 Some(ReferenceSequence::Embedded {
                     reference_start,
                     sequence,
-                }) => {
-                    let alignment_start = usize::from(self.alignment_start.unwrap());
-                    let offset = usize::from(*reference_start);
-                    let offset_alignment_start =
-                        Position::new(alignment_start - offset + 1).unwrap();
-                    (Some(*sequence), offset_alignment_start)
-                }
+                }) => self
+                    .alignment_start
+                    .and_then(|start| usize::from(start).checked_sub(*reference_start))
+                    .and_then(|offset| Position::new(offset.checked_add(1)?))
+                    .map(|start| (*sequence, start)),
                 Some(ReferenceSequence::External { sequence, .. }) => {
-                    (Some(*sequence), self.alignment_start.unwrap())
+                    self.alignment_start.map(|start| (*sequence, start))
                 }
+                None => None,
+            };
+            let (reference_sequence, alignment_start) = match located {
+                Some((sequence, start)) => (Some(sequence), start),
                 None => (None, Position::MIN),
             };
 

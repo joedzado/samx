@@ -1,0 +1,8 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:5000
+@SQ	SN:chr2	LN:4000
+@SQ	SN:chr3	LN:3000
+@SQ	SN:chr4	LN:500
+@RG	ID:L1	SM:s0	LB:lib
+@PG	ID:aln0	PN:aln	VN:0
+@CO	file big1

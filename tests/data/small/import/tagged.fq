@@ -1,0 +1,8 @@
+@t1 XA:Z:foo	XB:i:300	XC:i:-5
+AC
++
+II
+@t2 XB:i:1
+GT
++
+II

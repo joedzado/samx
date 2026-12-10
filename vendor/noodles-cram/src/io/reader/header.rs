@@ -6,6 +6,10 @@ mod format_version;
 pub(crate) mod magic_number;
 
 use std::io::{self, BufRead, BufReader, Read};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU16, Ordering},
+};
 
 use noodles_sam as sam;
 
@@ -17,6 +21,9 @@ use crate::{FileDefinition, MAGIC_NUMBER, file_definition::Version};
 /// A CRAM header reader.
 pub struct Reader<R> {
     inner: R,
+    // samx patch: the version (`major << 8 | minor`), set by `read_format_version` (shared
+    // with `io::Reader`).
+    version: Arc<AtomicU16>,
 }
 
 impl<R> Reader<R>
@@ -24,7 +31,11 @@ where
     R: Read,
 {
     pub(super) fn new(inner: R) -> Self {
-        Self { inner }
+        Self::with_version(inner, Arc::new(AtomicU16::new(0)))
+    }
+
+    pub(super) fn with_version(inner: R, version: Arc<AtomicU16>) -> Self {
+        Self { inner, version }
     }
 
     /// Reads the magic number.
@@ -67,7 +78,12 @@ where
     /// # Ok::<_, std::io::Error>(())
     /// ```
     pub fn read_format_version(&mut self) -> io::Result<Version> {
-        read_format_version(&mut self.inner)
+        let version = read_format_version(&mut self.inner)?;
+        self.version.store(
+            u16::from(version.major()) << 8 | u16::from(version.minor()),
+            Ordering::Relaxed,
+        );
+        Ok(version)
     }
 
     /// Reads the file ID.
@@ -119,17 +135,21 @@ where
     /// # Ok::<_, std::io::Error>(())
     /// ```
     pub fn container_reader(&mut self) -> io::Result<container::Reader<&mut R>> {
-        let len = container::read_header(&mut self.inner)?;
+        // samx patch: CRAM 1.x has no header container (an int32 length, then the text), and
+        // CRAM 2.x container headers have no CRC32 and an ITF8 record counter.
+        let major = match self.version.load(Ordering::Relaxed) >> 8 {
+            0 => 3,
+            n => n as u8,
+        };
+        if major == 1 {
+            let len = crate::io::reader::num::read_i32_le(&mut self.inner).and_then(|n| {
+                u64::try_from(n).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+            })?;
+            return Ok(container::Reader::new_text(&mut self.inner, len));
+        }
+        let len = container::read_header(&mut self.inner, major < 3)?;
         Ok(container::Reader::new(&mut self.inner, len))
     }
-}
-
-pub(super) fn read_header<R>(reader: &mut R) -> io::Result<sam::Header>
-where
-    R: Read,
-{
-    read_file_definition(reader)?;
-    read_file_header(reader)
 }
 
 pub(super) fn read_file_definition<R>(reader: &mut R) -> io::Result<FileDefinition>
@@ -154,11 +174,12 @@ where
     Ok(FileDefinition::new(version, file_id))
 }
 
-pub(super) fn read_file_header<R>(reader: &mut R) -> io::Result<sam::Header>
+pub(super) fn read_file_header<R>(reader: &mut R, major: u8) -> io::Result<sam::Header>
 where
     R: Read,
 {
-    let mut header_reader = Reader::new(reader);
+    let mut header_reader =
+        Reader::with_version(reader, Arc::new(AtomicU16::new(u16::from(major) << 8)));
     read_file_header_inner(&mut header_reader)
 }
 

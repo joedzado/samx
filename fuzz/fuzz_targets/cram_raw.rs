@@ -66,7 +66,10 @@ fuzz_target!(|data: &[u8]| {
     // Raw path, in order and on worker threads.
     let (raw, raw_err) = raw_records(data, false, 0);
     let threaded = raw_records(data, false, 2);
-    assert!(threaded == (raw.clone(), raw_err), "threaded CRAM decoding differs");
+    assert!(
+        threaded == (raw.clone(), raw_err),
+        "threaded CRAM decoding differs"
+    );
 
     // Decoded path, written as BAM, read back raw (as htslib holds the records).
     let bam = Shared::default();
@@ -104,7 +107,23 @@ fuzz_target!(|data: &[u8]| {
     }
     let n = raw.len().min(decoded.len());
     for i in 0..n {
-        assert_eq!(raw[i], decoded[i], "record {i}: raw and decoded CRAM records differ");
+        assert_eq!(
+            raw[i], decoded[i],
+            "record {i}: raw and decoded CRAM records differ"
+        );
+    }
+
+    // decode_md=0 (`--input-fmt-option decode_md=0`, mpileup): no MD/NM generation, `cF` still
+    // dropped. Must never panic.
+    if let Some(mut r) = reader(data.to_vec(), false)
+        && let Ok(h) = r.read_header()
+    {
+        r.set_decode_md(false);
+        let mut n = 0;
+        let _ = r.for_each_raw_cram(h.parsed(), |_| {
+            n += 1;
+            Ok(n < MAX_RECORDS)
+        });
     }
 
     // Minimal decoding through the raw path, in order and on worker threads.
@@ -112,5 +131,8 @@ fuzz_target!(|data: &[u8]| {
     for rec in &minimal.0 {
         let _ = samx_core::raw::endpos(rec);
     }
-    assert!(raw_records(data, true, 2) == minimal, "threaded minimal decoding differs");
+    assert!(
+        raw_records(data, true, 2) == minimal,
+        "threaded minimal decoding differs"
+    );
 });

@@ -1,0 +1,25 @@
+<html><head><title>chr1:0</title><style type='text/css'>
+.tviewbody { margin:5px; background-color:white;text-align:center;}
+.tviewtitle {text-align:center;}
+.tviewpre { margin:5px; background-color:white;}
+.tviewc0 {color:black;}
+.tviewcu0 {color:black;text-decoration:underline;}
+.tviewc1 {color:blue;}
+.tviewcu1 {color:blue;text-decoration:underline;}
+.tviewc2 {color:green;}
+.tviewcu2 {color:green;text-decoration:underline;}
+.tviewc3 {color:yellow;}
+.tviewcu3 {color:yellow;text-decoration:underline;}
+.tviewc4 {color:black;}
+.tviewcu4 {color:black;text-decoration:underline;}
+.tviewc5 {color:green;}
+.tviewcu5 {color:green;text-decoration:underline;}
+.tviewc6 {color:cyan;}
+.tviewcu6 {color:cyan;text-decoration:underline;}
+.tviewc7 {color:yellow;}
+.tviewcu7 {color:yellow;text-decoration:underline;}
+.tviewc8 {color:red;}
+.tviewcu8 {color:red;text-decoration:underline;}
+.tviewc9 {color:blue;}
+.tviewcu9 {color:blue;text-decoration:underline;}
+</style></head><body><div class='tviewbody'><div class='tviewtitle'>chr1:0</div><pre class='tviewpre'><span> 1         11                 </span><br/><span>CAGGATCGTTGAACTCGAATGCACACGCC</span><span class='tviewc8'>*</span><br/><span> </span><span class='tviewcu1'>CA</span><span class='tviewcu4'>.</span><span class='tviewcu1'>G</span><span class='tviewcu3'>.</span><span class='tviewcu1'>TC</span><span class='tviewcu3'>.</span><span class='tviewcu4'>..</span><span class='tviewcu1'>G</span><span class='tviewcu4'>.</span><span class='tviewcu1'>A</span><span class='tviewcu3'>.</span><span class='tviewcu1'>TCG</span><span class='tviewcu4'>.</span><span class='tviewcu1'>.TGCACACG</span><span class='tviewcu4'>.</span><span> </span><br/><span> </span><span class='tviewc2'>CA.GATCG..G.ACTCG.ATGCACA</span><span>    </span><br/><span>      </span><span class='tviewc1'>tcg,tg,actcg,atgcaca</span><span>    </span><br/><span>                 </span><span class='tviewc2'>G.ATGCACACG.*</span><br/><span>                   </span><span class='tviewc3'>ATGCACACG.*</span><br/><span>                   </span><span class='tviewc4'>atgcacgcg,*</span><br/><span>                        </span><span class='tviewc4'>CATG.*</span></pre></div></body></html>

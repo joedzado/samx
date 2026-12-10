@@ -1,0 +1,65 @@
+CC
+CC	Descriptions:
+CC
+CC	  CC      comments
+CC	  PS      start of a phase set
+CC	  FL      filtered region
+CC	  M[012]  markers; 0 for singletons, 1 for phased and 2 for filtered
+CC	  EV      supporting reads; SAM format
+CC	  //      end of a phase set
+CC
+CC	Formats of PS, FL and M[012] lines (1-based coordinates):
+CC
+CC	  PS  chr  phaseSetStart  phaseSetEnd
+CC	  FL  chr  filterStart    filterEnd
+CC	  M?  chr  PS  pos  allele0  allele1  hetIndex  #supports0  #errors0  #supp1  #err1
+CC
+CC
+PS	chr1	1035	1101
+FL	chr1	1066	1066
+M1	chr1	1035	1035	T	C	1	16	0	15	0
+M1	chr1	1035	1051	X	X	2	1	0	0	0
+M2	chr1	1035	1066	A	G	3	17	0	20	4
+M1	chr1	1035	1101	X	X	4	0	15	24	0
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1033
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1029
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1030
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1026
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1014
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1005
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1012
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1009
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1013
+EV	0	chr1	1	40	3M	*	0	0	TNA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1001
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1029
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1016
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1021
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1032
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1032
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1034
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1005
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1011
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1010
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1017
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1018
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1008
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1024
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1013
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1016
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1012
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1022
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1026
+EV	0	chr1	1	40	4M	*	0	0	TNAA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:1	YS:i:1018
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1029
+EV	0	chr1	1	40	4M	*	0	0	CNGA	*	YP:i:1	YF:i:0	YI:i:3	YO:i:0	YS:i:1016
+EV	0	chr1	2	40	2M	*	0	0	AA	*	YP:i:0	YF:i:0	YI:i:2	YO:i:0	YS:i:1021
+EV	0	chr1	3	40	2M	*	0	0	AA	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:1050
+EV	0	chr1	3	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1047
+EV	0	chr1	3	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1047
+EV	0	chr1	3	40	2M	*	0	0	AA	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:1049
+EV	0	chr1	3	40	2M	*	0	0	AA	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:1048
+EV	0	chr1	3	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1047
+EV	0	chr1	3	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1037
+EV	0	chr1	3	40	2M	*	0	0	GA	*	YP:i:1	YF:i:0	YI:i:2	YO:i:0	YS:i:1048
+EV	0	chr1	3	40	2M	*	0	0	AA	*	YP:i:1	YF:i:0	YI:i:1	YO:i:1	YS:i:1042
+//

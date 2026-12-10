@@ -1,0 +1,5 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -n -o paired.fastq -U --UMI-tag RX
+p1	77	*	0	0	*	*	0	0	ACGTN	IIIII
+p2	77	*	0	0	*	*	0	0	GGCC	####
+p3	4	*	0	0	*	*	0	0	T	~

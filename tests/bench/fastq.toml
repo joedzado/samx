@@ -1,0 +1,65 @@
+# Benchmarks for `verify perf fastq` (gate: samx <= 1x samtools wall time on every entry).
+# FASTQ goes to stdout, so `check = "stdout"` also compares the bytes; the gz entries write
+# BGZF files inside the container (/tmp) and check only the (empty) stdout.
+# chr20_2M.bam: ~2.3M reads of HG002 chr20:30-31 Mb by coordinate (mates far apart, so most
+# reads go out as singletons through the 4-slot pairing); chr20_2M.byname.bam: the same by name;
+# chr20_2M.cram: the coordinate-sorted reads as CRAM (GRCh38 reference).
+
+[[bench]]
+id = "small-pairs"
+args = ["{in:fastq/pairs.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-coord"
+args = ["{large:chr20_2M.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-coord-4t"
+args = ["{large:chr20_2M.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-byname"
+args = ["{large:chr20_2M.byname.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-byname-4t"
+args = ["{large:chr20_2M.byname.bam}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-byname-all-tags"
+args = ["-N", "-T", "*", "{large:chr20_2M.byname.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-byname-no-sc"
+args = ["--no-sc", "-O", "-t", "{large:chr20_2M.byname.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-cram"
+args = ["--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+check = "stdout"
+
+[[bench]]
+id = "large-cram-4t"
+args = ["--reference", "{large:GRCh38_full_analysis_set_plus_decoy_hla.fa}", "{large:chr20_2M.cram}"]
+threads = 4
+check = "stdout"
+
+[[bench]]
+id = "large-byname-gz"
+args = ["-1", "/tmp/r1.fq.gz", "-2", "/tmp/r2.fq.gz", "-0", "/tmp/r0.fq.gz", "-s", "/tmp/s.fq.gz", "{large:chr20_2M.byname.bam}"]
+check = "stdout"
+
+[[bench]]
+id = "large-byname-gz-4t"
+args = ["-1", "/tmp/r1.fq.gz", "-2", "/tmp/r2.fq.gz", "-0", "/tmp/r0.fq.gz", "-s", "/tmp/s.fq.gz", "{large:chr20_2M.byname.bam}"]
+threads = 4
+check = "stdout"

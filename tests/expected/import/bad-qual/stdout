@@ -1,0 +1,3 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -n -o paired.fastq
+b1	4	*	0	0	*	*	0	0	ACGT	IIII

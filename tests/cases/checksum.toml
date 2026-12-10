@@ -1,0 +1,1942 @@
+subcommand = "checksum"
+# Fixtures: checksum/gen.py + make.sh (reports rep_*.chk and m_*.chk are for `-m`).
+# Not covered: selected-tag mode (the default, or -t XX) on badtag_star_only.bam, where samtools 1.25 loops
+# forever and samx exits 1 (KNOWN_DIFFERENCES #2); stdin lists
+# of real paths are not portable (the data directory differs between the reference and a local run).
+in_scope_flags = ["-F", "--exclude-flags", "-f", "--require-flags", "-b", "--flag-mask", "-c", "--no-rev-comp", "-t", "--tags", "-O", "--in-order", "-P", "--check-pos", "-C", "--check-cigar", "-M", "--check-mate", "-z", "--sanitize", "-N", "--count", "-o", "--output", "-q", "--show-qc", "-v", "--verbose", "-a", "--all", "-T", "--tabs", "-m", "--merge", "-B", "--bamseqchksum", "-V", "--version-1", "-@", "--threads", "--input-fmt-option", "--reference"]
+
+[[case]]
+id = "default"
+args = ["{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "mix-sam"
+args = ["{in:checksum/mix.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "mix-samgz"
+args = ["{in:checksum/mix.sam.gz}"]
+stdout = "paths"
+
+[[case]]
+id = "mix-cram"
+args = ["--reference", "{in:checksum/ref.fa}", "{in:checksum/mix.cram}"]
+stdout = "paths"
+flags = ["--reference"]
+
+[[case]]
+id = "mix-cram-ref-short"
+args = ["--reference={in:checksum/ref.fa}", "{in:checksum/mix.cram}"]
+stdout = "paths"
+flags = ["--reference"]
+
+[[case]]
+id = "mix-cram-noref"
+args = ["{in:checksum/mix.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "chk1"
+args = ["{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "chk2-cram"
+args = ["{in:checksum/chk2.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "chk1-_t"
+args = ["-T", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "chk1-_b"
+args = ["-B", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["-B"]
+
+[[case]]
+id = "chk1-_b-long"
+args = ["--bamseqchksum", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["--bamseqchksum"]
+
+[[case]]
+id = "chk1-_bv"
+args = ["-B", "-v", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["-B", "-v"]
+
+[[case]]
+id = "chk1-_bq"
+args = ["-B", "-q", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["-B", "-q"]
+
+[[case]]
+id = "chk1-a"
+args = ["-a", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["-a"]
+
+[[case]]
+id = "chk1-a-long"
+args = ["--all", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["--all"]
+
+[[case]]
+id = "chk1-a_t"
+args = ["-a", "-T", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "chk1-_v"
+args = ["-V", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["-V"]
+
+[[case]]
+id = "chk1-_v-long"
+args = ["--version-1", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+flags = ["--version-1"]
+
+[[case]]
+id = "chk1-_va"
+args = ["-V", "-a", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "chk1-_va_t"
+args = ["-V", "-a", "-T", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "chk1-_v_p_c_m"
+args = ["-V", "-P", "-C", "-M", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "chk1-_p_c_m"
+args = ["-P", "-C", "-M", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "chk2-opts"
+args = ["-a", "-q", "-v", "{in:checksum/chk2.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "flag-excl-short"
+args = ["-F", "0x400", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-F"]
+
+[[case]]
+id = "flag-excl-long"
+args = ["--exclude-flags", "0x400", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--exclude-flags"]
+
+[[case]]
+id = "flag-excl-long-eq"
+args = ["--exclude-flags=0x400", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--exclude-flags"]
+
+[[case]]
+id = "flag-req-short"
+args = ["-f", "0x1", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-f"]
+
+[[case]]
+id = "flag-req-long"
+args = ["--require-flags", "0x1", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--require-flags"]
+
+[[case]]
+id = "flag-req-long-eq"
+args = ["--require-flags=0x1", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--require-flags"]
+
+[[case]]
+id = "flag-mask-short"
+args = ["-b", "0x3ff", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-b"]
+
+[[case]]
+id = "flag-mask-long"
+args = ["--flag-mask", "0x3ff", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--flag-mask"]
+
+[[case]]
+id = "flag-mask-long-eq"
+args = ["--flag-mask=0x3ff", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--flag-mask"]
+
+[[case]]
+id = "excl_f-names"
+args = ["-F", "DUP,SECONDARY", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-F"]
+
+[[case]]
+id = "excl_f-names-q"
+args = ["-F", "DUP,SECONDARY", "-q", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-names-lower"
+args = ["-F", "dup", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-names-mixed"
+args = ["-F", "UNMAP,0x400", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-octal"
+args = ["-F", "0400", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-dec"
+args = ["-F", "1024", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-zero"
+args = ["-F", "0", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-qcfail-q"
+args = ["-F", "0", "-q", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "reqf-names"
+args = ["-f", "PAIRED,PROPER_PAIR", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "reqf-names-all"
+args = ["-f", "READ1", "-F", "UNMAP", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "reqf-nomatch"
+args = ["-f", "0xfff", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "reqf-mate"
+args = ["-f", "MUNMAP", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "reqf-revs"
+args = ["-f", "REVERSE,MREVERSE", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "reqf-r2sup"
+args = ["-f", "READ2,SUPPLEMENTARY", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "maskb-zero"
+args = ["-b", "0", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "maskb-reverse"
+args = ["-b", "0x10", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "maskb-names"
+args = ["-b", "PAIRED,UNMAP,READ1,READ2", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-bad-name"
+args = ["-F", "NOSUCH", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "reqf-bad-name"
+args = ["-f", "PAIRED,NOSUCH", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "maskb-bad-name"
+args = ["-b", "x", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-empty"
+args = ["-F", "", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-neg"
+args = ["-F", "-1", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-big"
+args = ["-F", "0xffffffff", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "excl_f-trailing"
+args = ["-F", "0x10x", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "c"
+args = ["-c", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-c"]
+
+[[case]]
+id = "c-long"
+args = ["--no-rev-comp", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--no-rev-comp"]
+
+[[case]]
+id = "c-a"
+args = ["-c", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "inord-_o"
+args = ["-O", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-O"]
+
+[[case]]
+id = "_o-long"
+args = ["--in-order", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--in-order"]
+
+[[case]]
+id = "_o_o"
+args = ["-O", "-O", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_o_o_o"
+args = ["-OOO", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_o-a"
+args = ["-O", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_o-_b"
+args = ["-O", "-B", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_o-_v"
+args = ["-O", "-V", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_p"
+args = ["-P", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-P"]
+
+[[case]]
+id = "_p-long"
+args = ["--check-pos", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--check-pos"]
+
+[[case]]
+id = "_c"
+args = ["-C", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-C"]
+
+[[case]]
+id = "_c-long"
+args = ["--check-cigar", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--check-cigar"]
+
+[[case]]
+id = "_m"
+args = ["-M", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-M"]
+
+[[case]]
+id = "_m-long"
+args = ["--check-mate", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--check-mate"]
+
+[[case]]
+id = "_p_c_m"
+args = ["-P", "-C", "-M", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_p_c_m-a"
+args = ["-PCM", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_p_c_m-_t"
+args = ["-PCM", "-T", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_p_c_m-_b"
+args = ["-PCM", "-B", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_c-longcigar"
+args = ["-C", "{in:checksum/longcigar.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "longcigar-default"
+args = ["{in:checksum/longcigar.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "longcigar-sam"
+args = ["-C", "{in:checksum/longcigar.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "longcigar-a"
+args = ["-a", "{in:checksum/longcigar.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "q"
+args = ["-q", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-q"]
+
+[[case]]
+id = "q-long"
+args = ["--show-qc", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--show-qc"]
+
+[[case]]
+id = "q-_t"
+args = ["-q", "-T", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "q-a"
+args = ["-q", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "q-_b"
+args = ["-q", "-B", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "v"
+args = ["-v", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-v"]
+
+[[case]]
+id = "v-long"
+args = ["--verbose", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--verbose"]
+
+[[case]]
+id = "vq"
+args = ["-v", "-q", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "vq_t"
+args = ["-vqT", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "vqa"
+args = ["-vqa", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t"
+args = ["-T", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-T"]
+
+[[case]]
+id = "_t-long"
+args = ["--tabs", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--tabs"]
+
+[[case]]
+id = "_t-a"
+args = ["-T", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_t-_b"
+args = ["-T", "-B", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "a"
+args = ["-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_b"
+args = ["-B", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_b-a"
+args = ["-B", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_b-_v"
+args = ["-B", "-V", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_v"
+args = ["-V", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_v-a"
+args = ["-V", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_v-t"
+args = ["-V", "-t", "NM", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_v-_o"
+args = ["-V", "-O", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-_n_m"
+args = ["-t", "NM", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-t"]
+
+[[case]]
+id = "t-long"
+args = ["--tags", "NM,MD", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--tags"]
+
+[[case]]
+id = "t-long-eq"
+args = ["--tags=NM", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--tags"]
+
+[[case]]
+id = "t-_n_m_m_d"
+args = ["-t", "NM,MD", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-star"
+args = ["-t", "*", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-star-nm"
+args = ["-t", "*,NM", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-star-_t"
+args = ["-t", "*", "-T", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-star-q"
+args = ["-t", "*", "-q", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-star-_b"
+args = ["-t", "*", "-B", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-star-_v"
+args = ["-t", "*", "-V", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-empty"
+args = ["-t", "", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-bad"
+args = ["-t", "N", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-bad-long"
+args = ["-t", "NMM", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-bad-comma"
+args = ["-t", "NM,,MD", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-bad-trailing"
+args = ["-t", "NM,", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-bad-leading"
+args = ["-t", ",NM", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-bad-char"
+args = ["-t", "N!", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-bad-char2"
+args = ["-t", "~~", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-dup"
+args = ["-t", "NM,NM", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-missing"
+args = ["-t", "ZZ", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-two-ints"
+args = ["-t", "XA,XB,XC,XD,XE", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-array"
+args = ["-t", "XF,XG", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-_r_g"
+args = ["-t", "RG", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-_r_g-_b"
+args = ["-t", "RG,NM", "-B", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-all"
+args = ["-t", "*", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-odd-int"
+args = ["-t", "*", "{in:checksum/odd_int.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "t-odd-int-sel"
+args = ["-t", "XA,XB,XC,XD,XE,XF,XG,XH,XI,XJ", "{in:checksum/odd_int.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-int-default"
+args = ["{in:checksum/odd_int.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-int-a"
+args = ["-a", "{in:checksum/odd_int.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "odd-int-a_t"
+args = ["-a", "-T", "{in:checksum/odd_int.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "tags3999-star"
+args = ["-t", "*", "{in:checksum/tags3999.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "tags3999-a"
+args = ["-a", "{in:checksum/tags3999.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "tags3999-sel"
+args = ["-t", "T000,T001", "{in:checksum/tags3999.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "tags4000-star"
+args = ["-t", "*", "{in:checksum/tags4000.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "tags4000-a"
+args = ["-a", "{in:checksum/tags4000.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "tags4000-sel"
+args = ["-t", "T000,T001", "{in:checksum/tags4000.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "tags4000-default"
+args = ["{in:checksum/tags4000.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "badtag-star"
+args = ["-t", "*", "{in:checksum/badtag_star_only.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "badtag-a"
+args = ["-a", "{in:checksum/badtag_star_only.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "badtag-star-_t"
+args = ["-t", "*", "-T", "{in:checksum/badtag_star_only.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "corrupt-aux"
+args = ["{in:checksum/corrupt_aux.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "corrupt-aux-a"
+args = ["-a", "{in:checksum/corrupt_aux.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "corrupt-aux-star"
+args = ["-t", "*", "{in:checksum/corrupt_aux.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "corrupt-aux-sel"
+args = ["-t", "NM", "{in:checksum/corrupt_aux.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "corrupt-aux-z0"
+args = ["-z", "none", "{in:checksum/corrupt_aux.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "names"
+args = ["{in:checksum/names.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "names-_b"
+args = ["-B", "{in:checksum/names.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "names-a"
+args = ["-a", "{in:checksum/names.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "names-_t"
+args = ["-T", "{in:checksum/names.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "z-none"
+args = ["-z", "none", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-z"]
+
+[[case]]
+id = "z-all"
+args = ["-z", "all", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "z-long"
+args = ["--sanitize", "all", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--sanitize"]
+
+[[case]]
+id = "z-long-eq"
+args = ["--sanitize=none", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--sanitize"]
+
+[[case]]
+id = "z-cigarx"
+args = ["-z", "cigarx", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "z-list"
+args = ["-z", "pos,mqual,aux", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "z-bad"
+args = ["-z", "bogus", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "z-_c"
+args = ["-z", "cigarx", "-C", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "z-_c-none"
+args = ["-z", "none", "-C", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "z-a"
+args = ["-z", "all", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "_n"
+args = ["-N", "5", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-N"]
+
+[[case]]
+id = "cnt_n-long"
+args = ["--count", "5", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--count"]
+
+[[case]]
+id = "cnt_n-long-eq"
+args = ["--count=3", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--count"]
+
+[[case]]
+id = "cnt_n-zero"
+args = ["-N", "0", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-one"
+args = ["-N", "1", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-neg"
+args = ["-N", "-1", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-hex"
+args = ["-N", "0x10", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-oct"
+args = ["-N", "010", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-bad"
+args = ["-N", "abc", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-trail"
+args = ["-N", "5x", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-huge"
+args = ["-N", "99999999999999999999", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-a"
+args = ["-N", "7", "-a", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-_o"
+args = ["-N", "7", "-O", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-_b"
+args = ["-N", "7", "-B", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-_v"
+args = ["-N", "7", "-V", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-q"
+args = ["-N", "7", "-q", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-filters"
+args = ["-N", "9", "-F", "0x400", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "cnt_n-two-files"
+args = ["-N", "2", "{in:checksum/mix.bam}", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "threads"
+args = ["-@", "2", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["-@"]
+
+[[case]]
+id = "threads-long"
+args = ["--threads", "2", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--threads"]
+
+[[case]]
+id = "threads-attached"
+args = ["-@2", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "threads-zero"
+args = ["-@", "0", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "threads-bad"
+args = ["-@", "x", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "input-fmt-option"
+args = ["--input-fmt-option", "nthreads=2", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "input-fmt-option-eq"
+args = ["--input-fmt-option=nthreads=2", "{in:checksum/mix.cram}", "--reference", "{in:checksum/ref.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "input-fmt-option-bad"
+args = ["--input-fmt-option", "bogus=1", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "input-fmt-option-cram"
+args = ["--input-fmt-option", "required_fields=0x1ff", "--reference", "{in:checksum/ref.fa}", "{in:checksum/mix.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "input-fmt"
+args = ["--input-fmt", "bam", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "output-fmt"
+args = ["--output-fmt", "bam", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "0", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "reference-missing"
+args = ["--reference", "{in:checksum/nonexistent.fa}", "{in:checksum/mix.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "reference-bam"
+args = ["--reference", "{in:checksum/ref.fa}", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "o"
+args = ["-o", "{out:o.chk}", "{in:checksum/mix.bam}"]
+stdout = "none"
+files = [{ name = "o.chk", compare = "paths" }]
+flags = ["-o"]
+
+[[case]]
+id = "o-long"
+args = ["--output", "{out:o.chk}", "{in:checksum/mix.bam}"]
+stdout = "none"
+files = [{ name = "o.chk", compare = "paths" }]
+flags = ["--output"]
+
+[[case]]
+id = "o-long-eq"
+args = ["--output={out:o.chk}", "{in:checksum/mix.bam}"]
+stdout = "none"
+files = [{ name = "o.chk", compare = "paths" }]
+flags = ["--output"]
+
+[[case]]
+id = "o-attached"
+args = ["-o{out:o.chk}", "{in:checksum/mix.bam}"]
+stdout = "none"
+files = [{ name = "o.chk", compare = "paths" }]
+
+[[case]]
+id = "o-a"
+args = ["-a", "-T", "-o", "{out:o.chk}", "{in:checksum/mix.bam}"]
+stdout = "none"
+files = [{ name = "o.chk", compare = "paths" }]
+
+[[case]]
+id = "o-twice"
+args = ["-o", "{out:a.chk}", "-o", "{out:b.chk}", "{in:checksum/mix.bam}"]
+stdout = "none"
+files = [{ name = "a.chk", compare = "paths" }, { name = "b.chk", compare = "paths" }]
+
+[[case]]
+id = "o-twice-all"
+args = ["-o", "{out:a.chk}", "-o", "{out:b.chk}", "-a", "{in:checksum/mix.bam}"]
+stdout = "none"
+files = [{ name = "a.chk", compare = "paths" }, { name = "b.chk", compare = "paths" }]
+
+[[case]]
+id = "o-dir"
+args = ["-o", "{in:checksum}", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "o-missing-dir"
+args = ["-o", "{out:nodir/x.chk}", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "o-multi-files"
+args = ["-o", "{out:o.chk}", "{in:checksum/mix.bam}", "{in:checksum/chk1.bam}", "{in:checksum/chk2.cram}"]
+stdout = "none"
+files = [{ name = "o.chk", compare = "paths" }]
+
+[[case]]
+id = "o-no-input"
+args = ["-o", "{out:o.chk}"]
+stdout = "none"
+files = [{ name = "o.chk", compare = "paths" }]
+
+[[case]]
+id = "o-empty-name"
+args = ["-o", "", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "two-files"
+args = ["{in:checksum/mix.bam}", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "two-files-_t"
+args = ["-T", "{in:checksum/mix.bam}", "{in:checksum/chk1.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "two-files-a"
+args = ["-a", "{in:checksum/mix.bam}", "{in:checksum/chk1.bam}", "{in:checksum/chk2.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "three-mixed-_b"
+args = ["-B", "{in:checksum/mix.bam}", "{in:checksum/chk1.bam}", "{in:checksum/mix.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "same-twice"
+args = ["{in:checksum/mix.bam}", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "missing-file"
+args = ["{in:checksum/nonexistent.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "missing-second"
+args = ["{in:checksum/mix.bam}", "{in:checksum/nonexistent.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "not-bam"
+args = ["{in:checksum/ref.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "not-bam-second"
+args = ["{in:checksum/mix.bam}", "{in:checksum/ref.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "dir-input"
+args = ["{in:checksum/}"]
+stdout = "paths"
+
+[[case]]
+id = "empty-input"
+args = ["{in:checksum/m_empty.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "none"
+
+[[case]]
+id = "stdin-dash"
+args = ["-"]
+stdout = "paths"
+stdin = "checksum/chk1.bam"
+
+[[case]]
+id = "stdin-dash-a"
+args = ["-a", "-"]
+stdout = "paths"
+stdin = "checksum/mix.bam"
+
+[[case]]
+id = "stdin-sam"
+args = ["-"]
+stdout = "paths"
+stdin = "checksum/mix.sam"
+
+[[case]]
+id = "stdin-cram"
+args = ["--reference", "{in:checksum/ref.fa}", "-"]
+stdout = "paths"
+stdin = "checksum/mix.cram"
+
+[[case]]
+id = "stdin-dash-twice"
+args = ["-", "-"]
+stdout = "paths"
+stdin = "checksum/mix.bam"
+
+[[case]]
+id = "stdin-implicit"
+args = []
+stdout = "none"
+stdin = "checksum/chk1.bam"
+
+[[case]]
+id = "stdin-garbage"
+args = ["-"]
+stdout = "paths"
+stdin = "checksum/ref.fa"
+
+[[case]]
+id = "stdin-empty-merge"
+args = ["-m", "-"]
+stdout = "paths"
+stdin = "checksum/m_empty.chk"
+
+[[case]]
+id = "stdin-merge"
+args = ["-m", "-"]
+stdout = "paths"
+stdin = "checksum/rep_default.chk"
+
+[[case]]
+id = "stdin-merge-two"
+args = ["-m", "-", "-"]
+stdout = "paths"
+stdin = "checksum/rep_default.chk"
+
+[[case]]
+id = "unknown-opt"
+args = ["-Y", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "unknown-long"
+args = ["--bogus", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "help-long"
+args = ["--help", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "help-short"
+args = ["-h", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "opt-missing-arg"
+args = ["-F"]
+stdout = "paths"
+
+[[case]]
+id = "opt-missing-arg-t"
+args = ["-t"]
+stdout = "paths"
+
+[[case]]
+id = "opt-missing-arg-o"
+args = ["-o"]
+stdout = "paths"
+
+[[case]]
+id = "opt-missing-arg-_n"
+args = ["-N"]
+stdout = "paths"
+
+[[case]]
+id = "dashdash"
+args = ["--", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "opts-after-file"
+args = ["{in:checksum/mix.bam}", "-a"]
+stdout = "paths"
+
+[[case]]
+id = "long-ambiguous"
+args = ["--ver", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "long-prefix"
+args = ["--all", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "long-abbrev"
+args = ["--tab", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-one"
+args = ["-m", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+flags = ["-m"]
+
+[[case]]
+id = "merge-long"
+args = ["--merge", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+flags = ["--merge"]
+
+[[case]]
+id = "merge-two"
+args = ["-m", "{in:checksum/rep_default.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-splits"
+args = ["-m", "{in:checksum/rep_split1.chk}", "{in:checksum/rep_split2.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-splits-reverse"
+args = ["-m", "{in:checksum/rep_split2.chk}", "{in:checksum/rep_split1.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-splits-_b"
+args = ["-m", "{in:checksum/rep_split1_B.chk}", "{in:checksum/rep_split2_B.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-splits-_b-_t"
+args = ["-m", "-T", "{in:checksum/rep_split1_B.chk}", "{in:checksum/rep_split2_B.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-splits-_t"
+args = ["-m", "-T", "{in:checksum/rep_split1.chk}", "{in:checksum/rep_split2.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-splits-q"
+args = ["-m", "-q", "{in:checksum/rep_split1.chk}", "{in:checksum/rep_split2.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-splits-v"
+args = ["-m", "-v", "{in:checksum/rep_split1.chk}", "{in:checksum/rep_split2.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-splits-a"
+args = ["-m", "-a", "{in:checksum/rep_split1.chk}", "{in:checksum/rep_split2.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-tabs"
+args = ["-m", "{in:checksum/rep_tabs.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-q"
+args = ["-m", "{in:checksum/rep_q.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-qv"
+args = ["-m", "{in:checksum/rep_qv.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-pcm"
+args = ["-m", "{in:checksum/rep_pcm.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-pcm_tabs"
+args = ["-m", "{in:checksum/rep_pcm_tabs.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-a"
+args = ["-m", "{in:checksum/rep_a.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-a_tabs"
+args = ["-m", "{in:checksum/rep_a_tabs.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_b"
+args = ["-m", "{in:checksum/rep_B.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-v1"
+args = ["-m", "{in:checksum/rep_v1.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-v1_a"
+args = ["-m", "{in:checksum/rep_v1_a.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-tags"
+args = ["-m", "{in:checksum/rep_tags.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-star"
+args = ["-m", "{in:checksum/rep_star.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-star_nm"
+args = ["-m", "{in:checksum/rep_star_nm.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-cram"
+args = ["-m", "{in:checksum/rep_cram.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-o"
+args = ["-m", "{in:checksum/rep_o.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-tabs-twice"
+args = ["-m", "{in:checksum/rep_tabs.chk}", "{in:checksum/rep_tabs.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-q-twice"
+args = ["-m", "{in:checksum/rep_q.chk}", "{in:checksum/rep_q.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-pcm_tabs-twice"
+args = ["-m", "{in:checksum/rep_pcm_tabs.chk}", "{in:checksum/rep_pcm_tabs.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-a_tabs-twice"
+args = ["-m", "{in:checksum/rep_a_tabs.chk}", "{in:checksum/rep_a_tabs.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-star_nm-twice"
+args = ["-m", "{in:checksum/rep_star_nm.chk}", "{in:checksum/rep_star_nm.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-mixed"
+args = ["-m", "{in:checksum/rep_default.chk}", "{in:checksum/rep_a.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-mixed2"
+args = ["-m", "{in:checksum/rep_default.chk}", "{in:checksum/rep_tabs.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-mixed3"
+args = ["-m", "{in:checksum/rep_default.chk}", "{in:checksum/rep_v1.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-mixed4"
+args = ["-m", "{in:checksum/rep_B.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-mixed5"
+args = ["-m", "{in:checksum/rep_tags.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-mixed6"
+args = ["-m", "{in:checksum/rep_star.chk}", "{in:checksum/rep_star_nm.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-mixed7"
+args = ["-m", "{in:checksum/rep_pcm.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-mixed8"
+args = ["-m", "{in:checksum/rep_q.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-a_t-a"
+args = ["-m", "{in:checksum/rep_a_tabs.chk}", "{in:checksum/rep_a.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_b-_t"
+args = ["-m", "-T", "{in:checksum/rep_B.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_t-flag"
+args = ["-m", "-T", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-q-flag"
+args = ["-m", "-q", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-a-flag"
+args = ["-m", "-a", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_b-flag"
+args = ["-m", "-B", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_v-flag"
+args = ["-m", "-V", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-v-flag"
+args = ["-m", "-v", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-t-flag"
+args = ["-m", "-t", "NM", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_o-flag"
+args = ["-m", "-O", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_p_c_m-flag"
+args = ["-m", "-PCM", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_n-flag"
+args = ["-m", "-N", "3", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-_f-flag"
+args = ["-m", "-F", "0x400", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-z-flag"
+args = ["-m", "-z", "all", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-c-flag"
+args = ["-m", "-c", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-rep-thr-flag"
+args = ["-m", "-@", "2", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-o"
+args = ["-m", "-o", "{out:m.chk}", "{in:checksum/rep_default.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "none"
+files = [{ name = "m.chk", compare = "paths" }]
+flags = ["-m", "-o"]
+
+[[case]]
+id = "merge-o-fail"
+args = ["-m", "-o", "{out:m.chk}", "{in:checksum/m_bad_token.chk}"]
+stdout = "none"
+files = [{ name = "m.chk", compare = "paths" }]
+
+[[case]]
+id = "merge-missing"
+args = ["-m", "{in:checksum/nonexistent.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-missing-second"
+args = ["-m", "{in:checksum/rep_default.chk}", "{in:checksum/nonexistent.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-no-args"
+args = ["-m"]
+stdout = "none"
+
+[[case]]
+id = "merge-bam-input"
+args = ["-m", "{in:checksum/mix.bam}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-ref-input"
+args = ["-m", "{in:checksum/ref.fa}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-dir"
+args = ["-m", "{in:checksum/}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-all-rows"
+args = ["-m", "{in:checksum/m_all_rows.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-aux-blank"
+args = ["-m", "{in:checksum/m_aux_blank.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-aux-tab"
+args = ["-m", "{in:checksum/m_aux_tab.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-bad-qc"
+args = ["-m", "{in:checksum/m_bad_qc.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-bad-token"
+args = ["-m", "{in:checksum/m_bad_token.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-bambam"
+args = ["-m", "{in:checksum/m_bambam.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-bambam-repeat"
+args = ["-m", "{in:checksum/m_bambam_repeat.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-bambam-short"
+args = ["-m", "{in:checksum/m_bambam_short.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-bambam-tags"
+args = ["-m", "{in:checksum/m_bambam_tags.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-bambam-token"
+args = ["-m", "{in:checksum/m_bambam_token.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-blank"
+args = ["-m", "{in:checksum/m_blank.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-comment"
+args = ["-m", "{in:checksum/m_comment.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-crlf"
+args = ["-m", "{in:checksum/m_crlf.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-dash-group"
+args = ["-m", "{in:checksum/m_dash_group.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-empty"
+args = ["-m", "{in:checksum/m_empty.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-field-126"
+args = ["-m", "{in:checksum/m_field_126.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-flags-bad"
+args = ["-m", "{in:checksum/m_flags_bad.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-flags-hex"
+args = ["-m", "{in:checksum/m_flags_hex.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-flags-names"
+args = ["-m", "{in:checksum/m_flags_names.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-good"
+args = ["-m", "{in:checksum/m_good.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-hex-forms"
+args = ["-m", "{in:checksum/m_hex_forms.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-huge-count"
+args = ["-m", "{in:checksum/m_huge_count.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-long-field"
+args = ["-m", "{in:checksum/m_long_field.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-many-cols"
+args = ["-m", "{in:checksum/m_many_cols.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-no-aux-line"
+args = ["-m", "{in:checksum/m_no_aux_line.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-no-final-newline"
+args = ["-m", "{in:checksum/m_no_final_newline.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-no-flags-line"
+args = ["-m", "{in:checksum/m_no_flags_line.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-no-header"
+args = ["-m", "{in:checksum/m_no_header.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-nul"
+args = ["-m", "{in:checksum/m_nul.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-other-tags"
+args = ["-m", "{in:checksum/m_other_tags.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-pos-only"
+args = ["-m", "{in:checksum/m_pos_only.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-repeat-header"
+args = ["-m", "{in:checksum/m_repeat_header.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-rg-all"
+args = ["-m", "{in:checksum/m_rg_all.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-short-row"
+args = ["-m", "{in:checksum/m_short_row.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-version"
+args = ["-m", "{in:checksum/m_version.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-m-version-v1"
+args = ["-m", "{in:checksum/m_version_v1.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-good"
+args = ["-m", "{in:checksum/m_good.chk}", "{in:checksum/m_good.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-good"
+args = ["-m", "-T", "{in:checksum/m_good.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-repeat-header"
+args = ["-m", "{in:checksum/m_repeat_header.chk}", "{in:checksum/m_repeat_header.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-repeat-header"
+args = ["-m", "-T", "{in:checksum/m_repeat_header.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-version"
+args = ["-m", "{in:checksum/m_version.chk}", "{in:checksum/m_version.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-version"
+args = ["-m", "-T", "{in:checksum/m_version.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-version-v1"
+args = ["-m", "{in:checksum/m_version_v1.chk}", "{in:checksum/m_version_v1.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-version-v1"
+args = ["-m", "-T", "{in:checksum/m_version_v1.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-flags-hex"
+args = ["-m", "{in:checksum/m_flags_hex.chk}", "{in:checksum/m_flags_hex.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-flags-hex"
+args = ["-m", "-T", "{in:checksum/m_flags_hex.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-bambam"
+args = ["-m", "{in:checksum/m_bambam.chk}", "{in:checksum/m_bambam.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-bambam"
+args = ["-m", "-T", "{in:checksum/m_bambam.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-rg-all"
+args = ["-m", "{in:checksum/m_rg_all.chk}", "{in:checksum/m_rg_all.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-rg-all"
+args = ["-m", "-T", "{in:checksum/m_rg_all.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-all-rows"
+args = ["-m", "{in:checksum/m_all_rows.chk}", "{in:checksum/m_all_rows.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-all-rows"
+args = ["-m", "-T", "{in:checksum/m_all_rows.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-no-aux-line"
+args = ["-m", "{in:checksum/m_no_aux_line.chk}", "{in:checksum/m_no_aux_line.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-no-aux-line"
+args = ["-m", "-T", "{in:checksum/m_no_aux_line.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-other-tags"
+args = ["-m", "{in:checksum/m_other_tags.chk}", "{in:checksum/m_other_tags.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-other-tags"
+args = ["-m", "-T", "{in:checksum/m_other_tags.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-bambam-repeat"
+args = ["-m", "{in:checksum/m_bambam_repeat.chk}", "{in:checksum/m_bambam_repeat.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-bambam-repeat"
+args = ["-m", "-T", "{in:checksum/m_bambam_repeat.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2-m-pos-only"
+args = ["-m", "{in:checksum/m_pos_only.chk}", "{in:checksum/m_pos_only.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge2_t-m-pos-only"
+args = ["-m", "-T", "{in:checksum/m_pos_only.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-good-then-bad"
+args = ["-m", "{in:checksum/m_good.chk}", "{in:checksum/m_bad_token.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-bad-then-good"
+args = ["-m", "{in:checksum/m_bad_token.chk}", "{in:checksum/m_good.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-empty-then-good"
+args = ["-m", "{in:checksum/m_empty.chk}", "{in:checksum/m_good.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-good-then-hdronly"
+args = ["-m", "{in:checksum/m_good.chk}", "{in:checksum/m_no_header.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-bambam-mixed"
+args = ["-m", "{in:checksum/m_bambam.chk}", "{in:checksum/rep_B.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-bambam-v-mixed"
+args = ["-m", "{in:checksum/m_bambam.chk}", "{in:checksum/rep_default.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-bambam-tags-_t"
+args = ["-m", "-T", "{in:checksum/m_bambam_tags.chk}"]
+stdout = "paths"
+
+[[case]]
+id = "merge-_b-flag-bambam"
+args = ["-m", "-B", "{in:checksum/m_bambam.chk}"]
+stdout = "paths"

@@ -1,0 +1,7 @@
+@HD	VN:1.6	SO:unsorted	GO:query
+@CO	Reverse with: samtools fastq -1 R1.fastq -2 R2.fastq
+p1	141	*	0	0	*	*	0	0	TTGCA	JJJJJ
+p1	205	*	0	0	*	*	0	0	ACGTN	IIIII
+p2	141	*	0	0	*	*	0	0	AAAA	$$$$
+p2	205	*	0	0	*	*	0	0	GGCC	####
+p3	141	*	0	0	*	*	0	0	T	~

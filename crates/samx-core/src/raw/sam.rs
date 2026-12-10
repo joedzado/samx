@@ -109,12 +109,11 @@ fn bad_aux(rec: &[u8]) -> io::Error {
 
 /// Append one SAM line (with `\n`) for the raw record `rec` (the bytes after `block_size`, as
 /// `from_bam_block` leaves them). `names` are the reference names by id.
-pub fn format_record(names: &[&[u8]], rec: &[u8], out: &mut Vec<u8>) -> io::Result<()> {
+pub fn format_record<N: AsRef<[u8]>>(names: &[N], rec: &[u8], out: &mut Vec<u8>) -> io::Result<()> {
     let l_read_name = rec.l_read_name();
-    let name = &rec[32..32 + l_read_name];
-    // `l_qname - 1 - l_extranul`: the name without its trailing NULs.
-    let n = name.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
-    out.extend_from_slice(&name[..n]);
+    // `l_qname - 1 - l_extranul` bytes: htslib's `l_extranul` is only its own alignment
+    // padding, so this is the stored name without its last byte (NULs before it are printed).
+    out.extend_from_slice(&rec[32..32 + l_read_name.saturating_sub(1)]);
     out.push(b'\t');
     push_u64(out, u64::from(rec.flag()));
     out.push(b'\t');
@@ -122,7 +121,7 @@ pub fn format_record(names: &[&[u8]], rec: &[u8], out: &mut Vec<u8>) -> io::Resu
     let ref_name = |id: i32| -> io::Result<&[u8]> {
         names
             .get(id as usize)
-            .copied()
+            .map(AsRef::as_ref)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "reference id out of range"))
     };
     if tid >= 0 {
@@ -185,8 +184,9 @@ pub fn format_record(names: &[&[u8]], rec: &[u8], out: &mut Vec<u8>) -> io::Resu
     Ok(())
 }
 
-/// `sam_format_aux1` for the field at `aux[s..]` (tag, type, value); returns the index after it.
-fn format_aux1(aux: &[u8], s: usize, out: &mut Vec<u8>) -> Option<usize> {
+/// `sam_format_aux1` for the field at `aux[s..]` (tag, type, value); returns the index after it
+/// (`None` for corrupted data). `aux` must hold at least 4 bytes from `s` (htslib's loop test).
+pub fn format_aux1(aux: &[u8], s: usize, out: &mut Vec<u8>) -> Option<usize> {
     let end = aux.len();
     out.extend_from_slice(&aux[s..s + 2]);
     out.push(b':');

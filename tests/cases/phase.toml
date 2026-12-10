@@ -1,0 +1,388 @@
+subcommand = "phase"
+# samtools phase. Fixtures: tests/data/small/phase (gen.py + make.sh): a synthetic diploid sample
+# read as pairs (blocks of many sites with chimeric fragments and noisy sites, a one-site block,
+# a 300x pile that errmod downsamples with drand48, low coverage, indels, reference skips, clips,
+# filtered flags, MAPQ 0, a record without SEQ), site lists with odd lines, and a 66000-operation
+# CIGAR. -b writes PREFIX.{0,1,chimera}.<ext>; reads go to files 0/1 by phase, randomly swapped
+# per block and random when unphased (glibc drand48, as samtools).
+# Left out (samtools crashes or hangs; samx exits 1, KNOWN_DIFFERENCES #2): -k 0, -k 31, -k 32,
+# -k 64 and any -k above 30.
+in_scope_flags = ["-k", "-b", "-q", "-Q", "--min-BQ", "--min-bq", "-D", "-l", "-F", "-A", "-e", "--no-PG", "--input-fmt-option", "--output-fmt", "--output-fmt-option", "--reference", "--write-index", "--verbosity"]
+
+[[case]]
+id = "default"
+args = ["{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "samgz-in"
+args = ["{in:phase/reads.sam.gz}"]
+stdout = "text"
+
+[[case]]
+id = "sam-in"
+args = ["{in:phase/small.sam}"]
+stdout = "text"
+
+[[case]]
+id = "cram-in"
+args = ["--input-fmt-option", "reference={in:phase/ref.fa}", "{in:phase/reads.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "cram-in-reference"
+args = ["--reference", "{in:phase/ref.fa}", "{in:phase/reads.cram}"]
+stdout = "text"
+flags = ["--reference"]
+
+[[case]]
+id = "stdin"
+args = ["-"]
+stdout = "text"
+stdin = "phase/reads.bam"
+
+[[case]]
+id = "empty"
+args = ["{in:phase/empty.sam}"]
+stdout = "text"
+
+[[case]]
+id = "k1"
+args = ["-k", "1", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-k"]
+
+[[case]]
+id = "k2"
+args = ["-k", "2", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-k"]
+
+[[case]]
+id = "k5"
+args = ["-k", "5", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-k"]
+
+[[case]]
+id = "k16"
+args = ["-k", "16", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-k"]
+
+[[case]]
+id = "k-neg"
+args = ["-k", "-1", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "k40"
+args = ["-k", "40", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "q0"
+args = ["-q", "0", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "q60"
+args = ["-q", "60", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "q-neg"
+args = ["-q", "-1", "{in:phase/small.sam}"]
+stdout = "text"
+flags = ["-q"]
+
+[[case]]
+id = "bq0"
+args = ["-Q", "0", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "bq30"
+args = ["-Q", "30", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "bq100"
+args = ["-Q", "100", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-Q"]
+
+[[case]]
+id = "min-BQ-upper"
+args = ["--min-BQ", "20", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--min-BQ"]
+
+[[case]]
+id = "min-bq-lower"
+args = ["--min-bq=25", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--min-bq"]
+
+[[case]]
+id = "D0"
+args = ["-D", "0", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-D"]
+
+[[case]]
+id = "D10"
+args = ["-D", "10", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-D"]
+
+[[case]]
+id = "D1000"
+args = ["-D", "1000", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-D"]
+
+[[case]]
+id = "D-neg"
+args = ["-D", "-1", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "F"
+args = ["-F", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-F"]
+
+[[case]]
+id = "A"
+args = ["-A", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-A"]
+
+[[case]]
+id = "F-k3-q20"
+args = ["-F", "-k", "3", "-q", "20", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-F", "-k", "-q"]
+
+[[case]]
+id = "b"
+args = ["-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-b"]
+
+[[case]]
+id = "b-A"
+args = ["-A", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-A", "-b"]
+
+[[case]]
+id = "b-F"
+args = ["-F", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-F", "-b"]
+
+[[case]]
+id = "b-D1000"
+args = ["-D", "1000", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-D", "-b"]
+
+[[case]]
+id = "b-k4-Q20"
+args = ["-k", "4", "-Q", "20", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-k", "-Q", "-b"]
+
+[[case]]
+id = "b-sam"
+args = ["--output-fmt", "sam", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.sam", compare = "sam" }, { name = "p.1.sam", compare = "sam" }, { name = "p.chimera.sam", compare = "sam" }]
+flags = ["--output-fmt", "-b"]
+
+[[case]]
+id = "b-samgz"
+args = ["--output-fmt", "sam.gz", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.sam", compare = "bam" }, { name = "p.1.sam", compare = "bam" }, { name = "p.chimera.sam", compare = "bam" }]
+flags = ["--output-fmt", "-b"]
+
+[[case]]
+id = "b-sam-level"
+args = ["--output-fmt", "sam", "--output-fmt-option", "level=1", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.sam", compare = "bam" }, { name = "p.1.sam", compare = "bam" }, { name = "p.chimera.sam", compare = "bam" }]
+flags = ["--output-fmt-option", "-b"]
+
+[[case]]
+id = "b-cram"
+args = ["--output-fmt", "cram,embed_ref=1,remove_ur=1", "--reference", "{in:phase/ref.fa}", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.cram", compare = "bam" }, { name = "p.1.cram", compare = "bam" }, { name = "p.chimera.cram", compare = "bam" }]
+flags = ["--output-fmt", "--reference", "-b"]
+
+[[case]]
+id = "b-cram-opts"
+args = ["--output-fmt", "cram,version=3.0", "--output-fmt-option", "embed_ref=1", "--output-fmt-option", "remove_ur=1", "--output-fmt-option", "reference={in:phase/ref.fa}", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.cram", compare = "bam" }, { name = "p.1.cram", compare = "bam" }, { name = "p.chimera.cram", compare = "bam" }]
+flags = ["--output-fmt", "--output-fmt-option", "-b"]
+
+[[case]]
+id = "b-cram-noref"
+args = ["--output-fmt", "cram", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.cram", compare = "bam" }, { name = "p.1.cram", compare = "bam" }, { name = "p.chimera.cram", compare = "bam" }]
+flags = ["--output-fmt", "-b"]
+
+[[case]]
+id = "b-level0"
+args = ["--output-fmt-option", "level=0", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["--output-fmt-option", "-b"]
+
+[[case]]
+id = "b-no-pg"
+args = ["--no-PG", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["--no-PG", "-b"]
+
+[[case]]
+id = "b-sam-in"
+args = ["-b", "{out:p}", "{in:phase/small.sam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-b"]
+
+[[case]]
+id = "b-sam-in-no-pg"
+args = ["--no-PG", "-b", "{out:p}", "{in:phase/small.sam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["--no-PG", "-b"]
+
+[[case]]
+id = "b-cram-in"
+args = ["--input-fmt-option", "reference={in:phase/ref.fa}", "-b", "{out:p}", "{in:phase/reads.cram}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-b"]
+
+[[case]]
+id = "b-long-cigar"
+args = ["-l", "{in:phase/long_sites.txt}", "-b", "{out:p}", "{in:phase/long.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-l", "-b"]
+
+[[case]]
+id = "b-bad-dir"
+args = ["-b", "{out:nodir/p}", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "l"
+args = ["-l", "{in:phase/sites.txt}", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "l-gz"
+args = ["-l", "{in:phase/sites.txt.gz}", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-l"]
+
+[[case]]
+id = "l-e"
+args = ["-l", "{in:phase/sites.txt}", "-e", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-l", "-e"]
+
+[[case]]
+id = "l-e-b"
+args = ["-e", "-l", "{in:phase/sites.txt.gz}", "-b", "{out:p}", "{in:phase/reads.bam}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+flags = ["-l", "-e", "-b"]
+
+[[case]]
+id = "e-without-l"
+args = ["-e", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-e"]
+
+[[case]]
+id = "l-stdin"
+args = ["-l", "-", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["-l"]
+stdin = "phase/sites.txt"
+
+[[case]]
+id = "l-missing"
+args = ["-l", "{in:phase/nosuch.txt}", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "unsorted"
+args = ["{in:phase/unsorted.bam}"]
+stdout = "text"
+stdout_on_error = true
+
+[[case]]
+id = "write-index"
+args = ["--write-index", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--write-index"]
+
+[[case]]
+id = "verbosity"
+args = ["--verbosity", "1", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--verbosity"]
+
+[[case]]
+id = "no-args"
+args = []
+stdout = "text"
+
+[[case]]
+id = "bad-option"
+args = ["-z", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "threads-rejected"
+args = ["--threads", "2", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "input-fmt-rejected"
+args = ["--input-fmt", "bam", "{in:phase/reads.bam}"]
+stdout = "text"
+
+[[case]]
+id = "missing-input"
+args = ["{in:phase/nosuch.bam}"]
+stdout = "text"
+
+# --input-fmt-option decode_md=0 on CRAM input (MD/NM show in the -b output).
+[[case]]
+id = "cram-decode-md0-b"
+args = ["--input-fmt-option", "reference={in:phase/ref.fa}", "--input-fmt-option", "decode_md=0", "-b", "{out:p}", "{in:phase/reads.cram}"]
+stdout = "text"
+files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]

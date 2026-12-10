@@ -1,0 +1,4 @@
+idxd	/data/small/samples/idx.bam	Y	/data/small/samples/refA.fa
+cram	/data/small/samples/idx.cram	Y	/data/small/samples/refA.fa
+onB	/data/small/samples/m_B.bam	N	/data/small/samples/refB.fa
+plain	/data/small/samples/noidx.bam	N	/data/small/samples/refA.fa

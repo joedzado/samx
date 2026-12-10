@@ -1,10 +1,7 @@
-mod iter;
-
 use std::io;
 
 use noodles_sam as sam;
 
-use self::iter::Iter;
 use super::Feature;
 
 // samx patch: htslib and the CRAM spec use 0xFF for "quality not stored" (printed as `*`).
@@ -25,32 +22,50 @@ impl<'r, 'c: 'r> QualityScores<'r, 'c> {
 
     fn clone_to_vec(&self, dst: &mut Vec<u8>) {
         dst.clear();
-        dst.resize(self.read_length, MISSING);
+        from_features(self.features, self.read_length, dst);
+    }
+}
 
-        for feature in self.features {
-            match feature {
-                Feature::Scores {
-                    position,
-                    quality_scores,
-                } => {
-                    let start = usize::from(*position) - 1;
-                    let end = start + quality_scores.len();
-                    dst[start..end].copy_from_slice(quality_scores);
+/// samx patch: the quality scores of a record that does not store them as an array, as htslib's
+/// `cram_decode_seq` makes them: missing (0xFF), except that a quality feature (`B`, `Q`, `q`)
+/// fills the whole read with 30 (`?`) first when the first score is still missing.
+pub(crate) fn from_features(features: &[Feature<'_>], read_length: usize, dst: &mut Vec<u8>) {
+    let start = dst.len();
+    dst.resize(start + read_length, MISSING);
+    let dst = &mut dst[start..];
+    let prepare = |dst: &mut [u8]| {
+        if dst.first() == Some(&MISSING) {
+            dst.fill(30);
+        }
+    };
+
+    for feature in features {
+        match feature {
+            Feature::Scores {
+                position,
+                quality_scores,
+            } => {
+                prepare(dst);
+                let start = usize::from(*position) - 1;
+                if let Some(d) = dst.get_mut(start..start + quality_scores.len()) {
+                    d.copy_from_slice(quality_scores);
                 }
-                Feature::ReadBase {
-                    position,
-                    quality_score,
-                    ..
-                }
-                | Feature::QualityScore {
-                    position,
-                    quality_score,
-                } => {
-                    let i = usize::from(*position) - 1;
-                    dst[i] = *quality_score;
-                }
-                _ => {}
             }
+            Feature::ReadBase {
+                position,
+                quality_score,
+                ..
+            }
+            | Feature::QualityScore {
+                position,
+                quality_score,
+            } => {
+                prepare(dst);
+                if let Some(d) = dst.get_mut(usize::from(*position) - 1) {
+                    *d = *quality_score;
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -65,7 +80,10 @@ impl sam::alignment::record::QualityScores for QualityScores<'_, '_> {
     }
 
     fn iter(&self) -> Box<dyn Iterator<Item = io::Result<u8>> + '_> {
-        Box::new(Iter::new(self.features, self.read_length))
+        // samx patch: htslib's fill rule (see `from_features`) needs the whole read.
+        let mut buf = Vec::new();
+        self.clone_to_vec(&mut buf);
+        Box::new(buf.into_iter().map(Ok))
     }
 
     fn try_clone_into_vec(&self, dst: &mut Vec<u8>) -> io::Result<()> {
@@ -104,7 +122,8 @@ mod tests {
 
         let quality_scores = QualityScores::new(&features, 8);
         quality_scores.clone_to_vec(&mut buf);
-        assert_eq!(buf, [MISSING, 5, 8, MISSING, 13, 21, MISSING, MISSING]);
+        // htslib fills the read with 30 at the first quality feature.
+        assert_eq!(buf, [30, 5, 8, 30, 13, 21, 30, 30]);
 
         buf.clear();
         let quality_scores = QualityScores::new(&[], 1);

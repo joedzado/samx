@@ -1,0 +1,17 @@
+# Benchmarks for `verify perf fqidx` (gate: samx <= 1x samtools wall time on every entry).
+# chr20_2M_1.fq: ~977k reads (332 MB), with its .fai alongside (scripts/fetch-large.sh). /large
+# is read-only: a new index goes to /out.
+
+[[bench]]
+id = "1m-build-fai"
+args = ["--fai-idx", "/out/r1.fai", "{large:chr20_2M_1.fq}"]
+
+[[bench]]
+id = "1m-fetch-reads"
+args = ["{large:chr20_2M_1.fq}", "HISEQ1:18:H8VC6ADXX:1:1101:1175:52303", "HISEQ1:21:H9V1VADXX:1:2113:16040:93109", "HISEQ1:24:H9TKDADXX:1:2108:20279:89110", "HISEQ1:29:HA2WPADXX:2:2216:21267:46290"]
+check = "stdout"
+
+[[bench]]
+id = "1m-fetch-region-revcomp"
+args = ["-i", "{large:chr20_2M_1.fq}", "HISEQ1:29:HA2WPADXX:2:2216:21229:29454:10-100"]
+check = "stdout"

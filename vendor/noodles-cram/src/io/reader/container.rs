@@ -8,8 +8,15 @@ use std::{
     iter,
 };
 
-use self::{block::read_block_as, header::read_header};
-pub use self::{compression_header::read_compression_header, slice::Slice, slice::read_slice};
+use self::{
+    block::read_block_as_with,
+    header::read_header,
+};
+pub use self::{
+    compression_header::read_compression_header_with,
+    slice::Slice,
+    slice::read_slice_with,
+};
 use crate::container::{CompressionHeader, Header};
 
 /// A CRAM container.
@@ -17,6 +24,8 @@ use crate::container::{CompressionHeader, Header};
 pub struct Container {
     pub(crate) header: Header,
     pub(crate) src: Vec<u8>,
+    /// samx patch: CRAM 2.x framing (no CRC32s, ITF8 record counters), from the file version.
+    pub(crate) legacy: bool,
 }
 
 impl Container {
@@ -34,9 +43,10 @@ impl Container {
             .copied()
             .unwrap_or(self.src.len());
 
-        let mut src = &self.src[..end];
+        // samx patch: a landmark past the container body is an error (htslib), not a panic.
+        let mut src = self.src.get(..end).ok_or_else(invalid_landmark)?;
 
-        read_compression_header(&mut src)
+        read_compression_header_with(&mut src, self.legacy)
     }
 
     /// Returns the iterator over slices.
@@ -49,8 +59,13 @@ impl Container {
                 let start = landmarks[i];
                 i += 1;
                 let end = landmarks.get(i).copied().unwrap_or(self.src.len());
-                let mut src = &self.src[start..end];
-                Some(read_slice(&mut src))
+                // samx patch: landmarks out of order or past the body are an error, not a panic.
+                Some(
+                    self.src
+                        .get(start..end)
+                        .ok_or_else(invalid_landmark)
+                        .and_then(|mut src| read_slice_with(&mut src, self.legacy)),
+                )
             } else {
                 None
             }
@@ -58,11 +73,21 @@ impl Container {
     }
 }
 
-pub fn read_container<R>(reader: &mut R, container: &mut Container) -> io::Result<usize>
+fn invalid_landmark() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid container landmark")
+}
+
+/// Reads a container (samx patch: of a CRAM 2.x file when `legacy`).
+pub fn read_container_with<R>(
+    reader: &mut R,
+    container: &mut Container,
+    legacy: bool,
+) -> io::Result<usize>
 where
     R: Read,
 {
-    match read_header(reader, &mut container.header)? {
+    container.legacy = legacy;
+    match read_header(reader, &mut container.header, legacy)? {
         0 => Ok(0),
         len => {
             // samx patch: grow with the bytes actually read, so a short file that declares a

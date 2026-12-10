@@ -1,0 +1,7 @@
+# Checksum 2.0 for file: /data/small/checksum/longcigar.bam
+# Aux tags:          BC,FI,QT,RT,TC
+# BAM flags:         PAIRED,READ1,READ2
+
+# Group    QC          count  flag+seq  +name     +qual     +aux      combined
+all        all             2  25e6b82c  07ed7513  598f4452  25e6b82c  5713ce12
+g          all             2  25e6b82c  07ed7513  598f4452  25e6b82c  5713ce12

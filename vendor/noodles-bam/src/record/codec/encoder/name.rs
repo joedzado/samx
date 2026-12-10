@@ -60,12 +60,11 @@ pub(super) fn write_name(dst: &mut Vec<u8>, name: Option<&BStr>) -> Result<(), E
     Ok(())
 }
 
+// samx patch: htslib (`sam_parse1`, `bam_write1`) takes a name of any bytes (an empty one
+// too) up to 254 of them.
 fn is_valid(buf: &[u8]) -> bool {
-    (MIN_LENGTH..=MAX_LENGTH).contains(&buf.len())
-        && buf != MISSING
-        && buf
-            .iter()
-            .fold(true, |acc, &b| acc & (b.is_ascii_graphic() & (b != b'@')))
+    let _ = (MIN_LENGTH, MISSING);
+    buf.len() <= MAX_LENGTH
 }
 
 #[cfg(test)]
@@ -110,11 +109,9 @@ mod tests {
         t(&mut buf, None, &[b'*', 0x00])?;
         t(&mut buf, Some(b"r0"), &[b'r', b'0', 0x00])?;
 
-        buf.clear();
-        assert!(matches!(
-            write_name(&mut buf, Some(MISSING.as_bstr())),
-            Err(EncodeError::Invalid(_))
-        ));
+        // samx patch: any bytes, as htslib.
+        t(&mut buf, Some(b"*"), &[b'*', 0x00])?;
+        t(&mut buf, Some(b"\xc3\xa9@"), &[0xc3, 0xa9, b'@', 0x00])?;
 
         Ok(())
     }

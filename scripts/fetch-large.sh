@@ -80,4 +80,35 @@ done
 
 # fixmate -m then coordinate sort: the markdup bench input.
 derive chr20_2M.markdup-in.bam "samtools fixmate -m -@ 8 --no-PG /large/chr20_2M.byname.bam - | samtools sort -@ 8 --no-PG -o /large/chr20_2M.markdup-in.bam -"
+# The name-sorted and markdup inputs as SAM: SAM-input benches of sort, fixmate and markdup.
+derive chr20_2M.byname.sam "samtools view -h --no-PG -o /large/chr20_2M.byname.sam /large/chr20_2M.byname.bam"
+derive chr20_2M.markdup-in.sam "samtools view -h --no-PG -o /large/chr20_2M.markdup-in.sam /large/chr20_2M.markdup-in.bam"
+# FASTQ/FASTA inputs for import, reset, fqidx, dict and FASTQ view: the paired reads of
+# chr20_2M.byname.bam (primary only), plain and BGZF-compressed, with an fqidx index; chr20 alone
+# (66 MB) as plain FASTA and gzip.
+derive chr20_2M_1.fq "samtools fastq -n -F 0x900 -1 /large/chr20_2M_1.fq -2 /large/chr20_2M_2.fq -0 /dev/null -s /dev/null /large/chr20_2M.byname.bam"
+derive chr20_2M_2.fq "test -s /large/chr20_2M_2.fq"
+derive chr20_2M_1.fq.gz "samtools fastq -n -F 0x900 -1 /large/chr20_2M_1.fq.gz -2 /dev/null -0 /dev/null -s /dev/null /large/chr20_2M.byname.bam"
+derive chr20_2M_1.fq.fai "samtools fqidx /large/chr20_2M_1.fq"
+derive chr20.fa "samtools faidx -o /large/chr20.fa /large/GRCh38_full_analysis_set_plus_decoy_hla.fa chr20"
+derive chr20.fa.gz "gzip -6 -n -c /large/chr20.fa > /large/chr20.fa.gz"
+
+# consensus/reference/depad: chr20_2M as CRAM with embedded reference slices (reference -e), and
+# a padded chr20 with chr20_2M moved onto it (depad; scripts/pad-bench.pl, a pad every 10 bases).
+derive chr20_2M.embed.cram "samtools view -O cram,embed_ref=1 --no-PG -T /large/GRCh38_full_analysis_set_plus_decoy_hla.fa -o /large/chr20_2M.embed.cram /large/chr20_2M.bam && samtools index /large/chr20_2M.embed.cram"
+# ampliconclip/ampliconstats: an ARTIC-like primer scheme over chr20:30-31 Mb (400 bp amplicons
+# every 300 bp, 22/24 bp primers, two pools).
+derive chr20_amplicons.bed "awk 'BEGIN { for (i = 0; i < 3330; i++) { s = 30000000 + i * 300; p = i % 2 + 1; printf \"chr20\\t%d\\t%d\\tamp%d_LEFT\\t%d\\t+\\nchr20\\t%d\\t%d\\tamp%d_RIGHT\\t%d\\t-\\n\", s, s + 22, i + 1, p, s + 376, s + 400, i + 1, p } }' > /large/chr20_amplicons.bed"
+PAD="$(cd "$(dirname "$0")" && pwd)/pad-bench.pl"
+pad() { # name, command (pad-bench.pl is /pad.pl)
+  local name=$1; shift
+  if [ ! -f "$LARGE/$name.done" ]; then
+    echo "deriving $name"
+    docker run --rm -v "$LARGE:/large" -v "$PAD:/pad.pl:ro" "$IMAGE" sh -c "$*"
+    touch "$LARGE/$name.done"
+  fi
+  pin "$name"
+}
+pad chr20_pad.fa "samtools faidx /large/GRCh38_full_analysis_set_plus_decoy_hla.fa chr20 | perl /pad.pl fa 10 > /large/chr20_pad.fa && samtools faidx /large/chr20_pad.fa"
+pad chr20_2M.padded.bam "samtools view -h /large/chr20_2M.bam | perl /pad.pl sam 10 | samtools view -b --no-PG -o /large/chr20_2M.padded.bam -"
 ls -la "$LARGE"

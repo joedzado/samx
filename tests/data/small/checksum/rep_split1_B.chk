@@ -1,0 +1,5 @@
+###	set	count		b_seq	name_b_seq	b_seq_qual	b_seq_tags(BC,FI,QT,RT,TC)
+all	all	12		5fc7b208	773e8f8b	3619deaf	1db16cea
+all	pass	12		5fc7b208	773e8f8b	3619deaf	1db16cea
+	all	12		5fc7b208	773e8f8b	3619deaf	1db16cea
+	pass	12		5fc7b208	773e8f8b	3619deaf	1db16cea

@@ -1,0 +1,5 @@
+###	set	count		b_seq	name_b_seq	b_seq_qual	b_seq_tags(BC,FI,QT,RT,TC)
+all	all	4		10146fca	7c4f4a01	47f80a5d	10146fca
+all	pass	4		10146fca	7c4f4a01	47f80a5d	10146fca
+	all	4		10146fca	7c4f4a01	47f80a5d	10146fca
+	pass	4		10146fca	7c4f4a01	47f80a5d	10146fca

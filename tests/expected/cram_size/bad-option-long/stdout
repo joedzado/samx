@@ -1,0 +1,1 @@
+Usage: samtools cram_size [-ve] [-o out.size] [in.cram]

@@ -1,0 +1,4 @@
+@SQ	SN:refA	LN:20
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools depad -s /data/small/depad/e_refN.sam
+refA	512	refA	1	0	17M	*	0	0	ACGTACGTACGTACGTA	*
+o1	0	refA	7	60	2M2D1M	*	0	0	GTG	*

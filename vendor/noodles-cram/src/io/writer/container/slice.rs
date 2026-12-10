@@ -69,6 +69,10 @@ pub(super) fn build_slice(
         embedded_reference_bases_block_content_id: None,
         reference_md5,
         optional_tags: Vec::new(),
+        stored_alignment_start: match reference_sequence_context {
+            ReferenceSequenceContext::Some(context) => context.stored_alignment_start(),
+            _ => 0,
+        },
     };
 
     Ok(Slice {

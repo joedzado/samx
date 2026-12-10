@@ -403,3 +403,21 @@ stdout = "none"
 id = "no-args-usage"
 args = []
 stdout = "none"
+
+# --input-fmt-option decode_md=0 on CRAM input, and sanitise_SQ_lines: the SO lookup builds
+# htslib's header records from the sanitised lengths, so a --no-PG output carries them too.
+[[case]]
+id = "cram-decode-md0"
+args = ["--no-PG", "-O", "sam", "--reference", "{in:fastq/ref.fa}", "--input-fmt-option", "decode_md=0", "{in:fastq/pairs.cram}", "-"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len"
+args = ["--no-PG", "-O", "sam", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}", "-"]
+stdout = "text"
+
+[[case]]
+id = "cram-sq-len-bam"
+args = ["--no-PG", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}", "{out:o.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "gz" }]

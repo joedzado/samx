@@ -1,0 +1,13 @@
+@HD	VN:1.6
+@PG	ID:aln	PN:aligner
+@PG	ID:sort	PN:sorter	PP:aln
+@PG	ID:other	PN:x
+@PG	ID:mark	PN:md	PP:sort
+@PG	ID:samtools	PN:samtools	PP:mark	VN:1.25	CL:samtools view -h /data/small/reset/aln.samx.sam.gz
+r1	77	*	0	0	*	*	0	0	ACGT	ABCD
+r1	141	*	0	0	*	*	0	0	CCGT	HGFE
+r2	4	*	0	0	*	*	0	0	NKMRY	)'%#!	XA:Z:alt
+r5	77	*	0	0	*	*	0	0	ACT	*
+r6	4	*	0	0	*	*	0	0	*	*
+r7	13	*	0	0	*	*	0	0	ACGT	0/.-
+r8	525	*	0	0	*	*	0	0	GT	II

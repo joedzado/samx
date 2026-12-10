@@ -1,0 +1,15 @@
+#chrom	chromStart	chromEnd	/dev/stdin_cov
+chr1	0	2000	23642
+chr1	100	200	r1	0	+	471
+chr1	990	1060	12124
+chr1	500	500	0
+chr2	0	1500	whole	4954
+chr2 10 400	1028
+chr2		20		300	692
+chr3	0	600	0
+chr1	1500	9999	3508
+ch2	100	300	661
+2	100	300	661
+chr1	-50	100	250
+chr2	+5	+90	43
+chr1	1000	1001	304

@@ -1,0 +1,38 @@
+subcommand = "fixmate"
+# CRAM output of samx fixmate (decoded comparison).
+in_scope_flags = []
+
+[[case]]
+id = "O-cram"
+args = ["--no-PG", "-O", "cram", "{in:fixmate/pairs.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "m-cram"
+args = ["--no-PG", "-m", "-O", "cram", "{in:fixmate/pairs.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cm-reference-embed1"
+args = ["--no-PG", "-cm", "-O", "cram,embed_ref=1,remove_ur=1", "--reference", "{in:fixmate/ref.fa}", "{in:fixmate/pairs.sam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "threads2"
+args = ["--no-PG", "-@", "2", "-O", "cram", "{in:fixmate/pairs.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "output-fmt-option"
+args = ["--no-PG", "-O", "cram", "--output-fmt-option", "version=3.0", "--output-fmt-option", "lossy_names=1", "{in:fixmate/pairs.bam}", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "stdout-cram"
+args = ["--no-PG", "-O", "cram", "{in:fixmate/pairs.bam}", "-"]
+stdout = "bam"
