@@ -177,6 +177,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
         reference: ga.input_reference(),
         threads: if baq_workers > 0 { 0 } else { extra },
         decode_md: false,
+        shared_reference: false,
     };
     let mut input = match Input::open(path, None, false, &opts) {
         Ok(i) => i,

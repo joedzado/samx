@@ -307,6 +307,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
         fai_list: None,
         threads,
         minimal: false,
+        shared_reference: false,
     };
     let header_failed = || {
         eprintln!("samtools stats: failed to read header for \"{bam_fname}\"");

@@ -69,6 +69,10 @@ pub struct ReaderOptions {
     /// no names, bases, qualities or tags, and no reference (so no MD/NM). Like htslib's
     /// `CRAM_OPT_REQUIRED_FIELDS` for `samtools view -c`. Other formats ignore it.
     pub minimal: bool,
+    /// CRAM: the reference is another input's (`CRAM_OPT_SHARED_REF`, as `mpileup` sets for every
+    /// file after the first), so this input never loads `-T` itself: no `sanitise_SQ_lines`
+    /// (its warnings, and the `@SQ` lengths it corrects).
+    pub shared_reference: bool,
 }
 
 /// A sequential reader over SAM, BGZF-SAM, BAM or CRAM.
@@ -165,10 +169,13 @@ impl AlignmentReader {
         let mut input =
             open_input(path).inspect_err(|e| crate::hts_log::open_failed_io(path, e))?;
         // A directory opens but cannot be read: `hts_hopen` is what fails.
-        input
+        let head = input
             .fill_buf()
             .map_err(crate::hts_log::from_os)
             .inspect_err(|e| crate::hts_log::open_failed_io(path, e))?;
+        if let Some(e) = crate::hts_log::cram_v4_open_failure(path, head) {
+            return Err(e);
+        }
         let r = Self::from_reader(input, opts);
         // The EOF verdict of this file belongs to its BGZF reader (taken there), not to whatever
         // reader is built next.
@@ -209,7 +216,7 @@ impl AlignmentReader {
         let mut header_refs = None;
         let (inner, format) = if head.starts_with(b"CRAM") {
             let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
-            header_refs = Some(refs);
+            header_refs = Some(refs.shared(opts.shared_reference));
             let mut r = cram::io::reader::Builder::default()
                 .set_reference_sequence_repository(repo)
                 .build_from_reader(input);

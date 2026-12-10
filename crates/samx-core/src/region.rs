@@ -645,6 +645,7 @@ impl IndexedReader {
                 let ip = index_path(".crai")?;
                 let index = read_crai(&ip)?;
                 let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
+                let refs = refs.shared(opts.shared_reference);
                 let mut reader = cram::io::reader::Builder::default()
                     .set_reference_sequence_repository(repo)
                     .build_from_path(path)?;

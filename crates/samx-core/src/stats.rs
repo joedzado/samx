@@ -124,9 +124,16 @@ impl StatReader {
             OpenError::Open(e)
         })?;
         // A directory opens but cannot be read: `hts_hopen` is what fails.
-        if let Err(e) = input.fill_buf() {
-            crate::hts_log::open_failed_io(path, &e);
-            return Err(OpenError::Open(e));
+        match input.fill_buf() {
+            Err(e) => {
+                crate::hts_log::open_failed_io(path, &e);
+                return Err(OpenError::Open(e));
+            }
+            Ok(head) => {
+                if let Some(e) = crate::hts_log::cram_v4_open_failure(path, head) {
+                    return Err(OpenError::Open(e));
+                }
+            }
         }
         Self::from_input_ref(input, threads, minimal, reference, header_pool)
     }

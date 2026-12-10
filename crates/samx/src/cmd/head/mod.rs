@@ -313,6 +313,7 @@ fn head_input<R: io::Read + 'static>(
         fai_list: None,
         threads,
         minimal: false,
+        shared_reference: false,
     };
     let records = o.nrecords > 0;
     let Some((fmt, opened)) = input.and_then(|f| quickcheck::hts_open(fname, f, &ropts, records))

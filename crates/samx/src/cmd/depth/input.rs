@@ -280,6 +280,7 @@ fn reader_opts(opts: &OpenOpts) -> ReaderOptions {
             .map(|r| PathBuf::from(format!("{}.fai", r.display()))),
         threads: opts.threads,
         minimal: opts.minimal_cram,
+        shared_reference: false,
     }
 }
 

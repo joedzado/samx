@@ -114,6 +114,45 @@ pub fn open_failed_io(path: &str, e: &io::Error) {
     open_failed(path, code, code == EISDIR);
 }
 
+/// An open that htslib failed after logging why: the error shows as the `errno` it left
+/// behind (C's `strerror`), empty for none.
+#[derive(Debug)]
+pub struct OpenFailed(pub i32);
+
+impl fmt::Display for OpenFailed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.0 != 0 {
+            f.write_str(&strerror(self.0))?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for OpenFailed {}
+
+/// The [`OpenFailed`] in `e`, if any.
+pub fn open_failed_of(e: &io::Error) -> Option<&OpenFailed> {
+    e.get_ref().and_then(|i| i.downcast_ref::<OpenFailed>())
+}
+
+/// `hts_hopen` on a CRAM 4.0 file (`head`: its first bytes): htslib 1.25 checks the first
+/// container header's CRC32 the 3.x way and fails the open (it cannot read the 4.0 files its own
+/// disabled writer makes). Logs htslib's lines and gives the [`OpenFailed`] error, `errno` as
+/// htslib leaves it (`ENOENT`; none once a thread pool exists); `None` for anything else.
+pub fn cram_v4_open_failure(path: &str, head: &[u8]) -> Option<io::Error> {
+    if !(head.starts_with(b"CRAM") && head.get(4) == Some(&4)) {
+        return None;
+    }
+    let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
+    error("cram_read_container", "Container header CRC32 failure");
+    let errno = if pool() { 0 } else { ENOENT };
+    open_failed(path, errno, true);
+    Some(io::Error::new(
+        io::ErrorKind::InvalidData,
+        OpenFailed(errno),
+    ))
+}
+
 /// The EOF-marker state of an input the way `bgzf_check_EOF` sees it: `Some(true)` marker
 /// present, `Some(false)` absent, `None` not seekable or unreadable. The position is restored.
 pub fn check_eof<F: Read + Seek>(f: &mut F) -> Option<bool> {

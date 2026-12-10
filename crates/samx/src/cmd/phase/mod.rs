@@ -225,6 +225,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, threads: usize) -> Re
         threads,
         // htslib decodes MD/NM from CRAM unless `decode_md=0`; they show in the -b output.
         decode_md: ga.decode_md(),
+        shared_reference: false,
     };
     let mut input = match Input::open(&path, None, false, &opts) {
         Ok(i) => i,

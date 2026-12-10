@@ -19,10 +19,10 @@ use noodles::sam::alignment::record::Flags;
 use super::bam::Bam;
 use crate::header::Header;
 use crate::index::bgzf::{Reader as BgzfReader, read_full};
-use crate::io::{AlignmentReader, Format, ReaderOptions};
+use crate::io::{AlignmentReader, Format, ReaderOptions, SamRecord};
 use crate::rawbam::{self, RawBamReader};
 use crate::region::{IndexedReader, Region};
-use crate::sort::record::{RawRecord, from_bam_block};
+use crate::sort::record::{RawRecord, from_bam_block, from_fast_block};
 
 const BATCH: usize = 512;
 
@@ -35,6 +35,8 @@ pub struct InputOpts {
     pub threads: usize,
     /// Generate `MD`/`NM` when decoding CRAM (htslib's default; `mpileup` turns it off).
     pub decode_md: bool,
+    /// [`ReaderOptions::shared_reference`] (`mpileup`'s inputs after the first).
+    pub shared_reference: bool,
 }
 
 /// Why an input could not be opened.
@@ -484,6 +486,7 @@ fn open_seq(path: &str, opts: &InputOpts) -> Result<(SeqSrc, Header, Format), Op
         fai_list: None,
         threads: opts.threads,
         minimal: false,
+        shared_reference: opts.shared_reference,
     };
     let buffered: Box<dyn BufRead> = Box::new(BufReader::with_capacity(1 << 16, chained));
     let mut reader = AlignmentReader::from_reader(buffered, &ropts)
@@ -644,6 +647,7 @@ fn open_idx(
         fai_list: None,
         threads: opts.threads,
         minimal: false,
+        shared_reference: opts.shared_reference,
     };
     let mut r = IndexedReader::open(&path, index.as_deref(), &ropts).map_err(|_| no_index())?;
     r.set_decode_md(opts.decode_md);
@@ -711,13 +715,36 @@ fn stream_seq(src: SeqSrc, header: &Header, out: &mut Out) -> io::Result<()> {
             }
             let mut enc = Encoder::new();
             let mut err = None;
-            reader.for_each_record(&parsed, |rb| {
-                if let Err(e) = enc.encode(&parsed, rb, sam, n_targets, out.slot()) {
-                    err = Some(e);
-                    return Ok(false);
-                }
-                Ok(out.commit())
-            })?;
+            // SAM lines through `samfast` where it can (byte for byte what the encoder makes of
+            // them, and a buffer swap instead of a copy), the rest through noodles.
+            let took = sam
+                && reader.for_each_sam(&parsed, |item| {
+                    let slot = out.slot();
+                    match item {
+                        SamRecord::Raw(raw) => {
+                            from_fast_block(raw);
+                            let mut data = std::mem::take(&mut slot.data);
+                            std::mem::swap(raw, &mut data);
+                            slot.load(data)?;
+                        }
+                        SamRecord::Buf(rb) => {
+                            if let Err(e) = enc.encode(&parsed, rb, true, n_targets, slot) {
+                                err = Some(e);
+                                return Ok(false);
+                            }
+                        }
+                    }
+                    Ok(out.commit())
+                })?;
+            if !took {
+                reader.for_each_record(&parsed, |rb| {
+                    if let Err(e) = enc.encode(&parsed, rb, sam, n_targets, out.slot()) {
+                        err = Some(e);
+                        return Ok(false);
+                    }
+                    Ok(out.commit())
+                })?;
+            }
             match err {
                 Some(e) => Err(e),
                 None => Ok(()),

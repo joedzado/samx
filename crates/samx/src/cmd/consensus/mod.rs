@@ -560,6 +560,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
             extra
         },
         decode_md,
+        shared_reference: false,
     };
 
     let mut ret = match consensus(&opts, fname, &in_opts, &mut out) {

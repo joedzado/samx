@@ -62,6 +62,54 @@ fn cram_options(s: &Settings) -> Result<CramOptions, Exit> {
     Ok(o)
 }
 
+/// `hts_open_format` of a CRAM output applies the `reference=` options (`-T` last) once the file
+/// is open: `cram_load_reference` of a FASTA that cannot be opened logs `fai_path`'s attempt to
+/// index it, `refs_load_fai`'s failure, and the open fails with `EINVAL`.
+fn missing_out_reference(file_name: &str, path: Option<&str>, s: &Settings) -> Result<(), Exit> {
+    let refs =
+        s.ga.out_opts
+            .iter()
+            .filter(|(k, _)| k == "reference")
+            .map(|(_, v)| v)
+            .chain(s.ga.reference.iter());
+    use samx_core::hts_log;
+    for r in refs {
+        let e = match std::fs::File::open(r) {
+            Ok(_) => continue,
+            Err(e) => hts_log::errno_text(&e),
+        };
+        let build = || {
+            hts_log::error(
+                "fai_build3_core",
+                format_args!("Failed to open the file {r} : {e}"),
+            )
+        };
+        if std::path::Path::new(&format!("{r}.fai")).exists() {
+            // `refs_load_fai`'s `perror` of the FASTA.
+            hts_log::error_lines(&format!("{r}: {e}"));
+        } else {
+            // `fai_path` builds the missing index, then `refs_load_fai` tries again.
+            build();
+            hts_log::error(
+                "fai_path",
+                format_args!("Failed to build index file for reference file '{r}'"),
+            );
+            build();
+        }
+        hts_log::error(
+            "refs_load_fai",
+            format_args!("Failed to open reference file '{r}'"),
+        );
+        hts_log::open_failed(file_name, hts_log::EINVAL, false);
+        error(format!(
+            "failed to open \"{}\" for writing: Invalid argument",
+            path.unwrap_or("standard output")
+        ));
+        return Err(Exit(1));
+    }
+    Ok(())
+}
+
 /// `auto_index`: where `--write-index` puts the `.crai` (`None`: standard output, no index).
 fn crai_path(path: Option<&str>) -> Option<PathBuf> {
     let name = path.filter(|p| !p.is_empty() && *p != "-")?;
@@ -101,6 +149,9 @@ fn make_writer(
         }
         Exit(1)
     })?;
+    if spec.kind == OutKind::Cram {
+        missing_out_reference(file_name, path, s)?;
+    }
     let level = spec.level;
     let (out, format): (Output, OutFormat) = match spec.kind {
         OutKind::Sam => (out, OutFormat::Sam),
@@ -477,6 +528,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         fai_list: s.fn_fai.as_ref().map(PathBuf::from),
         threads: s.ga.threads().max(0) as usize,
         minimal: count_needs_core_fields_only(&s),
+        shared_reference: false,
     };
     let mut reader = AlignmentReader::open(&s.fn_in, &ropts).map_err(|e| {
         let m = errno_text(&e);
@@ -772,8 +824,8 @@ fn run_records(
             error(format!("error reading file \"{}\"{suffix}", s.fn_in));
             return Exit(1);
         }
-        // htslib logged why the record failed (a SAM line that failed to parse).
-        if samx_core::hts_log::already_logged(&e) {
+        // htslib logged why the record failed to parse (a SAM line).
+        if noodles::sam::samx_log::is_reported(&e) {
             error(format!("error reading file \"{}\"", s.fn_in));
             return Exit(1);
         }

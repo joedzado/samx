@@ -116,6 +116,7 @@ impl Input {
             fai_list: None,
             threads: if threads > 1 { threads } else { 0 },
             minimal: false,
+            shared_reference: false,
         };
         let buffered: Box<dyn BufRead> = Box::new(BufReader::with_capacity(1 << 16, chained));
         let mut reader = AlignmentReader::from_reader(buffered, &opts).map_err(OpenError::Open)?;
