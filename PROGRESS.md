@@ -93,7 +93,7 @@ under the stderr gate).
 - Windows VM: `/data/shared/samx-win` (`compose.yml`, `oem/setup.ps1`, password in `.env`, mode 600).
   Start with `cd /data/shared/samx-win && docker compose up -d` (with env.sh sourced). First boot
   downloads the Windows 11 Enterprise evaluation ISO and installs OpenSSH, VS Build Tools, Rust, uv.
-  SSH from helium: `ssh -p 2222 -i /data/shared/samx-env/ssh/id_ed25519 samx@localhost`.
+  SSH from helium: `ssh -p 2223 -i /data/shared/samx-env/ssh/id_ed25519 samx@localhost`.
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions

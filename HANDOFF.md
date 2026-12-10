@@ -92,7 +92,7 @@ iterations stay cheap in tokens.
   auth.docker.io and there is no IPv6 route).
 - **Windows VM**: dockur/windows (Windows 11 Enterprise evaluation, downloaded from Microsoft — Ravi
   approved), 8 cores, 16 GB RAM, 96 GB disk, under `/data/shared/samx-win`. OpenSSH on helium's
-  `localhost:2222`, Rust MSVC + uv installed by `oem/setup.ps1`. Driven from helium with
+  `localhost:2223`, Rust MSVC + uv installed by `oem/setup.ps1`. Driven from helium with
   `uv run verify remote win run`; from the Mac via `scripts/hx`.
 - **No GitHub Actions workflow files** until the release pipeline exists: pushes must not use Actions
   minutes. GitHub only hosts the code and PRs.
