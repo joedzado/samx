@@ -234,7 +234,31 @@ pub fn text_flag(line: &[u8]) -> Option<u16> {
         done: false,
     };
     it.next()?;
-    uint(it.next()?, 0xffff).map(|v| v as u16)
+    sam_flag(it.next()?)
+}
+
+/// A whole FLAG field as htslib's `parse_sam_flag` reads it: decimal from `1`-`9`, and from a
+/// leading `0` `strtoul(v, &end, 0)`, so octal (`016` is 14), or hex after `0x`/`0X`. `None`
+/// where `sam_parse1` fails: a field it does not consume to the end (`09`), or over 16 bits.
+#[inline]
+pub fn sam_flag(s: &[u8]) -> Option<u16> {
+    let digits = |d: &[u8], radix: u32| {
+        let mut v: u32 = 0;
+        for &c in d {
+            v = v * radix + (c as char).to_digit(radix)?;
+            if v > 0xffff {
+                return None;
+            }
+        }
+        Some(v)
+    };
+    let v = match s {
+        [b'0'] => 0,
+        [b'0', b'x' | b'X', d @ ..] if !d.is_empty() => digits(d, 16)?,
+        [b'0', d @ ..] => digits(d, 8)?,
+        _ => uint(s, 0xffff)? as u32,
+    };
+    u16::try_from(v).ok()
 }
 
 /// [`warn_fixups`]: `mapped query cannot have zero coordinate`.
@@ -294,7 +318,7 @@ impl SamParser {
         if qname.is_empty() || qname.len() > 254 || qname == b"*" || !qname_ok(qname) {
             return None;
         }
-        let flag = uint(it.next()?, 0xffff)? as u16;
+        let flag = sam_flag(it.next()?)?;
         let tid = self.tid(it.next()?)?;
         let pos = uint(it.next()?, i32::MAX as u64)? as i64 - 1;
         let mapq = uint(it.next()?, 255)? as u8;

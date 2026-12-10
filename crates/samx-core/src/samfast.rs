@@ -335,7 +335,10 @@ impl SamFast {
             return None;
         }
         // noodles keeps only the 12 defined FLAG bits (htslib keeps 16): higher ones go to noodles.
-        let mut flag = uint(it.next()?, 0xfff)? as u16;
+        let mut flag = crate::samline::sam_flag(it.next()?)?;
+        if flag > 0xfff {
+            return None;
+        }
         let mut tid = self.tid(it.next()?)?;
         let pos = uint(it.next()?, i32::MAX as u64)? as i64 - 1;
         let mapq = uint(it.next()?, 255)? as u8;
