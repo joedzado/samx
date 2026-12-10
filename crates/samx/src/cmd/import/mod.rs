@@ -249,6 +249,9 @@ enum Src {
     Empty,
     /// SAM, BAM or CRAM: `sam_read1` without a header fails at the first record.
     Other,
+    /// SAM text: `sam_read1_sam` parses its first line (header lines are records here) against
+    /// no references, and fails.
+    SamText(Vec<u8>),
 }
 
 impl Src {
@@ -271,6 +274,14 @@ impl Src {
                 }
             },
             Src::Empty if allow_empty => -1,
+            Src::SamText(line) => {
+                // htslib's lines for it, then `Parse error at line 1`.
+                let _ = io::stdout().flush();
+                if noodles::sam::io::reader::record_buf::sam_parse1(line, 0, &|_| None).is_err() {
+                    noodles::sam::samx_log::log(b"[W::sam_read1_sam] Parse error at line 1");
+                }
+                -3
+            }
             Src::Empty | Src::Other => -3,
         }
     }
@@ -282,11 +293,21 @@ fn open_src(path: &str, o: &Opts) -> io::Result<Src> {
         Format::Fastq | Format::Fasta => {}
         Format::Sam | Format::SamGz => {
             let empty = r.sam_body().map(|b| b.fill_buf().map(<[u8]>::is_empty));
-            return Ok(if matches!(empty, Some(Ok(true))) {
-                Src::Empty
-            } else {
-                Src::Other
-            });
+            if matches!(empty, Some(Ok(true))) {
+                return Ok(Src::Empty);
+            }
+            // No header is read: the first line of the file is the first record.
+            let mut line = Vec::new();
+            if let Some(b) = r.sam_body() {
+                b.read_until(b'\n', &mut line)?;
+            }
+            if line.ends_with(b"\n") {
+                line.pop();
+                if line.ends_with(b"\r") {
+                    line.pop();
+                }
+            }
+            return Ok(Src::SamText(line));
         }
         _ => return Ok(Src::Other),
     }

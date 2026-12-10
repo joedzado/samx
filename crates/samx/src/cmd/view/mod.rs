@@ -772,6 +772,11 @@ fn run_records(
             error(format!("error reading file \"{}\"{suffix}", s.fn_in));
             return Exit(1);
         }
+        // htslib logged why the record failed to parse.
+        if noodles::sam::samx_log::is_reported(&e) {
+            error(format!("error reading file \"{}\"", s.fn_in));
+            return Exit(1);
+        }
         error(format!(
             "error reading file \"{}\": {}",
             s.fn_in,

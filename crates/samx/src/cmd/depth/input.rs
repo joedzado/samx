@@ -181,9 +181,10 @@ impl std::fmt::Display for OutOfRange {
 
 impl std::error::Error for OutOfRange {}
 
-/// Whether `e` is [`OutOfRange`], which the tools report only through their exit status.
+/// Whether `e` is [`OutOfRange`], or a SAM record that failed to parse (htslib logged why),
+/// which the tools report only through their exit status.
 pub(crate) fn is_out_of_range(e: &io::Error) -> bool {
-    e.get_ref().is_some_and(|x| x.is::<OutOfRange>())
+    e.get_ref().is_some_and(|x| x.is::<OutOfRange>()) || noodles::sam::samx_log::is_reported(e)
 }
 
 fn check_range(r: RawRecord<'_>, nref: i32) -> io::Result<()> {
@@ -622,7 +623,13 @@ pub(crate) fn convert(b: &RecordBuf, need: Need, qual_ff: bool) -> io::Result<Re
 
 /// SAM / SAM.gz record lines: [`SamParser`] where it can, noodles (exactly as
 /// `AlignmentReader::for_each_record` reads a line) where it can't.
-fn sam_lines(body: &mut dyn BufRead, h: &Header, need: Need, out: &mut Out) -> io::Result<()> {
+fn sam_lines(
+    body: &mut dyn BufRead,
+    h: &Header,
+    need: Need,
+    mut lineno: u64,
+    out: &mut Out,
+) -> io::Result<()> {
     let mut parser = SamParser::new(&refs_of(h));
     let mut line = Vec::with_capacity(1024);
     let mut rb = RecordBuf::default();
@@ -631,11 +638,15 @@ fn sam_lines(body: &mut dyn BufRead, h: &Header, need: Need, out: &mut Out) -> i
         if body.read_until(b'\n', &mut line)? == 0 {
             return Ok(());
         }
+        lineno += 1;
         let text = line.strip_suffix(b"\n").unwrap_or(&line);
         let rec = out.slot();
         if parser.parse(text, need, rec).is_none() {
             let mut r = noodles::sam::io::Reader::new(&line[..]);
-            if r.read_record_buf(h.parsed(), &mut rb)? == 0 {
+            let n = r
+                .read_record_buf(h.parsed(), &mut rb)
+                .map_err(|e| noodles::sam::samx_log::read1_failed(e, lineno))?;
+            if n == 0 {
                 return Ok(());
             }
             *rec = from_buf(&rb, need);
@@ -719,8 +730,9 @@ fn feed(
                         out.finish(result);
                         return;
                     }
+                    let lineno = r.sam_lines();
                     match r.sam_body() {
-                        Some(body) => sam_lines(body, &h, need, &mut out),
+                        Some(body) => sam_lines(body, &h, need, lineno, &mut out),
                         None => r.for_each_record(h.parsed(), |b| {
                             *out.slot() = convert(b, need, qual_ff && is_cram.get())?;
                             Ok(out.commit())

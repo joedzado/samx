@@ -117,7 +117,7 @@ fn encode(
     use noodles::sam::alignment::io::Write as _;
     w.get_mut().clear();
     w.write_alignment_record(parsed, rb)
-        .map_err(|e| ReadError(e.to_string()))?;
+        .map_err(ReadError::io)?;
     rec.clear();
     rec.extend_from_slice(&w.get_ref()[4..]);
     from_bam_block(rec, n_targets)
@@ -235,7 +235,7 @@ fn reader_thread(
                 Query::Multi(l) => ir.query_multi(&header, l, &mut cb),
             };
             if let Err(e) = res {
-                failed = Some(ReadError(e.to_string()));
+                failed = Some(ReadError::io(e));
             }
             match failed {
                 None => {

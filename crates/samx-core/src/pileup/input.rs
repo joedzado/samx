@@ -78,9 +78,23 @@ enum Cmd {
 #[allow(clippy::large_enum_variant)]
 enum Msg {
     Ready(Result<Ready, OpenError>),
-    Recs(Vec<Bam>),
-    End,
-    Err(io::Error),
+    /// Records, with the log lines htslib writes as each is read ([`Logs`]).
+    Recs(Vec<Bam>, Logs),
+    End(Vec<u8>),
+    Err(io::Error, Vec<u8>),
+}
+
+/// htslib's log lines from the reader thread (`samx_log::capture`), each with the index of the
+/// record in its batch that they come before: the consumer prints them when it reaches that
+/// record, where htslib, parsing on the consumer's thread, writes them.
+type Logs = Vec<(usize, Vec<u8>)>;
+
+/// Write log lines taken on the reader thread.
+fn put_logs(lines: &[u8]) {
+    use std::io::Write as _;
+    if !lines.is_empty() {
+        let _ = io::stderr().lock().write_all(lines);
+    }
 }
 
 struct Ready {
@@ -100,6 +114,9 @@ pub struct Input {
     recycle: SyncSender<Vec<Bam>>,
     batch: Vec<Bam>,
     at: usize,
+    /// The batch's log lines ([`Logs`]) and the next one to print.
+    logs: Logs,
+    log_at: usize,
     /// The current stream has ended (until the next query).
     done: bool,
 }
@@ -110,6 +127,8 @@ struct Out {
     recycle: Receiver<Vec<Bam>>,
     batch: Vec<Bam>,
     n: usize,
+    /// Log lines for this batch's records.
+    logs: Logs,
 }
 
 impl Out {
@@ -122,6 +141,9 @@ impl Out {
 
     /// Keep the record just filled; `false` once the reading side has gone away.
     fn commit(&mut self) -> bool {
+        if noodles::sam::samx_log::pending() {
+            self.logs.push((self.n, noodles::sam::samx_log::take()));
+        }
         self.n += 1;
         self.n < BATCH || self.flush()
     }
@@ -137,7 +159,8 @@ impl Out {
         std::mem::swap(&mut full, &mut self.batch);
         full.truncate(self.n);
         self.n = 0;
-        self.tx.send(Msg::Recs(full)).is_ok()
+        let logs = std::mem::take(&mut self.logs);
+        self.tx.send(Msg::Recs(full, logs)).is_ok()
     }
 
     /// End of one stream: what is left, then `End` or the error.
@@ -145,10 +168,11 @@ impl Out {
         if !self.flush() {
             return false;
         }
+        let logs = noodles::sam::samx_log::take();
         match r {
-            Ok(()) => self.tx.send(Msg::End).is_ok(),
+            Ok(()) => self.tx.send(Msg::End(logs)).is_ok(),
             Err(e) => {
-                let _ = self.tx.send(Msg::Err(e));
+                let _ = self.tx.send(Msg::Err(e, logs));
                 false
             }
         }
@@ -951,6 +975,8 @@ fn reader_thread(
             if out.tx.send(Msg::Ready(Ok(ready))).is_err() {
                 return;
             }
+            // From here on htslib writes its lines as the consumer reads each record.
+            noodles::sam::samx_log::capture();
             (Some(src), header)
         }
         Err(e) => {
@@ -1103,6 +1129,7 @@ impl Input {
             recycle: rrx,
             batch: Vec::new(),
             n: 0,
+            logs: Vec::new(),
         };
         let (p, i, o) = (
             strip_file_url(path).to_string(),
@@ -1123,6 +1150,8 @@ impl Input {
                 recycle: rtx,
                 batch: Vec::new(),
                 at: 0,
+                logs: Vec::new(),
+                log_at: 0,
                 done: true,
             }),
             Ok(Msg::Ready(Err(e))) => Err(e),
@@ -1296,6 +1325,12 @@ impl Input {
                 return Ok(false);
             }
             if let Some(r) = self.batch.get_mut(self.at) {
+                while let Some((at, lines)) = self.logs.get(self.log_at)
+                    && *at == self.at
+                {
+                    put_logs(lines);
+                    self.log_at += 1;
+                }
                 std::mem::swap(b, r);
                 self.at += 1;
                 return Ok(true);
@@ -1304,13 +1339,23 @@ impl Input {
                 let _ = self.recycle.try_send(std::mem::take(&mut self.batch));
             }
             self.at = 0;
+            self.log_at = 0;
             match self.rx.recv() {
-                Ok(Msg::Recs(v)) => self.batch = v,
-                Ok(Msg::Err(e)) => {
+                Ok(Msg::Recs(v, logs)) => {
+                    self.batch = v;
+                    self.logs = logs;
+                }
+                Ok(Msg::Err(e, logs)) => {
+                    put_logs(&logs);
                     self.done = true;
                     return Err(e);
                 }
-                Ok(Msg::End) | Ok(Msg::Ready(_)) | Err(_) => {
+                Ok(Msg::End(logs)) => {
+                    put_logs(&logs);
+                    self.done = true;
+                    return Ok(false);
+                }
+                Ok(Msg::Ready(_)) | Err(_) => {
                     self.done = true;
                     return Ok(false);
                 }

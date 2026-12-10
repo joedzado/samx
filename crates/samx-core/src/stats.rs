@@ -216,8 +216,9 @@ impl StatReader {
                 })
             }),
             Kind::Other { reader, header } => {
+                let lineno = reader.sam_lines();
                 if let Some(body) = reader.sam_body() {
-                    return sam_lines(body, header, &self.targets, f);
+                    return sam_lines(body, header, &self.targets, lineno, f);
                 }
                 let core = |tid, mtid, flag, mapq| Core {
                     tid,
@@ -259,6 +260,7 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
     body: &mut dyn BufRead,
     header: &noodles::sam::Header,
     targets: &[(Vec<u8>, i64)],
+    mut lineno: u64,
     mut f: F,
 ) -> Result<(), String> {
     let refs: Vec<RefSeq> = targets
@@ -274,12 +276,13 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
     let need = Need::default();
     // One line (with its newline, if any); `Ok(false)` stops the scan.
     let mut one = |line: &[u8]| -> Result<bool, String> {
+        lineno += 1;
         let text = line.strip_suffix(b"\n").unwrap_or(line);
         if parser.parse(text, need, &mut rec).is_none() {
             let mut r = noodles::sam::io::Reader::new(line);
             let n = r
                 .read_record_buf(header, &mut rb)
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| noodles::sam::samx_log::read1_failed(e, lineno).to_string())?;
             if n == 0 {
                 return Ok(false);
             }

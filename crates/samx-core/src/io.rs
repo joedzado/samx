@@ -96,6 +96,9 @@ pub struct AlignmentReader {
     /// The input held no bytes at all (htslib's format detection then fails, so
     /// `sam_hdr_read` does too).
     empty: bool,
+    /// SAM: lines read so far, header lines included (htslib's `fp->lineno`, for `Parse error
+    /// at line N`).
+    sam_lines: u64,
 }
 
 pub(crate) fn open_input(path: &str) -> io::Result<Input> {
@@ -240,6 +243,7 @@ impl AlignmentReader {
             eof_warning: true,
             cram_md: true,
             empty,
+            sam_lines: 0,
         })
     }
 
@@ -271,7 +275,15 @@ impl AlignmentReader {
             eof_warning: true,
             cram_md: true,
             empty: false,
+            sam_lines: 0,
         })
+    }
+
+    /// SAM / SAM.gz: the lines read so far, header lines included (htslib's `fp->lineno`). A
+    /// caller that reads record lines itself ([`Self::sam_body`]) counts on from here and
+    /// reports a failed line with [`noodles::sam::samx_log::read1_failed`].
+    pub fn sam_lines(&self) -> u64 {
+        self.sam_lines
     }
 
     /// Whether the input held no bytes at all (see [`Self::from_reader`]).
@@ -342,10 +354,12 @@ impl AlignmentReader {
         match &mut self.inner {
             Inner::Sam(r) => {
                 r.header_reader().read_to_end(&mut text)?;
+                self.sam_lines = count_lines(&text);
                 sam_header(text, self.fai_list.as_deref())
             }
             Inner::SamGz(r) => {
                 r.header_reader().read_to_end(&mut text)?;
+                self.sam_lines = count_lines(&text);
                 sam_header(text, self.fai_list.as_deref())
             }
             Inner::Bam(r) => {
@@ -500,16 +514,21 @@ impl AlignmentReader {
             Inner::SamGz(r) => r.get_mut(),
             _ => return Ok(false),
         };
+        let lineno = &mut self.sam_lines;
         let mut fast =
             crate::samfast::SamFast::new(header.reference_sequences().keys().map(|n| &n[..]));
         let (mut line, mut raw, mut rb) = (Vec::new(), Vec::new(), RecordBuf::default());
         let mut one = |line: &[u8], raw: &mut Vec<u8>| -> io::Result<bool> {
+            *lineno += 1;
             let text = line.strip_suffix(b"\n").unwrap_or(line);
             if fast.encode(text, raw) {
                 return f(SamRecord::Raw(raw));
             }
             let mut r = sam::io::Reader::new(line);
-            if r.read_record_buf(header, &mut rb)? == 0 {
+            let n = r
+                .read_record_buf(header, &mut rb)
+                .map_err(|e| sam::samx_log::read1_failed(e, *lineno))?;
+            if n == 0 {
                 return Ok(false);
             }
             normalize_sam_sequence(&mut rb);
@@ -547,9 +566,15 @@ impl AlignmentReader {
         F: FnMut(&RecordBuf) -> io::Result<bool>,
     {
         let mut record = RecordBuf::default();
+        let lineno = &mut self.sam_lines;
+        // `sam_read1_sam`: one line, with htslib's warning when it fails to parse.
+        let mut sam_read1 = |n: io::Result<usize>| {
+            *lineno += 1;
+            n.map_err(|e| sam::samx_log::read1_failed(e, *lineno))
+        };
         match &mut self.inner {
             Inner::Sam(r) => {
-                while r.read_record_buf(header, &mut record)? != 0 {
+                while sam_read1(r.read_record_buf(header, &mut record))? != 0 {
                     normalize_sam_sequence(&mut record);
                     if !f(&record)? {
                         break;
@@ -557,7 +582,7 @@ impl AlignmentReader {
                 }
             }
             Inner::SamGz(r) => {
-                while r.read_record_buf(header, &mut record)? != 0 {
+                while sam_read1(r.read_record_buf(header, &mut record))? != 0 {
                     normalize_sam_sequence(&mut record);
                     if !f(&record)? {
                         break;
@@ -634,6 +659,12 @@ fn sam_header(mut text: Vec<u8>, fai_list: Option<&Path>) -> io::Result<Header> 
         }
     }
     Header::from_text(text)
+}
+
+/// The lines of a SAM header text (htslib counts each as it reads it).
+fn count_lines(text: &[u8]) -> u64 {
+    let n = memchr::memchr_iter(b'\n', text).count() as u64;
+    n + u64::from(!text.is_empty() && !text.ends_with(b"\n"))
 }
 
 /// A SAM record from [`AlignmentReader::for_each_sam`].

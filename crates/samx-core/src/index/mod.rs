@@ -253,8 +253,11 @@ fn build_sam<R: Read>(mut r: bgzf::Reader<R>, opts: BuildOptions) -> Result<Vec<
             break;
         }
     }
+    let hdr_lines = memchr::memchr_iter(b'\n', &text).count() as u64;
     let header = crate::header::Header::from_text(text)
         .map_err(|e| BuildError::Failed(vec![format!("[E::sam_hdr_read] {e}")]))?;
+    // A record that failed to parse: htslib's lines are written.
+    let failed = |m: String| BuildError::Failed(if m.is_empty() { Vec::new() } else { vec![m] });
     let parsed = header.parsed().clone();
     let targets: Vec<Target> = parsed
         .reference_sequences()
@@ -268,22 +271,29 @@ fn build_sam<R: Read>(mut r: bgzf::Reader<R>, opts: BuildOptions) -> Result<Vec<
     let mut idx = HtsIdx::new(targets.len(), fmt, r.tell(), min_shift, n_lvls);
     let mut sam = SamRecords::new(parsed);
     let mut rec = Rec::default();
+    // htslib's `fp->lineno` (header lines included).
+    let mut lineno = hdr_lines;
     if let Some(first) = pending {
-        sam.parse(&first, &mut rec).map_err(BuildError::from)?;
+        lineno += 1;
+        // Read with the header: no `sam_read1_sam` warning when it fails.
+        sam.parse(&first, None, &mut rec).map_err(failed)?;
         idx.push(rec.tid, rec.pos, rec.end, r.tell(), rec.is_mapped())
             .map_err(|e| push_err(e, &rec, &targets))?;
     }
     // With threads, htslib's SAM reader thread reads up to SAM_NBYTES ahead before the first
     // record comes back. If that reaches EOF, every record's offset is the end-of-data offset;
     // otherwise the offsets depend on thread timing and samx uses the true ones.
-    let mut delayed: Option<Vec<(Rec, u64)>> =
-        (opts.threads_given && opts.threads > 0).then(Vec::new);
+    let threaded = opts.threads_given && opts.threads > 0;
+    let mut delayed: Option<Vec<(Rec, u64)>> = threaded.then(Vec::new);
     let start = r.upos();
     loop {
         if !r.getline(&mut line).map_err(fail)? {
             break;
         }
-        sam.parse(&line, &mut rec).map_err(BuildError::from)?;
+        lineno += 1;
+        // Multi-threaded SAM parsing reports no line.
+        let at = (!threaded).then_some(lineno);
+        sam.parse(&line, at, &mut rec).map_err(failed)?;
         let off = r.tell();
         if let Some(d) = delayed.as_mut() {
             d.push((rec.clone(), off));

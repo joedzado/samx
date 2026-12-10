@@ -331,6 +331,17 @@ pub fn endpos(rec: &[u8]) -> i64 {
 #[derive(Debug)]
 pub struct ReadError(pub String);
 
+impl ReadError {
+    /// A read failure; empty when htslib already logged why (a SAM line that failed to parse).
+    pub fn io(e: std::io::Error) -> Self {
+        if noodles::sam::samx_log::is_reported(&e) {
+            Self(String::new())
+        } else {
+            Self(e.to_string())
+        }
+    }
+}
+
 /// Port of `bam_read1` (+ the reference-range check in `sam_read1_bam`) on one record body
 /// (`block_size` bytes, already read). `rec` is rewritten in place into what `bam_write1` writes.
 pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError> {

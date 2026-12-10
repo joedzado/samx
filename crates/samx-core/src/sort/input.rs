@@ -176,10 +176,7 @@ impl Input {
             {
                 let r = reader.fastx_reader().expect("checked");
                 let mut rec = Vec::new();
-                while r
-                    .read(&mut rec)
-                    .map_err(|e| Err(ReadError(e.to_string())))?
-                {
+                while r.read(&mut rec).map_err(|e| Err(ReadError::io(e)))? {
                     f(&mut rec).map_err(Ok)?;
                 }
                 Ok(())
@@ -208,7 +205,7 @@ impl Input {
                 if let Some(s) = stop {
                     return Err(s);
                 }
-                res.map(|_| ()).map_err(|e| Err(ReadError(e.to_string())))
+                res.map(|_| ()).map_err(|e| Err(ReadError::io(e)))
             }
             Inner::Other { reader, sam: true } => {
                 // SAM lines through `samfast` where it can (byte for byte what the noodles path
@@ -235,7 +232,7 @@ impl Input {
                             let rb = normalized.as_ref().unwrap_or(rb);
                             w.get_mut().clear();
                             if let Err(e) = w.write_alignment_record(&parsed, rb) {
-                                stop = Some(Err(ReadError(e.to_string())));
+                                stop = Some(Err(ReadError::io(e)));
                                 return Ok(false);
                             }
                             buf.clear();
@@ -258,7 +255,7 @@ impl Input {
                 if let Some(s) = stop {
                     return Err(s);
                 }
-                res.map(|_| ()).map_err(|e| Err(ReadError(e.to_string())))
+                res.map(|_| ()).map_err(|e| Err(ReadError::io(e)))
             }
             Inner::Other { reader, sam } => {
                 let sam = *sam;
@@ -282,7 +279,7 @@ impl Input {
                     };
                     w.get_mut().clear();
                     if let Err(e) = w.write_alignment_record(&parsed, rb) {
-                        stop = Some(Err(ReadError(e.to_string())));
+                        stop = Some(Err(ReadError::io(e)));
                         return Ok(false);
                     }
                     rec.clear();
@@ -302,7 +299,7 @@ impl Input {
                 if let Some(s) = stop {
                     return Err(s);
                 }
-                res.map_err(|e| Err(ReadError(e.to_string())))
+                res.map_err(|e| Err(ReadError::io(e)))
             }
         }
     }
@@ -327,7 +324,7 @@ fn next_bam_record<R: Read>(
     n_targets: i32,
     rec: &mut Vec<u8>,
 ) -> Result<bool, ReadError> {
-    let io_err = |e: io::Error| ReadError(e.to_string());
+    let io_err = ReadError::io;
     let mut b4 = [0u8; 4];
     let got = r.read(&mut b4).map_err(io_err)?;
     if got == 0 {

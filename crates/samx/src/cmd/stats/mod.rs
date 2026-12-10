@@ -690,6 +690,7 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
         }
         Format::Sam | Format::SamGz => {
             let mut lines = SamLines::new(header);
+            let mut lineno = reader.sam_lines();
             let body = reader.sam_body().expect("SAM input");
             let mut line = Vec::with_capacity(1024);
             let mut raw = Vec::with_capacity(1024);
@@ -701,6 +702,7 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
                 if buf.is_empty() {
                     break;
                 }
+                lineno += 1;
                 let res = match memchr::memchr(b'\n', buf) {
                     Some(i) => {
                         let res = lines.encode(header, &buf[..=i], &mut raw);
@@ -716,7 +718,10 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
                 match res {
                     Ok(Some(pos)) => run.record_at(&raw, pos)?,
                     Ok(None) => break,
-                    Err(_) => return Err(failed()),
+                    Err(e) => {
+                        noodles::sam::samx_log::read1_failed(e, lineno);
+                        return Err(failed());
+                    }
                 }
             }
         }
