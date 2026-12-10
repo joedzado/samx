@@ -6,6 +6,8 @@
 //! htslib says. It builds nothing: noodles still makes the record. The C is followed step by step,
 //! reading the line as the NUL-terminated string htslib holds (bytes past the end read as `0`).
 
+use bstr::ByteSlice;
+
 use crate::{Header, samx_log};
 
 /// The line, read as C does: `at(i)` past the end is the terminating NUL.
@@ -22,14 +24,14 @@ impl Line<'_> {
     /// `strchr(s + i, c)` (stops at a NUL).
     fn strchr(&self, i: usize, c: u8) -> Option<usize> {
         let rest = self.s.get(i..)?;
-        let j = rest.iter().position(|&b| b == c || b == 0)?;
+        let j = rest.find_byteset([c, 0])?;
         (rest[j] == c).then_some(i + j)
     }
 
     /// `strlen(s + i)`.
     fn strlen(&self, i: usize) -> usize {
         let rest = self.s.get(i..).unwrap_or(&[]);
-        rest.iter().position(|&b| b == 0).unwrap_or(rest.len())
+        rest.find_byte(0).unwrap_or(rest.len())
     }
 
     /// The NUL-terminated string at `i`.
@@ -591,7 +593,11 @@ pub fn sam_parse1(
     p += 1;
 
     // cigar (`bam_parse_cigar`)
-    let mut cigar: Vec<u32> = Vec::new();
+    // The CIGAR as `bam_tag2cigar` and the length checks see it: its first operation, how many,
+    // and the query and reference lengths.
+    let mut cigar_first: Option<u32> = None;
+    let mut n_cigar = 0usize;
+    let (mut cigar_qlen, mut cigar_rlen) = (0i64, 0i64);
     let cigreflen: i64;
     if l.at(p) != b'*' {
         // `read_ncigar`
@@ -631,13 +637,18 @@ pub fn sam_parse1(
                 return Err(());
             };
             p = q + 1;
-            cigar.push(((len as u32) << 4) | op);
+            let c = ((len as u32) << 4) | op;
+            cigar_first.get_or_insert(c);
+            n_cigar += 1;
+            let (cq, cr) = cigar_lens(&[c]);
+            cigar_qlen += cq;
+            cigar_rlen += cr;
         }
         if l.at(p) != b'\t' {
             return Err(());
         }
         p += 1;
-        let r = if unmapped { 1 } else { cigar_lens(&cigar).1 };
+        let r = if unmapped { 1 } else { cigar_rlen };
         cigreflen = if r == 0 { 1 } else { r };
     } else {
         if !unmapped {
@@ -721,10 +732,10 @@ pub fn sam_parse1(
     // `bam_tag2cigar(b, 1, 1)`
     let fake = (l_qseq as u32) << 4 | 4;
     if let Some(vals) = cg.vals
-        && cigar.first() == Some(&fake)
+        && cigar_first == Some(fake)
         && tid >= 0
         && pos >= 0
-        && vals.len() >= cigar.len()
+        && vals.len() >= n_cigar
         && vals.len() < 1 << 29
     {
         let mut m = qname.to_vec();
@@ -736,7 +747,7 @@ pub fn sam_parse1(
         }
         return Ok(());
     }
-    if l_qseq > 0 && !cigar.is_empty() && cigar_lens(&cigar).0 != l_qseq as i64 {
+    if l_qseq > 0 && n_cigar > 0 && cigar_qlen != l_qseq as i64 {
         return err(b"CIGAR and query sequence are of different length");
     }
     Ok(())
