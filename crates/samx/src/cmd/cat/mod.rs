@@ -45,8 +45,6 @@ Standard options:
       --output-fmt-option OPT[=VAL]
                Specify a single output file format option in the form
                of OPTION or OPTION=VALUE
-      --write-index
-               Automatically index the output files [off]
       --verbosity INT
                Set level of verbosity
 
@@ -100,7 +98,7 @@ enum Op {
 
 /// `getopt_long(argc, argv, "h:o:b:r:p:qf", lopts)`: the options and the file names.
 fn parse_args(args: &[String]) -> (Vec<Op>, Vec<String>) {
-    let parsed = htsopts::getopt(args, "h:o:b:r:p:qf", LONG);
+    let parsed = htsopts::getopt_all(args, "h:o:b:r:p:qf", LONG);
     let ops = parsed
         .events
         .into_iter()
@@ -314,22 +312,23 @@ fn write_all(
         let copied = match p.stdin.as_mut() {
             Some(s) => bam::copy_raw(s, out, &mut buf, &mut ebuf),
             None => {
-                let mut file =
-                    File::open(&*name).map_err(|e| format!("fail to open file '{name}': {e}"))?;
+                let mut file = File::open(&*name).map_err(|e| {
+                    format!("fail to open file '{name}': {}", htsopts::errno_text(&e))
+                })?;
                 bam::copy_file(out, &mut file, p.offset, &mut buf, &mut ebuf)
             }
         };
         match copied {
             Ok(()) => {}
             Err(bam::CopyError::Truncated) => {
-                return Err(format!("[main_cat] ERROR: truncated file?: '{name}'."));
+                return Err(format!("[bam_cat] ERROR: truncated file?: '{name}'."));
             }
             Err(bam::CopyError::Read(e)) => return Err(format!("error reading '{name}': {e}")),
             Err(bam::CopyError::Write(e)) => return Err(werr(e)),
         }
         if !bam::tail_is_eof(&ebuf) {
             eprintln!(
-                "[main_cat] WARNING: Unexpected block structure in file '{name}'. Possible output corruption."
+                "[bam_cat] WARNING: Unexpected block structure in file '{name}'. Possible output corruption."
             );
             out.write_all(&ebuf).map_err(werr)?;
         }
@@ -400,7 +399,11 @@ pub fn run(args: &[String]) -> Result<u8> {
     let first = match open_source(infns[0].split_once("##idx##").map_or(&infns[0], |(f, _)| f)) {
         Ok(s) => s,
         Err(e) => {
-            error(format!("failed to open file '{}': {e}", infns[0]));
+            error(format!(
+                "failed to open file '{}': {}",
+                infns[0],
+                htsopts::errno_text(&e)
+            ));
             return Ok(1);
         }
     };
@@ -449,7 +452,10 @@ fn cat_bam(
         let src = match first.take().map_or_else(|| open_source(name), Ok) {
             Ok(s) => s,
             Err(e) => {
-                error(format!("fail to open file '{name}': {e}"));
+                error(format!(
+                    "fail to open file '{name}': {}",
+                    htsopts::errno_text(&e)
+                ));
                 return 1;
             }
         };
@@ -525,7 +531,10 @@ fn cat_bam(
     let mut out = match open_out(outname) {
         Ok(o) => o,
         Err(e) => {
-            error(format!("fail to open output file '{outname}': {e}"));
+            error(format!(
+                "fail to open output file '{outname}': {}",
+                htsopts::errno_text(&e)
+            ));
             return 1;
         }
     };

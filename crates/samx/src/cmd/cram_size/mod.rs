@@ -545,7 +545,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
                 }
             }
             Ev::Bad(m) => {
-                eprintln!("samtools cram-size: {m}");
+                eprintln!("cram-size: {m}");
                 usage = true;
             }
             _ => usage = true,

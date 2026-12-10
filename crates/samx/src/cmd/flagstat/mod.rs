@@ -395,6 +395,10 @@ pub fn run(args: &[String]) -> Result<u8> {
                     return usage_err();
                 }
             }
+            Ev::Bad(m) => {
+                eprintln!("flagstat: {m}");
+                return usage_err();
+            }
             _ => return usage_err(),
         }
     }
@@ -419,7 +423,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             let _ = std::io::stdout().flush();
             eprintln!(
                 "samtools flagstat: Cannot open input file \"{input}\": {}",
-                errno_text(&e)
+                super::htsopts::open_errno_str(input, &e.to_string())
             );
             return Ok(1);
         }

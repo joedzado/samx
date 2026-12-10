@@ -37,8 +37,7 @@ Options:
       -f       Fast (only primary alignments)
 ";
 
-const USAGE_GLOBAL: &str = "\
-      --input-fmt-option OPT[=VAL]
+const USAGE_GLOBAL: &str = "      --input-fmt-option OPT[=VAL]
                Specify a single input file format option in the form
                of OPTION or OPTION=VALUE
       --output-fmt FORMAT[,OPT[=VAL]]...

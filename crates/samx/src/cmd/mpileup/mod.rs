@@ -176,6 +176,9 @@ Generic options:
       --verbosity INT
                Set level of verbosity
 
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS
+for more details.
+
 Note that using \"samtools mpileup\" to generate BCF or VCF files has been
 removed.  To output these formats, please use \"bcftools mpileup\" instead.
 ";
@@ -437,7 +440,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools mpileup: {m}");
+                eprintln!("mpileup: {m}");
                 return usage_exit();
             }
         };

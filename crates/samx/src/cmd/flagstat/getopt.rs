@@ -30,32 +30,6 @@ pub struct Parsed {
     pub positional: Vec<String>,
 }
 
-enum Long {
-    Found(bool, u32),
-    Ambiguous,
-    Unknown,
-}
-
-fn find_long(spec: &Spec, name: &str) -> Long {
-    if let Some(&(_, a, c)) = spec.long.iter().find(|(n, _, _)| *n == name) {
-        return Long::Found(a, c);
-    }
-    let mut found: Option<(bool, u32)> = None;
-    for &(n, a, c) in spec.long {
-        if n.starts_with(name) {
-            match found {
-                None => found = Some((a, c)),
-                Some(f) if f == (a, c) => {}
-                Some(_) => return Long::Ambiguous,
-            }
-        }
-    }
-    match found {
-        Some((a, c)) => Long::Found(a, c),
-        None => Long::Unknown,
-    }
-}
-
 /// Parse `args` (without the program and subcommand names). Stops at the first error.
 pub fn parse(args: &[String], spec: &Spec) -> Parsed {
     let mut events = Vec::new();
@@ -73,14 +47,10 @@ pub fn parse(args: &[String], spec: &Spec) -> Parsed {
                 Some((n, v)) => (n, Some(v.to_string())),
                 None => (body, None),
             };
-            let (takes_arg, c) = match find_long(spec, name) {
-                Long::Found(t, c) => (t, c),
-                Long::Ambiguous => {
-                    events.push(Ev::Bad(format!("option '{a}' is ambiguous")));
-                    break;
-                }
-                Long::Unknown => {
-                    events.push(Ev::Bad(format!("unrecognized option '{a}'")));
+            let (full, takes_arg, c) = match crate::cmd::htsopts::resolve_long(spec.long, a, name) {
+                Ok(e) => e,
+                Err(m) => {
+                    events.push(Ev::Bad(m));
                     break;
                 }
             };
@@ -92,14 +62,14 @@ pub fn parse(args: &[String], spec: &Spec) -> Parsed {
                         args[i - 1].clone()
                     }
                     None => {
-                        events.push(Ev::Bad(format!("option '--{name}' requires an argument")));
+                        events.push(Ev::Bad(format!("option '--{full}' requires an argument")));
                         break;
                     }
                 };
                 events.push(Ev::Opt(c, Some(v)));
             } else if value.is_some() {
                 events.push(Ev::Bad(format!(
-                    "option '--{name}' doesn't allow an argument"
+                    "option '--{full}' doesn't allow an argument"
                 )));
                 break;
             } else {
@@ -197,7 +167,7 @@ mod tests {
                 Ev::Opt('O' as u32, Some("json".into())),
                 Ev::Opt('@' as u32, Some("4".into())),
                 Ev::Opt('@' as u32, Some("2".into())),
-                Ev::Bad("option '--out' is ambiguous".into()),
+                Ev::Bad("option '--out' is ambiguous; possibilities: '--output-fmt' '--output-fmt-option'".into()),
             ]
         );
         assert!(matches!(p(&FLAGSTAT, &["-x"]).events[..], [Ev::Bad(_)]));

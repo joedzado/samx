@@ -26,32 +26,6 @@ pub struct Parsed {
     pub positional: Vec<String>,
 }
 
-enum Long {
-    Found(bool, i32),
-    Ambiguous,
-    Unknown,
-}
-
-fn find_long(table: &[LongOpt], name: &str) -> Long {
-    if let Some(&(_, a, c)) = table.iter().find(|(n, _, _)| *n == name) {
-        return Long::Found(a, c);
-    }
-    let mut found: Option<(bool, i32)> = None;
-    for &(n, a, c) in table {
-        if n.starts_with(name) {
-            match found {
-                None => found = Some((a, c)),
-                Some(f) if f == (a, c) => {}
-                Some(_) => return Long::Ambiguous,
-            }
-        }
-    }
-    match found {
-        Some((a, c)) => Long::Found(a, c),
-        None => Long::Unknown,
-    }
-}
-
 /// Does short option `ch` exist in `short` (getopt syntax), and does it take an argument?
 fn find_short(short: &str, ch: char) -> Option<bool> {
     if ch == ':' {
@@ -80,14 +54,10 @@ pub fn parse(args: &[String], short: &str, long: &[LongOpt]) -> Parsed {
                 Some((n, v)) => (n, Some(v.to_string())),
                 None => (body, None),
             };
-            let (takes_arg, c) = match find_long(long, name) {
-                Long::Found(t, c) => (t, c),
-                Long::Ambiguous => {
-                    events.push(Ev::Bad(format!("option '{a}' is ambiguous")));
-                    break;
-                }
-                Long::Unknown => {
-                    events.push(Ev::Bad(format!("unrecognized option '{a}'")));
+            let (full, takes_arg, c) = match crate::cmd::htsopts::resolve_long(long, a, name) {
+                Ok(e) => e,
+                Err(m) => {
+                    events.push(Ev::Bad(m));
                     break;
                 }
             };
@@ -99,14 +69,14 @@ pub fn parse(args: &[String], short: &str, long: &[LongOpt]) -> Parsed {
                         args[i - 1].clone()
                     }
                     None => {
-                        events.push(Ev::Bad(format!("option '--{name}' requires an argument")));
+                        events.push(Ev::Bad(format!("option '--{full}' requires an argument")));
                         break;
                     }
                 };
                 events.push(Ev::Opt(c, Some(v)));
             } else if value.is_some() {
                 events.push(Ev::Bad(format!(
-                    "option '--{name}' doesn't allow an argument"
+                    "option '--{full}' doesn't allow an argument"
                 )));
                 break;
             } else {

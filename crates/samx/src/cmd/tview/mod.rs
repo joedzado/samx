@@ -51,7 +51,7 @@ const LONG: &[(&str, bool, u32)] = &[
 
 const USAGE: &str = "Usage: samtools tview [options] <aln.bam> [ref.fasta]
 Options:
-   -d display      output as (H)tml or (C)urses or (T)ext
+   -d display      output as (H)tml or (C)urses or (T)ext 
    -X              include customized index file
    -p chr:pos      go directly to this position
    -s STR          display only reads from this sample or group
@@ -159,7 +159,7 @@ pub(crate) fn run_impl(args: &[String], extra: usize, print: bool) -> Result<u8>
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools tview: {m}");
+                eprintln!("tview: {m}");
                 return usage_exit();
             }
         };

@@ -117,6 +117,32 @@ fn usage() -> Result<u8> {
     Ok(0)
 }
 
+/// What coverage.c prints for a `?` from `getopt_long` with `opterr = 0`: a bad short option
+/// (or a long option missing or refusing its argument, whose `optopt` is its value) is
+/// `invalid option -- 'c'`, any other bad long option `unrecognised option '<word>'`.
+fn getopt_error(m: &str) -> Option<String> {
+    if m.starts_with("invalid option -- ") {
+        return Some(m.to_string());
+    }
+    if let Some(r) = m.strip_prefix("option requires an argument -- ") {
+        return Some(format!("invalid option -- {r}"));
+    }
+    if let Some(r) = m.strip_prefix("unrecognized option ") {
+        return Some(format!("unrecognised option {r}"));
+    }
+    let word = m.strip_prefix("option '")?;
+    if let Some(w) = word
+        .split("' is ambiguous")
+        .next()
+        .filter(|_| m.contains("is ambiguous"))
+    {
+        return Some(format!("unrecognised option '{w}'"));
+    }
+    let name = word.strip_prefix("--")?.split('\'').next()?;
+    let c = LONG.iter().find(|(n, _, _)| *n == name)?.2;
+    Some(format!("invalid option -- '{}'", char::from_u32(c as u32)?))
+}
+
 fn err(msg: impl std::fmt::Display) {
     eprintln!("samtools coverage: {msg}");
 }
@@ -477,7 +503,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         let (c, arg) = match ev {
             Ev::Opt(c, a) => (c, a.unwrap_or_default()),
             Ev::Bad(m) => {
-                err(m);
+                if let Some(m) = getopt_error(&m) {
+                    err(m);
+                }
                 return usage();
             }
         };
@@ -558,7 +586,10 @@ pub fn run(args: &[String]) -> Result<u8> {
         Some(p) if p != "-" => match std::fs::File::create(p) {
             Ok(f) => Some(f),
             Err(e) => {
-                err(format!("Cannot open \"{p}\" for writing.: {e}"));
+                err(format!(
+                    "Cannot open \"{p}\" for writing.: {}",
+                    super::htsopts::errno_text(&e)
+                ));
                 return Ok(1);
             }
         },
@@ -575,7 +606,10 @@ pub fn run(args: &[String]) -> Result<u8> {
             Ok(v) => v,
             Err(m) => {
                 eprintln!("{m}");
-                err(format!("Cannot open file list \"{list}\"."));
+                // `read_file_list` left errno ENOENT (the missing list or the missing file in it).
+                err(format!(
+                    "Cannot open file list \"{list}\".: No such file or directory"
+                ));
                 return Ok(1);
             }
         },
@@ -606,7 +640,10 @@ pub fn run(args: &[String]) -> Result<u8> {
         match Input::open(f, None, reg.as_deref(), &opts) {
             Ok(i) => inputs.push(i),
             Err(OpenError::Open(m)) => {
-                err(format!("Could not open \"{f}\": {m}"));
+                err(format!(
+                    "Could not open \"{f}\": {}",
+                    super::htsopts::open_errno_str(f, &m)
+                ));
                 return Ok(1);
             }
             Err(OpenError::Index(m)) => {

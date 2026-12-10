@@ -293,7 +293,9 @@ pub fn run(argv: &[String]) -> Result<u8> {
             if !m.is_empty() {
                 eprintln!("{m}");
             }
-            eprintln!("samtools ampliconstats: Could not read file \"{bedfile}\"");
+            eprintln!(
+                "samtools ampliconstats: Could not read file \"{bedfile}\": No such file or directory"
+            );
             return Ok(1);
         }
     };
