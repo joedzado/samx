@@ -237,9 +237,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
         Err(Failure::Opened) => Ok(1),
         Err(Failure::Crash) => {
-            eprintln!(
-                "samtools head: no header text for FASTA/FASTQ input (samtools 1.25 crashes here)"
-            );
+            // samtools dereferences a NULL header text and is killed by SIGSEGV: no message.
             Ok(139)
         }
     }

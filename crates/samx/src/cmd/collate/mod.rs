@@ -76,6 +76,8 @@ const LONG: &[(&str, bool, u32)] = &[
     ("no-PG", false, NO_PG),
 ];
 
+static NON_ALIGNMENT_FMT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// `usage()`: always returns 1.
 fn usage(to_stdout: bool, n_files: i32, reads_store: i32) -> u8 {
     let text = format!(
@@ -190,6 +192,12 @@ pub fn parse(args: &[String]) -> Result<Config, u8> {
             _ if c == NO_PG => no_pg = true,
             _ => {
                 let c = if c == OUTPUT_FMT { 'O' as u32 } else { c };
+                // `vcf`/`bcf` parse as formats; samtools fails only when writing the header.
+                let kw = optarg.split(',').next().unwrap_or("").to_ascii_lowercase();
+                if c == 'O' as u32 && (kw == "vcf" || kw == "bcf") {
+                    NON_ALIGNMENT_FMT.store(true, std::sync::atomic::Ordering::Relaxed);
+                    continue;
+                }
                 if !ga.apply(c, &optarg) {
                     return Err(usage(false, n_files, reads_store));
                 }
@@ -321,6 +329,10 @@ pub fn run(args: &[String]) -> Result<u8> {
     input.set_decode_md(cfg.decode_md);
     if set_hd(&mut header).is_err() {
         print_error("failed to update HD line");
+        return Ok(1);
+    }
+    if NON_ALIGNMENT_FMT.load(std::sync::atomic::Ordering::Relaxed) {
+        print_error("Couldn't write header: Bad file descriptor");
         return Ok(1);
     }
     let out: samx_core::io::Output = if cfg.out_path == "-" {

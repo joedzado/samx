@@ -332,7 +332,7 @@ fn auto_index(w: &mut RecordWriter, fn_out: Option<&str>, h: &Header) -> Option<
     };
     if w.start_index(h, ms).is_err() {
         eprintln!(
-            "samtools auto_index: failed to open index \"{name}\" for writing: Operation not supported"
+            "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
         );
         return None;
     }

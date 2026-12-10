@@ -281,11 +281,11 @@ pub fn run(args: &[String]) -> Result<u8> {
     let letters = htsopts::mode_from_extension(out_fn).unwrap_or("b");
     let out_kind = ga.out_kind(letters, uncompressed.then_some(0));
     let (read_threads, threads) = ga.io_threads(out_kind.map_or(OutKind::Sam, |k| k.0));
-    let (mut input, mut header) = match ga.open_input(in_fn, read_threads) {
+    let (mut input, mut header) = match ga.open_input_checked(in_fn, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             return err(&format!(
-                "error, failed to open \"{in_fn}\" for input: {}\n",
+                "error, failed to open \"{in_fn}\" for input: {}",
                 errno_text(&e)
             ));
         }
@@ -309,8 +309,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         match File::create(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(path, &e);
                 return err(&format!(
-                    "error, failed to open \"{out_fn}\" for output: {}\n",
+                    "error, failed to open \"{out_fn}\" for output: {}",
                     errno_text(&e)
                 ));
             }
@@ -384,6 +385,10 @@ pub fn run(args: &[String]) -> Result<u8> {
             let _ = std::io::stdout().flush();
             for l in lines {
                 eprintln!("{l}");
+                // The C messages end in "\n", which `print_error` turns into a blank line.
+                if l.starts_with("samtools markdup: error") {
+                    eprintln!();
+                }
             }
             code = 1;
             None

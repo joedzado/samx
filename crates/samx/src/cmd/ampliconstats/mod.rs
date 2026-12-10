@@ -381,6 +381,10 @@ impl Run {
     }
 
     fn open(&self, path: &str, threads: usize) -> Result<(Input, Header), ()> {
+        if htsopts::garbage_text_input(path) {
+            // htslib finds no header; ampliconstats exits without a word.
+            return Err(());
+        }
         match Input::open(path, self.ga.input_reference(), threads) {
             Ok((mut i, h)) => {
                 i.set_decode_md(super::ampliconclip::decode_md(&self.ga));
@@ -498,7 +502,7 @@ impl Run {
                     .all(|(t, r)| r.sites.is_none() || (r.name == hn[t] && r.len == hl[t]));
             if !consistent {
                 eprintln!(
-                    "samtools ampliconstats: SAM headers are not consistent across input files"
+                    "samtools ampliconstats: SAM headers are not consistent across input files: No such file or directory"
                 );
                 return Err(());
             }
