@@ -19,7 +19,7 @@
     "total": 18
    },
    "fuzz_minutes": 90.0,
-   "perf_ratio": 0.931,
+   "perf_ratio": 0.956,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -57,7 +57,7 @@
     "total": 29
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.973,
+   "perf_ratio": 0.958,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -114,7 +114,7 @@
     "total": 23
    },
    "fuzz_minutes": 63.1,
-   "perf_ratio": 0.982,
+   "perf_ratio": 0.993,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -171,7 +171,7 @@
     "total": 18
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.899,
+   "perf_ratio": 0.889,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -209,7 +209,7 @@
     "total": 42
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.952,
+   "perf_ratio": 0.963,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -228,7 +228,7 @@
     "total": 17
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.753,
+   "perf_ratio": 0.752,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -266,7 +266,7 @@
     "total": 69
    },
    "fuzz_minutes": 160.0,
-   "perf_ratio": 0.987,
+   "perf_ratio": 0.99,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -285,7 +285,7 @@
     "total": 34
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.896,
+   "perf_ratio": 0.903,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -361,7 +361,7 @@
     "total": 9
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.388,
+   "perf_ratio": 0.394,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -399,7 +399,7 @@
     "total": 16
    },
    "fuzz_minutes": 78.9,
-   "perf_ratio": 0.829,
+   "perf_ratio": 0.815,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -437,7 +437,7 @@
     "total": 26
    },
    "fuzz_minutes": 155.0,
-   "perf_ratio": 0.928,
+   "perf_ratio": 0.926,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -494,7 +494,7 @@
     "total": 17
    },
    "fuzz_minutes": 0,
-   "perf_ratio": 0.818,
+   "perf_ratio": 0.812,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -513,7 +513,7 @@
     "total": 22
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.485,
+   "perf_ratio": 0.492,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -532,7 +532,7 @@
     "total": 43
    },
    "fuzz_minutes": 0,
-   "perf_ratio": 0.762,
+   "perf_ratio": 0.77,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -551,7 +551,7 @@
     "total": 43
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.806,
+   "perf_ratio": 0.804,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -570,7 +570,7 @@
     "total": 17
    },
    "fuzz_minutes": 91.5,
-   "perf_ratio": 0.878,
+   "perf_ratio": 0.875,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -646,7 +646,7 @@
     "total": 0
    },
    "fuzz_minutes": 0,
-   "perf_ratio": 0.366,
+   "perf_ratio": 0.379,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -665,7 +665,7 @@
     "total": 7
    },
    "fuzz_minutes": 90.0,
-   "perf_ratio": 0.848,
+   "perf_ratio": 0.856,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -703,7 +703,7 @@
     "total": 4
    },
    "fuzz_minutes": 0,
-   "perf_ratio": 0.897,
+   "perf_ratio": 0.867,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -722,7 +722,7 @@
     "total": 11
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.875,
+   "perf_ratio": 0.887,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -741,7 +741,7 @@
     "total": 6
    },
    "fuzz_minutes": 90.0,
-   "perf_ratio": 0.854,
+   "perf_ratio": 0.856,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -779,7 +779,7 @@
     "total": 35
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.891,
+   "perf_ratio": 0.89,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -817,7 +817,7 @@
     "total": 11
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.889,
+   "perf_ratio": 0.892,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -874,7 +874,7 @@
     "total": 34
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.822,
+   "perf_ratio": 0.824,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -950,7 +950,7 @@
     "total": 28
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.81,
+   "perf_ratio": 0.815,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1007,7 +1007,7 @@
     "total": 70
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.834,
+   "perf_ratio": 0.855,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1045,7 +1045,7 @@
     "total": 18
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.835,
+   "perf_ratio": 0.76,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1064,7 +1064,7 @@
     "total": 3
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.722,
+   "perf_ratio": 0.73,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1083,7 +1083,7 @@
     "total": 12
    },
    "fuzz_minutes": 64.7,
-   "perf_ratio": 0.831,
+   "perf_ratio": 0.854,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1102,7 +1102,7 @@
     "total": 8
    },
    "fuzz_minutes": 180.0,
-   "perf_ratio": 0.807,
+   "perf_ratio": 0.856,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1140,7 +1140,7 @@
     "total": 16
    },
    "fuzz_minutes": 0,
-   "perf_ratio": 0.789,
+   "perf_ratio": 0.788,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1178,7 +1178,7 @@
     "total": 8
    },
    "fuzz_minutes": 0,
-   "perf_ratio": 0.91,
+   "perf_ratio": 0.911,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1197,7 +1197,7 @@
     "total": 19
    },
    "fuzz_minutes": 60.0,
-   "perf_ratio": 0.933,
+   "perf_ratio": 0.987,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1273,7 +1273,7 @@
     "total": 18
    },
    "fuzz_minutes": 31.4,
-   "perf_ratio": 0.96,
+   "perf_ratio": 0.976,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1311,7 +1311,7 @@
     "total": 27
    },
    "fuzz_minutes": 100.8,
-   "perf_ratio": 0.683,
+   "perf_ratio": 0.684,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1349,7 +1349,7 @@
     "total": 10
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.852,
+   "perf_ratio": 0.855,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1368,7 +1368,7 @@
     "total": 14
    },
    "fuzz_minutes": 30.0,
-   "perf_ratio": 0.687,
+   "perf_ratio": 0.68,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
@@ -1387,7 +1387,7 @@
     "total": 43
    },
    "fuzz_minutes": 926.8,
-   "perf_ratio": 0.947,
+   "perf_ratio": 0.963,
    "platforms": {
     "linux": "green",
     "windows": "deferred"
