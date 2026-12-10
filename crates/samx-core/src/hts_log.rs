@@ -347,3 +347,11 @@ pub fn set_pool(on: bool) {
 pub fn pool() -> bool {
     POOL.load(std::sync::atomic::Ordering::Relaxed)
 }
+
+/// The BGZF lines htslib logs while `idx_read` opens `idx` (a damaged gzip index), without the
+/// `hts_idx_load3` line some callers do not reach.
+pub fn idx_read_lines(idx: &Path) {
+    let saved = take_opened_eof();
+    let _ = idx_errno(idx);
+    set_opened_eof(saved);
+}

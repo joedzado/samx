@@ -330,6 +330,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         match File::create(&cfg.out_path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(&cfg.out_path, &e);
                 let what = if cfg.is_stdout {
                     "Cannot open standard output".to_string()
                 } else {

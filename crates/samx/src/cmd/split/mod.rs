@@ -546,10 +546,6 @@ impl Split<'_> {
         ) {
             let _ = io::stdout().flush();
             eprintln!("{m}");
-            eprintln!(
-                "[E::hts_open_format] Failed to open file \"{}\" : No such file or directory",
-                lossy(path)
-            );
             return Err(OpenErr::Io(io::Error::from_raw_os_error(2)));
         }
         Ok(Out {
@@ -585,7 +581,7 @@ impl Split<'_> {
             };
             if started.is_err() {
                 warn(format!(
-                    "[auto_index] failed to open index \"{}\" for writing",
+                    "samtools auto_index: failed to open index \"{}\" for writing: No such file or directory",
                     lossy(&name)
                 ));
                 return Err((false, None));
@@ -673,6 +669,7 @@ impl Split<'_> {
             match self.open_out(uname.clone().into_bytes(), hdr) {
                 Ok(f) => self.un = Some(f),
                 Err(OpenErr::Io(e)) => {
+                    samx_core::hts_log::open_failed_io(uname, &e);
                     print_error_errno(
                         format!("Could not open unaccounted output file \"{uname}\""),
                         &e,
@@ -739,6 +736,7 @@ impl Split<'_> {
             match self.open_out(fname.clone(), hdr) {
                 Ok(f) => self.files.push(Some(f)),
                 Err(OpenErr::Io(e)) => {
+                    samx_core::hts_log::open_failed_io(&lossy(&fname), &e);
                     print_error_errno(format!("Could not open \"{}\"", lossy(&fname)), &e);
                     return Err(());
                 }
@@ -968,7 +966,7 @@ impl Split<'_> {
                 Ok(n) => n,
                 Err(e) => {
                     print_error(e.0);
-                    print_error("Filename creation failed");
+                    print_error("Filename creation failed: No such file or directory");
                     return None;
                 }
             };

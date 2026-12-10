@@ -237,7 +237,20 @@ impl RecordHasher {
                 let l = v.iter().position(|&b| b == 0).unwrap_or(v.len());
                 rg = Some((tp + 1, l));
             }
-            let next = skip_aux(data, tp).filter(|&n| end - n > 2);
+            let skipped = skip_aux(data, tp);
+            if skipped.is_none() {
+                // `bam_aux_next` on a tag it cannot skip.
+                let _ = std::io::Write::flush(&mut std::io::stdout());
+                samx_core::hts_log::error(
+                    "bam_aux_next",
+                    format_args!(
+                        "Corrupted aux data for read {} flag {}",
+                        String::from_utf8_lossy(rec.qname()),
+                        rec.flag()
+                    ),
+                );
+            }
+            let next = skipped.filter(|&n| end - n > 2);
             let tag_end = next.unwrap_or(end);
             let (a, b) = (data[t], data[t + 1]);
             // Names outside '0'..'z' are skipped with `-t '*'`. With named tags samtools 1.25

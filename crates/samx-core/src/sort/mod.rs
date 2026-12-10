@@ -476,7 +476,10 @@ fn write_output<O: Order>(
     let fnout = cfg.output.as_str();
     let failed_create = |e: Option<&io::Error>| -> SortError {
         match e {
-            Some(e) => SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e))),
+            Some(e) => {
+                crate::hts_log::open_failed_io(fnout, e);
+                SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e)))
+            }
             None => SortError::sort(format!("failed to create \"{fnout}\"")),
         }
     };
@@ -532,7 +535,7 @@ fn write_output<O: Order>(
             let _ = w.finish();
             return Err(SortError(vec![
                 Diag::Raw(format!(
-                    "[auto_index] failed to open index \"{name}\" for writing"
+                    "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
                 )),
                 Diag::Sort(format!("failed to create \"{fnout}\"")),
             ]));
@@ -543,7 +546,8 @@ fn write_output<O: Order>(
     let write_fail =
         |e: io::Error| match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
             Some(IndexPushError(m)) => {
-                SortError::raw(m.clone()).then_sort(format!("failed writing to \"{fnout}\""))
+                SortError::raw(m.clone())
+                    .then_sort(format!("failed writing to \"{fnout}\": No such file or directory"))
             }
             None => SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e))),
         };

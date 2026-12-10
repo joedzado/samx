@@ -441,7 +441,10 @@ enum SeqSrc {
 }
 
 fn open_seq(path: &str, opts: &InputOpts) -> Result<(SeqSrc, Header, Format), OpenError> {
-    let mut stream = open_stream(path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+    let mut stream = open_stream(path).map_err(|e| {
+        crate::hts_log::open_failed_io(path, &e);
+        OpenError::Open(errno_text(&e))
+    })?;
     let (fmt, head) = detect(&mut stream).map_err(|_| OpenError::Header)?;
     let chained = io::Cursor::new(head).chain(stream);
     if fmt == Format::Bam {
@@ -568,7 +571,10 @@ fn open_idx(
         Some((p, i)) => (p.to_string(), Some(i.to_string())),
         None => (path.to_string(), index.map(str::to_string)),
     };
-    let mut stream = open_stream(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+    let mut stream = open_stream(&path).map_err(|e| {
+        crate::hts_log::open_failed_io(&path, &e);
+        OpenError::Open(errno_text(&e))
+    })?;
     let (fmt, _) = detect(&mut stream).map_err(|_| OpenError::Header)?;
     drop(stream);
     if log {

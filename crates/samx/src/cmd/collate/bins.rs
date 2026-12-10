@@ -244,6 +244,7 @@ impl<'h> Bins<'h> {
                     Ok(f) => break (name, f),
                     Err(e) if e.kind() == io::ErrorKind::AlreadyExists && !fixed => continue,
                     Err(e) => {
+                        samx_core::hts_log::open_failed_io(&name, &e);
                         return Err(format!(
                             "samtools collate: Cannot open intermediate file \"{name}\": {}",
                             errno_text(&e)

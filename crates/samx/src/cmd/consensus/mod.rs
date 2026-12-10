@@ -584,7 +584,11 @@ enum Fail {
 }
 
 fn open_input(fname: &str, indexed: bool, o: &InputOpts) -> Result<Input, OpenError> {
-    Input::open(fname, None, indexed, o)
+    if indexed {
+        Input::open_logged(fname, None, indexed, o)
+    } else {
+        Input::open(fname, None, indexed, o)
+    }
 }
 
 fn consensus(
