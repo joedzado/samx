@@ -253,7 +253,9 @@ fn head(fname: &str, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
     let opened = quickcheck::hopen(fname).and_then(|f| {
         // A directory opens; reading it fails (EISDIR) inside `hts_hopen`.
         if f.metadata().is_ok_and(|m| m.is_dir()) {
-            Err(samx_core::hts_log::from_os(io::Error::from_raw_os_error(samx_core::hts_log::EISDIR)))
+            Err(samx_core::hts_log::from_os(io::Error::from_raw_os_error(
+                samx_core::hts_log::EISDIR,
+            )))
         } else {
             Ok(f)
         }

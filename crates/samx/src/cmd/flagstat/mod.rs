@@ -389,15 +389,13 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             },
             Ev::Opt(code::WRITE_INDEX, _) => {}
-            Ev::Opt(code::VERBOSITY, Some(v)) => {
-                match parse_int_value(&v) {
-                    Some(n) => samx_core::hts_log::set_verbosity(n),
-                    None => {
-                        eprintln!("Invalid verbosity value.");
-                        return usage_err();
-                    }
+            Ev::Opt(code::VERBOSITY, Some(v)) => match parse_int_value(&v) {
+                Some(n) => samx_core::hts_log::set_verbosity(n),
+                None => {
+                    eprintln!("Invalid verbosity value.");
+                    return usage_err();
                 }
-            }
+            },
             Ev::Bad(m) => {
                 eprintln!("flagstat: {m}");
                 return usage_err();

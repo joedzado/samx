@@ -417,7 +417,10 @@ impl ByteSource for BamScanner {
         let mut done = 0;
         let (mt, want) = (self.mt, buf.len());
         while done < buf.len() {
-            if !self.fill().map_err(|e| BgzfError::seal(e, mt, done, want))? {
+            if !self
+                .fill()
+                .map_err(|e| BgzfError::seal(e, mt, done, want))?
+            {
                 break;
             }
             let Some(b) = &self.cur else { break };

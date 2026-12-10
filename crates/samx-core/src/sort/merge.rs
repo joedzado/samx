@@ -761,10 +761,9 @@ fn drive<O: Order>(
         };
         w.write_record(header, bytes).map_err(|e| {
             match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
-                Some(IndexPushError(m)) => {
-                    SortError::raw(m.clone())
-                    .then_sort(format!("failed writing to \"{fnout}\": No such file or directory"))
-                }
+                Some(IndexPushError(m)) => SortError::raw(m.clone()).then_sort(format!(
+                    "failed writing to \"{fnout}\": No such file or directory"
+                )),
                 None => {
                     SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e)))
                 }

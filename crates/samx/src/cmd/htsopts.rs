@@ -597,18 +597,16 @@ impl Global {
                 self.write_index = true;
                 true
             }
-            code::VERBOSITY => {
-                match parse_int_value(optarg) {
-                    Some(n) => {
-                        samx_core::hts_log::set_verbosity(n);
-                        true
-                    }
-                    None => {
-                        eprintln!("Invalid verbosity value.");
-                        false
-                    }
+            code::VERBOSITY => match parse_int_value(optarg) {
+                Some(n) => {
+                    samx_core::hts_log::set_verbosity(n);
+                    true
                 }
-            }
+                None => {
+                    eprintln!("Invalid verbosity value.");
+                    false
+                }
+            },
             _ => {
                 eprintln!("Unexpected global option.");
                 false

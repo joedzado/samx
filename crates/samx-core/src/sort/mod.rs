@@ -545,10 +545,9 @@ fn write_output<O: Order>(
 
     let write_fail =
         |e: io::Error| match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
-            Some(IndexPushError(m)) => {
-                SortError::raw(m.clone())
-                    .then_sort(format!("failed writing to \"{fnout}\": No such file or directory"))
-            }
+            Some(IndexPushError(m)) => SortError::raw(m.clone()).then_sort(format!(
+                "failed writing to \"{fnout}\": No such file or directory"
+            )),
             None => SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e))),
         };
     let written = (|| {

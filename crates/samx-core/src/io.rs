@@ -159,7 +159,8 @@ impl AlignmentReader {
     /// A `file##idx##index` name opens `file` (htslib `hts_open` drops the index part).
     pub fn open(path: &str, opts: &ReaderOptions) -> io::Result<Self> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-        let mut input = open_input(path).inspect_err(|e| crate::hts_log::open_failed_io(path, e))?;
+        let mut input =
+            open_input(path).inspect_err(|e| crate::hts_log::open_failed_io(path, e))?;
         // A directory opens but cannot be read: `hts_hopen` is what fails.
         input
             .fill_buf()

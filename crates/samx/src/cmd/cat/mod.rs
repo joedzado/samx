@@ -321,10 +321,9 @@ fn write_all(
         let copied = match p.stdin.as_mut() {
             Some(s) => bam::copy_raw(s, out, &mut buf, &mut ebuf),
             None => {
-                let mut file =
-                    File::open(&*name).map_err(|e| {
-                        format!("fail to open file '{name}': {}", hts_log::errno_text(&e))
-                    })?;
+                let mut file = File::open(&*name).map_err(|e| {
+                    format!("fail to open file '{name}': {}", hts_log::errno_text(&e))
+                })?;
                 bam::copy_file(out, &mut file, p.offset, &mut buf, &mut ebuf)
             }
         };
@@ -409,7 +408,10 @@ pub fn run(args: &[String]) -> Result<u8> {
     let first = match open_source(infns[0].split_once("##idx##").map_or(&infns[0], |(f, _)| f)) {
         Ok(s) => s,
         Err(e) => {
-            hts_log::open_failed_io(infns[0].split_once("##idx##").map_or(&infns[0], |(f, _)| f), &e);
+            hts_log::open_failed_io(
+                infns[0].split_once("##idx##").map_or(&infns[0], |(f, _)| f),
+                &e,
+            );
             error(format!(
                 "failed to open file '{}': {}",
                 infns[0],
