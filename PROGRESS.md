@@ -10,7 +10,8 @@ SAM/BAM/CRAM. fmt, clippy and cargo test clean.
 
 Stderr round (2026-12-10, Ravi "Fix stderr gaps"): the harness now stores samtools' stderr for every
 case (`tests/expected/<suite>/<case>/stderr`) and reports cases whose normalized stderr differs
-(not gated; `verify run --show-stderr N`). Differences went from 1370 to **10**: command messages say
+(gated since 2026-12-11, Ravi; the approved cases are in `tests/stderr_known.txt`, KNOWN_DIFFERENCES #6).
+Differences went from 1370 to **10**: command messages say
 `samtools <cmd>` (KD#2 lines and samx's own `@PG` keep `samx`), htslib's log lines (`[E::...]`,
 `[W::...]`) for open, index, BGZF, CRAM and `sam_parse1` failures at the points htslib prints them,
 one verbosity store (`noodles_sam::samx_log`, `samx_core::hts_log`), glibc getopt messages, and a
@@ -19,7 +20,7 @@ port of `sam_parse1`'s checks. Bugs found on the way: calmd read BQ/ZQ at the wr
 after a leading `0` (`09` fails, `073` is 59; found by fuzzing). Where htslib prints an errno left
 over from an earlier call (e.g. `No such file or directory` after a CRAM encode failure), samx prints
 the same fixed text.
-The 10 left: thread-pool timing in samtools (calmd/consensus/fixmate_cram/view_cram with threads,
+The 10 left (approved, KD#6): thread-pool timing in samtools (calmd/consensus/fixmate_cram/view_cram with threads,
 stats CRAM threads x2), reheader in-place sizes that include samx's `@PG` (x2, KD#1), and temp-file
 names with a pid/time/temp path (reheader command-fails, markdup supp-tmp-bad-dir).
 
@@ -45,9 +46,8 @@ sort flagstat idxstats depth coverage merge fixmate markdup mpileup bedcov stats
 quickcheck fastq fasta collate cat split calmd reheader addreplacerg consensus reference depad
 tview import reset dict fqidx checksum samples cram-size phase targetcut ampliconclip
 ampliconstats (plus the `bam2fq` alias, CRAM writing and `.crai`), on Linux. tview's
-terminal-mode differences approved (KNOWN_DIFFERENCES #4). Next: Ravi's decisions on the 10 stderr
-differences, a stderr gate and `@PG` (open questions), Windows (waits on helium's kvm access), then a
-PR `view` -> main when Ravi approves.
+terminal-mode differences approved (KNOWN_DIFFERENCES #4). Next: Windows (waits on helium's kvm
+access), then a PR `view` -> main when Ravi approves.
 
 Faster checks (Ravi, 2026-12-05; HANDOFF.md "Keep checks fast"): parallel case runner, cached
 samtools bench times (`metrics/perf-baseline.json`), bench CPUs 40-47 reserved on helium, fuzz capped
@@ -80,8 +80,8 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-Ravi's decisions (open questions below). Then, if approved, make stderr a gate in `verify run` with
-the approved differences listed, and a PR `view` -> main. Windows stays deferred.
+A PR `view` -> main when Ravi approves. Windows stays deferred (its strerror texts may need a look
+under the stderr gate).
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -97,6 +97,8 @@ the approved differences listed, and a PR `view` -> main. Windows stays deferred
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions
+- 2026-12-11 (Ravi): stderr is gated; the 10 cases samx can't match are known differences
+  (KNOWN_DIFFERENCES #6, `tests/stderr_known.txt`); `@PG` naming samx approved (#1).
 - 2026-12-06 (Ravi): where samtools crashes or hangs, samx exits with a clean error
   (KNOWN_DIFFERENCES #2).
 - 2026-12-05 (Ravi): checks must be fast: run only affected suites/benches while iterating, the
@@ -135,8 +137,4 @@ the approved differences listed, and a PR `view` -> main. Windows stays deferred
   no Actions until the release pipeline. macOS untested until then.
 
 ## Open questions for Ravi
-- Approve KNOWN_DIFFERENCES #1 (`@PG` says samx, not samtools)?
-- The 10 stderr differences left (thread timing, temp-file names, `@PG` sizes): approve them as known
-  differences, or mask them in the comparison?
-- Make stderr a gate (any other stderr difference fails `verify run`)?
 - May samx offer the noodles patches upstream (each `vendor/*/SAMX_PATCH.md` entry)?

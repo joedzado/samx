@@ -13,7 +13,17 @@ from pathlib import Path
 
 from . import cases as casemod
 from . import normalize
-from .paths import DATA, EXPECTED, scratch
+from .paths import DATA, EXPECTED, ROOT, scratch
+
+STDERR_KNOWN_FILE = ROOT / "tests" / "stderr_known.txt"
+
+
+def stderr_known() -> set[str]:
+    """`suite/case` ids whose stderr may differ from samtools (KNOWN_DIFFERENCES #6)."""
+    if not STDERR_KNOWN_FILE.exists():
+        return set()
+    lines = (l.strip() for l in STDERR_KNOWN_FILE.read_text().splitlines())
+    return {l for l in lines if l and not l.startswith("#")}
 
 # Parallel cases per suite (SAMX_JOBS overrides).
 JOBS = int(os.environ.get("SAMX_JOBS", "0")) or min(16, os.cpu_count() or 1)
@@ -25,7 +35,8 @@ class CaseResult:
     ok: bool
     detail: str = ""
     cross_read: str = "not-run"  # pass | fail | not-run
-    stderr: str = ""  # first stderr difference from samtools ("" = same); reported, not gated
+    stderr: str = ""  # first stderr difference from samtools ("" = same)
+    stderr_known: bool = False  # listed in tests/stderr_known.txt (KNOWN_DIFFERENCES #6): not gated
 
 
 @dataclass
@@ -86,6 +97,7 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
     covered: set[str] = set()
     exp_root = EXPECTED / name
     selected = [c for c in suite.cases if not only or c.id in only]
+    known = stderr_known()
     with tempfile.TemporaryDirectory(prefix="run-", dir=scratch()) as tmp:
         def one(c: casemod.Case) -> CaseResult:
             exp = exp_root / c.id
@@ -168,7 +180,12 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                 # Cross-read suites (samtools reads samx output and vice versa inside the case
                 # itself): the case result is the cross-read result.
                 cross = "pass" if ok else "fail"
-            return CaseResult(c.id, ok, "\n  ".join(problems), cross, stderr_diff)
+            # stderr is gated (Ravi, 2026-12-11) except for the approved cases.
+            is_known = f"{res.subcommand}/{c.id}" in known
+            if stderr_diff and not is_known:
+                problems.append(f"stderr: {stderr_diff}")
+                ok = False
+            return CaseResult(c.id, ok, "\n  ".join(problems), cross, stderr_diff, is_known)
 
         # Cases are independent (own output dir), so they run in parallel; results keep case order.
         with ThreadPoolExecutor(max_workers=JOBS) as pool:

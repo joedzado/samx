@@ -54,14 +54,28 @@ the case suites; each is listed here with samtools' behaviour:
   write stats to FILE: <reason>, which samtools crashes on`, exit 1 (after writing the reads, as
   samtools does). Both tested in `crates/samx/tests/ampliconclip_crash.rs`.
 
-## Proposed (awaiting Ravi)
-
-### 1. `@PG` line identity
+### 1. `@PG` line identity (Ravi, 2026-12-11)
 samx adds `@PG ID:samx PN:samx VN:<samx version> CL:samx …` where samtools adds
 `ID:samtools PN:samtools VN:1.25 CL:samtools …`. Presenting samx output as samtools would be
 misleading provenance. The harness replaces any `@PG` line added by the tool under test with a
 marker, so the line's presence and position are still checked but its content is not.
-Status: proposed, not yet approved.
+Status: approved by Ravi (2026-12-11).
+
+### 6. stderr in 10 cases (Ravi, 2026-12-11)
+Every case's stderr must match samtools byte for byte after normalization (data and output paths,
+`COMMAND:` program name, collate's pid temp name), except the cases listed in
+`tests/stderr_known.txt`, where samx cannot reproduce samtools' messages:
+- samtools' thread pool decides the order or wording (calmd `threads-bytes`, consensus
+  `in-edge_sam_gz-fasta-thr`, fixmate_cram `threads2`, stats `rich-cram-threads1`/`3`, view_cram
+  `threads4-small-slices`): which worker reports a failure first, and how often encoders retry.
+- reheader in-place "New header will not fit" sizes count samx's own `@PG` line (#1).
+- Temp-file names that contain a process id, time or temp directory (reheader `command-fails`,
+  markdup `supp-tmp-bad-dir`).
+`verify run` reports these cases' stderr differences without failing them, and says when one of
+them starts matching so it can be removed from the list.
+Status: approved by Ravi (2026-12-11).
+
+## Proposed (awaiting Ravi)
 
 ### `stats` / `ampliconstats`: input and output directories on the command line line
 `samtools stats` and `samtools ampliconstats` print their own (permuted) argv ("# The command

@@ -33,6 +33,7 @@ threading and I/O may differ from htslib wherever that is faster.
 
 ## Gates: a subcommand is done only when
 - 100% of cases match, except entries in `KNOWN_DIFFERENCES.md` that Ravi approved (with reason).
+  A case compares stdout, files written, exit code and stderr (stderr gated since Ravi, 2026-12-11).
 - Every in-scope flag is covered by ≥1 case.
 - Cross-reading passes both ways (samtools reads samx output; samx reads samtools output).
 - Fuzzing ≥30 min per new parser path with no crash (local).
