@@ -339,13 +339,20 @@ impl<'h> Bins<'h> {
                 let len = le_u32(&p.arena[e.off..]) as usize;
                 let rec = &p.arena[e.off + FRAME..e.off + FRAME + len];
                 out.write_record(header, rec).map_err(|e| {
-                    format!("samtools collate: Error writing to output: {}", errno_text(&e))
+                    format!(
+                        "samtools collate: Error writing to output: {}",
+                        errno_text(&e)
+                    )
                 })?;
             }
             // Threaded SAM formatting reports a bad record late: settle each bucket before the
             // next one is taken, so the files left behind do not depend on the threads.
-            out.sync()
-                .map_err(|e| format!("samtools collate: Error writing to output: {}", errno_text(&e)))
+            out.sync().map_err(|e| {
+                format!(
+                    "samtools collate: Error writing to output: {}",
+                    errno_text(&e)
+                )
+            })
         };
         if self.workers == 0 {
             let mut it = buckets.into_iter();
