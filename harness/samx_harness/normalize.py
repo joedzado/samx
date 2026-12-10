@@ -80,10 +80,19 @@ def samstats(data: bytes) -> bytes:
 _STDERR_COMMAND = re.compile(rb"^COMMAND: samx ", re.M)
 
 
+_COLLATE_PID = re.compile(rb"\.collate[0-9a-f]+\.bam")
+
+
+def mask_pid(data: bytes) -> bytes:
+    """samtools names collate's temporary files `<out>.collate<pid in hex>.bam` (bamshuf.c:
+    `snprintf(prefix, plen, "%s.collate%x", out_fn, pid)`): the process id differs per run."""
+    return _COLLATE_PID.sub(b".collatePID.bam", data)
+
+
 def stderr(data: bytes, data_root: str, out_dir: str, case_id: str) -> bytes:
     data = data.replace(out_dir.encode(), f"/out/{case_id}/files".encode())
     data = data.replace(data_root.rstrip("/").encode(), b"/data/small")
-    return _STDERR_COMMAND.sub(b"COMMAND: samtools ", data)
+    return mask_pid(_STDERR_COMMAND.sub(b"COMMAND: samtools ", data))
 
 
 def first_diff(a: bytes, b: bytes, context: int = 1) -> str:

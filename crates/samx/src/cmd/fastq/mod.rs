@@ -923,7 +923,7 @@ impl<'a> Main<'a> {
         res.map_err(|m| {
             let _ = std::io::stdout().flush();
             eprintln!("{m}");
-            Fail::Write(None)
+            Fail::Write(Some("No such file or directory".to_string()))
         })
     }
 
@@ -1208,6 +1208,7 @@ fn main_bam2fq(command: &str, args: &[String]) -> u8 {
         }
         let why = match &f {
             Fail::Write(Some(m)) => m.clone(),
+            Fail::Read(_) => "No such file or directory".to_string(),
             _ => "Invalid argument".to_string(),
         };
         print_error("bam2fq", &format!("Error writing to FASTx files.: {why}"));

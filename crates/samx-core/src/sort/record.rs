@@ -209,6 +209,22 @@ pub fn aux_get(aux: &[u8], tag: [u8; 2]) -> Result<Option<usize>, CorruptAux> {
     Ok(None)
 }
 
+/// The htslib function that logs "Corrupted aux data" when [`aux_get`] fails on `aux`:
+/// `bam_aux_get` for a damaged value of the wanted tag, `bam_aux_next` for one it walks past.
+pub fn aux_get_fail_site(aux: &[u8], tag: [u8; 2]) -> &'static str {
+    let mut s = 0usize;
+    while aux.len().saturating_sub(s) >= 3 {
+        if aux[s] == tag[0] && aux[s + 1] == tag[1] {
+            return "bam_aux_get";
+        }
+        match skip_aux(aux, s + 2) {
+            Some(n) => s = n,
+            None => return "bam_aux_next",
+        }
+    }
+    "bam_aux_next"
+}
+
 /// Corrupted aux data (`bam_aux_get` fails with `EINVAL`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorruptAux;

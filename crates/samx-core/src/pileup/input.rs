@@ -441,6 +441,8 @@ enum SeqSrc {
 }
 
 fn open_seq(path: &str, opts: &InputOpts) -> Result<(SeqSrc, Header, Format), OpenError> {
+    // `hts_open` drops an `##idx##` part.
+    let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
     let mut stream = open_stream(path).map_err(|e| {
         crate::hts_log::open_failed_io(path, &e);
         OpenError::Open(errno_text(&e))

@@ -119,6 +119,15 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
                 embed::cram2ref(&mut e, idx.as_ref(), reg.as_deref(), &mut *out, verbose)
             }
             Err(embed::OpenFail::Open(m)) => {
+                match m.as_str() {
+                    "No such file or directory" => {
+                        samx_core::hts_log::open_failed(fname, samx_core::hts_log::ENOENT, false)
+                    }
+                    "Is a directory" => {
+                        samx_core::hts_log::open_failed(fname, samx_core::hts_log::EISDIR, true)
+                    }
+                    _ => {}
+                }
                 eprintln!("samtools reference: failed to open file '{fname}': {m}");
                 return Ok(1);
             }
@@ -148,6 +157,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
             }
             Err(OpenError::Header) => return Ok(1),
             Err(OpenError::Index) => {
+                samx_core::hts_log::idx_failure(fname, None);
                 eprintln!(
                     "samtools reference: Failed to load the index: No such file or directory"
                 );

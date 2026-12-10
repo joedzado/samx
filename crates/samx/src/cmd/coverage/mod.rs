@@ -570,6 +570,9 @@ pub fn run(args: &[String]) -> Result<u8> {
             code::REFERENCE => reference = Some(arg),
             code::WRITE_INDEX => {}
             code::VERBOSITY => {
+                if let Some(n) = parse_int_value(&arg) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if parse_int_value(&arg).is_none() {
                     eprintln!("Invalid verbosity value.");
                     return usage();
@@ -647,6 +650,12 @@ pub fn run(args: &[String]) -> Result<u8> {
                 return Ok(1);
             }
             Err(OpenError::Index(m)) => {
+                let found = samx_core::hts_log::idx_failure(f, None);
+                let m = if found {
+                    m
+                } else {
+                    "No such file or directory".to_string()
+                };
                 err(format!("Failed to load index for \"{f}\": {m}"));
                 return Ok(1);
             }

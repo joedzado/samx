@@ -1153,6 +1153,9 @@ pub fn run(args: &[String]) -> Result<u8> {
             code::REFERENCE => reference = Some(arg),
             code::WRITE_INDEX => {}
             code::VERBOSITY => {
+                if let Some(n) = parse_int_value(&arg) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if parse_int_value(&arg).is_none() {
                     eprintln!("Invalid verbosity value.");
                     return usage_exit(false, 1);
@@ -1219,6 +1222,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 return Ok(1);
             }
             Err(OpenError::Index(_)) => {
+                samx_core::hts_log::idx_failure(fname, index);
                 err(format!("cannot load index for \"{fname}\""));
                 return Ok(1);
             }

@@ -241,11 +241,13 @@ pub(crate) fn run_impl(args: &[String], extra: usize, print: bool) -> Result<u8>
             return Ok(1);
         }
         Err(OpenError::Index) => {
+            samx_core::hts_log::idx_failure(&aln, None);
             eprintln!("samtools tview: cannot read index for \"{aln}\"");
             return Ok(1);
         }
     };
     if index_is_aln {
+        samx_core::hts_log::idx_load_failed(std::path::Path::new(&aln));
         eprintln!("samtools tview: cannot read index for \"{aln}\"");
         return Ok(1);
     }

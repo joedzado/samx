@@ -161,7 +161,7 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                         problems.append(f"{name}: {diff}")
             ok = not problems
             exp_err = exp / "stderr"
-            e_err = exp_err.read_bytes() if exp_err.exists() else b""
+            e_err = normalize.mask_pid(exp_err.read_bytes()) if exp_err.exists() else b""
             a_err = normalize.stderr(p.stderr, str(DATA / "small"), str(out_dir), c.id)
             stderr_diff = "" if e_err == a_err else normalize.first_diff(e_err, a_err)
             if xread_suite:

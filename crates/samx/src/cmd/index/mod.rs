@@ -223,6 +223,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             Err(BuildError::Open(e)) => {
+                samx_core::hts_log::open_failed_io(input, &e);
                 error(format!("failed to open \"{input}\": {}", errno_text(&e)));
                 return Ok(1);
             }
