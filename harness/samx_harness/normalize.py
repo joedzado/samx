@@ -14,7 +14,9 @@ Rules (keep this list in sync with KNOWN_DIFFERENCES.md):
   the directories of input data files (`.../small/` -> `<in>/`) and of per-case output files
   (`.../files/` -> `<out>/`), which differ between the reference container and a local run.
 - stderr (reported by `verify run`, not gated): samx's input and output directories are written
-  as the reference container's (`/data/small`, `/out/<case>/files`); otherwise byte-identical.
+  as the reference container's (`/data/small`, `/out/<case>/files`), and a `COMMAND: samx ...`
+  line (the tool's own command line, as in `stats`) reads `COMMAND: samtools ...`; otherwise
+  byte-identical.
 """
 
 from __future__ import annotations
@@ -75,9 +77,13 @@ def samstats(data: bytes) -> bytes:
     return _SAMSTATS_CMD.sub(fix, data)
 
 
+_STDERR_COMMAND = re.compile(rb"^COMMAND: samx ", re.M)
+
+
 def stderr(data: bytes, data_root: str, out_dir: str, case_id: str) -> bytes:
     data = data.replace(out_dir.encode(), f"/out/{case_id}/files".encode())
-    return data.replace(data_root.rstrip("/").encode(), b"/data/small")
+    data = data.replace(data_root.rstrip("/").encode(), b"/data/small")
+    return _STDERR_COMMAND.sub(b"COMMAND: samtools ", data)
 
 
 def first_diff(a: bytes, b: bytes, context: int = 1) -> str:
