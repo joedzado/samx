@@ -69,6 +69,11 @@ pub fn run(args: &[String]) -> Result<u8> {
                     return usage_err();
                 }
             },
+            Ev::Bad(m) => {
+                let _ = std::io::stdout().flush();
+                eprintln!("idxstats: {m}");
+                return usage_err();
+            }
             _ => return usage_err(),
         }
     }
@@ -89,6 +94,12 @@ pub fn run(args: &[String]) -> Result<u8> {
         None
     };
 
+    // htslib's `sam_hdr_read` fails on a text file whose first line is neither a header line nor
+    // a record.
+    if super::htsopts::garbage_text_input(input) {
+        error(format!("failed to read header for \"{input}\""));
+        return Ok(1);
+    }
     let mut reader = match StatReader::open(
         input,
         threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize),

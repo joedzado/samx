@@ -162,7 +162,6 @@ pub(crate) fn mode_from_extension(name: &str) -> Option<&'static str> {
 pub fn run(args: &[String]) -> Result<u8> {
     let parsed = getopt::parse(args);
     let mut max_mem: usize = SORT_DEFAULT_MEGS_PER_THREAD << 20;
-    let mut o_seen = false;
     let mut level: i32 = -1;
     let mut no_pg = false;
     // SamOrder before -t is applied: Coordinate, QueryName, TemplateCoordinate or MinHash.
@@ -181,6 +180,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut threads_given = false;
     let mut write_index = false;
     let mut verbosity: i32 = 3;
+    let mut variant_out: Option<bool> = None;
 
     for ev in parsed.events {
         let (c, optarg) = match ev {
@@ -193,10 +193,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         };
         let ch = char::from_u32(c).unwrap_or('\0');
         match c {
-            _ if ch == 'o' => {
-                fnout = optarg;
-                o_seen = true;
-            }
+            _ if ch == 'o' => fnout = optarg,
             _ if ch == 'N' => {
                 natural = false;
                 set_order(&mut query_name, &mut template, &mut minhash, 'n');
@@ -234,8 +231,21 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             _ if ch == 'O' => {
-                if !parse_out_format(&mut out_fmt, &mut out_opts, &optarg) {
+                // `hts_parse_format` also takes `vcf` and `bcf` (a variant format the output
+                // then fails to write a header in).
+                let (kw, rest) = optarg.split_once(',').unwrap_or((&optarg, ""));
+                let kw = kw.chars().take(8).collect::<String>().to_ascii_lowercase();
+                if kw == "vcf" || kw == "bcf" {
+                    let mut parts = rest.split(',').filter(|p| !p.is_empty());
+                    if !parts.all(|part| add_fmt_option(&mut out_opts, part)) {
+                        return usage_err();
+                    }
+                    out_fmt = None;
+                    variant_out = Some(kw == "bcf");
+                } else if !parse_out_format(&mut out_fmt, &mut out_opts, &optarg) {
                     return usage_err();
+                } else {
+                    variant_out = None;
                 }
             }
             code::INPUT_FMT_OPTION => {
@@ -359,6 +369,8 @@ pub fn run(args: &[String]) -> Result<u8> {
         None => {}
     }
     let out_kind = match fmt_code {
+        // Never written: the header write fails first.
+        _ if variant_out.is_some() => OutKind::Sam,
         Some('b') => OutKind::Bam,
         Some(_) => OutKind::Cram,
         None if fastx => {
@@ -408,6 +420,12 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
 
     let input = positional.first().cloned().unwrap_or_else(|| "-".into());
+    // htslib's `sam_hdr_read` fails on a text file whose first line is neither a header line
+    // nor a record.
+    if super::htsopts::garbage_text_input(&input) {
+        error(format!("failed to read header from \"{input}\""));
+        return Ok(1);
+    }
     let reference = in_opts
         .iter()
         .rev()
@@ -416,7 +434,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         .or(reference)
         .map(PathBuf::from);
     let cfg = SortConfig {
-        input: input.clone(),
+        input,
         reference,
         decode_md: super::htsopts::decode_md(&in_opts),
         order,
@@ -436,6 +454,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         write_index,
         pg: (!no_pg).then(samx_core::pg::command_line),
         verbose: verbosity >= 2,
+        variant_out,
     };
     match sort::sort(&cfg) {
         Ok(()) => Ok(0),
@@ -448,11 +467,8 @@ pub fn run(args: &[String]) -> Result<u8> {
                     Diag::Raw(m) => eprintln!("{m}"),
                 }
             }
-            if e.open_failed() && o_seen && nargs > 0 && mode_from_extension(&input).is_none() {
-                eprintln!(
-                    "[bam_sort] Note the <out.prefix> argument has been replaced by -T/-o options"
-                );
-            }
+            // samtools' `[bam_sort] Note the <out.prefix> argument ...` needs
+            // `bam_sort_core_ext` to return -2, which 1.25 never does.
             Ok(1)
         }
     }

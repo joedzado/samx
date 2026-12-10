@@ -517,7 +517,7 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
             _ if ch == 'z' => match crate::cmd::fixmate::sanitize::sanitize_options(optarg) {
                 Ok(f) => s.sanitize = f,
                 Err(m) => {
-                    eprint!("samtools sanitize: {m}");
+                    eprintln!("samtools sanitize: {m}");
                     return Err(Exit(1));
                 }
             },

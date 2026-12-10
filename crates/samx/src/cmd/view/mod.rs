@@ -17,7 +17,7 @@ use anyhow::Result;
 use noodles::bgzf;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
-use samx_core::cram_write::CramOptions;
+use samx_core::cram_write::{self, CramOptions};
 use samx_core::header::{Header, line_tag};
 use samx_core::io::{
     AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, SamRecord,
@@ -766,11 +766,22 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
             .map_or("file".to_string(), |f| format!("\"{f}\"")),
     ];
     for (w, name) in [out, un_out].into_iter().zip(names) {
-        if let Some(w) = w
-            && w.finish().is_err()
-        {
-            error(format!("error closing {name}: -1"));
-            ret = 1;
+        let Some(w) = w else { continue };
+        match w.finish() {
+            Ok(()) => {}
+            // A CRAM container that htslib encodes in the `sam_write1` of a later record: the
+            // write fails (`check_sam_write1`), `stream_view` stops reading and the close
+            // succeeds.
+            Err(e) if cram_write::encode_failed_at_write(&e) => {
+                let why = cram_write::ENCODE_FAILURE_ERRNO;
+                error(format!("writing to {name} failed: {why}"));
+                error(format!("error reading file \"{}\": {why}", s.fn_in));
+                ret = 1;
+            }
+            Err(_) => {
+                error(format!("error closing {name}: -1"));
+                ret = 1;
+            }
         }
     }
     Ok(ret)
@@ -847,6 +858,9 @@ fn run_records(
         if let Some(w) = e.get_ref().and_then(|x| x.downcast_ref::<WriteFailed>()) {
             let suffix = match w.err.raw_os_error() {
                 Some(_) => format!(": {}", errno_text(&w.err)),
+                None if cram_write::encode_failed_at_write(&w.err) => {
+                    format!(": {}", cram_write::ENCODE_FAILURE_ERRNO)
+                }
                 None => String::new(),
             };
             let name = if w.un {
@@ -989,6 +1003,10 @@ fn run_records(
         };
         for r in regions {
             match region::parse(r, header) {
+                // `*` on an index with no placed or unplaced reads: `sam_itr_querys` is NULL.
+                Ok(Region::Unmapped) if ir.unmapped_query_fails() => eprintln!(
+                    "[main_samview] region \"{r}\" specifies an invalid region or unknown reference. Continue anyway."
+                ),
                 Err(_) => eprintln!(
                     "[main_samview] region \"{r}\" specifies an invalid region or unknown reference. Continue anyway."
                 ),

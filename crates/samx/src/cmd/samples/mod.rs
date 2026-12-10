@@ -78,7 +78,8 @@ fn load_dictionary(p: &mut Params, filename: &str) -> bool {
         }
         Err(()) => {
             // `print_error` adds `errno`: that of `fai_build3_core` failing to open the FASTA
-            // (`bgzf_open` reads its start, so a directory fails too).
+            // (`bgzf_open` reads its start, so a directory fails too), or else the ENOENT of
+            // `fai_load3` not finding the `.fai`, which a failed build leaves in place.
             let errno = File::open(filename)
                 .and_then(|mut f| f.read(&mut [0u8; 1]))
                 .err()
@@ -89,6 +90,10 @@ fn load_dictionary(p: &mut Params, filename: &str) -> bool {
                         .map_or(&s[..], |p| &s[..p])
                         .to_string();
                     format!(": {s}")
+                })
+                .or_else(|| {
+                    (!std::path::Path::new(&format!("{filename}.fai")).exists())
+                        .then(|| ": No such file or directory".to_string())
                 })
                 .unwrap_or_default();
             print_error(&format!("Cannot load index from \"{filename}\"{errno}"));
@@ -421,6 +426,18 @@ fn print_sample(
     p.out.write_all(&line)
 }
 
+/// Open a path given as raw bytes (a C string read from standard input).
+#[cfg(unix)]
+fn open_raw(raw: &[u8]) -> std::io::Result<File> {
+    use std::os::unix::ffi::OsStrExt;
+    File::open(std::ffi::OsStr::from_bytes(raw))
+}
+
+#[cfg(not(unix))]
+fn open_raw(raw: &[u8]) -> std::io::Result<File> {
+    File::open(String::from_utf8_lossy(raw).as_ref())
+}
+
 /// `print_samples`: `true` on success.
 fn print_samples(p: &mut Params, fname: &str, bai: Option<&str>) -> bool {
     if !readable_format(fname) {
@@ -493,7 +510,8 @@ fn print_samples(p: &mut Params, fname: &str, bai: Option<&str>) -> bool {
 }
 
 pub fn run(args: &[String]) -> Result<u8> {
-    let parsed = htsopts::getopt(args, "?hiXo:f:F:T:", &[]);
+    // `getopt_long` with no long-option table: `--help` is `invalid option -- '-'`.
+    let parsed = htsopts::getopt_short(args, "?hiXo:f:F:T:");
     let mut p = Params {
         out: Box::new(std::io::sink()),
         tag: *b"SM",
@@ -507,7 +525,8 @@ pub fn run(args: &[String]) -> Result<u8> {
         let (c, optarg) = match ev {
             Ev::Opt(c, a) => (c, a.unwrap_or_default()),
             // getopt reports unknown options as '?', which prints the usage and succeeds
-            Ev::Bad(_) => {
+            Ev::Bad(m) => {
+                eprintln!("samples: {m}");
                 print!("{USAGE}");
                 return Ok(0);
             }
@@ -587,8 +606,8 @@ pub fn run(args: &[String]) -> Result<u8> {
         let _ = std::io::stdin().lock().read_to_end(&mut data);
         for line in text_lines(data) {
             // a C string: the name ends at a NUL
-            let line = line.split(|&b| b == 0).next().unwrap_or_default();
-            let line = String::from_utf8_lossy(line).into_owned();
+            let raw_line = line.split(|&b| b == 0).next().unwrap_or_default();
+            let line = String::from_utf8_lossy(raw_line).into_owned();
             let mut bai: Option<String> = None;
             let mut name = line.as_str();
             if has_index_file {
@@ -607,6 +626,29 @@ pub fn run(args: &[String]) -> Result<u8> {
                         break;
                     }
                 }
+            }
+            // A name that is not UTF-8 and does not open: htslib's lines carry its raw bytes.
+            let raw = if has_index_file {
+                raw_line.split(|&b| b == b'\t').next().unwrap_or_default()
+            } else {
+                raw_line
+            };
+            if std::str::from_utf8(raw).is_err()
+                && let Err(e) = open_raw(raw)
+            {
+                let reason = errno_text(&e);
+                let _ = std::io::stdout().flush();
+                let mut err = std::io::stderr().lock();
+                if hts_log::enabled(1) {
+                    let _ = err.write_all(b"[E::hts_open_format] Failed to open file \"");
+                    let _ = err.write_all(raw);
+                    let _ = writeln!(err, "\" : {reason}");
+                }
+                let _ = err.write_all(b"samtools samples: Failed to open \"");
+                let _ = err.write_all(raw);
+                let _ = writeln!(err, "\" for reading: {reason}");
+                status = 1;
+                break;
             }
             if !print_samples(&mut p, name, bai.as_deref()) {
                 status = 1;

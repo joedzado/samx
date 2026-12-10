@@ -359,8 +359,9 @@ fn combine(o: &mut Opts, ver: Version, files: &[String], out: &mut dyn Write) ->
             }
         };
         if let Err(merge::ParseError(m)) = res {
-            if let Some(m) = m {
-                eprintln!("{m}");
+            if let Some(mut m) = m {
+                m.push(b'\n');
+                let _ = std::io::stderr().lock().write_all(&m);
             }
             eprintln!("Failed to parse checksum file '{f}'");
             return Err(255);
@@ -464,7 +465,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             'z' => match sanitize_options(&optarg) {
                 Ok(f) => o.sanitize = f,
                 Err(m) => {
-                    eprint!("samtools sanitize: {m}");
+                    eprintln!("samtools sanitize: {m}");
                     return Ok(1);
                 }
             },

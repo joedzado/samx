@@ -275,6 +275,13 @@ pub fn update_str(rec: &mut Vec<u8>, tag: &[u8; 2], data: &[u8]) -> Result<(), U
         Err(CorruptAux) => Err(UpdateError::Corrupt),
         Ok(Some(s)) => {
             if rec[s] != b'Z' {
+                samx_core::hts_log::error(
+                    "bam_aux_update_str",
+                    format_args!(
+                        "Called bam_aux_update_str for type '{}' instead of 'Z'",
+                        rec[s] as char
+                    ),
+                );
                 return Err(UpdateError::WrongType);
             }
             let vs = s + 1;

@@ -239,6 +239,10 @@ pub fn run(args: &[String]) -> Result<u8> {
     };
     let unaccounted_header = match (&o.unaccounted_name, &o.unaccounted_header_name) {
         (Some(_), Some(hname)) => {
+            if super::htsopts::garbage_text_input(hname) {
+                print_error(format!("Could not read header from \"{hname}\""));
+                return Ok(1);
+            }
             let h = match Input::open(hname, o.ga.input_reference(), 1) {
                 Ok((_, h)) => h,
                 Err(OpenError::Open(e)) => {
@@ -306,8 +310,8 @@ fn lossy(b: &[u8]) -> String {
 }
 
 /// What htslib's header parser (`sam_hrecs_update_hashes`) does that matters here: an `@RG`
-/// line without a (non-empty) `ID` fails the read (a repeated `@RG` ID was warned about as the
-/// header was read). The header is also kept the way htslib writes a parsed header: `@HD` first.
+/// line without an `ID` fails the read (a repeated `@RG` ID was warned about as the header was
+/// read; an empty `ID:` passes, and fails `count_RG` later). The header is also kept the way htslib writes a parsed header: `@HD` first.
 fn check_header(mut h: Header) -> Option<Header> {
     for l in h.text().split(|&b| b == b'\n') {
         // htslib reads an `@RG` line with an empty `ID:` (`init` then fails on it).

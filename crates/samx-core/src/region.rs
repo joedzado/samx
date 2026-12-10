@@ -816,6 +816,19 @@ impl IndexedReader {
         self.is_bam() || matches!(self.kind, Kind::Cram { .. })
     }
 
+    /// Whether htslib's `sam_itr_querys(idx, h, "*")` returns NULL: `hts_itr_off` finds no
+    /// reference with a metadata pseudo-bin and the index counts no unplaced reads (an index of
+    /// a file without records). BAI/CSI only.
+    pub fn unmapped_query_fails(&self) -> bool {
+        match &self.kind {
+            Kind::Bam { index, .. } => {
+                index.reference_sequences().all(|r| r.metadata().is_none())
+                    && index.unplaced_unmapped_record_count().unwrap_or(0) == 0
+            }
+            Kind::Cram { .. } => false,
+        }
+    }
+
     fn is_bam(&self) -> bool {
         matches!(&self.kind, Kind::Bam { reader, .. } if matches!(**reader, BgzfRecords::Bam(..)))
     }
