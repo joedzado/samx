@@ -503,6 +503,20 @@ fn cat_bam(
     } else {
         let had_h = header_arg.is_some();
         let mut new_h = header_arg.unwrap_or_else(|| headers[0].clone());
+        if had_h {
+            // `sam_hdr_dup(h)` drops htslib's records: the copy's first lookup parses the text
+            // again, logging what reading it logged.
+            let targets: Vec<(Vec<u8>, i64)> = new_h
+                .parsed()
+                .reference_sequences()
+                .iter()
+                .map(|(n, r)| (n.to_vec(), usize::from(r.length()) as i64))
+                .collect();
+            let _ = samx_core::hrecs::Hashes::fill(
+                targets.iter().map(|(n, l)| (n.as_slice(), *l)),
+                new_h.text(),
+            );
+        }
         for old in headers.iter().skip(usize::from(!had_h)) {
             if let Err(m) = merge_rg(&mut new_h, old) {
                 eprintln!("[cat_check_merge_hdr] ERROR: {m}");
@@ -629,7 +643,7 @@ fn sanitise_raw_header(mut raw: Vec<u8>) -> Vec<u8> {
     if last == b'\n' {
         return raw;
     }
-    eprintln!("[W::sam_hdr_sanitise] Missing trailing newline on SAM header. Possibly truncated");
+    // The warning came with the header read (`header_of`).
     if i < l_text {
         raw[8 + i] = b'\n';
     } else {

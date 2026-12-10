@@ -386,7 +386,7 @@ fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> io::Result<Header> {
         raw.discard_to_end()?;
     }
     let refs = hr.read_reference_sequences()?;
-    Header::from_text_and_refs(text, refs)
+    Header::from_bam(text, refs)
 }
 
 /// htslib's SAM parser repairs a few inconsistencies on input (same as `samx view`): unknown or

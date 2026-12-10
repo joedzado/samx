@@ -357,6 +357,20 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
         Err(OpenError::Header) => {
             // samtools carries on with a NULL header, which fails at the first header lookup.
+            if let Some(id) = &rg_id {
+                if rg_line.is_some() {
+                    eprintln!(
+                        "[init] Error adding RG line with ID:{} to the output header.",
+                        String::from_utf8_lossy(id)
+                    );
+                } else {
+                    eprintln!(
+                        "RG ID supplied does not exist in header. Supply full @RG line with -r instead?"
+                    );
+                }
+            } else {
+                eprintln!("No RG specified on command line or in existing header.");
+            }
             return Ok(1);
         }
     };
@@ -526,6 +540,18 @@ fn edit_header(
     mode: Mode,
 ) -> Option<Vec<u8>> {
     let id: Vec<u8>;
+    // The output header is a copy without htslib's records (`sam_hdr_dup`): the first lookup
+    // below builds them again, logging what reading the input logged.
+    let targets: Vec<(Vec<u8>, i64)> = header
+        .parsed()
+        .reference_sequences()
+        .iter()
+        .map(|(n, r)| (n.to_vec(), usize::from(r.length()) as i64))
+        .collect();
+    let mut hrecs = samx_core::hrecs::Hashes::fill(
+        targets.iter().map(|(n, l)| (n.as_slice(), *l)),
+        header.text(),
+    );
     if let Some(line) = rg_line {
         let rid = rg_id.expect("set with the line").to_vec();
         let text = header.text().to_vec();
@@ -533,6 +559,9 @@ fn edit_header(
         if let Some(i) = find_rg(&text, &rid) {
             if overwrite_hdr_rg {
                 ls.remove(i);
+                if let Some(h) = &mut hrecs {
+                    h.remove_rg(&rid);
+                }
             } else {
                 eprintln!(
                     "[init] RG line with ID:{} already present in the header. Use -w to overwrite.",
@@ -546,6 +575,10 @@ fn edit_header(
             .flat_map(|l| l.iter().chain(b"\n"))
             .copied()
             .collect();
+        // `sam_hdr_add_lines`' messages.
+        if let Some(h) = &mut hrecs {
+            let _ = samx_core::hrecs::parse_lines_into(h, line);
+        }
         let Some(added) = parse_added(line, &kept) else {
             eprintln!(
                 "[init] Error adding RG line with ID:{} to the output header.",
@@ -675,7 +708,9 @@ fn readgroupise(
         }
         Err(Err(ReadError(m))) => {
             let _ = std::io::stdout().flush();
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             print_error("[readgroupise] Error reading from input file");
             Err(())
         }

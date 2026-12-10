@@ -237,7 +237,8 @@ fn mating_core(
             "[bam_mating_core] ERROR: Coordinate sorted, require grouped/sorted by queryname.",
         ));
     }
-    htsopts::hd_to_top(header).map_err(|_| fail("samtools fixmate: failed to update the header"))?;
+    htsopts::hd_to_top(header)
+        .map_err(|_| fail("samtools fixmate: failed to update the header"))?;
     if let Some(cl) = pg {
         header
             .add_pg(cl)
@@ -288,10 +289,9 @@ fn mating_core(
         Ok(()) => {}
         Err(Ok(e)) => return Err(e),
         Err(Err(ReadError(m))) => {
-            return Err(Fail::Msg(vec![
-                m,
-                "samtools fixmate: Couldn't read from input file".into(),
-            ]));
+            let mut v: Vec<String> = (!m.is_empty()).then_some(m).into_iter().collect();
+            v.push("samtools fixmate: Couldn't read from input file".into());
+            return Err(Fail::Msg(v));
         }
     }
     if !group.is_empty() {

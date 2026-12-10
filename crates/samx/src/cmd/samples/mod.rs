@@ -193,8 +193,17 @@ fn readable_format(path: &str) -> bool {
 
 /// Whether `path` is SAM text (plain or compressed), as opposed to BAM or CRAM.
 fn is_sam_text(path: &str) -> bool {
+    !matches!(binary_magic(path), Some(b"BAM\x01" | b"CRAM"))
+}
+
+fn is_bam(path: &str) -> bool {
+    binary_magic(path) == Some(b"BAM\x01")
+}
+
+/// The first four (decompressed) bytes of the file.
+fn binary_magic(path: &str) -> Option<&'static [u8; 4]> {
     let Ok(mut f) = File::open(path) else {
-        return true;
+        return None;
     };
     let mut head = Vec::new();
     let _ = Read::by_ref(&mut f).take(1 << 16).read_to_end(&mut head);
@@ -205,7 +214,13 @@ fn is_sam_text(path: &str) -> bool {
             .read_to_end(&mut out);
         head = out;
     }
-    !(head.starts_with(b"BAM\x01") || head.starts_with(b"CRAM"))
+    if head.starts_with(b"BAM\x01") {
+        Some(b"BAM\x01")
+    } else if head.starts_with(b"CRAM") {
+        Some(b"CRAM")
+    } else {
+        None
+    }
 }
 
 /// `kget_int32`/`kget_int64` on a `.crai` text: the value, or `None` where htslib gives up.
@@ -410,6 +425,13 @@ fn print_samples(p: &mut Params, fname: &str, bai: Option<&str>) -> bool {
         })
         .collect();
     let indexed = p.test_index && has_index(fname, bai, ref_seqs.len());
+    if is_bam(fname) {
+        // `sam_hdr_count_lines` parses a BAM header's text now, logging what htslib logs.
+        let targets = ref_seqs.iter().map(|(n, l)| (n.as_slice(), i64::from(*l)));
+        if let Ok(mut h) = samx_core::hrecs::Hashes::with_targets(targets) {
+            let _ = samx_core::hrecs::parse_lines_into(&mut h, &header.sam_text());
+        }
+    }
 
     let mut set = StrSet::new();
     let mut count = 0usize;

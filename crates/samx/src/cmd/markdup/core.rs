@@ -793,7 +793,9 @@ impl<'a> Md<'a> {
                         if old != ori_name.as_slice()
                             && rb::update_str(&mut self.em(cid).b, b"do", &ori_name).is_err()
                         {
-                            return Err(fail("samtools markdup: error, unable to update 'do' tag."));
+                            return Err(fail(
+                                "samtools markdup: error, unable to update 'do' tag.",
+                            ));
                         }
                     }
                     None => {
@@ -1117,7 +1119,9 @@ impl<'a> Md<'a> {
             && (b.tid() < self.prev_tid
                 || (b.tid() == self.prev_tid && (b.pos() as i64) < self.prev_coord))
         {
-            return Err(fail("samtools markdup: error, not in coordinate sorted order."));
+            return Err(fail(
+                "samtools markdup: error, not in coordinate sorted order.",
+            ));
         }
         self.prev_coord = b.pos() as i64;
         self.prev_tid = b.tid();
@@ -1494,7 +1498,10 @@ pub fn mark_duplicates(
                         "[tmp_file] Error: unable to create tmp file {}.1.",
                         p.prefix
                     ),
-                    format!("samtools markdup: error, unable to open tmp file {}.", p.prefix),
+                    format!(
+                        "samtools markdup: error, unable to open tmp file {}.",
+                        p.prefix
+                    ),
                 ]));
             }
         }
@@ -1529,10 +1536,9 @@ pub fn mark_duplicates(
         Ok(()) => {}
         Err(Ok(e)) => return Err(e),
         Err(Err(ReadError(m))) => {
-            return Err(Fail(vec![
-                m,
-                "samtools markdup: error, truncated input file.".into(),
-            ]));
+            let mut v: Vec<String> = (!m.is_empty()).then_some(m).into_iter().collect();
+            v.push("samtools markdup: error, truncated input file.".into());
+            return Err(Fail(v));
         }
     }
     md.write_out(true)?;
@@ -1550,8 +1556,8 @@ pub fn mark_duplicates(
             .map_err(|_| fail("samtools markdup: error, unable to end tmp writing."))?;
         let name = temp_name.0.clone().unwrap_or_default();
         drop(f);
-        let f =
-            File::open(&name).map_err(|_| fail("samtools markdup: error, failed to read tmp file."))?;
+        let f = File::open(&name)
+            .map_err(|_| fail("samtools markdup: error, failed to read tmp file."))?;
         supplementary_pass(p, &hdr, f, w, &dup_hash, &mut stats)?;
     }
     drop(temp_name);

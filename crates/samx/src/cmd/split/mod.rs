@@ -306,20 +306,12 @@ fn lossy(b: &[u8]) -> String {
 }
 
 /// What htslib's header parser (`sam_hrecs_update_hashes`) does that matters here: an `@RG`
-/// line without a (non-empty) `ID` fails the read, a repeated `@RG` ID is only warned about (the
-/// later line stays in the text but not in the lookup). The header is also kept the way htslib
-/// writes a parsed header: `@HD` first.
+/// line without a (non-empty) `ID` fails the read (a repeated `@RG` ID was warned about as the
+/// header was read). The header is also kept the way htslib writes a parsed header: `@HD` first.
 fn check_header(mut h: Header) -> Option<Header> {
-    let mut seen: HashSet<Vec<u8>> = HashSet::new();
     for l in h.text().split(|&b| b == b'\n') {
         if l.starts_with(b"@RG\t") {
-            let id = rg_id(l)?;
-            if !seen.insert(id.to_vec()) {
-                warn(format!(
-                    "[W::sam_hrecs_update_hashes] Duplicate entry \"{}\" in sam header",
-                    lossy(id)
-                ));
-            }
+            rg_id(l)?;
         }
     }
     // htslib builds the records from the reference list first: an `@SQ` length the input
@@ -327,6 +319,23 @@ fn check_header(mut h: Header) -> Option<Header> {
     h.sync_ln().ok()?;
     htsopts::hd_to_top(&mut h).ok()?;
     Some(h)
+}
+
+/// `sam_hdr_dup` drops htslib's records, so the copy's first lookup parses the text again,
+/// logging what reading it logged (a repeated `@RG` ID, say).
+fn log_fill(h: &Header) {
+    if fuzzing::quiet() {
+        return;
+    }
+    let targets: Vec<(Vec<u8>, i64)> = h
+        .parsed()
+        .reference_sequences()
+        .iter()
+        .map(|(n, r)| (n.to_vec(), usize::from(r.length()) as i64))
+        .collect();
+    let _ = io::stdout().flush();
+    let _ =
+        samx_core::hrecs::Hashes::fill(targets.iter().map(|(n, l)| (n.as_slice(), *l)), h.text());
 }
 
 /// The `ID` of an `@RG` line; an empty value counts as missing.
@@ -500,6 +509,7 @@ impl Split<'_> {
     /// `samtools_add_pg_line`).
     fn dup_header(&self) -> Result<Header, ()> {
         let mut h = self.merged.clone();
+        log_fill(&h);
         if let Some(cl) = self.arg_list {
             h.add_pg(cl).map_err(|_| ())?;
         }
@@ -717,6 +727,7 @@ impl Split<'_> {
             };
             // `sam_hdr_remove_except` + `samtools_add_pg_line`
             let mut hdr = self.merged.clone();
+            log_fill(&hdr);
             let mut found = false;
             hdr.retain_lines(|l| {
                 if !l.starts_with(b"@RG\t") {
@@ -826,7 +837,9 @@ impl Split<'_> {
             Ok(()) => {}
             Err(Ok(())) => return Err(()),
             Err(Err(ReadError(m))) => {
-                warn(m);
+                if !m.is_empty() {
+                    warn(m);
+                }
                 print_error(if first {
                     "Could not read first input record"
                 } else {

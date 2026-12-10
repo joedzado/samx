@@ -11,6 +11,7 @@ pub mod faidx;
 pub mod fastq;
 pub mod format;
 pub mod header;
+pub mod hrecs;
 pub mod index;
 pub mod io;
 pub mod pg;

@@ -1198,7 +1198,9 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> 
         Ok(()) => 0,
         Err(Ok(code)) => code,
         Err(Err(ReadError(m))) => {
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             eprintln!("[depad] truncated file.");
             1
         }

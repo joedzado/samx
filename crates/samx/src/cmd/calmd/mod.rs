@@ -742,7 +742,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
         Err(Err(ReadError(m))) => {
             let _ = std::io::stdout().flush();
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             eprintln!("[bam_fillmd] Error reading input.");
             code = 1;
         }

@@ -355,11 +355,13 @@ impl AlignmentReader {
             Inner::Sam(r) => {
                 r.header_reader().read_to_end(&mut text)?;
                 self.sam_lines = count_lines(&text);
+                check_sam_header(&text, self.fai_list.as_deref())?;
                 sam_header(text, self.fai_list.as_deref())
             }
             Inner::SamGz(r) => {
                 r.header_reader().read_to_end(&mut text)?;
                 self.sam_lines = count_lines(&text);
+                check_sam_header(&text, self.fai_list.as_deref())?;
                 sam_header(text, self.fai_list.as_deref())
             }
             Inner::Bam(r) => {
@@ -373,7 +375,11 @@ impl AlignmentReader {
                     .take(u64::from(u32::from_le_bytes(l_text)))
                     .read_to_end(&mut text)?;
                 let refs = r.header_reader().read_reference_sequences()?;
-                Header::from_text_and_refs(text, refs)
+                // `sam_hdr_sanitise`: its messages, and a line not starting with `@` fails.
+                if crate::hrecs::sanitise(&text).is_err() {
+                    return Err(header_failed());
+                }
+                Header::from_bam(text, refs)
             }
             Inner::Cram(r) => {
                 let mut header = read_cram_header(r)?;
@@ -659,6 +665,16 @@ fn sam_header(mut text: Vec<u8>, fai_list: Option<&Path>) -> io::Result<Header> 
         }
     }
     Header::from_text(text)
+}
+
+/// `sam_hdr_build_from_sam_file`'s checks on a SAM header text (logged as htslib logs them).
+fn check_sam_header(text: &[u8], fai_list: Option<&Path>) -> io::Result<()> {
+    crate::hrecs::check_sam_file(text, fai_list).map_err(|()| header_failed())
+}
+
+/// `sam_hdr_read` failed after logging why.
+fn header_failed() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, sam::samx_log::Reported)
 }
 
 /// The lines of a SAM header text (htslib counts each as it reads it).

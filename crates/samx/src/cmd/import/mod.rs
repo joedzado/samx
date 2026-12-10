@@ -392,70 +392,11 @@ fn order_string(width: i32, n: u64) -> Vec<u8> {
     s
 }
 
-/// The lines of `-r`/`-R` as `sam_hdr_add_lines` checks them: each starts `@` and a two-letter
-/// type, then tab-separated `XX:value` fields (`@CO` takes free text); an `@RG` needs `ID`
-/// and an `@SQ` needs `SN` and `LN`. `false` is htslib's parse error.
+/// The lines of `-r`/`-R` as `sam_hdr_add_lines` checks them (`sam_hrecs_parse_lines`, logging
+/// what htslib logs). `false` is htslib's parse error.
 fn header_lines_ok(text: &[u8]) -> bool {
-    let len = text.len();
-    if len < 3 {
-        return len == 0 || text[0] == 0;
-    }
-    let mut i = 0;
-    while i < len - 3 && text[i] != 0 {
-        let h = &text[i..];
-        if h[0] != b'@' || !h[1].is_ascii_alphabetic() || !h[2].is_ascii_alphabetic() {
-            return false;
-        }
-        if h.len() < 3 || h.get(3) == Some(&b'\n') {
-            return false;
-        }
-        let typ = [h[1], h[2]];
-        let rest = &h[3..];
-        let mut tags: Vec<&[u8]> = Vec::new();
-        let line_len = if typ == *b"CO" {
-            if rest.first() != Some(&b'\t') {
-                return false;
-            }
-            let mut j = 1;
-            while j < rest.len() && rest[j] != 0 && rest[j] != b'\n' {
-                j += 1;
-            }
-            j
-        } else {
-            let mut k = 0;
-            loop {
-                if k == rest.len() || rest[k] != b'\t' {
-                    return false;
-                }
-                k += 1;
-                let mut j = k;
-                while j < rest.len() && rest[j] != 0 && rest[j] != b'\n' && rest[j] != b'\t' {
-                    j += 1;
-                }
-                if j - k < 3 || rest[k + 2] != b':' {
-                    return false;
-                }
-                tags.push(&rest[k..j]);
-                k = j;
-                if !(k < rest.len() && rest[k] != 0 && rest[k] != b'\n') {
-                    break;
-                }
-            }
-            k
-        };
-        let has = |t: &[u8]| tags.iter().any(|f| f.starts_with(t));
-        match &typ {
-            b"RG" if !has(b"ID:") => {
-                let _ = io::stdout().flush();
-                eprintln!("[E::sam_hrecs_update_hashes] Header includes @RG line with no ID: tag");
-                return false;
-            }
-            b"SQ" if !has(b"SN:") || !has(b"LN:") => return false,
-            _ => {}
-        }
-        i += line_len + 3 + 1;
-    }
-    true
+    let _ = io::stdout().flush();
+    samx_core::hrecs::parse_lines(text).is_ok()
 }
 
 /// `import_fastq`: `Ok(true)` for success (exit 0).

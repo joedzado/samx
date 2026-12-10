@@ -441,7 +441,12 @@ fn collate(
         bins.abandon();
         return Err(vec![m]);
     }
-    let read_fail = |m: String| vec![m, "Error reading input file".to_string()];
+    // `m` is empty when htslib's own lines were already logged.
+    let read_fail = |m: String| {
+        let mut v: Vec<String> = (!m.is_empty()).then_some(m).into_iter().collect();
+        v.push("Error reading input file".to_string());
+        v
+    };
     if cfg.fast {
         match collate_fast(input, header, out, &mut bins, cfg.store_max) {
             Ok(()) => {}

@@ -11,6 +11,24 @@ thread_local! {
     static CAPTURED: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
 }
 
+/// htslib's `hts_verbose` (3, warnings, by default).
+static VERBOSITY: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(3);
+
+/// Set htslib's `hts_verbose`: `[E::` lines need 1, `[W::` lines 3, `[M::` / `[I::` lines 4.
+pub fn set_verbosity(v: i32) {
+    VERBOSITY.store(v, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn enabled(line: &[u8]) -> bool {
+    let need = match line.get(..4) {
+        Some(b"[E::") => 1,
+        Some(b"[W::") => 3,
+        Some(b"[M::" | b"[I::") => 4,
+        _ => return true,
+    };
+    VERBOSITY.load(std::sync::atomic::Ordering::Relaxed) >= need
+}
+
 /// Keep this thread's log lines (until [`take`]) instead of writing them.
 pub fn capture() {
     CAPTURED.with(|c| *c.borrow_mut() = Some(Vec::new()));
@@ -29,6 +47,9 @@ pub fn pending() -> bool {
 
 /// Write `line` (without its newline) as a log line.
 pub fn log(line: &[u8]) {
+    if !enabled(line) {
+        return;
+    }
     let kept = CAPTURED.with(|c| match c.borrow_mut().as_mut() {
         Some(buf) => {
             buf.extend_from_slice(line);
