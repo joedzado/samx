@@ -1,6 +1,6 @@
 {
  "addreplacerg": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -44,19 +44,23 @@
    "--verbosity"
   ],
   "pass": 86,
+  "stderr_differs": [
+   "reference"
+  ],
   "total": 86
  },
  "addreplacerg_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 6,
+  "stderr_differs": [],
   "total": 6
  },
  "ampliconclip": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -122,10 +126,14 @@
    "--verbosity"
   ],
   "pass": 107,
+  "stderr_differs": [
+   "err-out-dir",
+   "err-rejects-dir"
+  ],
   "total": 107
  },
  "ampliconstats": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -205,10 +213,14 @@
    "--verbosity"
   ],
   "pass": 86,
+  "stderr_differs": [
+   "stdin-implicit",
+   "stdin-dash"
+  ],
   "total": 86
  },
  "bedcov": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -244,10 +256,11 @@
    "--verbosity"
   ],
   "pass": 109,
+  "stderr_differs": [],
   "total": 109
  },
  "calmd": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -301,28 +314,36 @@
    "--verbosity"
   ],
   "pass": 62,
+  "stderr_differs": [
+   "realn-missing-ref",
+   "realn-reads",
+   "realn-redo-tags",
+   "threads-bytes"
+  ],
   "total": 62
  },
  "calmd_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 5,
+  "stderr_differs": [],
   "total": 5
  },
  "calmd_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 5,
+  "stderr_differs": [],
   "total": 5
  },
  "cat": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -366,19 +387,21 @@
    "-@"
   ],
   "pass": 240,
+  "stderr_differs": [],
   "total": 240
  },
  "cat_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 27,
+  "stderr_differs": [],
   "total": 27
  },
  "checksum": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -470,10 +493,17 @@
    "--reference"
   ],
   "pass": 372,
+  "stderr_differs": [
+   "z-bad",
+   "reference-missing",
+   "o-empty-name",
+   "merge-bam-input",
+   "merge-m-many-cols"
+  ],
   "total": 372
  },
  "collate": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -515,19 +545,23 @@
    "--verbosity"
   ],
   "pass": 175,
+  "stderr_differs": [
+   "err-cram-no-ref"
+  ],
   "total": 175
  },
  "collate_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 9,
+  "stderr_differs": [],
   "total": 9
  },
  "consensus": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -673,10 +707,13 @@
    "--write-index"
   ],
   "pass": 1084,
+  "stderr_differs": [
+   "in-edge_sam_gz-fasta-thr"
+  ],
   "total": 1084
  },
  "coverage": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -752,37 +789,43 @@
    "--verbosity"
   ],
   "pass": 115,
+  "stderr_differs": [],
   "total": 115
  },
  "coverage_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 3,
+  "stderr_differs": [],
   "total": 3
  },
  "coverage_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 9,
+  "stderr_differs": [],
   "total": 9
  },
  "cram_read": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 49,
+  "stderr_differs": [
+   "ext-no-reference"
+  ],
   "total": 49
  },
  "cram_size": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -807,20 +850,22 @@
    "--verbosity",
    "--write-index"
   ],
-  "pass": 451,
-  "total": 451
+  "pass": 464,
+  "stderr_differs": [],
+  "total": 464
  },
  "cram_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 72,
+  "stderr_differs": [],
   "total": 72
  },
  "depad": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -860,19 +905,28 @@
    "--verbosity"
   ],
   "pass": 96,
+  "stderr_differs": [
+   "e-fa-missing",
+   "e-fa-missing-noemb",
+   "e-trunc",
+   "e-trunc-hdr",
+   "idx-csi",
+   "idx-sgz"
+  ],
   "total": 96
  },
  "depad_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 10,
+  "stderr_differs": [],
   "total": 10
  },
  "depth": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -932,28 +986,31 @@
    "-m"
   ],
   "pass": 159,
+  "stderr_differs": [],
   "total": 159
  },
  "depth_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 2,
+  "stderr_differs": [],
   "total": 2
  },
  "depth_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 10,
+  "stderr_differs": [],
   "total": 10
  },
  "dict": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -995,10 +1052,11 @@
    "--help"
   ],
   "pass": 35,
+  "stderr_differs": [],
   "total": 35
  },
  "faidx": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1050,10 +1108,16 @@
    "--verbosity"
   ],
   "pass": 224,
+  "stderr_differs": [
+   "idxerr-trunc-bgzf",
+   "idxerr-corrupt-bgzf",
+   "input-bgzf-truncated",
+   "input-bgzf-corrupt"
+  ],
   "total": 224
  },
  "fasta": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1147,10 +1211,11 @@
    "--write-index"
   ],
   "pass": 35,
+  "stderr_differs": [],
   "total": 35
  },
  "fastq": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1244,10 +1309,16 @@
    "--write-index"
   ],
   "pass": 190,
+  "stderr_differs": [
+   "err-output-dir",
+   "err-index-dir",
+   "err-singleton-dir",
+   "err-cram-no-ref"
+  ],
   "total": 190
  },
  "fixmate": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1289,46 +1360,60 @@
    "--verbosity"
   ],
   "pass": 80,
+  "stderr_differs": [
+   "opt-basemods",
+   "basemods-bytes-mn-quirk",
+   "basemods-supfirst-bytes",
+   "opt-all",
+   "opt-M-sanitize-off",
+   "opt-M-m"
+  ],
   "total": 80
  },
  "fixmate_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 6,
+  "stderr_differs": [
+   "threads2"
+  ],
   "total": 6
  },
  "fixmate_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 6,
+  "stderr_differs": [],
   "total": 6
  },
  "fixmate_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 6,
+  "stderr_differs": [],
   "total": 6
  },
  "flags": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 52,
+  "stderr_differs": [],
   "total": 52
  },
  "flagstat": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1350,19 +1435,24 @@
    "--write-index"
   ],
   "pass": 221,
+  "stderr_differs": [
+   "threads-trunc-bam",
+   "cram-reference-missing"
+  ],
   "total": 221
  },
  "flagstat_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 11,
+  "stderr_differs": [],
   "total": 11
  },
  "fqidx": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1378,10 +1468,11 @@
    "-h"
   ],
   "pass": 27,
+  "stderr_differs": [],
   "total": 27
  },
  "head": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1411,10 +1502,15 @@
    "--write-index"
   ],
   "pass": 200,
+  "stderr_differs": [
+   "err-gzip_trunc.sam.gz",
+   "ref-cram-missing",
+   "ifo-block-size"
+  ],
   "total": 200
  },
  "idxstats": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1434,19 +1530,32 @@
    "--write-index"
   ],
   "pass": 210,
+  "stderr_differs": [
+   "threads-missing-arg",
+   "ifopt-missing-arg",
+   "opt-O-unknown",
+   "opt-unknown-short",
+   "opt-unknown-long",
+   "opt-help",
+   "opt-h",
+   "err-garbage-text",
+   "err-not-sam-gz",
+   "cram-reference-missing"
+  ],
   "total": 210
  },
  "idxstats_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 8,
+  "stderr_differs": [],
   "total": 8
  },
  "import": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1524,19 +1633,24 @@
    "-h"
   ],
   "pass": 100,
+  "stderr_differs": [
+   "order-existing-int-str",
+   "missing-input"
+  ],
   "total": 100
  },
  "import_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 7,
+  "stderr_differs": [],
   "total": 7
  },
  "index": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1566,28 +1680,33 @@
    "--threads"
   ],
   "pass": 102,
+  "stderr_differs": [
+   "error-index-as-input"
+  ],
   "total": 102
  },
  "index_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 34,
+  "stderr_differs": [],
   "total": 34
  },
  "index_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 5,
+  "stderr_differs": [],
   "total": 5
  },
  "markdup": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1663,37 +1782,43 @@
    "--verbosity"
   ],
   "pass": 96,
+  "stderr_differs": [
+   "supp-tmp-bad-dir"
+  ],
   "total": 96
  },
  "markdup_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 7,
+  "stderr_differs": [],
   "total": 7
  },
  "markdup_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 3,
+  "stderr_differs": [],
   "total": 3
  },
  "markdup_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 11,
+  "stderr_differs": [],
   "total": 11
  },
  "merge": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1757,28 +1882,35 @@
    "--verbosity"
   ],
   "pass": 219,
+  "stderr_differs": [
+   "header-file-garbage",
+   "bed-r2-lost-order",
+   "bed-r3-e"
+  ],
   "total": 219
  },
  "merge_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 7,
+  "stderr_differs": [],
   "total": 7
  },
  "merge_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 14,
+  "stderr_differs": [],
   "total": 14
  },
  "mpileup": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1926,19 +2058,21 @@
    "--verbosity"
   ],
   "pass": 272,
+  "stderr_differs": [],
   "total": 272
  },
  "mpileup_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 8,
+  "stderr_differs": [],
   "total": 8
  },
  "phase": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -1982,10 +2116,13 @@
    "--verbosity"
   ],
   "pass": 62,
+  "stderr_differs": [
+   "b-bad-dir"
+  ],
   "total": 62
  },
  "quickcheck": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -1999,10 +2136,14 @@
    "-u"
   ],
   "pass": 167,
+  "stderr_differs": [
+   "long-option",
+   "verbosity-many"
+  ],
   "total": 167
  },
  "reference": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2034,10 +2175,13 @@
    "--verbosity"
   ],
   "pass": 154,
+  "stderr_differs": [
+   "md-trunc"
+  ],
   "total": 154
  },
  "reheader": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2061,19 +2205,26 @@
    "--command"
   ],
   "pass": 77,
+  "stderr_differs": [
+   "bam-truncated",
+   "cram30-in-place-no-room",
+   "cram21-in-place-no-room",
+   "command-fails"
+  ],
   "total": 77
  },
  "reheader_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 7,
+  "stderr_differs": [],
   "total": 7
  },
  "reset": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2113,19 +2264,24 @@
    "--threads"
   ],
   "pass": 64,
+  "stderr_differs": [
+   "missing-input",
+   "out-bad-dir"
+  ],
   "total": 64
  },
  "reset_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 5,
+  "stderr_differs": [],
   "total": 5
  },
  "samples": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2149,10 +2305,24 @@
    "-?"
   ],
   "pass": 270,
+  "stderr_differs": [
+   "_t-missing-arg",
+   "o-missing-arg",
+   "f-empty-ref",
+   "f-bam-as-ref",
+   "f-missing-arg",
+   "_f-missing-arg",
+   "usage-long",
+   "usage-long-help",
+   "usage-unknown",
+   "usage-unknown2",
+   "usage-after-file",
+   "stdin-bam-as-list"
+  ],
   "total": 270
  },
  "sort": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2198,37 +2368,50 @@
    "--verbosity"
   ],
   "pass": 164,
+  "stderr_differs": [
+   "err-missing-input-with-o",
+   "err-output-fmt-unknown",
+   "err-not-alignments",
+   "err-empty-input",
+   "err-empty-stdin",
+   "err-temp-dir-missing"
+  ],
   "total": 164
  },
  "sort_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 15,
+  "stderr_differs": [],
   "total": 15
  },
  "sort_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 40,
+  "stderr_differs": [
+   "aux-double-cram"
+  ],
   "total": 40
  },
  "sort_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 9,
+  "stderr_differs": [],
   "total": 9
  },
  "split": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2272,19 +2455,28 @@
    "--verbosity"
   ],
   "pass": 283,
+  "stderr_differs": [
+   "rg-empty-id",
+   "h-garbage",
+   "g-reference-missing"
+  ],
   "total": 283
  },
  "split_xread": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 178,
+  "stderr_differs": [
+   "xread-sx-rg_2.bam-count",
+   "xread-sx-rg_z2.sam-count"
+  ],
   "total": 178
  },
  "stats": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2346,19 +2538,26 @@
    "--write-index"
   ],
   "pass": 230,
+  "stderr_differs": [
+   "rich-reg-sam",
+   "rich-reg-noindex",
+   "rich-cram-threads1",
+   "rich-cram-threads3"
+  ],
   "total": 230
  },
  "stats_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 5,
+  "stderr_differs": [],
   "total": 5
  },
  "targetcut": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2386,10 +2585,11 @@
    "--verbosity"
   ],
   "pass": 33,
+  "stderr_differs": [],
   "total": 33
  },
  "tview": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2425,10 +2625,19 @@
    "--threads"
   ],
   "pass": 180,
+  "stderr_differs": [
+   "p-20",
+   "p-bad-00",
+   "p-bad-02",
+   "p-bad-05",
+   "p-bad-06",
+   "p-bad-10",
+   "X-h"
+  ],
   "total": 180
  },
  "view": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2522,10 +2731,15 @@
    "-S"
   ],
   "pass": 212,
+  "stderr_differs": [
+   "err-region-sam",
+   "err-region-sam-o",
+   "err-_m-sam"
+  ],
   "total": 212
  },
  "view_bzp": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2545,28 +2759,43 @@
    "--fetch-pairs"
   ],
   "pass": 75,
+  "stderr_differs": [
+   "z-bad",
+   "z-upper",
+   "z-cram",
+   "P-unknown-ref",
+   "P-no-index"
+  ],
   "total": 75
  },
  "view_core": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 209,
+  "stderr_differs": [
+   "htslib-range.cram"
+  ],
   "total": 209
  },
  "view_cram": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 71,
+  "stderr_differs": [
+   "threads4-small-slices",
+   "bad-version",
+   "version-4.0"
+  ],
   "total": 71
  },
  "view_expr": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "not-run",
   "failed": [],
   "flags_covered": [
@@ -2576,10 +2805,11 @@
    "-e"
   ],
   "pass": 154,
+  "stderr_differs": [],
   "total": 154
  },
  "view_fastq": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [
@@ -2593,24 +2823,35 @@
    "--output-fmt-option"
   ],
   "pass": 86,
+  "stderr_differs": [
+   "in-umi-regex-bad",
+   "out-regex-bad",
+   "in-binary-fourth-byte"
+  ],
   "total": 86
  },
  "view_review": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 56,
+  "stderr_differs": [],
   "total": 56
  },
  "view_samfmt": {
-  "at": "2026-12-09T01:03+05:30",
+  "at": "2026-12-10T18:40+05:30",
   "cross_read": "pass",
   "failed": [],
   "flags_covered": [],
   "flags_total": [],
   "pass": 92,
+  "stderr_differs": [
+   "partial-sq-region-nopg",
+   "aux-double-cram",
+   "aux-double-bamin-cram"
+  ],
   "total": 92
  }
 }
