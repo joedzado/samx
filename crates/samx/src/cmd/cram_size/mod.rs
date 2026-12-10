@@ -17,6 +17,7 @@ use anyhow::Result;
 use self::comp::Cid2Ds;
 use self::cram::{FileSrc, Reader, Source, StreamSrc};
 use super::htsopts::{Ev, add_fmt_option, getopt, parse_int_value};
+use super::quickcheck::detect::{Exact, detect};
 
 const USAGE: &str = "Usage: samtools cram_size [-ve] [-o out.size] [in.cram]\n";
 
@@ -333,32 +334,38 @@ fn itf8_size(v: i64) -> i64 {
     }
 }
 
-/// `cram_dopen`: the file definition and the SAM header container. `None` means htslib could not
-/// open the file as CRAM; the CRAM major version otherwise.
-fn open<S: Source>(rd: &mut Reader<S>) -> Option<u8> {
+/// `cram_dopen`: the file definition and the SAM header container (format detection has passed).
+/// `None` means htslib could not open the file as CRAM (after its own messages); the CRAM major
+/// and minor version otherwise.
+fn open<S: Source>(rd: &mut Reader<S>) -> Option<(u8, u8)> {
     let mut def = [0u8; 26];
-    if !rd.read_exact(&mut def) || &def[..4] != b"CRAM" {
+    if !rd.read_exact(&mut def) || &def[..4] != b"CRAM" || def[4] == 0 {
         return None;
     }
-    // Format detection wants a plausible version, the file definition reader a major of 4 or less.
-    if !(1..=4).contains(&def[4]) || def[5] > 7 {
+    let (major, minor) = (def[4], def[5]);
+    if major > 4 {
+        rd.log().e(
+            "cram_read_file_def",
+            format_args!(
+                "CRAM version number mismatch. Expected 1.x, 2.x, 3.x or 4.x, got {major}.{minor}"
+            ),
+        );
         return None;
     }
-    let major = def[4];
     if major == 1 {
         let len = rd.i32le()?;
         if len < 0 {
             return None;
         }
         rd.read_vec(len as usize)?;
-        return Some(major);
+        return Some((major, minor));
     }
-    let c = rd.container(major)?;
+    let c = rd.container(major, minor)?;
     if c.num_blocks < 1 {
         return None;
     }
     let b = rd.block(major)?;
-    let text = b.uncompress(major, rd.check_crc)?;
+    let text = b.uncompress(major, rd.check_crc, rd.log())?;
     let hl = i32::from_le_bytes(text.get(..4)?.try_into().ok()?);
     if hl < 0 || (b.head.usize_ as i64) - 4 < hl as i64 {
         return None;
@@ -380,18 +387,18 @@ fn open<S: Source>(rd: &mut Reader<S>) -> Option<u8> {
     {
         return None;
     }
-    Some(major)
+    Some((major, minor))
 }
 
 /// The container loop of `cram_size`. `Err` is "Failed in decoding CRAM file".
 fn scan<S: Source>(
     rd: &mut Reader<S>,
-    major: u8,
+    (major, minor): (u8, u8),
     st: &mut State,
     out: &mut dyn Write,
     encodings: bool,
 ) -> Result<(), ()> {
-    while let Some(c) = rd.container(major) {
+    while let Some(c) = rd.container(major, minor) {
         if c.is_empty_marker() {
             rd.block_peek(major).ok_or(())?;
             continue;
@@ -403,12 +410,12 @@ fn scan<S: Source>(
         let hdr = {
             let text;
             let payload = if b.head.method != 0 {
-                text = b.uncompress(major, rd.check_crc).ok_or(())?;
+                text = b.uncompress(major, rd.check_crc, rd.log()).ok_or(())?;
                 &text[..]
             } else {
                 &b.data[..]
             };
-            comp::decode(payload, major).ok_or(())?
+            comp::decode(payload, major, rd.log()).ok_or(())?
         };
         if encodings {
             let body = hdr.describe();
@@ -425,12 +432,12 @@ fn scan<S: Source>(
             let sh = {
                 let text;
                 let payload = if b.head.method != 0 {
-                    text = b.uncompress(major, rd.check_crc).ok_or(())?;
+                    text = b.uncompress(major, rd.check_crc, rd.log()).ok_or(())?;
                     &text[..]
                 } else {
                     &b.data[..]
                 };
-                comp::slice_header(payload, b.head.ctype, major).ok_or(())?
+                comp::slice_header(payload, b.head.ctype, major, rd.log()).ok_or(())?
             };
             if sh.ref_base_id >= 0 {
                 if st.ref_blk_used == -1 {
@@ -453,30 +460,86 @@ fn scan<S: Source>(
     Ok(())
 }
 
-/// `cram_size` on an opened input; `true` is success (exit status 0).
+/// C's `strerror` text for an OS error (Rust appends " (os error N)").
+fn strerror(e: &io::Error) -> String {
+    let s = e.to_string();
+    match s.rfind(" (os error ") {
+        Some(i) => s[..i].to_string(),
+        None => s,
+    }
+}
+
+/// `hts_hopen` and `sam_hdr_read` on the opened input `fname`, then `cram_size` and `sam_close`;
+/// `true` is success (exit status 0).
 pub(crate) fn cram_size<S: Source>(
     mut rd: Reader<S>,
     out: &mut dyn Write,
     verbose: bool,
     encodings: bool,
+    fname: &str,
+    implicit_stdin: bool,
 ) -> bool {
-    let Some(major) = open(&mut rd) else {
-        if !rd.quiet {
-            eprintln!("samtools cram_size: Failed in decoding CRAM file");
+    let log = rd.log();
+    let quiet = rd.quiet;
+    let say = |m: &str| {
+        if !quiet {
+            eprintln!("samtools cram_size: {m}");
         }
-        return false;
+    };
+    let hopen_failed = |why: &str| {
+        log.e("hts_hopen", format_args!("Failed to open file {fname}"));
+        say(&format!("failed to open file '{fname}': {why}"));
+        false
+    };
+    // `hts_detect_format2`
+    let format = match rd.peek(2048) {
+        Ok(head) => detect(head, fname),
+        Err(e) => return hopen_failed(&strerror(&e)),
+    };
+    // errno when `cram_dopen` fails: what was left before it, from `isatty(0)` when no file was
+    // named, else from an earlier failed lookup.
+    let dopen_errno = if implicit_stdin {
+        "Inappropriate ioctl for device"
+    } else {
+        "No such file or directory"
+    };
+    match format {
+        Some(f) if f.exact == Exact::Cram => {}
+        None => return hopen_failed(dopen_errno),
+        Some(f) if !f.openable() => return hopen_failed("Exec format error"),
+        // `sam_hdr_read` fails on an empty file, quietly.
+        Some(f) if f.exact == Exact::Empty => return false,
+        Some(_) => {
+            say("Input is not a CRAM file");
+            say("Failed in decoding CRAM file");
+            return false;
+        }
+    }
+    let Some(version) = open(&mut rd) else {
+        return hopen_failed(dopen_errno);
     };
     let mut st = State {
         ref_blk_used: -1,
         ..Default::default()
     };
-    let r = scan(&mut rd, major, &mut st, out, encodings);
+    let r = scan(&mut rd, version, &mut st, out, encodings);
     // On failure the figures gathered so far are reported anyway.
     let tot = report(out, verbose, st.ref_blk_used, &st.cu, st.cid2ds.as_ref());
-    let (Ok(()), Some(tot)) = (r, tot) else {
-        if !rd.quiet {
-            eprintln!("samtools cram_size: Failed in decoding CRAM file");
+    let ok = matches!((r, tot), (Ok(()), Some(_)));
+    if !ok {
+        say("Failed in decoding CRAM file");
+    }
+    // `hts_close`
+    let eof_warning = || {
+        if rd.eof == 2 {
+            log.w(
+                "hts_close",
+                format_args!("EOF marker is absent. The input is probably truncated"),
+            );
         }
+    };
+    let Some(tot) = tot.filter(|_| ok) else {
+        eof_warning();
         return false;
     };
     let end = rd.pos() as i64;
@@ -495,6 +558,7 @@ pub(crate) fn cram_size<S: Source>(
         end,
         end.wrapping_sub(tot)
     );
+    eof_warning();
     true
 }
 
@@ -521,12 +585,13 @@ pub fn run(argv: &[String]) -> Result<u8> {
     let (mut verbose, mut encodings, mut usage) = (false, false, false);
     let mut outfile: Option<File> = None;
     let mut in_opts = Vec::new();
+    let mut verbosity = 3;
     for ev in &p.events {
         match ev {
             Ev::Opt(c, Some(path)) if *c == 'o' as u32 => match File::create(path) {
                 Ok(f) => outfile = Some(f),
                 Err(e) => {
-                    eprintln!("{path}: {e}");
+                    eprintln!("{path}: {}", strerror(&e));
                     return Ok(1);
                 }
             },
@@ -539,7 +604,9 @@ pub fn run(argv: &[String]) -> Result<u8> {
             }
             Ev::Opt(134, _) => {}
             Ev::Opt(135, Some(v)) => {
-                if parse_int_value(v).is_none() {
+                if let Some(n) = parse_int_value(v) {
+                    verbosity = n;
+                } else {
                     eprintln!("Invalid verbosity value.");
                     usage = true;
                 }
@@ -564,16 +631,21 @@ pub fn run(argv: &[String]) -> Result<u8> {
     };
     let ok = if fname == "-" {
         cram_size(
-            Reader::new(StreamSrc(stdin.lock())),
+            Reader::new(StreamSrc(stdin.lock())).with_verbosity(verbosity),
             &mut sink,
             verbose,
             encodings,
+            fname,
+            p.positional.is_empty(),
         )
     } else {
         let f = match File::open(fname) {
             Ok(f) => f,
             Err(e) => {
-                eprintln!("samtools cram_size: failed to open file '{fname}': {e}");
+                eprintln!(
+                    "samtools cram_size: failed to open file '{fname}': {}",
+                    strerror(&e)
+                );
                 return Ok(1);
             }
         };
@@ -581,13 +653,22 @@ pub fn run(argv: &[String]) -> Result<u8> {
             Ok(m) if m.is_file() => {
                 let len = m.len();
                 cram_size(
-                    Reader::new(FileSrc::new(f, len)),
+                    Reader::new(FileSrc::new(f, len)).with_verbosity(verbosity),
                     &mut sink,
                     verbose,
                     encodings,
+                    fname,
+                    false,
                 )
             }
-            _ => cram_size(Reader::new(StreamSrc(f)), &mut sink, verbose, encodings),
+            _ => cram_size(
+                Reader::new(StreamSrc(f)).with_verbosity(verbosity),
+                &mut sink,
+                verbose,
+                encodings,
+                fname,
+                false,
+            ),
         }
     };
     let _ = sink.flush();

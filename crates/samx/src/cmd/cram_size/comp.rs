@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use super::cram::{get32, get64};
+use super::cram::{Log, get32, get64};
 
 /// `enum cram_external_type`, the parts used by the compression header.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -44,34 +44,65 @@ pub enum Codec {
 /// from exhausting the stack.
 const MAX_DEPTH: u32 = 64;
 
-/// `cram_decoder_init`. `None` is any failure.
-fn decoder(enc: i32, d: &[u8], ty: Ty, major: u8, depth: u32) -> Option<Codec> {
+/// `cram_encoding2str`
+fn encoding_name(enc: i32) -> &'static str {
+    match enc {
+        0 => "NULL",
+        1 => "EXTERNAL",
+        2 => "GOLOMB",
+        3 => "HUFFMAN",
+        4 => "BYTE_ARRAY_LEN",
+        5 => "BYTE_ARRAY_STOP",
+        6 => "BETA",
+        7 => "SUBEXP",
+        8 => "GOLOMB_RICE",
+        9 => "GAMMA",
+        _ => "?",
+    }
+}
+
+/// `cram_decoder_init`. `None` is any failure (logged as htslib logs it).
+fn decoder(enc: i32, d: &[u8], ty: Ty, major: u8, depth: u32, log: Log) -> Option<Codec> {
     if depth > MAX_DEPTH {
         return None;
     }
     match enc {
-        1 => external(d),
-        3 => huffman(d, ty),
-        4 => byte_array_len(d, ty, major, depth),
-        5 => byte_array_stop(d, ty, major),
-        6 => beta(d, ty),
-        7 => subexp(d, ty),
-        9 => gamma(d, ty),
-        _ => None,
+        1 => external(d, log),
+        3 => huffman(d, ty, log),
+        4 => byte_array_len(d, ty, major, depth, log),
+        5 => byte_array_stop(d, ty, major, log),
+        6 => beta(d, ty, log),
+        7 => subexp(d, ty, log),
+        9 => gamma(d, ty, log),
+        _ => {
+            log.e(
+                "cram_decoder_init",
+                format_args!("Unimplemented codec of type {}", encoding_name(enc)),
+            );
+            None
+        }
     }
 }
 
-fn external(d: &[u8]) -> Option<Codec> {
-    if d.is_empty() {
-        return None;
-    }
+fn external(d: &[u8], log: Log) -> Option<Codec> {
     let (mut cp, mut e) = (0, false);
-    let id = get32(d, &mut cp, &mut e);
-    (cp == d.len()).then_some(Codec::External(id))
+    let id = (!d.is_empty()).then(|| get32(d, &mut cp, &mut e));
+    match id {
+        Some(id) if cp == d.len() => Some(Codec::External(id)),
+        _ => {
+            log.e(
+                "cram_external_decode_init",
+                format_args!("Malformed external header stream"),
+            );
+            None
+        }
+    }
 }
 
-fn beta(d: &[u8], ty: Ty) -> Option<Codec> {
+fn beta(d: &[u8], ty: Ty, log: Log) -> Option<Codec> {
+    const F: &str = "cram_beta_decode_init";
     if ty == Ty::Block {
+        log.e(F, format_args!("BYTE_ARRAYs not supported by this codec"));
         return None;
     }
     let (mut cp, mut e) = (0, false);
@@ -81,38 +112,59 @@ fn beta(d: &[u8], ty: Ty) -> Option<Codec> {
         nbits = get32(d, &mut cp, &mut e);
     }
     if cp != d.len() || !(0..=32).contains(&nbits) {
+        log.e(F, format_args!("Malformed beta header stream"));
         return None;
     }
     Some(Codec::Beta { offset, nbits })
 }
 
-fn subexp(d: &[u8], ty: Ty) -> Option<Codec> {
+fn subexp(d: &[u8], ty: Ty, log: Log) -> Option<Codec> {
+    const F: &str = "cram_subexp_decode_init";
     if ty != Ty::Int {
+        log.e(F, format_args!("This codec only supports INT encodings"));
         return None;
     }
     let (mut cp, mut e) = (0, false);
     let offset = get32(d, &mut cp, &mut e);
     let k = get32(d, &mut cp, &mut e);
     if cp != d.len() || !(0..=31).contains(&k) {
+        log.e(F, format_args!("Malformed subexp header stream"));
         return None;
     }
     Some(Codec::Subexp { offset, k })
 }
 
-fn gamma(d: &[u8], ty: Ty) -> Option<Codec> {
-    if ty != Ty::Int || d.is_empty() {
+fn gamma(d: &[u8], ty: Ty, log: Log) -> Option<Codec> {
+    const F: &str = "cram_gamma_decode_init";
+    if ty != Ty::Int {
+        log.e(F, format_args!("This codec only supports INT encodings"));
         return None;
     }
     let (mut cp, mut e) = (0, false);
-    let offset = get32(d, &mut cp, &mut e);
-    (cp == d.len()).then_some(Codec::Gamma(offset))
+    let offset = (!d.is_empty()).then(|| get32(d, &mut cp, &mut e));
+    match offset {
+        Some(offset) if cp == d.len() => Some(Codec::Gamma(offset)),
+        _ => {
+            log.e(F, format_args!("Malformed gamma header stream"));
+            None
+        }
+    }
 }
 
-fn byte_array_stop(d: &[u8], ty: Ty, major: u8) -> Option<Codec> {
+fn byte_array_stop(d: &[u8], ty: Ty, major: u8, log: Log) -> Option<Codec> {
+    const F: &str = "cram_byte_array_stop_decode_init";
+    let malformed = || {
+        log.e(F, format_args!("Malformed byte_array_stop header stream"));
+        None
+    };
     if d.len() < if major == 1 { 5 } else { 2 } {
-        return None;
+        return malformed();
     }
     if !matches!(ty, Ty::Block | Ty::ByteArray) {
+        log.e(
+            F,
+            format_args!("The byte_array_stop codec only supports BYTE_ARRAYs"),
+        );
         return None;
     }
     let stop = d[0];
@@ -124,38 +176,66 @@ fn byte_array_stop(d: &[u8], ty: Ty, major: u8) -> Option<Codec> {
     } else {
         get32(d, &mut cp, &mut e)
     };
-    (cp == d.len() && !e).then_some(Codec::ByteArrayStop { stop, id })
+    if cp != d.len() || e {
+        return malformed();
+    }
+    Some(Codec::ByteArrayStop { stop, id })
 }
 
-fn byte_array_len(d: &[u8], ty: Ty, major: u8, depth: u32) -> Option<Codec> {
+fn byte_array_len(d: &[u8], ty: Ty, major: u8, depth: u32, log: Log) -> Option<Codec> {
+    let malformed = || {
+        log.e(
+            "cram_byte_array_len_decode_init",
+            format_args!("Malformed byte_array_len header stream"),
+        );
+        None
+    };
     let mut cp = 0;
     let mut e = false; // errors are ignored here: a failed read is 0, which no codec accepts
-    let mut part = |cp: &mut usize, ty: Ty| -> Option<Codec> {
+    // `Err(true)`: malformed; `Err(false)`: the sub-codec failed (it logged why).
+    let mut part = |cp: &mut usize, ty: Ty| -> Result<Codec, bool> {
         let enc = get32(d, cp, &mut e);
         let sub = get32(d, cp, &mut e);
         if sub < 0 || ((d.len() - *cp) as i64) < sub as i64 {
-            return None;
+            return Err(true);
         }
-        let c = decoder(enc, &d[*cp..*cp + sub as usize], ty, major, depth + 1)?;
+        let c =
+            decoder(enc, &d[*cp..*cp + sub as usize], ty, major, depth + 1, log).ok_or(false)?;
         *cp += sub as usize;
-        Some(c)
+        Ok(c)
     };
-    let len = part(&mut cp, Ty::Int)?;
-    let val = part(&mut cp, ty)?;
-    (cp == d.len()).then(|| Codec::ByteArrayLen(Box::new(len), Box::new(val)))
+    let parts = part(&mut cp, Ty::Int).and_then(|len| Ok((len, part(&mut cp, ty)?)));
+    match parts {
+        Ok((len, val)) if cp == d.len() => Some(Codec::ByteArrayLen(Box::new(len), Box::new(val))),
+        Ok(_) | Err(true) => malformed(),
+        Err(false) => None,
+    }
 }
 
-fn huffman(d: &[u8], ty: Ty) -> Option<Codec> {
+fn huffman(d: &[u8], ty: Ty, log: Log) -> Option<Codec> {
+    const F: &str = "cram_huffman_decode_init";
+    let malformed = || {
+        log.e(F, format_args!("Malformed huffman header stream"));
+        None
+    };
     if ty == Ty::Block {
+        log.e(F, format_args!("BYTE_ARRAYs not supported by this codec"));
         return None;
     }
     let (mut cp, mut err) = (0, false);
     let ncodes = get32(d, &mut cp, &mut err);
-    if !(0..1_000_000).contains(&ncodes) {
+    if ncodes < 0 {
+        log.e(
+            F,
+            format_args!("Invalid number of symbols in huffman stream"),
+        );
+        return None;
+    }
+    if ncodes >= 1_000_000 {
         return None;
     }
     if !matches!(ty, Ty::Int | Ty::Byte) {
-        return None;
+        return malformed();
     }
     // Every symbol takes at least a byte, so a failed read ends the loops (the C code reads on,
     // getting zeros, and fails afterwards).
@@ -167,10 +247,10 @@ fn huffman(d: &[u8], ty: Ty) -> Option<Codec> {
         }
     }
     if err {
-        return None;
+        return malformed();
     }
     if get32(d, &mut cp, &mut err) != ncodes {
-        return None;
+        return malformed();
     }
     if ncodes == 0 {
         return Some(Codec::Huffman {
@@ -186,13 +266,21 @@ fn huffman(d: &[u8], ty: Ty) -> Option<Codec> {
             break;
         }
         if len < 0 {
-            return None;
+            log.e(F, format_args!("Huffman code length ({len}) is negative"));
+            return malformed();
         }
         max_len = max_len.max(len);
         codes.push((s, len));
     }
-    if err || cp != d.len() || max_len >= ncodes || max_len > 31 {
-        return None;
+    if err || cp != d.len() || max_len >= ncodes {
+        return malformed();
+    }
+    if max_len > 31 {
+        log.e(
+            F,
+            format_args!("Huffman code length ({max_len}) is greater than maximum supported (31)"),
+        );
+        return malformed();
     }
     codes.sort_unstable_by_key(|&(s, l)| (l, s));
     // Canonical code assignment, only for the failures it can raise.
@@ -200,7 +288,7 @@ fn huffman(d: &[u8], ty: Ty) -> Option<Codec> {
     for &(_, len) in &codes {
         val = val.wrapping_add(1);
         if val as u32 > max_val {
-            return None;
+            return malformed();
         }
         if len > last_len {
             val = val.wrapping_shl((len - last_len) as u32);
@@ -367,7 +455,8 @@ impl CompHeader {
 }
 
 /// `cram_decode_compression_header` on the (uncompressed) block payload.
-pub fn decode(d: &[u8], major: u8) -> Option<CompHeader> {
+pub fn decode(d: &[u8], major: u8, log: Log) -> Option<CompHeader> {
+    const F: &str = "cram_decode_compression_header";
     let mut cp = 0usize;
     let mut err = false;
     let end = d.len();
@@ -390,6 +479,8 @@ pub fn decode(d: &[u8], major: u8) -> Option<CompHeader> {
     let map_size = get32(d, &mut cp, &mut err);
     let start = cp;
     let count = get32(d, &mut cp, &mut err);
+    // A tag dictionary is held (`h->TD_blk`): one with a non-zero size was decoded.
+    let mut td_held = false;
     for _ in 0..count.max(0) {
         if left(cp) < 3 {
             return None;
@@ -405,6 +496,13 @@ pub fn decode(d: &[u8], major: u8) -> Option<CompHeader> {
             }
             b"TD" => {
                 // cram_decode_TD: a zero size (or a failed read of it) takes no data.
+                if td_held {
+                    log.w(
+                        "cram_decode_TD",
+                        format_args!("More than one TD block found in compression header"),
+                    );
+                    td_held = false;
+                }
                 let mut td_err = false; // local to cram_decode_TD
                 let blk = get32(d, &mut cp, &mut td_err);
                 if blk != 0 {
@@ -412,10 +510,16 @@ pub fn decode(d: &[u8], major: u8) -> Option<CompHeader> {
                         return None;
                     }
                     cp += blk as usize;
+                    td_held = true;
                 }
             }
-            // MI UI PI RN AP RR QO, and unknown keys: a single byte
-            _ => cp += 1,
+            b"MI" | b"UI" | b"PI" | b"RN" | b"AP" | b"RR" | b"QO" => cp += 1,
+            _ => {
+                let mut m = b"Unrecognised preservation map key ".to_vec();
+                m.extend_from_slice(&key);
+                log.line(b'W', F, &m);
+                cp += 1; // guess a byte
+            }
         }
     }
     if (cp - start) as i64 != map_size as i64 {
@@ -442,8 +546,24 @@ pub fn decode(d: &[u8], major: u8) -> Option<CompHeader> {
             return None;
         }
         let size = size as usize;
-        if let Some(i) = SERIES.iter().position(|(k, _)| *k == key) {
-            codecs[i] = Some(decoder(enc, &d[cp..cp + size], SERIES[i].1, major, 0)?);
+        // `%.2s`: the key up to a NUL
+        let shown: Vec<u8> = key.iter().copied().take_while(|&b| b != 0).collect();
+        match SERIES.iter().position(|(k, _)| *k == key) {
+            Some(i) => {
+                if codecs[i].is_some() {
+                    let mut m = b"Codec for key ".to_vec();
+                    m.extend_from_slice(&shown);
+                    m.extend_from_slice(b" defined more than once");
+                    log.line(b'W', F, &m);
+                }
+                codecs[i] = Some(decoder(enc, &d[cp..cp + size], SERIES[i].1, major, 0, log)?);
+            }
+            None if &key == b"TM" || &key == b"TV" => {}
+            None => {
+                let mut m = b"Unrecognised key: ".to_vec();
+                m.extend_from_slice(&shown);
+                log.line(b'W', F, &m);
+            }
         }
         cp += size;
     }
@@ -466,7 +586,7 @@ pub fn decode(d: &[u8], major: u8) -> Option<CompHeader> {
         if size < 0 || left(cp) < size as i64 {
             return None;
         }
-        let codec = decoder(enc, &d[cp..cp + size as usize], Ty::Block, major, 0)?;
+        let codec = decoder(enc, &d[cp..cp + size as usize], Ty::Block, major, 0, log)?;
         cp += size as usize;
         let k0 = (key >> 16) as u8 as usize;
         let k1 = (key >> 8) as u8 as usize;
@@ -516,7 +636,7 @@ pub struct SliceHdr {
 }
 
 /// `cram_decode_slice_header` on the (uncompressed) payload of a block of type `ctype`.
-pub fn slice_header(d: &[u8], ctype: u8, major: u8) -> Option<SliceHdr> {
+pub fn slice_header(d: &[u8], ctype: u8, major: u8, log: Log) -> Option<SliceHdr> {
     if ctype != 2 && ctype != 3 {
         return None;
     }
@@ -527,6 +647,12 @@ pub fn slice_header(d: &[u8], ctype: u8, major: u8) -> Option<SliceHdr> {
         let start = get32(d, &mut cp, &mut err);
         let span = get32(d, &mut cp, &mut err);
         if start < 0 || span < 0 {
+            log.e(
+                "cram_decode_slice_header",
+                format_args!(
+                    "Negative values not permitted for header sequence start or span fields"
+                ),
+            );
             return None;
         }
     }
