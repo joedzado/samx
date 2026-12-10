@@ -923,7 +923,7 @@ impl<'a> Main<'a> {
         res.map_err(|m| {
             let _ = std::io::stdout().flush();
             eprintln!("{m}");
-            Fail::Write(None)
+            Fail::Write(Some("No such file or directory".to_string()))
         })
     }
 
@@ -1172,7 +1172,11 @@ fn main_bam2fq(command: &str, args: &[String]) -> u8 {
             .for_each(Out::set_exact);
     }
 
-    let header: Header = match src.read_header() {
+    let header: Header = match if htsopts::garbage_text_input(&o.fn_input) {
+        Err(())
+    } else {
+        src.read_header().map_err(|_| ())
+    } {
         Ok(h) => h,
         Err(_) => {
             let _ = std::io::stdout().flush();

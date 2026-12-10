@@ -639,6 +639,10 @@ pub fn run(args: &[String]) -> Result<u8> {
     for f in &files {
         match Input::open(f, None, reg.as_deref(), &opts) {
             Ok(i) => inputs.push(i),
+            Err(OpenError::Open(m)) if m == "empty file" => {
+                err(format!("Could not read header for \"{f}\": Broken pipe"));
+                return Ok(1);
+            }
             Err(OpenError::Open(m)) => {
                 err(format!(
                     "Could not open \"{f}\": {}",

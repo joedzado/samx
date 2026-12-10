@@ -1465,7 +1465,7 @@ pub fn mark_duplicates(
         Some(Ok((name, min_shift))) => {
             if w.start_index_named(header, min_shift, &name).is_err() {
                 return Err(fail(format!(
-                    "samtools auto_index: failed to open index \"{name}\" for writing"
+                    "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
                 )));
             }
             index_name = Some(name);

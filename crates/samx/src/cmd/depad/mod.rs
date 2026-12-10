@@ -332,7 +332,7 @@ fn auto_index(w: &mut RecordWriter, fn_out: Option<&str>, h: &Header) -> Option<
     };
     if w.start_index(h, ms).is_err() {
         eprintln!(
-            "samtools auto_index: failed to open index \"{name}\" for writing: Operation not supported"
+            "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
         );
         return None;
     }
@@ -1188,10 +1188,17 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> 
             }
         };
         if let Err(e) = written {
-            eprintln!(
-                "samtools depad: error writing to output: {}",
-                errno_text(&e)
-            );
+            // htslib logged its own lines first and left a stale ENOENT behind.
+            let t = errno_text(&e);
+            let (logged, why) = if t.starts_with("[E::") {
+                (Some(t), "No such file or directory".to_string())
+            } else {
+                (None, t)
+            };
+            if let Some(l) = logged {
+                eprintln!("{l}");
+            }
+            eprintln!("samtools depad: error writing to output: {why}");
             return Err(-1);
         }
         Ok(())

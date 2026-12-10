@@ -413,6 +413,11 @@ pub fn run(args: &[String]) -> Result<u8> {
         return usage_err();
     }
     let input = &files[0];
+    if super::htsopts::garbage_text_input(input) {
+        let _ = std::io::stdout().flush();
+        eprintln!("Failed to read header for \"{input}\"");
+        return Ok(1);
+    }
     samx_core::hts_log::set_pool(threads.is_some_and(|n| n > 0));
     let mut reader = match StatReader::open_mt(
         input,

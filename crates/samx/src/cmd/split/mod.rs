@@ -222,7 +222,7 @@ pub fn run(args: &[String]) -> Result<u8> {
 
     // `init`: the input, then the `-h` header.
     let (read_threads, _) = o.ga.io_threads(OutKind::Bam);
-    let (mut input, header) = match o.ga.open_input(input_name, read_threads) {
+    let (mut input, header) = match o.ga.open_input_checked(input_name, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             print_error_errno(format!("Could not open \"{input_name}\""), &e);

@@ -539,10 +539,11 @@ pub fn run(args: &[String]) -> Result<u8> {
             _ => {
                 if !ga.apply(c, &optarg) {
                     let _ = std::io::stdout().flush();
-                    eprintln!(
-                        "[bam_fillmd] unrecognized option '-{}'\n",
-                        char::from_u32(c).unwrap_or('?')
-                    );
+                    // `%c` of an int: the low byte, written as is.
+                    let mut m = b"[bam_fillmd] unrecognized option '-".to_vec();
+                    m.push(c as u8);
+                    m.extend_from_slice(b"'\n\n");
+                    let _ = std::io::stderr().write_all(&m);
                     return usage();
                 }
             }
@@ -711,6 +712,9 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             let rf: &[u8] = cur.as_deref().map_or(&[][..], |v| v.as_slice());
+            if is_realn {
+                realn_check_tags(rec, baq_flag);
+            }
             if is_realn && baq.realn(rec, rf, baq_flag) < -3 {
                 print_error("BAQ alignment failed");
                 return Err(Stop::Fail);
@@ -782,6 +786,88 @@ fn input_is_sam_text(path: &str) -> bool {
         return r.read_exact(&mut b).is_ok() && &b != b"BAM\x01";
     }
     n > 0
+}
+
+/// The value (type byte first) of aux tag `tag` in a raw BAM record, as `bam_aux_get`.
+fn aux_value<'a>(rec: &'a [u8], tag: &[u8; 2]) -> Option<&'a [u8]> {
+    let l_name = usize::from(rec[12]);
+    let n_cigar = usize::from(u16::from_le_bytes([rec[16], rec[17]]));
+    let l_seq = u32::from_le_bytes([rec[20], rec[21], rec[22], rec[23]]) as usize;
+    let mut i = 32 + l_name + 4 * n_cigar + l_seq.div_ceil(2) + l_seq;
+    while i + 3 <= rec.len() {
+        let t = &rec[i..i + 2];
+        let ty = rec[i + 2];
+        let v = i + 2;
+        let size = |ty: u8| match ty {
+            b'A' | b'c' | b'C' => Some(1),
+            b's' | b'S' => Some(2),
+            b'i' | b'I' | b'f' => Some(4),
+            b'd' => Some(8),
+            _ => None,
+        };
+        let end = match ty {
+            b'Z' | b'H' => v + 1 + rec[v + 1..].iter().position(|&c| c == 0)? + 1,
+            b'B' => {
+                let sub = *rec.get(v + 1)?;
+                let n = u32::from_le_bytes(rec.get(v + 2..v + 6)?.try_into().ok()?) as usize;
+                v + 6 + n * size(sub)?
+            }
+            _ => v + 1 + size(ty)?,
+        };
+        if t == tag {
+            return rec.get(v..end);
+        }
+        i = end;
+    }
+    None
+}
+
+/// htslib `realn_check_tag` for the BQ (warning) and ZQ (error) tags `sam_prob_realn` inspects.
+fn realn_check_tags(rec: &[u8], flag: i32) {
+    let l_seq = u32::from_le_bytes([rec[20], rec[21], rec[22], rec[23]]) as usize;
+    let unmapped = u16::from_le_bytes([rec[14], rec[15]]) & 4 != 0;
+    if unmapped || l_seq == 0 {
+        return;
+    }
+    let qual_at = 32
+        + usize::from(rec[12])
+        + 4 * usize::from(u16::from_le_bytes([rec[16], rec[17]]))
+        + l_seq.div_ceil(2);
+    if rec.get(qual_at) == Some(&0xff) {
+        return;
+    }
+    let name = String::from_utf8_lossy(&rec[32..32 + usize::from(rec[12]) - 1]).into_owned();
+    let log = |sev: char, m: String| {
+        if sev == 'W' {
+            samx_core::hts_log::warning("realn_check_tag", m);
+        } else {
+            samx_core::hts_log::error("realn_check_tag", m);
+        }
+    };
+    let check = |v: &[u8], sev: char, ty: &str| -> bool {
+        if v[0] != b'Z' {
+            log(
+                sev,
+                format!("Incorrect {ty} tag type ({}) for read {name}", v[0] as char),
+            );
+            return false;
+        }
+        let n = v[1..].iter().position(|&c| c == 0).unwrap_or(v.len() - 1);
+        if n != l_seq {
+            log(sev, format!("Read {name} {ty} tag is wrong length"));
+            return false;
+        }
+        true
+    };
+    // BAQ_REDO is bit 2 of the flag.
+    if let Some(v) = aux_value(rec, b"BQ")
+        && flag & 4 == 0
+    {
+        check(v, 'W', "BQ");
+    }
+    if let Some(v) = aux_value(rec, b"ZQ") {
+        check(v, 'E', "ZQ");
+    }
 }
 
 #[cfg(test)]

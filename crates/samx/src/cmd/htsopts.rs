@@ -600,6 +600,7 @@ impl Global {
             code::VERBOSITY => match parse_int_value(optarg) {
                 Some(n) => {
                     samx_core::hts_log::set_verbosity(n);
+                    samx_core::faidx::index::set_verbosity(n);
                     true
                 }
                 None => {
@@ -642,6 +643,19 @@ impl Global {
         let (mut input, header) = Input::open(path, self.input_reference(), threads)?;
         input.set_decode_md(self.decode_md());
         Ok((input, header))
+    }
+
+    /// [`Self::open_input`] for commands that fail on a header htslib cannot read (a text file
+    /// that is no alignment file) instead of treating its lines as data.
+    pub fn open_input_checked(
+        &self,
+        path: &str,
+        threads: usize,
+    ) -> Result<(Input, Header), OpenError> {
+        if garbage_text_input(path) {
+            return Err(OpenError::Header);
+        }
+        self.open_input(path, threads)
     }
 
     /// Output kind and compression level for `hts_open_format(fn, mode, &ga.out)` where `mode`
@@ -731,6 +745,48 @@ pub fn hd_to_top(header: &mut Header) -> std::io::Result<()> {
             header.set_text(out)
         }
     }
+}
+
+/// Whether `path` is a text (or gzip/BGZF text) file that is not an alignment file: its first
+/// line is neither a `@` header line nor a SAM record (fewer than 11 tab-separated fields).
+/// htslib's `sam_hdr_read` fails on such input, which the commands report in their own words.
+/// BAM and CRAM (also inside BGZF), empty files and unreadable paths are not "garbage".
+pub fn garbage_text_input(path: &str) -> bool {
+    use std::io::Read;
+    if path == "-" {
+        return false;
+    }
+    let Ok(f) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut raw = Vec::new();
+    if f.take(1 << 16).read_to_end(&mut raw).is_err() || raw.is_empty() {
+        return false;
+    }
+    let data = if raw.starts_with(&[0x1f, 0x8b]) {
+        let mut out = Vec::new();
+        let mut d = flate2::read::MultiGzDecoder::new(&raw[..]);
+        // A truncated stream still yields its first block.
+        let mut buf = [0u8; 4096];
+        while out.len() < 8192 {
+            match d.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => out.extend_from_slice(&buf[..n]),
+            }
+        }
+        out
+    } else {
+        raw
+    };
+    if data.is_empty() || data.starts_with(b"BAM\x01") || data.starts_with(b"CRAM") {
+        return false;
+    }
+    // Binary content is another failure (not a text first line).
+    let line = data.split(|&b| b == b'\n').next().unwrap_or(&[]);
+    if line.is_empty() || line[0] == b'@' || line.iter().any(|&b| b == 0 || b >= 0x80) {
+        return false;
+    }
+    line.split(|&b| b == b'\t').count() < 11
 }
 
 /// The `strerror` part of an I/O error message: Rust's ` (os error N)` suffix and the

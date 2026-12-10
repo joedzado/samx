@@ -489,7 +489,11 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
 
     let (read_threads, _) = ga.io_threads(OutKind::Bam);
-    let opened = Input::open(&in_name, ga.input_reference(), read_threads);
+    let opened = if htsopts::garbage_text_input(&in_name) {
+        Err(OpenError::Header)
+    } else {
+        Input::open(&in_name, ga.input_reference(), read_threads)
+    };
     let (mut input, header) = match opened {
         Ok((mut i, h)) => {
             i.set_decode_md(decode_md(&ga));

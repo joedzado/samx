@@ -148,13 +148,24 @@ fn print_error(msg: &str) {
     eprintln!("samtools import: {msg}");
 }
 
+/// An error that carries no `errno` (samx's own wording) as the ENOENT htslib leaves behind.
+fn norm_errno(e: io::Error) -> io::Error {
+    let t = htsopts::errno_text(&e);
+    let code = if e.raw_os_error().is_some() {
+        return e;
+    } else if t.contains("Permission denied") {
+        13
+    } else if t.contains("Is a directory") {
+        21
+    } else {
+        2
+    };
+    io::Error::from_raw_os_error(code)
+}
+
 /// C `perror(name)`.
 fn perror(name: &str, e: &io::Error) {
-    let s = e.to_string();
-    let s = s
-        .find(" (os error")
-        .map_or(s.as_str(), |p| &s[..p])
-        .to_string();
+    let s = htsopts::errno_text(e);
     let _ = io::stdout().flush();
     eprintln!("{name}: {s}");
 }
@@ -455,7 +466,15 @@ fn import(pos: &[String], o: &mut Opts) -> Result<bool> {
         };
         match open_src(&path, o) {
             Ok(s) => srcs.push((i, s)),
+            Err(e) if e.to_string().contains("incomplete deflate stream") => {
+                // htslib opens the file fine and only fails when reading it.
+                print_error("truncated file. Aborting");
+                return Ok(false);
+            }
             Err(e) => {
+                // htslib leaves a stale ENOENT behind when it fails for another reason.
+                let e = norm_errno(e);
+                samx_core::hts_log::open_failed_io(&path, &e);
                 perror(&path, &e);
                 return Ok(false);
             }
@@ -506,6 +525,8 @@ fn import(pos: &[String], o: &mut Opts) -> Result<bool> {
         Ok(w) => w,
         Err(e) => {
             // samtools jumps to its error exit with the status still 0.
+            let e = norm_errno(e);
+            samx_core::hts_log::open_failed_io(&o.fn_out, &e);
             perror(&o.fn_out, &e);
             return Ok(true);
         }

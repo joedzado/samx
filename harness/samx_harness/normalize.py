@@ -77,13 +77,13 @@ def samstats(data: bytes) -> bytes:
     return _SAMSTATS_CMD.sub(fix, data)
 
 
-_STDERR_COMMAND = re.compile(rb"^COMMAND: samx ", re.M)
+_STDERR_COMMAND = re.compile(rb'^(COMMAND: |\s*"COMMAND": ")samx ', re.M)
 
 
 def stderr(data: bytes, data_root: str, out_dir: str, case_id: str) -> bytes:
     data = data.replace(out_dir.encode(), f"/out/{case_id}/files".encode())
     data = data.replace(data_root.rstrip("/").encode(), b"/data/small")
-    return _STDERR_COMMAND.sub(b"COMMAND: samtools ", data)
+    return _STDERR_COMMAND.sub(rb"\1samtools ", data)
 
 
 def first_diff(a: bytes, b: bytes, context: int = 1) -> str:

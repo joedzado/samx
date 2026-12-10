@@ -312,6 +312,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
     let mut input = match open_input(&bam_fname) {
         Ok(r) => r,
         Err(e) => {
+            samx_core::hts_log::open_failed_io(&bam_fname, &e);
             eprintln!(
                 "samtools stats: failed to open \"{bam_fname}\": {}",
                 crate::cmd::flagstat::errno_text(&e)

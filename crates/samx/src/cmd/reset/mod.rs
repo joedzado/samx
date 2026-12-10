@@ -206,21 +206,40 @@ pub fn run(argv: &[String]) -> Result<u8> {
         Err(()) => None,
         Ok(_) => match ga.open_input(inname, read_threads) {
             Ok(x) => Some(Ok(x)),
-            Err(OpenError::Open(_)) => None,
+            Err(OpenError::Open(e)) => {
+                samx_core::hts_log::open_failed_io(inname, &e);
+                None
+            }
             Err(e) => Some(Err(e)),
         },
     };
     let output = match out_kind {
-        Ok((kind, level)) => open_output(&outname).ok().map(|o| (o, kind, level)),
+        Ok((kind, level)) => match open_output(&outname) {
+            Ok(o) => Some((o, kind, level)),
+            Err(e) => {
+                samx_core::hts_log::open_failed_io(&outname, &e);
+                None
+            }
+        },
         Err(m) => {
             let _ = io::stdout().flush();
             eprintln!("samtools reset: {m}");
             None
         }
     };
+    let (input_failed, output_failed) = (input.is_none(), output.is_none());
     let (Some(input), Some((out, kind, level))) = (input, output) else {
         let _ = io::stdout().flush();
-        eprintln!("Could not open {inname}, {outname}");
+        eprintln!(
+            "Could not open {}{}{}",
+            if input_failed { inname } else { "" },
+            if input_failed && output_failed {
+                ", "
+            } else {
+                ""
+            },
+            if output_failed { &outname[..] } else { "" }
+        );
         return Ok(1);
     };
     let filter = filter.expect("checked");
@@ -464,7 +483,8 @@ fn reset(
         if name.len() > 254 {
             let _ = io::stdout().flush();
             eprintln!("[E::bam_set1] Query name too long");
-            eprintln!("samtools reset: Failed to set output data (75)!");
+            eprintln!("samtools reset: Failed to set output data (22)!");
+            eprintln!(": Invalid argument");
             return Err(io::Error::other(SetFailed));
         }
         // samtools decodes SEQ to text (reverse-complemented for a reverse read) and `bam_set1`
@@ -494,6 +514,11 @@ fn reset(
         Ok(()) => 0,
         Err(Ok(e)) => {
             let _ = io::stdout().flush();
+            if e.to_string().is_empty() || e.to_string() == "ENOENT" {
+                // A failed `-e`/`filter=` expression is a read failure (already reported).
+                eprintln!("Error during read!");
+                return 1;
+            }
             if e.get_ref().is_none_or(|i| !i.is::<SetFailed>()) {
                 eprintln!("samtools reset: Failed to write output data: {e}");
             }

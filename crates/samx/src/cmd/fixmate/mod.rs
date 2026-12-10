@@ -120,7 +120,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 Ok(f) => opts.sanitize = f,
                 Err(m) => {
                     let _ = std::io::stdout().flush();
-                    eprint!("samtools sanitize: {m}");
+                    eprintln!("samtools sanitize: {m}");
                     return Ok(1);
                 }
             },
@@ -153,7 +153,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
     };
     let (read_threads, threads) = ga.io_threads(kind);
-    let (mut input, mut header) = match ga.open_input(in_fn, read_threads) {
+    let (mut input, mut header) = match ga.open_input_checked(in_fn, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             print_error(&format!("cannot open input file: {}", errno_text(&e)));
@@ -179,6 +179,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         match File::create(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(path, &e);
                 print_error(&format!("cannot open output file: {}", errno_text(&e)));
                 return Ok(1);
             }
