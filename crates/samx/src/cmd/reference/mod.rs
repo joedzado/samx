@@ -61,7 +61,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools reference: {m}");
+                eprintln!("reference: {m}");
                 usage = true;
                 continue;
             }
@@ -119,6 +119,15 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
                 embed::cram2ref(&mut e, idx.as_ref(), reg.as_deref(), &mut *out, verbose)
             }
             Err(embed::OpenFail::Open(m)) => {
+                match m.as_str() {
+                    "No such file or directory" => {
+                        samx_core::hts_log::open_failed(fname, samx_core::hts_log::ENOENT, false)
+                    }
+                    "Is a directory" => {
+                        samx_core::hts_log::open_failed(fname, samx_core::hts_log::EISDIR, true)
+                    }
+                    _ => {}
+                }
                 eprintln!("samtools reference: failed to open file '{fname}': {m}");
                 return Ok(1);
             }
@@ -134,6 +143,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
             reference: None,
             threads,
             decode_md: true,
+            shared_reference: false,
         };
         match Input::open(fname, None, reg.is_some(), &opts) {
             Ok(inp) if reg.is_none() && inp.format == Format::Sam && fname != "-" => {
@@ -148,6 +158,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
             }
             Err(OpenError::Header) => return Ok(1),
             Err(OpenError::Index) => {
+                samx_core::hts_log::idx_failure(fname, None);
                 eprintln!(
                     "samtools reference: Failed to load the index: No such file or directory"
                 );

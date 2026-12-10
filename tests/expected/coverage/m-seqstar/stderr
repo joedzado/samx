@@ -1,0 +1,1 @@
+samtools coverage: Warning:  Missing quality values in alignments.  Mean base quality calculated only on available values.

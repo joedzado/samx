@@ -1,0 +1,1 @@
+- was missing EOF block when one should be present.

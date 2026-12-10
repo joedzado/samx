@@ -3,12 +3,16 @@
   "aux-bytes/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "aux-bytes/stdout": "bee71df4e08f9c4ecb3b0fbeff79fa3ada5a1ef40341c6732265415f15e84ac3",
   "aux-double/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "aux-double/stderr": "07099b7c1c50abd699b99f59eb91c570dde663fc72555ab0362298a9d2556358",
   "aux-double/stdout": "65b619e0bab759c6cd86cda3ccb2e07942004146d3c5a9f6f3bc900c2b929bf4",
   "aux-junk/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "aux-junk/stderr": "cbe61edb4609a9f08caec982150ad28fdf26770024dd750b106d8a69ade56544",
   "aux-junk/stdout": "0442ffd61df60e992e070e5967725e59a1441b54b3d28582a7a7d92a0a7d8bc4",
   "hibyte-names/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "hibyte-names/stderr": "131f11da41b0b8467089df5865da3142fd4e624fec6a81b064539f56ac427cb1",
   "hibyte-names/stdout": "c2f40e49ebf25016ff55567551149e3459ae19959cab917a88fba8c0e9982d09",
   "unmapped-cigar-len/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+  "unmapped-cigar-len/stderr": "21b2360dc636407d3873194a7db846c2ebcf90859cbf0e9588ad5a9e28942f2e",
   "unmapped-cigar-len/stdout": "691b4a5b3de97b98ffb7cfe9cac5e896a4d5476f350e0b79eb2ea8b0017bbd64"
  },
  "reference": {

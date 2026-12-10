@@ -66,12 +66,13 @@ Options:\n\
 \x20     --output-fmt-option OPT[=VAL]\n\
 \x20              Specify a single output file format option in the form\n\
 \x20              of OPTION or OPTION=VALUE\n\
-\x20 -T, --reference FILE\n\
-\x20              Reference sequence FASTA FILE [null]\n\
 \x20     --write-index\n\
 \x20              Automatically index the output files [off]\n\
 \x20     --verbosity INT\n\
-\x20              Set level of verbosity\n",
+\x20              Set level of verbosity\n\
+\n\
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS\n\
+for more details.\n",
     );
     if is_long_help {
         s.push_str(
@@ -103,7 +104,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools depad: {m}");
+                eprintln!("depad: {m}");
                 is_long_help = true;
                 continue;
             }
@@ -159,9 +160,10 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
 
     // `fai_path` + `fai_load3(.., FAI_CREATE)`: a FASTA that cannot be loaded is no FASTA.
     let reference = ga.reference.clone();
-    let mut fai = reference
-        .as_deref()
-        .and_then(|r| Faidx::load3(r, None, None, FaFormat::Fasta).ok());
+    let mut fai = reference.as_deref().and_then(|r| {
+        let fn_fai = samx_core::faidx::fai_path(r);
+        Faidx::load3(r, fn_fai.as_deref(), None, FaFormat::Fasta).ok()
+    });
 
     let (read_threads, _) = match &kind_level {
         Ok((k, _)) => io_threads(&ga, *k),
@@ -223,6 +225,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         match File::create(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(cap, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(path, &e);
                 eprintln!(
                     "samtools depad: failed to open \"{}\" for writing: {}",
                     fn_out.as_deref().unwrap_or("standard output"),
@@ -330,7 +333,7 @@ fn auto_index(w: &mut RecordWriter, fn_out: Option<&str>, h: &Header) -> Option<
     };
     if w.start_index(h, ms).is_err() {
         eprintln!(
-            "samtools auto_index: failed to open index \"{name}\" for writing: Operation not supported"
+            "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
         );
         return None;
     }
@@ -1178,7 +1181,8 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> 
             rb::cg_last(rec);
         }
         let written = match w {
-            Out::Rw(w) => w.write_record(h_out, rec),
+            // `sam_write1(out, h, b)` gets the input header, not the fixed one written.
+            Out::Rw(w) => w.write_record(h, rec),
             Out::Sam(o) => {
                 line.clear();
                 samx_core::raw::sam::format_record(&names, rec, &mut line)
@@ -1186,10 +1190,18 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> 
             }
         };
         if let Err(e) = written {
-            eprintln!(
-                "samtools depad: error writing to output: {}",
-                errno_text(&e)
-            );
+            // An index push failure logs its own lines first; `errno` is then a stale ENOENT.
+            let why = match e
+                .get_ref()
+                .and_then(|x| x.downcast_ref::<samx_core::sort::IndexPushError>())
+            {
+                Some(m) => {
+                    eprintln!("{}", m.0);
+                    "No such file or directory".to_string()
+                }
+                None => errno_text(&e),
+            };
+            eprintln!("samtools depad: error writing to output: {why}");
             return Err(-1);
         }
         Ok(())
@@ -1198,7 +1210,9 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> 
         Ok(()) => 0,
         Err(Ok(code)) => code,
         Err(Err(ReadError(m))) => {
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             eprintln!("[depad] truncated file.");
             1
         }

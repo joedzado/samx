@@ -1,0 +1,2 @@
+/data/small/quickcheck/noeof.vcf.gz was not identified as sequence data.
+/data/small/quickcheck/noeof.vcf.gz was missing EOF block when one should be present.

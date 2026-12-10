@@ -25,6 +25,9 @@ pub struct Header {
     pg_id_counter: u32,
     /// The BAM header text exactly as read (`l_text` bytes), while the header is unedited.
     bam_text: Option<Vec<u8>>,
+    /// A BAM header whose text htslib has not parsed yet: the first lookup or edit does
+    /// (`sam_hdr_fill_hrecs`), logging what it logs ([`Self::fill`]).
+    unparsed: bool,
 }
 
 fn parse(text: &[u8]) -> io::Result<sam::Header> {
@@ -223,6 +226,29 @@ pub fn line_tag<'a>(line: &'a [u8], tag: &[u8; 2]) -> Option<&'a [u8]> {
         .map(|f| &f[3..])
 }
 
+/// `sam_hdr_link_pg`'s warnings, as `sam_hdr_add_pg` links the `@PG` lines `(ID, PP)` before
+/// adding its own: a `PP` naming no program (htslib's ID hash: the last line of an ID wins), or
+/// its own line.
+fn link_pg_warnings(pgs: &[(Vec<u8>, Option<Vec<u8>>)]) {
+    let ids: std::collections::HashMap<&[u8], usize> = pgs
+        .iter()
+        .enumerate()
+        .map(|(i, (id, _))| (id.as_slice(), i))
+        .collect();
+    for (i, (id, pp)) in pgs.iter().enumerate() {
+        let Some(pp) = pp else { continue };
+        let tail: Vec<u8> = match ids.get(pp.as_slice()) {
+            None => [b" has a PP link to missing program '", pp.as_slice(), b"'"].concat(),
+            Some(&j) if j == i => b" has a PP link to itself".to_vec(),
+            Some(_) => continue,
+        };
+        let mut l = b"[W::sam_hdr_link_pg] PG line with ID:".to_vec();
+        l.extend_from_slice(id);
+        l.extend_from_slice(&tail);
+        sam::samx_log::log(&l);
+    }
+}
+
 impl Header {
     /// Build from raw header text. Trailing NUL padding (allowed in BAM `l_text`) is dropped,
     /// and CRLF line ends become LF (htslib reads SAM lines without the `\r`).
@@ -260,6 +286,7 @@ impl Header {
             parsed,
             pg_id_counter: 1,
             bam_text: None,
+            unparsed: false,
         })
     }
 
@@ -279,6 +306,30 @@ impl Header {
         }
         h.bam_text = Some(raw);
         Ok(h)
+    }
+
+    /// [`Self::from_text_and_refs`] for a BAM file's header (`bam_hdr_read`), whose text htslib
+    /// parses at the first lookup ([`Self::fill`]).
+    pub fn from_bam(text: Vec<u8>, refs: sam::header::ReferenceSequences) -> io::Result<Self> {
+        let mut h = Self::from_text_and_refs(text, refs)?;
+        h.unparsed = true;
+        Ok(h)
+    }
+
+    /// `sam_hdr_fill_hrecs` on a BAM header not parsed yet: the messages htslib logs while
+    /// parsing its text (`sam_hrecs_update_hashes` and friends). Edits and lookups do this.
+    pub fn fill(&mut self) {
+        if !std::mem::take(&mut self.unparsed) {
+            return;
+        }
+        let targets: Vec<(Vec<u8>, i64)> = self
+            .parsed
+            .reference_sequences()
+            .iter()
+            .map(|(n, r)| (n.to_vec(), usize::from(r.length()) as i64))
+            .collect();
+        let text = self.bam_text.as_deref().unwrap_or(&self.text);
+        let _ = crate::hrecs::Hashes::fill(targets.iter().map(|(n, l)| (n.as_slice(), *l)), text);
     }
 
     /// The text `sam_hdr_write` writes to SAM: the BAM text as read while the header is unedited
@@ -314,6 +365,7 @@ impl Header {
             parsed,
             pg_id_counter: 1,
             bam_text: None,
+            unparsed: false,
         })
     }
 
@@ -327,6 +379,7 @@ impl Header {
 
     /// Replace the text (after an edit) and re-parse.
     pub fn set_text(&mut self, text: Vec<u8>) -> io::Result<()> {
+        self.fill();
         let refs = self.parsed.reference_sequences().clone();
         // An edit makes htslib build its header records from the reference list first
         // (`sam_hrecs_refs_from_targets_array`): an `@SQ` whose `LN` differs from the list
@@ -349,6 +402,7 @@ impl Header {
     /// whose `LN` differs from the list gets the list's length, as on an edit ([`Self::set_text`]).
     /// No re-parse when every length agrees.
     pub fn sync_ln(&mut self) -> io::Result<()> {
+        self.fill();
         let text = sync_ln(self.text.clone(), self.parsed.reference_sequences());
         if text != self.text {
             return self.set_text(text);
@@ -436,12 +490,14 @@ impl Header {
     /// the last unreferenced `@PG` is the only end. One new line per end, in header order, all
     /// placed after the last `@PG` (or at the end). Tag order: ID, PN, PP, VN, CL.
     pub fn add_pg(&mut self, command_line: &str) -> io::Result<()> {
+        self.fill();
         let pgs: Vec<(Vec<u8>, Option<Vec<u8>>)> = lines(&self.text)
             .filter(|l| l.starts_with(b"@PG\t"))
             .filter_map(|l| {
                 line_tag(l, b"ID").map(|id| (id.to_vec(), line_tag(l, b"PP").map(<[u8]>::to_vec)))
             })
             .collect();
+        link_pg_warnings(&pgs);
         let index: std::collections::HashMap<&[u8], usize> = pgs
             .iter()
             .enumerate()

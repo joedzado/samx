@@ -1,0 +1,2 @@
+The file list "/data/small/depth/list_missing.txt" appears broken, could not locate: no-such-file.bam
+samtools coverage: Cannot open file list "/data/small/depth/list_missing.txt".: No such file or directory

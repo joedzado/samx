@@ -6,6 +6,7 @@
 mod hdrcheck;
 mod khash;
 
+use samx_core::hts_log;
 use std::fs::File;
 use std::io::{BufWriter, IsTerminal, Read, Write};
 
@@ -76,7 +77,26 @@ fn load_dictionary(p: &mut Params, filename: &str) -> bool {
             true
         }
         Err(()) => {
-            print_error(&format!("Cannot load index from \"{filename}\""));
+            // `print_error` adds `errno`: that of `fai_build3_core` failing to open the FASTA
+            // (`bgzf_open` reads its start, so a directory fails too), or else the ENOENT of
+            // `fai_load3` not finding the `.fai`, which a failed build leaves in place.
+            let errno = File::open(filename)
+                .and_then(|mut f| f.read(&mut [0u8; 1]))
+                .err()
+                .map(|e| {
+                    let s = e.to_string();
+                    let s = s
+                        .rfind(" (os error ")
+                        .map_or(&s[..], |p| &s[..p])
+                        .to_string();
+                    format!(": {s}")
+                })
+                .or_else(|| {
+                    (!std::path::Path::new(&format!("{filename}.fai")).exists())
+                        .then(|| ": No such file or directory".to_string())
+                })
+                .unwrap_or_default();
+            print_error(&format!("Cannot load index from \"{filename}\"{errno}"));
             false
         }
     }
@@ -107,6 +127,7 @@ fn load_dictionaries(p: &mut Params, filename: &str) -> bool {
     let data = match std::fs::read(filename) {
         Ok(d) => d,
         Err(e) => {
+            hts_log::open_failed_io(filename, &e);
             print_error(&format!("Cannot open \"{filename}\": {}", errno_text(&e)));
             return false;
         }
@@ -193,8 +214,17 @@ fn readable_format(path: &str) -> bool {
 
 /// Whether `path` is SAM text (plain or compressed), as opposed to BAM or CRAM.
 fn is_sam_text(path: &str) -> bool {
+    !matches!(binary_magic(path), Some(b"BAM\x01" | b"CRAM"))
+}
+
+fn is_bam(path: &str) -> bool {
+    binary_magic(path) == Some(b"BAM\x01")
+}
+
+/// The first four (decompressed) bytes of the file.
+fn binary_magic(path: &str) -> Option<&'static [u8; 4]> {
     let Ok(mut f) = File::open(path) else {
-        return true;
+        return None;
     };
     let mut head = Vec::new();
     let _ = Read::by_ref(&mut f).take(1 << 16).read_to_end(&mut head);
@@ -205,7 +235,13 @@ fn is_sam_text(path: &str) -> bool {
             .read_to_end(&mut out);
         head = out;
     }
-    !(head.starts_with(b"BAM\x01") || head.starts_with(b"CRAM"))
+    if head.starts_with(b"BAM\x01") {
+        Some(b"BAM\x01")
+    } else if head.starts_with(b"CRAM") {
+        Some(b"CRAM")
+    } else {
+        None
+    }
 }
 
 /// `kget_int32`/`kget_int64` on a `.crai` text: the value, or `None` where htslib gives up.
@@ -298,14 +334,33 @@ fn has_index(fname: &str, index: Option<&str>, nref: usize) -> bool {
                 Some(i) => Some(i),
                 None => find_index(file, ".bai").map(|p| p.to_string_lossy().into_owned()),
             };
-            path.is_some_and(|p| load_index(&p).is_some())
+            path.is_some_and(|p| {
+                let ok = load_index(&p).is_some();
+                if !ok {
+                    hts_log::idx_read_lines(std::path::Path::new(&p));
+                }
+                ok
+            })
         }
+        // `cram_index_load` logs even with `HTS_IDX_SILENT_FAIL`.
         IndexKind::Crai => {
             let path = match index {
-                Some(i) => Some(i),
-                None => find_index(file, ".crai").map(|p| p.to_string_lossy().into_owned()),
+                Some(i) => i,
+                None => match find_index(file, ".crai") {
+                    Some(p) => p.to_string_lossy().into_owned(),
+                    None => {
+                        eprintln!(
+                            "[E::cram_index_load] Could not retrieve index file for '{fname}'"
+                        );
+                        return false;
+                    }
+                },
             };
-            path.is_some_and(|p| crai_loads(&p, nref))
+            if File::open(&path).is_err() {
+                eprintln!("[E::cram_index_load] Could not open index file '{path}'");
+                return false;
+            }
+            crai_loads(&path, nref)
         }
     }
 }
@@ -371,9 +426,22 @@ fn print_sample(
     p.out.write_all(&line)
 }
 
+/// Open a path given as raw bytes (a C string read from standard input).
+#[cfg(unix)]
+fn open_raw(raw: &[u8]) -> std::io::Result<File> {
+    use std::os::unix::ffi::OsStrExt;
+    File::open(std::ffi::OsStr::from_bytes(raw))
+}
+
+#[cfg(not(unix))]
+fn open_raw(raw: &[u8]) -> std::io::Result<File> {
+    File::open(String::from_utf8_lossy(raw).as_ref())
+}
+
 /// `print_samples`: `true` on success.
 fn print_samples(p: &mut Params, fname: &str, bai: Option<&str>) -> bool {
     if !readable_format(fname) {
+        hts_log::open_failed(fname, hts_log::ENOEXEC, true);
         print_error(&format!(
             "Failed to open \"{fname}\" for reading: Exec format error"
         ));
@@ -410,6 +478,13 @@ fn print_samples(p: &mut Params, fname: &str, bai: Option<&str>) -> bool {
         })
         .collect();
     let indexed = p.test_index && has_index(fname, bai, ref_seqs.len());
+    if is_bam(fname) {
+        // `sam_hdr_count_lines` parses a BAM header's text now, logging what htslib logs.
+        let targets = ref_seqs.iter().map(|(n, l)| (n.as_slice(), i64::from(*l)));
+        if let Ok(mut h) = samx_core::hrecs::Hashes::with_targets(targets) {
+            let _ = samx_core::hrecs::parse_lines_into(&mut h, &header.sam_text());
+        }
+    }
 
     let mut set = StrSet::new();
     let mut count = 0usize;
@@ -435,7 +510,8 @@ fn print_samples(p: &mut Params, fname: &str, bai: Option<&str>) -> bool {
 }
 
 pub fn run(args: &[String]) -> Result<u8> {
-    let parsed = htsopts::getopt(args, "?hiXo:f:F:T:", &[]);
+    // `getopt_long` with no long-option table: `--help` is `invalid option -- '-'`.
+    let parsed = htsopts::getopt_short(args, "?hiXo:f:F:T:");
     let mut p = Params {
         out: Box::new(std::io::sink()),
         tag: *b"SM",
@@ -449,7 +525,8 @@ pub fn run(args: &[String]) -> Result<u8> {
         let (c, optarg) = match ev {
             Ev::Opt(c, a) => (c, a.unwrap_or_default()),
             // getopt reports unknown options as '?', which prints the usage and succeeds
-            Ev::Bad(_) => {
+            Ev::Bad(m) => {
+                eprintln!("samples: {m}");
                 print!("{USAGE}");
                 return Ok(0);
             }
@@ -528,7 +605,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         let mut data = Vec::new();
         let _ = std::io::stdin().lock().read_to_end(&mut data);
         for line in text_lines(data) {
-            let line = String::from_utf8_lossy(&line).into_owned();
+            // a C string: the name ends at a NUL
+            let raw_line = line.split(|&b| b == 0).next().unwrap_or_default();
+            let line = String::from_utf8_lossy(raw_line).into_owned();
             let mut bai: Option<String> = None;
             let mut name = line.as_str();
             if has_index_file {
@@ -539,13 +618,37 @@ pub fn run(args: &[String]) -> Result<u8> {
                         bai = Some(i.to_string());
                     }
                     _ => {
+                        // `errno` left by the terminal check of standard input.
                         print_error(&format!(
-                            "Expected path-to-bam(tab)path-to-index but got \"{line}\""
+                            "Expected path-to-bam(tab)path-to-index but got \"{line}\": Inappropriate ioctl for device"
                         ));
                         status = 1;
                         break;
                     }
                 }
+            }
+            // A name that is not UTF-8 and does not open: htslib's lines carry its raw bytes.
+            let raw = if has_index_file {
+                raw_line.split(|&b| b == b'\t').next().unwrap_or_default()
+            } else {
+                raw_line
+            };
+            if std::str::from_utf8(raw).is_err()
+                && let Err(e) = open_raw(raw)
+            {
+                let reason = errno_text(&e);
+                let _ = std::io::stdout().flush();
+                let mut err = std::io::stderr().lock();
+                if hts_log::enabled(1) {
+                    let _ = err.write_all(b"[E::hts_open_format] Failed to open file \"");
+                    let _ = err.write_all(raw);
+                    let _ = writeln!(err, "\" : {reason}");
+                }
+                let _ = err.write_all(b"samtools samples: Failed to open \"");
+                let _ = err.write_all(raw);
+                let _ = writeln!(err, "\" for reading: {reason}");
+                status = 1;
+                break;
             }
             if !print_samples(&mut p, name, bai.as_deref()) {
                 status = 1;

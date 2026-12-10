@@ -1,0 +1,2 @@
+[E::sam_hrecs_update_hashes] Duplicate entry "a" in sam header
+samtools samples: Failed to read the header from "/data/small/samples/bad_sq_dup.sam"

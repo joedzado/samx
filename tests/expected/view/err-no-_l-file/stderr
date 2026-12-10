@@ -1,0 +1,1 @@
+samtools view: Could not read file "/data/small/view/nosuch.bed": No such file or directory

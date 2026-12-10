@@ -1,0 +1,6 @@
+verbosity set to 3
+checking /data/small/quickcheck/bad_type.sam
+opened /data/small/quickcheck/bad_type.sam
+/data/small/quickcheck/bad_type.sam is sequence data
+/data/small/quickcheck/bad_type.sam caused an error whilst reading its header.
+/data/small/quickcheck/bad_type.sam cannot be checked for EOF block because its filetype does not contain one.

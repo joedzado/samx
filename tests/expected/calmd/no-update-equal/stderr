@@ -1,0 +1,9 @@
+[bam_fillmd1] no sequence in alignment record for 'noseq' at chr1:150, skipped
+[bam_fillmd1] no sequence in alignment record for 'noseq2' at chr1:151, skipped
+[W::fai_get_val] Reference chr3 not found in FASTA file, returning empty sequence
+[bam_fillmd] fail to find sequence 'chr3' in the reference.
+[W::fai_get_val] Reference chr3 not found in FASTA file, returning empty sequence
+[bam_fillmd] fail to find sequence 'chr3' in the reference.
+[W::fai_get_val] Reference chr3 not found in FASTA file, returning empty sequence
+[bam_fillmd] fail to find sequence 'chr3' in the reference.
+[calmd] Warning: 2 records skipped due to no query sequence

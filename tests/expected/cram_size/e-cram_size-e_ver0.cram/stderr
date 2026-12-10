@@ -1,0 +1,2 @@
+[E::hts_hopen] Failed to open file /data/small/cram_size/e_ver0.cram
+samtools cram_size: failed to open file '/data/small/cram_size/e_ver0.cram': Exec format error

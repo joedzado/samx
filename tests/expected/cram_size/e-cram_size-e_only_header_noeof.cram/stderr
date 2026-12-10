@@ -1,0 +1,2 @@
+samtools cram_size: Failed in decoding CRAM file
+[W::hts_close] EOF marker is absent. The input is probably truncated

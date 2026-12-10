@@ -1,0 +1,2 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/bedcov/noidx.bam'
+ERROR: fail to open index BAM file '/data/small/bedcov/noidx.bam'

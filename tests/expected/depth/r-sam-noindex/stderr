@@ -1,0 +1,2 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/depth/a.sam'
+samtools depth: cannot load index for "/data/small/depth/a.sam"

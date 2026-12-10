@@ -1,0 +1,2 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/view/mix.sam'
+samtools view: Random alignment retrieval only works for indexed SAM.gz, BAM or CRAM files.

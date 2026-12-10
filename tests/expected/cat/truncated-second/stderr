@@ -1,0 +1,2 @@
+[W::bam_hdr_read] EOF marker is absent. The input is probably truncated
+[bam_cat] WARNING: Unexpected block structure in file '/data/small/merge/trunc.bam'. Possible output corruption.

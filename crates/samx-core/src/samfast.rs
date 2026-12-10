@@ -335,7 +335,10 @@ impl SamFast {
             return None;
         }
         // noodles keeps only the 12 defined FLAG bits (htslib keeps 16): higher ones go to noodles.
-        let mut flag = uint(it.next()?, 0xfff)? as u16;
+        let mut flag = crate::samline::sam_flag(it.next()?)?;
+        if flag > 0xfff {
+            return None;
+        }
         let mut tid = self.tid(it.next()?)?;
         let pos = uint(it.next()?, i32::MAX as u64)? as i64 - 1;
         let mapq = uint(it.next()?, 255)? as u8;
@@ -401,15 +404,25 @@ impl SamFast {
             }
         }
 
-        // `normalize_sam_record` (htslib's `sam_parse1` repairs).
+        // `normalize_sam_record` (htslib's `sam_parse1` repairs), with htslib's warnings
+        // (written once the line is taken).
+        let mut warn = 0u8;
         if tid >= 0 && pos < 0 {
             tid = -1;
+            warn |= crate::samline::WARN_POS;
         }
         if tid < 0 {
             flag |= 0x4;
         }
         if self.cigar.is_empty() {
+            if flag & 0x4 == 0 {
+                warn |= crate::samline::WARN_CIGAR;
+            }
             flag |= 0x4;
+        }
+        // htslib's `=` is the mate of the repaired RNAME.
+        if mpos < 0 && (if rnext == b"=" { tid } else { mtid }) >= 0 {
+            warn |= crate::samline::WARN_MPOS;
         }
         if mtid >= 0 && mpos < 0 {
             mtid = -1;
@@ -545,6 +558,9 @@ impl SamFast {
         }
         let n = w.n;
         out.truncate(n);
+        if warn != 0 {
+            crate::samline::warn_fixups(warn);
+        }
         Some(())
     }
 }

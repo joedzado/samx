@@ -209,6 +209,22 @@ pub fn aux_get(aux: &[u8], tag: [u8; 2]) -> Result<Option<usize>, CorruptAux> {
     Ok(None)
 }
 
+/// The htslib function that logs "Corrupted aux data" when [`aux_get`] fails on `aux`:
+/// `bam_aux_get` for a damaged value of the wanted tag, `bam_aux_next` for one it walks past.
+pub fn aux_get_fail_site(aux: &[u8], tag: [u8; 2]) -> &'static str {
+    let mut s = 0usize;
+    while aux.len().saturating_sub(s) >= 3 {
+        if aux[s] == tag[0] && aux[s + 1] == tag[1] {
+            return "bam_aux_get";
+        }
+        match skip_aux(aux, s + 2) {
+            Some(n) => s = n,
+            None => return "bam_aux_next",
+        }
+    }
+    "bam_aux_next"
+}
+
 /// Corrupted aux data (`bam_aux_get` fails with `EINVAL`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorruptAux;
@@ -331,6 +347,26 @@ pub fn endpos(rec: &[u8]) -> i64 {
 #[derive(Debug)]
 pub struct ReadError(pub String);
 
+impl ReadError {
+    /// A reader's error, as the line the command prints before its own: none (an empty
+    /// message) when the reader logged htslib's messages already (a CRAM reference that cannot
+    /// be loaded, a SAM line that failed to parse).
+    pub fn io(e: &std::io::Error) -> Self {
+        if crate::hts_log::already_logged(e) {
+            Self(String::new())
+        } else {
+            Self(e.to_string())
+        }
+    }
+
+    /// Print the message (if any) on its own line.
+    pub fn print(&self) {
+        if !self.0.is_empty() {
+            eprintln!("{}", self.0);
+        }
+    }
+}
+
 /// Port of `bam_read1` (+ the reference-range check in `sam_read1_bam`) on one record body
 /// (`block_size` bytes, already read). `rec` is rewritten in place into what `bam_write1` writes.
 pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError> {
@@ -369,7 +405,7 @@ pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError
     let cg = cg_lookup(rec).map_err(|CorruptAux| {
         // bam_aux_get fails (not just "no CG tag"): bam_read1 returns -4.
         ReadError(format!(
-            "[E::bam_aux_get] Corrupted aux data for read {} flag {flag}",
+            "[E::bam_aux_next] Corrupted aux data for read {} flag {flag}",
             String::from_utf8_lossy(rec.qname())
         ))
     })?;

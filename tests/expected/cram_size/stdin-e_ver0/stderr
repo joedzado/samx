@@ -1,0 +1,2 @@
+[E::hts_hopen] Failed to open file -
+samtools cram_size: failed to open file '-': Exec format error

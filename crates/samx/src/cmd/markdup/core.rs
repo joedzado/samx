@@ -506,7 +506,7 @@ impl<'a> Md<'a> {
         let ori_name = self.e(ori).b.qname().to_vec();
         or_flag(&mut self.em(dup).b, BAM_FDUP);
         if self.p.tag && rb::update_str(&mut self.em(dup).b, b"do", &ori_name).is_err() {
-            return Err(fail("samx markdup: error, unable to append 'do' tag."));
+            return Err(fail("samtools markdup: error, unable to append 'do' tag."));
         }
         let mut optical = false;
         if self.p.opt_dist != 0 {
@@ -550,7 +550,7 @@ impl<'a> Md<'a> {
     fn optical_retag(&mut self, id: u64, paired: bool, g: usize) -> Result<(), Fail> {
         let mut ret = Ok(());
         if rb::update_str(&mut self.em(id).b, b"dt", b"SQ").is_err() {
-            ret = Err(fail("samx markdup: error, unable to update 'dt' tag."));
+            ret = Err(fail("samtools markdup: error, unable to update 'dt' tag."));
         }
         if paired {
             self.stats[g].optical += 1;
@@ -568,7 +568,7 @@ impl<'a> Md<'a> {
                     Some(d) => d.optical = true,
                     None => {
                         ret = Err(fail(format!(
-                            "samx markdup: error, duplicate name {} not found in hash.",
+                            "samtools markdup: error, duplicate name {} not found in hash.",
                             String::from_utf8_lossy(&qn)
                         )));
                     }
@@ -606,7 +606,7 @@ impl<'a> Md<'a> {
         };
         self.em(id).b = b;
         let (pair_key, single_key) =
-            keys.map_err(|()| fail("samx markdup: error, unable to assign pair hash key."))?;
+            keys.map_err(|()| fail("samtools markdup: error, unable to assign pair hash key."))?;
         let chain = self.p.check_chain;
         if let Some(pair_key) = pair_key {
             self.stats[rg].pair += 1;
@@ -646,7 +646,7 @@ impl<'a> Md<'a> {
                         } else {
                             let no_ms = || {
                                 fail(
-                                    "samx markdup: error, no ms score tag. Please run samtools fixmate on file first.",
+                                    "samtools markdup: error, no ms score tag. Please run samtools fixmate on file first.",
                                 )
                             };
                             let old = rb::quality_score(pb) + mate_score(pb).ok_or_else(no_ms)?;
@@ -793,12 +793,14 @@ impl<'a> Md<'a> {
                         if old != ori_name.as_slice()
                             && rb::update_str(&mut self.em(cid).b, b"do", &ori_name).is_err()
                         {
-                            return Err(fail("samx markdup: error, unable to update 'do' tag."));
+                            return Err(fail(
+                                "samtools markdup: error, unable to update 'do' tag.",
+                            ));
                         }
                     }
                     None => {
                         return Err(fail(format!(
-                            "samx markdup: error, 'do' tag has wrong type for read {}.",
+                            "samtools markdup: error, 'do' tag has wrong type for read {}.",
                             String::from_utf8_lossy(b.qname())
                         )));
                     }
@@ -834,7 +836,7 @@ impl<'a> Md<'a> {
                         Some(v) => c.mate_score = v,
                         None => {
                             return Err(fail(
-                                "samx markdup: error, no ms score tag. Please run samtools fixmate on file first.",
+                                "samtools markdup: error, no ms score tag. Please run samtools fixmate on file first.",
                             ));
                         }
                     }
@@ -1058,12 +1060,12 @@ impl<'a> Md<'a> {
                 t.write_all(&(b.len() as u32).to_le_bytes())
                     .and_then(|()| t.write_all(b))
                     .map_err(|_| {
-                        fail("samx markdup: error, writing temp output failed on final write.")
+                        fail("samtools markdup: error, writing temp output failed on final write.")
                     })?;
             }
             Sink::Out(w) => {
                 w.write_record(self.header, b).map_err(|_| {
-                    fail("samx markdup: error, writing output failed on final write.")
+                    fail("samtools markdup: error, writing output failed on final write.")
                 })?;
             }
         }
@@ -1087,7 +1089,7 @@ impl<'a> Md<'a> {
                 && (front.original.is_some() || front.duplicate.is_some())
                 && let Err(mut e) = self.find_duplicate_chains(id)
             {
-                e.0.push("samx markdup: error, duplicate checking failed.".into());
+                e.0.push("samtools markdup: error, duplicate checking failed.".into());
                 return Err(e);
             }
             let front = &self.queue[0];
@@ -1117,7 +1119,9 @@ impl<'a> Md<'a> {
             && (b.tid() < self.prev_tid
                 || (b.tid() == self.prev_tid && (b.pos() as i64) < self.prev_coord))
         {
-            return Err(fail("samx markdup: error, not in coordinate sorted order."));
+            return Err(fail(
+                "samtools markdup: error, not in coordinate sorted order.",
+            ));
         }
         self.prev_coord = b.pos() as i64;
         self.prev_tid = b.tid();
@@ -1442,18 +1446,18 @@ pub fn mark_duplicates(
 ) -> Result<Option<String>, Fail> {
     if crate::cmd::htsopts::hd_so(header).as_deref() == Some(b"queryname") {
         return Err(fail(
-            "samx markdup: error, queryname sorted, must be sorted by coordinate.",
+            "samtools markdup: error, queryname sorted, must be sorted by coordinate.",
         ));
     }
     crate::cmd::htsopts::hd_to_top(header)
-        .map_err(|_| fail("samx markdup: error reading header"))?;
+        .map_err(|_| fail("samtools markdup: error reading header"))?;
     if let Some(cl) = &p.pg
         && header.add_pg(cl).is_err()
     {
         print_error("warning, unable to add @PG line to header.\n");
     }
     w.write_header(header)
-        .map_err(|_| fail("samx markdup: error writing header."))?;
+        .map_err(|_| fail("samtools markdup: error writing header."))?;
     let mut index_name = None;
     match index {
         None => {}
@@ -1461,7 +1465,7 @@ pub fn mark_duplicates(
         Some(Ok((name, min_shift))) => {
             if w.start_index_named(header, min_shift, &name).is_err() {
                 return Err(fail(format!(
-                    "samx auto_index: failed to open index \"{name}\" for writing"
+                    "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
                 )));
             }
             index_name = Some(name);
@@ -1494,7 +1498,10 @@ pub fn mark_duplicates(
                         "[tmp_file] Error: unable to create tmp file {}.1.",
                         p.prefix
                     ),
-                    format!("samx markdup: error, unable to open tmp file {}.", p.prefix),
+                    format!(
+                        "samtools markdup: error, unable to open tmp file {}.",
+                        p.prefix
+                    ),
                 ]));
             }
         }
@@ -1529,10 +1536,9 @@ pub fn mark_duplicates(
         Ok(()) => {}
         Err(Ok(e)) => return Err(e),
         Err(Err(ReadError(m))) => {
-            return Err(Fail(vec![
-                m,
-                "samx markdup: error, truncated input file.".into(),
-            ]));
+            let mut lines: Vec<String> = [m].into_iter().filter(|m| !m.is_empty()).collect();
+            lines.push("samtools markdup: error, truncated input file.".into());
+            return Err(Fail(lines));
         }
     }
     md.write_out(true)?;
@@ -1547,11 +1553,11 @@ pub fn mark_duplicates(
     if let Sink::Temp(t) = sink {
         let f = t
             .into_inner()
-            .map_err(|_| fail("samx markdup: error, unable to end tmp writing."))?;
+            .map_err(|_| fail("samtools markdup: error, unable to end tmp writing."))?;
         let name = temp_name.0.clone().unwrap_or_default();
         drop(f);
-        let f =
-            File::open(&name).map_err(|_| fail("samx markdup: error, failed to read tmp file."))?;
+        let f = File::open(&name)
+            .map_err(|_| fail("samtools markdup: error, failed to read tmp file."))?;
         supplementary_pass(p, &hdr, f, w, &dup_hash, &mut stats)?;
     }
     drop(temp_name);
@@ -1583,7 +1589,7 @@ fn supplementary_pass(
     let mut r = BufReader::with_capacity(1 << 16, f);
     let mut len = [0u8; 4];
     let mut b: Vec<u8> = Vec::new();
-    let read_fail = || fail("samx markdup: error, failed to read tmp file.");
+    let read_fail = || fail("samtools markdup: error, failed to read tmp file.");
     loop {
         match r.read_exact(&mut len) {
             Ok(()) => {}
@@ -1602,7 +1608,7 @@ fn supplementary_pass(
                 && rb::update_str(&mut b, b"do", n).is_err()
             {
                 return Err(fail(
-                    "samx markdup: error, unable to append supplementary 'do' tag.",
+                    "samtools markdup: error, unable to append supplementary 'do' tag.",
                 ));
             }
             if p.opt_dist != 0 {
@@ -1623,7 +1629,7 @@ fn supplementary_pass(
             }
             rb::cg_last(&mut b);
             w.write_record(header, &b)
-                .map_err(|_| fail("samx markdup: error, writing final output failed."))?;
+                .map_err(|_| fail("samtools markdup: error, writing final output failed."))?;
         }
     }
     Ok(())

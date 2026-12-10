@@ -4,8 +4,41 @@
 //! `hread`/`hgetc` exactly, because `Total file size` is `htell` after the last read, including
 //! the bytes a failed read swallowed.
 
+use std::fmt;
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom, Write};
+
+/// htslib's log lines (`[E::func] msg`, `[W::func] msg`) on stderr, as `hts_log` prints them at
+/// `hts_verbose` = `level` (errors from 1, warnings from 3; 0 is silent).
+#[derive(Clone, Copy)]
+pub struct Log {
+    pub level: i32,
+}
+
+impl Log {
+    /// `kind` is `b'E'` or `b'W'`.
+    pub fn line(self, kind: u8, func: &str, msg: &[u8]) {
+        if self.level < if kind == b'E' { 1 } else { 3 } {
+            return;
+        }
+        let mut e = io::stderr().lock();
+        let _ = e.write_all(&[b'[', kind, b':', b':']);
+        let _ = e.write_all(func.as_bytes());
+        let _ = e.write_all(b"] ");
+        let _ = e.write_all(msg);
+        let _ = e.write_all(b"\n");
+    }
+    pub fn e(self, func: &str, msg: fmt::Arguments) {
+        if self.level >= 1 {
+            self.line(b'E', func, msg.to_string().as_bytes());
+        }
+    }
+    pub fn w(self, func: &str, msg: fmt::Arguments) {
+        if self.level >= 3 {
+            self.line(b'W', func, msg.to_string().as_bytes());
+        }
+    }
+}
 
 /// Where bytes come from. `skip` returns how many bytes it managed to skip (fewer than asked only
 /// at the end of the input).
@@ -121,6 +154,12 @@ pub struct Reader<S: Source> {
     pub check_crc: bool,
     /// Silence the diagnostics on stderr (fuzzing).
     pub quiet: bool,
+    /// `hts_verbose` (`--verbosity`) for htslib's log lines.
+    pub verbosity: i32,
+    /// `fd->eof`: 1 at the expected end, 2 when the input ended without the EOF container.
+    pub eof: u8,
+    /// `fd->empty_container`: the last container read was the EOF marker.
+    empty_container: bool,
 }
 
 const ITF8_EXTRA: [usize; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 4];
@@ -137,7 +176,36 @@ impl<S: Source> Reader<S> {
             raw: Vec::new(),
             check_crc: true,
             quiet: false,
+            verbosity: 3,
+            eof: 1,
+            empty_container: false,
         }
+    }
+
+    pub fn with_verbosity(mut self, v: i32) -> Self {
+        self.verbosity = v;
+        self
+    }
+
+    pub fn log(&self) -> Log {
+        Log {
+            level: if self.quiet { 0 } else { self.verbosity },
+        }
+    }
+
+    /// `hpeek`: up to `n` bytes from the start of the input without consuming them (only before
+    /// anything has been read).
+    pub fn peek(&mut self, n: usize) -> io::Result<&[u8]> {
+        let n = n.min(BUF);
+        while self.e < n {
+            match self.src.read(&mut self.buf[self.e..n]) {
+                Ok(0) => break,
+                Ok(k) => self.e += k,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(&self.buf[self.s..self.e])
     }
 
     pub fn pos(&self) -> u64 {
@@ -414,9 +482,10 @@ pub struct Block {
 impl Block {
     /// `cram_uncompress_block`: checks the CRC (CRAM 3+, when `check`), then inflates. `None` is
     /// failure (also for methods this reader does not decode).
-    pub fn uncompress(&self, major: u8, check: bool) -> Option<Vec<u8>> {
+    pub fn uncompress(&self, major: u8, check: bool, log: Log) -> Option<Vec<u8>> {
         let h = &self.head;
         if major >= 3 && check && crc32(&[&h.hdr[..h.hl], &self.data]) != self.crc {
+            log.e("cram_uncompress_block", format_args!("Block CRC32 failure"));
             return None;
         }
         if h.usize_ == 0 {
@@ -427,38 +496,82 @@ impl Block {
             1 => {
                 let n = h.usize_ as usize;
                 if n / 2048 > h.csize as usize {
+                    log.e(
+                        "cram_uncompress_block",
+                        format_args!("GZIP cram block has impossibly large compression ratio"),
+                    );
                     return None;
                 }
-                inflate(&self.data, n)
+                match inflate(&self.data, n) {
+                    Ok(v) => Some(v),
+                    Err(Some(code)) => {
+                        log.e(
+                            "zlib_mem_inflate",
+                            format_args!("Inflate operation failed: {code}"),
+                        );
+                        None
+                    }
+                    Err(None) => None,
+                }
             }
             _ => None,
         }
     }
 }
 
-/// Inflate a gzip (or zlib) stream that must produce exactly `n` bytes.
-fn inflate(src: &[u8], n: usize) -> Option<Vec<u8>> {
-    use flate2::read::{GzDecoder, ZlibDecoder};
+/// htslib's `zlib_mem_inflate` (libdeflate's `libdeflate_gzip_decompress`): a gzip stream that
+/// must produce exactly `n` bytes. `Err(Some(code))` is a libdeflate failure (1 bad data, 3 more
+/// output than `n`), `Err(None)` a short output (no message).
+fn inflate(src: &[u8], n: usize) -> Result<Vec<u8>, Option<i32>> {
+    use flate2::read::GzDecoder;
+    if src.len() < 2 || src[0] != 0x1f || src[1] != 0x8b {
+        return Err(Some(1));
+    }
     let mut out = Vec::new();
-    let r = if src.len() > 1 && src[0] == 0x1f && src[1] == 0x8b {
-        GzDecoder::new(src).take(n as u64 + 1).read_to_end(&mut out)
-    } else {
-        ZlibDecoder::new(src)
-            .take(n as u64 + 1)
-            .read_to_end(&mut out)
-    };
-    (r.is_ok() && out.len() == n).then_some(out)
+    let r = GzDecoder::new(src).take(n as u64 + 1).read_to_end(&mut out);
+    if out.len() > n {
+        return Err(Some(3));
+    }
+    if r.is_err() {
+        return Err(Some(1));
+    }
+    if out.len() < n {
+        return Err(None);
+    }
+    Ok(out)
 }
 
 impl<S: Source> Reader<S> {
     /// Container header (`cram_read_container`); `None` when it cannot be read, which the callers
     /// treat as the end of the file.
-    pub fn container(&mut self, major: u8) -> Option<Container> {
+    pub fn container(&mut self, major: u8, minor: u8) -> Option<Container> {
         self.clear_raw();
+        self.eof = 0;
+        // The input ends where a container would start: expected after the EOF container (and
+        // in CRAM 2.0, which has none).
+        let ended = |rd: &mut Self| {
+            rd.eof = if (major == 2 && minor == 0) || rd.empty_container {
+                1
+            } else {
+                2
+            };
+        };
         let length = if major == 1 {
-            self.itf8()?
+            match self.itf8() {
+                Some(v) => v,
+                None => {
+                    ended(self);
+                    return None;
+                }
+            }
         } else if major < 4 {
-            self.i32le()?
+            match self.i32le() {
+                Some(v) => v,
+                None => {
+                    ended(self);
+                    return None;
+                }
+            }
         } else {
             0
         };
@@ -487,10 +600,14 @@ impl<S: Source> Reader<S> {
             let crc_in = crc32(&[&self.raw]);
             let stored = self.i32le()? as u32;
             if self.check_crc && crc_in != stored {
+                self.log().e(
+                    "cram_read_container",
+                    format_args!("Container header CRC32 failure"),
+                );
                 return None;
             }
         }
-        Some(Container {
+        let c = Container {
             length,
             ref_seq_id,
             ref_seq_start,
@@ -498,13 +615,19 @@ impl<S: Source> Reader<S> {
             num_bases,
             num_blocks,
             num_landmarks,
-        })
+        };
+        self.empty_container = c.is_empty_marker();
+        Some(c)
     }
 
     fn block_head(&mut self) -> Option<BlockHead> {
         self.clear_raw();
         let method = self.byte()?;
         if method > 8 {
+            self.log().e(
+                "cram_read_block",
+                format_args!("Unknown block compression method {method}"),
+            );
             return None;
         }
         let ctype = self.byte()?;

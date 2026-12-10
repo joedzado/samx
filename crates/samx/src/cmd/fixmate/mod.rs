@@ -21,7 +21,7 @@ use super::rawbam::{self as rb, *};
 use sanitize::{FIX_ALL, sanitize, sanitize_options};
 
 const USAGE: &str = "\
-Usage: samx fixmate <in.nameSrt.bam> <out.nameSrt.bam>
+Usage: samtools fixmate <in.nameSrt.bam> <out.nameSrt.bam>
 Options:
   -r           Remove unmapped reads and secondary alignments
   -p           Disable FR proper pair check
@@ -47,6 +47,9 @@ Options:
       --verbosity INT
                Set level of verbosity
 
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS
+for more details.
+
 As elsewhere in samtools, use '-' as the filename for stdin/stdout. The input
 file must be grouped by read name (e.g. sorted by name). Coordinated sorted
 input is not accepted.
@@ -62,7 +65,7 @@ fn usage_err() -> Result<u8> {
 
 fn print_error(msg: &str) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx fixmate: {msg}");
+    eprintln!("samtools fixmate: {msg}");
 }
 
 /// What `bam_mating_core` was asked to do.
@@ -117,7 +120,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 Ok(f) => opts.sanitize = f,
                 Err(m) => {
                     let _ = std::io::stdout().flush();
-                    eprint!("samx sanitize: {m}");
+                    eprintln!("samtools sanitize: {m}");
                     return Ok(1);
                 }
             },
@@ -150,7 +153,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
     };
     let (read_threads, threads) = ga.io_threads(kind);
-    let (mut input, mut header) = match ga.open_input(in_fn, read_threads) {
+    let (mut input, mut header) = match ga.open_input_checked(in_fn, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             print_error(&format!("cannot open input file: {}", errno_text(&e)));
@@ -176,6 +179,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         match File::create(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(path, &e);
                 print_error(&format!("cannot open output file: {}", errno_text(&e)));
                 return Ok(1);
             }
@@ -237,15 +241,16 @@ fn mating_core(
             "[bam_mating_core] ERROR: Coordinate sorted, require grouped/sorted by queryname.",
         ));
     }
-    htsopts::hd_to_top(header).map_err(|_| fail("samx fixmate: failed to update the header"))?;
+    htsopts::hd_to_top(header)
+        .map_err(|_| fail("samtools fixmate: failed to update the header"))?;
     if let Some(cl) = pg {
         header
             .add_pg(cl)
-            .map_err(|_| fail("samx fixmate: failed to add PG line to the header"))?;
+            .map_err(|_| fail("samtools fixmate: failed to add PG line to the header"))?;
     }
     let write_fail = |e: std::io::Error| {
         fail(format!(
-            "samx fixmate: Couldn't write to output file: {}",
+            "samtools fixmate: Couldn't write to output file: {}",
             errno_text(&e)
         ))
     };
@@ -274,7 +279,7 @@ fn mating_core(
     let read = input.each(&hdr, |rec| -> Result<(), Fail> {
         let mut r = std::mem::take(rec);
         if sanitize(&ref_lens, &mut r, o.sanitize).is_err() {
-            return Err(fail("samx fixmate: Couldn't read from input file"));
+            return Err(fail("samtools fixmate: Couldn't read from input file"));
         }
         if let Some(first) = group.first()
             && first.qname() != r.qname()
@@ -288,10 +293,9 @@ fn mating_core(
         Ok(()) => {}
         Err(Ok(e)) => return Err(e),
         Err(Err(ReadError(m))) => {
-            return Err(Fail::Msg(vec![
-                m,
-                "samx fixmate: Couldn't read from input file".into(),
-            ]));
+            let mut lines: Vec<String> = [m].into_iter().filter(|m| !m.is_empty()).collect();
+            lines.push("samtools fixmate: Couldn't read from input file".into());
+            return Err(Fail::Msg(lines));
         }
     }
     if !group.is_empty() {

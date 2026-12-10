@@ -299,7 +299,7 @@ fn checksum(ga: &Global, o: &mut Opts, ver: Version, fn_: &str, out: &mut dyn Wr
         Err(OpenError::Open(e)) => {
             print_error(&format!(
                 "Cannot open input file \"{fn_}\": {}",
-                errno_text(&e)
+                htsopts::open_errno_str(fn_, &e.to_string())
             ));
             return false;
         }
@@ -327,7 +327,9 @@ fn checksum(ga: &Global, o: &mut Opts, ver: Version, fn_: &str, out: &mut dyn Wr
         Ok(()) | Err(Ok(Stop::Done)) => {}
         Err(Ok(Stop::Fail)) => return false,
         Err(Err(ReadError(m))) => {
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             return false;
         }
     }
@@ -357,8 +359,9 @@ fn combine(o: &mut Opts, ver: Version, files: &[String], out: &mut dyn Write) ->
             }
         };
         if let Err(merge::ParseError(m)) = res {
-            if let Some(m) = m {
-                eprintln!("{m}");
+            if let Some(mut m) = m {
+                m.push(b'\n');
+                let _ = std::io::stderr().lock().write_all(&m);
             }
             eprintln!("Failed to parse checksum file '{f}'");
             return Err(255);
@@ -415,7 +418,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             Ev::Opt(c, a) => (c, a.unwrap_or_default()),
             Ev::Bad(m) => {
                 let _ = std::io::stdout().flush();
-                eprintln!("samtools checksum: {m}");
+                eprintln!("checksum: {m}");
                 return usage_exit(false, 1);
             }
         };
@@ -462,7 +465,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             'z' => match sanitize_options(&optarg) {
                 Ok(f) => o.sanitize = f,
                 Err(m) => {
-                    eprint!("samtools sanitize: {m}");
+                    eprintln!("samtools sanitize: {m}");
                     return Ok(1);
                 }
             },
@@ -485,7 +488,12 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
                 Err(e) => {
                     let _ = std::io::stdout().flush();
-                    eprintln!("{optarg}: {}", errno_text(&e));
+                    // `perror(optarg)`: an empty name prints the message alone.
+                    if optarg.is_empty() {
+                        eprintln!("{}", errno_text(&e));
+                    } else {
+                        eprintln!("{optarg}: {}", errno_text(&e));
+                    }
                     return Ok(1);
                 }
             },

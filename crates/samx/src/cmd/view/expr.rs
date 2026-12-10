@@ -19,6 +19,9 @@ use samx_core::header::Header;
 use samx_core::raw::RawRecord;
 use samx_core::sort::record::{aux_get, aux2f, aux2i, le_i32};
 
+/// `bam_aux_get` of an absent tag sets `errno = ENOENT`, which a later error report shows.
+static STALE_ENOENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 const MAX_REGEX: usize = 10;
 const MAX_DEPTH: u32 = 100;
 
@@ -128,10 +131,13 @@ impl Filter {
             cache: &mut cache,
         };
         ev.eval().map_err(|()| {
-            ExprError(format!(
-                "Couldn't process filter expression \"{}\"",
-                String::from_utf8_lossy(&self.src)
-            ))
+            eprintln!("[E::sam_passes_filter] Couldn't process filter expression");
+            // The caller shows a stale `errno` after the message when there is one.
+            ExprError(if STALE_ENOENT.load(std::sync::atomic::Ordering::Relaxed) {
+                "ENOENT".to_string()
+            } else {
+                String::new()
+            })
         })
     }
 }
@@ -212,7 +218,7 @@ enum AuxVal {
     Str(Vec<u8>),
     Num(f64),
     /// B arrays: "not yet supported by filters".
-    Unsupported,
+    Unsupported(u8),
 }
 
 /// The BAM op code of a CIGAR kind.
@@ -374,7 +380,7 @@ impl Rec<'_> {
                 Value::UInt32(n) => AuxVal::Num(f64::from(*n)),
                 Value::Float(f) => AuxVal::Num(f64::from(*f)),
                 Value::Double(f) => AuxVal::Num(*f),
-                Value::Array(_) => AuxVal::Unsupported,
+                Value::Array(_) => AuxVal::Unsupported(b'B'),
             }),
             RecRef::Raw(_) => {
                 let aux = self.mem.1;
@@ -385,7 +391,7 @@ impl Rec<'_> {
                     b'A' => AuxVal::Str(vec![v[1]]),
                     b'c' | b'C' | b's' | b'S' | b'i' | b'I' => AuxVal::Num(aux2i(v) as f64),
                     b'f' | b'd' => AuxVal::Num(aux2f(v)),
-                    _ => AuxVal::Unsupported,
+                    t => AuxVal::Unsupported(t),
                 })
             }
         }
@@ -440,6 +446,10 @@ impl Ev<'_> {
         self.depth = 0;
         self.expression(0, &mut end, &mut res)?;
         if self.at(self.ws(end)) != 0 {
+            eprintln!(
+                "Unable to parse expression at {}",
+                String::from_utf8_lossy(self.src)
+            );
             return Err(());
         }
         if res.is_str {
@@ -454,6 +464,7 @@ impl Ev<'_> {
     fn expression(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
+            eprintln!("[E::expression] Expression depth too high");
             res.undef();
             return Err(());
         }
@@ -573,6 +584,7 @@ impl Ev<'_> {
         }
         let s = self.ws(*end);
         if self.at(s) != b')' {
+            eprintln!("Missing ')'");
             return Err(());
         }
         *end = s + 1;
@@ -587,6 +599,7 @@ impl Ev<'_> {
             self.expression(str + 1, end, res)?;
             let s = self.ws(*end);
             if self.at(s) != b')' {
+                eprintln!("Missing ')'");
                 return Err(());
             }
             *end = s + 1;
@@ -918,9 +931,12 @@ impl Ev<'_> {
                 }
             }
             if nquant >= 5 {
+                eprintln!("Failed regex: Invalid preceding regular expression");
                 return Err(());
             }
-            let re = posix::compile(pat).map_err(|_| ())?;
+            let re = posix::compile(pat).map_err(|m| {
+                eprintln!("Failed regex: {}", &m[..m.len().min(1024)]);
+            })?;
             if idx < MAX_REGEX {
                 self.cache.regexes.push(re);
             } else {
@@ -1023,6 +1039,7 @@ impl Ev<'_> {
                     return Some((Sym::Flag(Some(bit)), e + name.len()));
                 }
             }
+            eprintln!("[E::bam_sym_lookup] Unrecognised flag string");
             return None;
         }
         const REST: &[(&[u8], Sym)] = &[
@@ -1171,7 +1188,8 @@ impl Ev<'_> {
 
     fn aux(&self, a: u8, b: u8, res: &mut Val) -> R {
         let Some(v) = self.rec.aux([a, b]) else {
-            // Absent tags are false strings.
+            // Absent tags are false strings (and `bam_aux_get` leaves errno ENOENT behind).
+            STALE_ENOENT.store(true, std::sync::atomic::Ordering::Relaxed);
             res.is_str = true;
             if let Some(s) = &mut res.s {
                 s.clear();
@@ -1185,7 +1203,13 @@ impl Ev<'_> {
             AuxVal::Str(s) => res.set_str(s),
             AuxVal::Num(d) => (res.is_str, res.d) = (false, d),
             // Array types: "not yet supported by filters".
-            AuxVal::Unsupported => return Err(()),
+            AuxVal::Unsupported(t) => {
+                eprintln!(
+                    "[E::bam_sym_lookup] Aux type '{} not yet supported by filters",
+                    t as char
+                );
+                return Err(());
+            }
         }
         Ok(())
     }

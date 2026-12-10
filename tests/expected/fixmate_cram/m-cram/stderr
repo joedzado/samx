@@ -1,0 +1,9 @@
+[W::cram_get_ref] Failed to populate reference "chr1"
+[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions
+[W::cram_write_SAM_hdr] No M5 tags present and could not find reference
+[W::cram_write_SAM_hdr] Enabling embed_ref=2 option
+[W::cram_write_SAM_hdr] NOTE: the CRAM file will be bigger than using an external reference
+[E::cram_generate_reference] Cannot build reference with unsorted data
+[W::cram_encode_container] Failed to build reference, switching to non-ref mode
+[W::cram_encode_container] Retrying embed_ref=2 mode for #1/5
+[W::cram_put_bam_seq] Changing from embed_ref to no_ref mode

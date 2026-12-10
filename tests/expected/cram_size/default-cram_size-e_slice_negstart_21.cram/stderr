@@ -1,0 +1,4 @@
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[E::cram_decode_slice_header] Negative values not permitted for header sequence start or span fields
+samtools cram_size: Failed in decoding CRAM file

@@ -56,6 +56,15 @@ def _run(ns: argparse.Namespace) -> int:
             print(f"  FAIL {r.id}: {r.detail}")
         if len(bad) > ns.show:
             print(f"  … {len(bad) - ns.show} more failing: {' '.join(r.id for r in bad[ns.show:])}")
+        err = [r for r in res.results if r.stderr and r.stderr_known]
+        if err:
+            print(f"  stderr differs from samtools in {len(err)} approved case(s) "
+                  "(KNOWN_DIFFERENCES #6)")
+            for r in err[:ns.show_stderr]:
+                print(f"  STDERR {r.id}: {r.stderr}")
+        stale = [r.id for r in res.results if r.stderr_known and not r.stderr]
+        if stale:
+            print(f"  stderr now matches samtools, drop from tests/stderr_known.txt: {' '.join(stale)}")
     if not ns.no_write and not only:
         scoreboard.write_platform_results(ns.platform or platform_name(), suites)
         scoreboard.write()
@@ -73,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--show", type=int, default=MAX_SHOWN, help="failures to print in full")
     r.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
     r.add_argument("--cross-read", action="store_true")
+    r.add_argument("--show-stderr", type=int, default=0, help="approved stderr differences to print")
     r.add_argument("--no-write", action="store_true", help="don't update metrics/")
     r.add_argument("--platform", help="override platform name in metrics/results")
 

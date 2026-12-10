@@ -185,7 +185,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, threads: usize) -> Re
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
                 let _ = io::stdout().flush();
-                eprintln!("samtools phase: {m}");
+                eprintln!("phase: {m}");
                 bad = true;
                 break;
             }
@@ -225,6 +225,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, threads: usize) -> Re
         threads,
         // htslib decodes MD/NM from CRAM unless `decode_md=0`; they show in the -b output.
         decode_md: ga.decode_md(),
+        shared_reference: false,
     };
     let mut input = match Input::open(&path, None, false, &opts) {
         Ok(i) => i,
@@ -330,6 +331,7 @@ fn start_outputs(
         let f = match std::fs::File::create(&name) {
             Ok(f) => f,
             Err(e) => {
+                samx_core::hts_log::create_failed(&name, &e);
                 print_error(&format!(
                     "Failed to open output file '{name}': {}",
                     errno_text(&e)

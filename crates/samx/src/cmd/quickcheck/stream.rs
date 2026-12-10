@@ -22,6 +22,8 @@ pub struct Src<R> {
     inner: R,
     buf: Vec<u8>,
     pos: usize,
+    /// Bytes consumed (`htell`; peeking does not move it).
+    consumed: u64,
 }
 
 impl<R: Read> Src<R> {
@@ -30,7 +32,13 @@ impl<R: Read> Src<R> {
             inner,
             buf: Vec::new(),
             pos: 0,
+            consumed: 0,
         }
+    }
+
+    /// `htell`
+    fn tell(&self) -> u64 {
+        self.consumed
     }
 
     /// Buffer until `n` bytes are available or the stream ends.
@@ -83,6 +91,7 @@ impl<R: Read> Src<R> {
             self.pos += n;
             done += n;
         }
+        self.consumed += done as u64;
         Ok(done)
     }
 
@@ -108,6 +117,7 @@ impl<R: Read> Src<R> {
                 Some(p) => {
                     line.extend_from_slice(&rest[..p]);
                     self.pos += p + 1;
+                    self.consumed += p as u64 + 1;
                     if line.last() == Some(&b'\r') {
                         line.pop();
                     }
@@ -115,6 +125,7 @@ impl<R: Read> Src<R> {
                 }
                 None => {
                     line.extend_from_slice(rest);
+                    self.consumed += rest.len() as u64;
                     self.pos = self.buf.len();
                 }
             }
@@ -158,6 +169,23 @@ pub struct Bgzf<R> {
     len: usize,
     /// `errcode != 0`: a read failed; `bgzf_close` then fails too.
     pub err: bool,
+    /// htslib's `errcode` bits (`BGZF_ERR_*`).
+    errcode: i32,
+}
+
+const BGZF_ERR_ZLIB: i32 = 1;
+const BGZF_ERR_HEADER: i32 = 2;
+const BGZF_ERR_IO: i32 = 4;
+const BGZF_ERR_CRC: i32 = 32;
+
+/// `bgzf_zerr` of a failed `inflate` (zlib's message for a data error).
+fn zerr(e: &flate2::DecompressError) -> String {
+    if e.needs_dictionary().is_some() {
+        return "data was compressed using a dictionary".to_string();
+    }
+    e.message()
+        .unwrap_or("invalid or incomplete IO")
+        .to_string()
 }
 
 impl<R: Read> Bgzf<R> {
@@ -176,12 +204,19 @@ impl<R: Read> Bgzf<R> {
             off: 0,
             len: 0,
             err: false,
+            errcode: 0,
         })
     }
 
     fn fail<T>(&mut self) -> Result<T, ()> {
         self.err = true;
         Err(())
+    }
+
+    /// A failure that sets `code` in `errcode`.
+    fn fail_with<T>(&mut self, code: i32) -> Result<T, ()> {
+        self.errcode |= code;
+        self.fail()
     }
 
     /// `hread` into the compressed-block buffer.
@@ -217,7 +252,13 @@ impl<R: Read> Bgzf<R> {
             self.gz_pos += (z.total_in() - in0) as usize;
             produced += (z.total_out() - out0) as usize;
             match r {
-                Err(_) => return self.fail(),
+                Err(e) => {
+                    samx_core::hts_log::error(
+                        "inflate_gzip_block",
+                        format_args!("Inflate operation failed: {}", zerr(&e)),
+                    );
+                    return self.fail_with(BGZF_ERR_ZLIB);
+                }
                 Ok(Status::StreamEnd) => {
                     let more = self.gz_pos < self.gz_in.len()
                         || self.src.peek(1).map(|p| p.len() == 1).unwrap_or(false);
@@ -227,11 +268,31 @@ impl<R: Read> Bgzf<R> {
                         break;
                     }
                 }
-                Ok(Status::BufError) if input_eof && produced < MAX_BLOCK => return self.fail(),
+                Ok(Status::BufError) if input_eof && produced < MAX_BLOCK => {
+                    samx_core::hts_log::error("inflate_gzip_block", "Gzip file truncated");
+                    return self.fail_with(BGZF_ERR_IO);
+                }
                 Ok(_) => {}
             }
         }
         Ok(produced)
+    }
+
+    /// `inflate_gzip_block` from `bgzf_read_block` at `block_address`.
+    fn gzip_block(&mut self, block_address: u64) -> Result<(), ()> {
+        match self.inflate_gzip() {
+            Ok(n) => {
+                self.len = n;
+                Ok(())
+            }
+            Err(()) => {
+                samx_core::hts_log::error(
+                    "bgzf_read_block",
+                    format_args!("Reading GZIP stream failed at offset {block_address}"),
+                );
+                self.fail_with(BGZF_ERR_ZLIB)
+            }
+        }
     }
 
     /// `bgzf_read_block`: load the next block (`len == 0` at EOF).
@@ -240,17 +301,26 @@ impl<R: Read> Bgzf<R> {
             return Err(());
         }
         self.off = 0;
+        let mut block_address = self.src.tell();
         if !self.compressed {
             let Self { src, block, .. } = self;
             match src.read(&mut block[..]) {
                 Ok(n) => self.len = n,
-                Err(_) => return self.fail(),
+                Err(e) => {
+                    samx_core::hts_log::error(
+                        "bgzf_read_block",
+                        format_args!(
+                            "Failed to read uncompressed data at offset {block_address}: {}",
+                            samx_core::hts_log::errno_text(&e)
+                        ),
+                    );
+                    return self.fail_with(BGZF_ERR_IO);
+                }
             }
             return Ok(());
         }
         if self.gz.is_some() {
-            self.len = self.inflate_gzip()?;
-            return Ok(());
+            return self.gzip_block(block_address);
         }
         loop {
             let count = self.hread_c(0, HEADER).or_else(|()| self.fail())?;
@@ -264,28 +334,52 @@ impl<R: Read> Bgzf<R> {
                 None
             };
             match kind {
-                None => return self.fail(),
+                None => {
+                    samx_core::hts_log::error(
+                        "bgzf_read_block",
+                        format_args!(
+                            "{} BGZF header at offset {block_address}",
+                            if count == HEADER {
+                                "Invalid"
+                            } else {
+                                "Failed to read"
+                            }
+                        ),
+                    );
+                    return self.fail_with(BGZF_ERR_HEADER);
+                }
                 Some(false) => {
                     // A plain gzip member: switch to zlib for the rest of the stream.
                     let more = self.hread_c(HEADER, BLOCK_SIZE).or_else(|()| self.fail())?;
                     self.gz_in = self.cblock[..HEADER + more].to_vec();
                     self.gz_pos = 0;
                     self.gz = Some(Decompress::new_gzip(15));
-                    self.len = self.inflate_gzip()?;
-                    return Ok(());
+                    return self.gzip_block(block_address);
                 }
                 Some(true) => {}
             }
             let block_length =
                 usize::from(u16::from_le_bytes([self.cblock[16], self.cblock[17]])) + 1;
             if block_length < HEADER {
-                return self.fail();
+                samx_core::hts_log::error(
+                    "bgzf_read_block",
+                    format_args!("Invalid BGZF block length at offset {block_address}"),
+                );
+                return self.fail_with(BGZF_ERR_HEADER);
             }
             let got = self
                 .hread_c(HEADER, block_length)
                 .or_else(|()| self.fail())?;
             if got != block_length - HEADER {
-                return self.fail();
+                samx_core::hts_log::error(
+                    "bgzf_read_block",
+                    format_args!(
+                        "Failed to read BGZF block data at offset {block_address} expected {} \
+                         bytes; hread returned {got}",
+                        block_length - HEADER
+                    ),
+                );
+                return self.fail_with(BGZF_ERR_IO);
             }
             let crc_at = block_length - 8;
             let expected = u32::from_le_bytes([
@@ -301,18 +395,32 @@ impl<R: Read> Bgzf<R> {
                 FlushDecompress::Finish,
             );
             if !matches!(r, Ok(Status::StreamEnd)) {
-                return self.fail();
+                // `bgzf_uncompress` with libdeflate: 3 when the output does not fit in a
+                // block, else 1 (bad data).
+                let code = if r.is_ok() && z.total_out() as usize == MAX_BLOCK {
+                    3
+                } else {
+                    1
+                };
+                samx_core::hts_log::error(
+                    "bgzf_uncompress",
+                    format_args!("Inflate operation failed: {code}"),
+                );
+                return self.fail_with(BGZF_ERR_ZLIB);
             }
             let count = z.total_out() as usize;
             let mut crc = Crc::new();
             crc.update(&self.block[..count]);
             if crc.sum() != expected {
-                return self.fail();
+                samx_core::hts_log::error("bgzf_uncompress", "CRC32 checksum mismatch");
+                return self.fail_with(BGZF_ERR_CRC | BGZF_ERR_ZLIB);
             }
             if count > 0 {
                 self.len = count;
                 return Ok(());
             }
+            // An empty block: the next one starts here.
+            block_address = self.src.tell();
         }
     }
 
@@ -321,7 +429,18 @@ impl<R: Read> Bgzf<R> {
         let mut done = 0;
         while done < out.len() {
             if self.off >= self.len {
-                self.read_block()?;
+                if self.read_block().is_err() {
+                    samx_core::hts_log::error(
+                        "bgzf_read",
+                        format_args!(
+                            "Read block operation failed with error {} after {done} of {} bytes",
+                            self.errcode,
+                            out.len()
+                        ),
+                    );
+                    self.errcode |= BGZF_ERR_ZLIB;
+                    return Err(());
+                }
                 if self.len == 0 {
                     break;
                 }

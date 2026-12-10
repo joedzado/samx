@@ -208,7 +208,22 @@ pub fn skip_aux(rec: &[u8], s: usize) -> Option<usize> {
 /// `bam_aux_get`: absolute offset of the tag's type byte.
 pub fn get(rec: &[u8], tag: &[u8; 2]) -> Result<Option<usize>, CorruptAux> {
     let off = aux_off(rec);
-    Ok(aux_get(&rec[off..], *tag)?.map(|i| off + i))
+    match aux_get(&rec[off..], *tag) {
+        Ok(i) => Ok(i.map(|i| off + i)),
+        Err(e) => {
+            // htslib logs it where it finds the damage.
+            let _ = std::io::Write::flush(&mut std::io::stdout());
+            samx_core::hts_log::error(
+                samx_core::sort::record::aux_get_fail_site(&rec[off..], *tag),
+                format_args!(
+                    "Corrupted aux data for read {} flag {}",
+                    String::from_utf8_lossy(rec.qname()),
+                    rec.flag()
+                ),
+            );
+            Err(e)
+        }
+    }
 }
 
 /// [`get`] treating corrupted aux data as "absent" (what a NULL from `bam_aux_get` means to
@@ -260,6 +275,13 @@ pub fn update_str(rec: &mut Vec<u8>, tag: &[u8; 2], data: &[u8]) -> Result<(), U
         Err(CorruptAux) => Err(UpdateError::Corrupt),
         Ok(Some(s)) => {
             if rec[s] != b'Z' {
+                samx_core::hts_log::error(
+                    "bam_aux_update_str",
+                    format_args!(
+                        "Called bam_aux_update_str for type '{}' instead of 'Z'",
+                        rec[s] as char
+                    ),
+                );
                 return Err(UpdateError::WrongType);
             }
             let vs = s + 1;

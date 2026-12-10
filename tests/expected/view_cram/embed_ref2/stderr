@@ -1,0 +1,4 @@
+[E::cram_generate_reference] Cannot build reference with unsorted data
+[W::cram_encode_container] Failed to build reference, switching to non-ref mode
+[W::cram_encode_container] Retrying embed_ref=2 mode for #1/5
+[W::cram_put_bam_seq] Changing from embed_ref to no_ref mode

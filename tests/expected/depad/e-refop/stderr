@@ -1,0 +1,3 @@
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+[depad] ERROR: Didn't expect CIGAR op I in read refA
+[depad] ERROR: Problem parsing SEQ and/or CIGAR in reference refA

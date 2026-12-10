@@ -1,0 +1,3 @@
+[E::hts_hopen] Failed to open file /data/small/head
+[E::hts_open_format] Failed to open file "/data/small/head" : Is a directory
+samtools head: failed to open "/data/small/head" for reading: Is a directory

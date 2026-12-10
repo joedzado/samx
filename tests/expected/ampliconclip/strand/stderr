@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --strand -O sam --primer-counts /out/strand/files/pc.tsv -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam
+TOTAL READS: 561
+TOTAL CLIPPED: 470
+FORWARD CLIPPED: 247
+REVERSE CLIPPED: 223
+BOTH CLIPPED: 0
+NOT CLIPPED: 48
+EXCLUDED: 43
+FILTERED: 0
+FAILED: 0
+WRITTEN: 561

@@ -1,0 +1,4 @@
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[E::cram_decoder_init] Unimplemented codec of type NULL
+samtools cram_size: Failed in decoding CRAM file

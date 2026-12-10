@@ -15,8 +15,8 @@ const BAM_LIDX_SHIFT: i32 = 14;
 
 fn usage() -> String {
     format!(
-        "Usage: samx index -M [-bc] [-m INT] <in1.bam> <in2.bam>...\n\
-         \x20  or: samx index [-bc] [-m INT] <in.bam> [out.index]\n\
+        "Usage: samtools index -M [-bc] [-m INT] <in1.bam> <in2.bam>...\n\
+         \x20  or: samtools index [-bc] [-m INT] <in.bam> [out.index]\n\
          Options:\n\
          \x20 -b, --bai            Generate BAI-format index for BAM files [default]\n\
          \x20 -c, --csi            Generate CSI-format index for BAM files\n\
@@ -29,7 +29,7 @@ fn usage() -> String {
 
 fn error(msg: impl std::fmt::Display) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx index: {msg}");
+    eprintln!("samtools index: {msg}");
 }
 
 fn errno_text(e: &std::io::Error) -> String {
@@ -172,7 +172,10 @@ pub fn run(args: &[String]) -> Result<u8> {
                     return Ok(1);
                 }
             },
-            _ => {
+            other => {
+                if let Ev::Bad(m) = other {
+                    eprintln!("index: {m}");
+                }
                 eprint!("{}", usage());
                 return Ok(1);
             }
@@ -220,13 +223,18 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             Err(BuildError::Open(e)) => {
+                samx_core::hts_log::open_failed_io(input, &e);
                 error(format!("failed to open \"{input}\": {}", errno_text(&e)));
                 return Ok(1);
             }
             Err(BuildError::Unindexable) => {
-                error(format!(
-                    "\"{input}\" is in a format that cannot be usefully indexed"
-                ));
+                if super::htsopts::hopen_exec_format_error(input) {
+                    error(format!("failed to open \"{input}\": Exec format error"));
+                } else {
+                    error(format!(
+                        "\"{input}\" is in a format that cannot be usefully indexed"
+                    ));
+                }
                 return Ok(1);
             }
             Err(BuildError::Cram) => {
@@ -235,10 +243,24 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             Err(BuildError::Failed(msgs)) => {
-                for m in msgs {
-                    eprintln!("{m}");
+                for m in &msgs {
+                    // htslib names the file in this one.
+                    if m == "[E::sam_index_build3] SAM file not BGZF compressed" {
+                        eprintln!("[E::sam_index_build3] SAM file \"{input}\" not BGZF compressed");
+                    } else {
+                        eprintln!("{m}");
+                    }
                 }
-                error(format!("failed to create index for \"{input}\""));
+                // The errno an earlier call left behind: ERANGE for a position a BAI cannot hold.
+                let why = if msgs
+                    .iter()
+                    .any(|m| m.contains("cannot be stored in a bai index"))
+                {
+                    "Numerical result out of range"
+                } else {
+                    "No such file or directory"
+                };
+                error(format!("failed to create index for \"{input}\": {why}"));
                 return Ok(1);
             }
         }

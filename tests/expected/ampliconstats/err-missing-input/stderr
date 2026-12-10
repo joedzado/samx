@@ -1,0 +1,2 @@
+[E::hts_open_format] Failed to open file "/out/err-missing-input/files/missing.bam" : No such file or directory
+samtools ampliconstats: Cannot open input file "/out/err-missing-input/files/missing.bam": No such file or directory

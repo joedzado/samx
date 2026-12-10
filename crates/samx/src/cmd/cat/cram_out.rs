@@ -21,7 +21,7 @@ use samx_core::header::{Header, line_tag};
 use samx_core::io::{AlignmentReader, ReaderOptions};
 use samx_core::sort::record::{RawRecord, endpos};
 
-use super::cram::{HTS_IDX_NOCOOR, HTS_IDX_START, Index, find_crai, read_index_text, region_span};
+use super::cram::{HTS_IDX_NOCOOR, HTS_IDX_START, Index, load_index, region_span};
 use super::{error, hd_to_top, merge_rg, rg_lines};
 
 /// What `main_cat` passes to `cram_cat`.
@@ -349,14 +349,8 @@ impl CramIn {
 
     /// `sam_index_load`: the `.crai` (or the `##idx##` file named).
     fn index(&self) -> Option<Index> {
-        let (_, idx) = match self.name.split_once("##idx##") {
-            Some((f, i)) => (f, Some(i.to_string())),
-            None => (self.name.as_str(), None),
-        };
         let nref = self.header.parsed().reference_sequences().len();
-        idx.or_else(|| find_crai(&self.name))
-            .and_then(|p| read_index_text(&p).ok())
-            .and_then(|t| Index::parse(&t, nref).ok())
+        load_index(&self.name, nref)
     }
 
     /// The records of `c` as raw BAM records, decoded as samtools would decode this input.

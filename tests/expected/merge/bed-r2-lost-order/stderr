@@ -1,0 +1,4 @@
+[bam_merge_core] Order of targets in file /data/small/merge/c.bam caused coordinate sort to be lost
+[W::hts_itr_regions] Region 'chr9' specifies an unknown reference name. Continue anyway
+[W::hts_itr_regions] Region 'chr9' specifies an unknown reference name. Continue anyway
+[W::hts_itr_regions] Region 'chr9' specifies an unknown reference name. Continue anyway

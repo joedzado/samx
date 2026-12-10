@@ -19,10 +19,10 @@ use noodles::sam::alignment::record::Flags;
 use super::bam::Bam;
 use crate::header::Header;
 use crate::index::bgzf::{Reader as BgzfReader, read_full};
-use crate::io::{AlignmentReader, Format, ReaderOptions};
+use crate::io::{AlignmentReader, Format, ReaderOptions, SamRecord};
 use crate::rawbam::{self, RawBamReader};
 use crate::region::{IndexedReader, Region};
-use crate::sort::record::{RawRecord, from_bam_block};
+use crate::sort::record::{RawRecord, from_bam_block, from_fast_block};
 
 const BATCH: usize = 512;
 
@@ -35,6 +35,8 @@ pub struct InputOpts {
     pub threads: usize,
     /// Generate `MD`/`NM` when decoding CRAM (htslib's default; `mpileup` turns it off).
     pub decode_md: bool,
+    /// [`ReaderOptions::shared_reference`] (`mpileup`'s inputs after the first).
+    pub shared_reference: bool,
 }
 
 /// Why an input could not be opened.
@@ -78,9 +80,23 @@ enum Cmd {
 #[allow(clippy::large_enum_variant)]
 enum Msg {
     Ready(Result<Ready, OpenError>),
-    Recs(Vec<Bam>),
-    End,
-    Err(io::Error),
+    /// Records, with the log lines htslib writes as each is read ([`Logs`]).
+    Recs(Vec<Bam>, Logs),
+    End(Vec<u8>),
+    Err(io::Error, Vec<u8>),
+}
+
+/// htslib's log lines from the reader thread (`samx_log::capture`), each with the index of the
+/// record in its batch that they come before: the consumer prints them when it reaches that
+/// record, where htslib, parsing on the consumer's thread, writes them.
+type Logs = Vec<(usize, Vec<u8>)>;
+
+/// Write log lines taken on the reader thread.
+fn put_logs(lines: &[u8]) {
+    use std::io::Write as _;
+    if !lines.is_empty() {
+        let _ = io::stderr().lock().write_all(lines);
+    }
 }
 
 struct Ready {
@@ -100,6 +116,9 @@ pub struct Input {
     recycle: SyncSender<Vec<Bam>>,
     batch: Vec<Bam>,
     at: usize,
+    /// The batch's log lines ([`Logs`]) and the next one to print.
+    logs: Logs,
+    log_at: usize,
     /// The current stream has ended (until the next query).
     done: bool,
 }
@@ -110,6 +129,8 @@ struct Out {
     recycle: Receiver<Vec<Bam>>,
     batch: Vec<Bam>,
     n: usize,
+    /// Log lines for this batch's records.
+    logs: Logs,
 }
 
 impl Out {
@@ -122,6 +143,9 @@ impl Out {
 
     /// Keep the record just filled; `false` once the reading side has gone away.
     fn commit(&mut self) -> bool {
+        if noodles::sam::samx_log::pending() {
+            self.logs.push((self.n, noodles::sam::samx_log::take()));
+        }
         self.n += 1;
         self.n < BATCH || self.flush()
     }
@@ -137,7 +161,8 @@ impl Out {
         std::mem::swap(&mut full, &mut self.batch);
         full.truncate(self.n);
         self.n = 0;
-        self.tx.send(Msg::Recs(full)).is_ok()
+        let logs = std::mem::take(&mut self.logs);
+        self.tx.send(Msg::Recs(full, logs)).is_ok()
     }
 
     /// End of one stream: what is left, then `End` or the error.
@@ -145,10 +170,11 @@ impl Out {
         if !self.flush() {
             return false;
         }
+        let logs = noodles::sam::samx_log::take();
         match r {
-            Ok(()) => self.tx.send(Msg::End).is_ok(),
+            Ok(()) => self.tx.send(Msg::End(logs)).is_ok(),
             Err(e) => {
-                let _ = self.tx.send(Msg::Err(e));
+                let _ = self.tx.send(Msg::Err(e, logs));
                 false
             }
         }
@@ -441,10 +467,17 @@ enum SeqSrc {
 }
 
 fn open_seq(path: &str, opts: &InputOpts) -> Result<(SeqSrc, Header, Format), OpenError> {
-    let mut stream = open_stream(path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+    // `hts_open` drops an `##idx##` part.
+    let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
+    let mut stream = open_stream(path).map_err(|e| {
+        crate::hts_log::open_failed_io(path, &e);
+        OpenError::Open(errno_text(&e))
+    })?;
     let (fmt, head) = detect(&mut stream).map_err(|_| OpenError::Header)?;
     let chained = io::Cursor::new(head).chain(stream);
     if fmt == Format::Bam {
+        // `bam_hdr_read`'s `bgzf_check_EOF`.
+        crate::hts_log::set_opened_eof(crate::hts_log::check_eof_path(path));
         let mut r = RawBamReader::new(chained, opts.threads);
         let (text, refs) = r.read_header().map_err(|_| OpenError::Header)?;
         let header = header_from_raw(text, &refs).map_err(|_| OpenError::Header)?;
@@ -455,6 +488,7 @@ fn open_seq(path: &str, opts: &InputOpts) -> Result<(SeqSrc, Header, Format), Op
         fai_list: None,
         threads: opts.threads,
         minimal: false,
+        shared_reference: opts.shared_reference,
     };
     let buffered: Box<dyn BufRead> = Box::new(BufReader::with_capacity(1 << 16, chained));
     let mut reader = AlignmentReader::from_reader(buffered, &ropts)
@@ -568,7 +602,10 @@ fn open_idx(
         Some((p, i)) => (p.to_string(), Some(i.to_string())),
         None => (path.to_string(), index.map(str::to_string)),
     };
-    let mut stream = open_stream(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+    let mut stream = open_stream(&path).map_err(|e| {
+        crate::hts_log::open_failed_io(&path, &e);
+        OpenError::Open(errno_text(&e))
+    })?;
     let (fmt, _) = detect(&mut stream).map_err(|_| OpenError::Header)?;
     drop(stream);
     if log {
@@ -585,7 +622,9 @@ fn open_idx(
     }
     if fmt == Format::Bam {
         let idx = rawbam::load_index(&path, index.as_deref()).map_err(|_| no_index())?;
-        let file = File::open(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+        let mut file = File::open(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+        // `bam_hdr_read`'s `bgzf_check_EOF`.
+        crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut file));
         let mut reader = RawBamReader::new(BufReader::new(file), opts.threads);
         let (text, refs) = reader.read_header().map_err(|_| OpenError::Header)?;
         let header = header_from_raw(text, &refs).map_err(|_| OpenError::Header)?;
@@ -612,6 +651,7 @@ fn open_idx(
         fai_list: None,
         threads: opts.threads,
         minimal: false,
+        shared_reference: opts.shared_reference,
     };
     let mut r = IndexedReader::open(&path, index.as_deref(), &ropts).map_err(|_| no_index())?;
     r.set_decode_md(opts.decode_md);
@@ -679,13 +719,36 @@ fn stream_seq(src: SeqSrc, header: &Header, out: &mut Out) -> io::Result<()> {
             }
             let mut enc = Encoder::new();
             let mut err = None;
-            reader.for_each_record(&parsed, |rb| {
-                if let Err(e) = enc.encode(&parsed, rb, sam, n_targets, out.slot()) {
-                    err = Some(e);
-                    return Ok(false);
-                }
-                Ok(out.commit())
-            })?;
+            // SAM lines through `samfast` where it can (byte for byte what the encoder makes of
+            // them, and a buffer swap instead of a copy), the rest through noodles.
+            let took = sam
+                && reader.for_each_sam(&parsed, |item| {
+                    let slot = out.slot();
+                    match item {
+                        SamRecord::Raw(raw) => {
+                            from_fast_block(raw);
+                            let mut data = std::mem::take(&mut slot.data);
+                            std::mem::swap(raw, &mut data);
+                            slot.load(data)?;
+                        }
+                        SamRecord::Buf(rb) => {
+                            if let Err(e) = enc.encode(&parsed, rb, true, n_targets, slot) {
+                                err = Some(e);
+                                return Ok(false);
+                            }
+                        }
+                    }
+                    Ok(out.commit())
+                })?;
+            if !took {
+                reader.for_each_record(&parsed, |rb| {
+                    if let Err(e) = enc.encode(&parsed, rb, sam, n_targets, out.slot()) {
+                        err = Some(e);
+                        return Ok(false);
+                    }
+                    Ok(out.commit())
+                })?;
+            }
             match err {
                 Some(e) => Err(e),
                 None => Ok(()),
@@ -951,6 +1014,8 @@ fn reader_thread(
             if out.tx.send(Msg::Ready(Ok(ready))).is_err() {
                 return;
             }
+            // From here on htslib writes its lines as the consumer reads each record.
+            noodles::sam::samx_log::capture();
             (Some(src), header)
         }
         Err(e) => {
@@ -1103,6 +1168,7 @@ impl Input {
             recycle: rrx,
             batch: Vec::new(),
             n: 0,
+            logs: Vec::new(),
         };
         let (p, i, o) = (
             strip_file_url(path).to_string(),
@@ -1123,6 +1189,8 @@ impl Input {
                 recycle: rtx,
                 batch: Vec::new(),
                 at: 0,
+                logs: Vec::new(),
+                log_at: 0,
                 done: true,
             }),
             Ok(Msg::Ready(Err(e))) => Err(e),
@@ -1296,6 +1364,12 @@ impl Input {
                 return Ok(false);
             }
             if let Some(r) = self.batch.get_mut(self.at) {
+                while let Some((at, lines)) = self.logs.get(self.log_at)
+                    && *at == self.at
+                {
+                    put_logs(lines);
+                    self.log_at += 1;
+                }
                 std::mem::swap(b, r);
                 self.at += 1;
                 return Ok(true);
@@ -1304,13 +1378,23 @@ impl Input {
                 let _ = self.recycle.try_send(std::mem::take(&mut self.batch));
             }
             self.at = 0;
+            self.log_at = 0;
             match self.rx.recv() {
-                Ok(Msg::Recs(v)) => self.batch = v,
-                Ok(Msg::Err(e)) => {
+                Ok(Msg::Recs(v, logs)) => {
+                    self.batch = v;
+                    self.logs = logs;
+                }
+                Ok(Msg::Err(e, logs)) => {
+                    put_logs(&logs);
                     self.done = true;
                     return Err(e);
                 }
-                Ok(Msg::End) | Ok(Msg::Ready(_)) | Err(_) => {
+                Ok(Msg::End(logs)) => {
+                    put_logs(&logs);
+                    self.done = true;
+                    return Ok(false);
+                }
+                Ok(Msg::Ready(_)) | Err(_) => {
                     self.done = true;
                     return Ok(false);
                 }

@@ -1,0 +1,3 @@
+[E::zlib_mem_inflate] Inflate operation failed: 1
+[E::hts_hopen] Failed to open file /data/small/cram_size/e_header_notgzip.cram
+samtools cram_size: failed to open file '/data/small/cram_size/e_header_notgzip.cram': No such file or directory

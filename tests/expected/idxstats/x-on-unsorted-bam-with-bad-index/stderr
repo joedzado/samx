@@ -1,0 +1,4 @@
+[E::hts_idx_load3] Could not load local index file '/data/small/flagstat/badidx_garbage.bai' : Invalid argument
+samtools idxstats: fail to load index for "/data/small/flagstat/revisit.bam", reverting to slow method
+samtools idxstats: file is not position sorted
+samtools idxstats: failed to process "/data/small/flagstat/revisit.bam"

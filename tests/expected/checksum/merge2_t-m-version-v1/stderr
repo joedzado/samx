@@ -1,0 +1,3 @@
+Not current checksum output version:found 1.0, expected 2.0
+Failed to parse checksum file '/data/small/checksum/m_version_v1.chk'
+[checksum] Failed to process data

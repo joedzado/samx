@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --tolerance 10 -O sam --primer-counts /out/tolerance-10/files/pc.tsv -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam
+TOTAL READS: 561
+TOTAL CLIPPED: 504
+FORWARD CLIPPED: 259
+REVERSE CLIPPED: 245
+BOTH CLIPPED: 0
+NOT CLIPPED: 14
+EXCLUDED: 43
+FILTERED: 0
+FAILED: 0
+WRITTEN: 561

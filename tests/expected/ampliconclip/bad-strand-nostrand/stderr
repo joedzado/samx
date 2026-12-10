@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip -O sam -b /data/small/amplicon/edge/bad_strand.bed /data/small/amplicon/edge/edge.sam
+TOTAL READS: 561
+TOTAL CLIPPED: 38
+FORWARD CLIPPED: 20
+REVERSE CLIPPED: 18
+BOTH CLIPPED: 0
+NOT CLIPPED: 308
+EXCLUDED: 215
+FILTERED: 0
+FAILED: 0
+WRITTEN: 561

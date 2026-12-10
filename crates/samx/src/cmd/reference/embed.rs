@@ -513,12 +513,23 @@ fn crai_path(fname: &str) -> Option<String> {
 
 /// `cram_index_load`
 pub(super) fn load_index(fname: &str, h: &Header) -> Option<Crai> {
+    let missing = || {
+        eprintln!("[E::cram_index_load] Could not retrieve index file for '{fname}'");
+        None
+    };
     if fname == "-" {
-        return None;
+        return missing();
     }
+    let given = fname;
     let fname = fname.split_once("##idx##").map_or(fname, |(f, _)| f);
     let fname = fname.strip_prefix("file://").unwrap_or(fname);
-    let path = crai_path(fname)?;
+    let Some(path) = crai_path(fname) else {
+        return if given.contains("##idx##") {
+            None
+        } else {
+            missing()
+        };
+    };
     let recs = cram::crai::fs::read(&path).ok()?;
     if recs.is_empty() {
         return None;

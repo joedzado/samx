@@ -21,6 +21,15 @@ use crate::cmd::quickcheck::samhdr::Names;
 /// `seq_nt16_str`
 const NT16_STR: &[u8; 16] = b"=ACMGRSVTWYHKDBN";
 
+/// Why [`Parser::format`] failed.
+#[derive(Debug)]
+pub enum FormatError {
+    /// htslib's `sam_parse1` fails the line (its log lines are written).
+    Parse,
+    /// Anything else.
+    Other,
+}
+
 pub struct Parser {
     /// Reference names by id.
     refs: Vec<Vec<u8>>,
@@ -234,7 +243,7 @@ impl Parser {
     }
 
     /// Parse one line (without its newline) and append its SAM text (with `\n`) to `out`.
-    pub fn format(&mut self, line: &[u8], out: &mut Vec<u8>) -> Result<(), String> {
+    pub fn format(&mut self, line: &[u8], out: &mut Vec<u8>) -> Result<(), FormatError> {
         if self.verbatim(line) {
             out.extend_from_slice(line);
             out.push(b'\n');
@@ -244,33 +253,24 @@ impl Parser {
     }
 
     /// [`Parser::format`] without the verbatim shortcut.
-    fn format_parsed(&mut self, line: &[u8], out: &mut Vec<u8>) -> Result<(), String> {
-        let bad = |m: &str| Err(format!("[E::sam_parse1] {m}"));
+    fn format_parsed(&mut self, line: &[u8], out: &mut Vec<u8>) -> Result<(), FormatError> {
+        // htslib's verdict and log lines, with its name lookup (an `AN` alternative included).
+        let names = &self.names;
+        sam::io::reader::record_buf::sam_parse1(line, self.refs.len(), &|n| names.get(n).copied())
+            .map_err(|()| FormatError::Parse)?;
         let fields: Vec<&[u8]> = line.splitn(12, |&b| b == b'\t').collect();
         if fields.len() < 11 {
-            return bad("missing SAM fields");
+            return Err(FormatError::Other);
         }
-        if fields[2] != b"*" && self.refs.is_empty() {
-            return bad("no SQ lines present in the header");
-        }
-        // Reference names as htslib resolves them: an alternative name means its reference.
-        let resolve = |name: &[u8], what: &str| -> Option<usize> {
-            let id = self.names.get(name).copied();
-            if id.is_none() {
-                eprintln!(
-                    "[W::sam_parse1] unrecognized {what}name \"{}\"; treated as unmapped",
-                    String::from_utf8_lossy(name)
-                );
-            }
-            id
-        };
+        // Reference names as htslib resolves them: an alternative name means its reference,
+        // an unknown one `*`.
         let rname = match fields[2] {
             b"*" => None,
-            n => Some(resolve(n, "reference ")),
+            n => Some(names.get(n).copied()),
         };
         let rnext = match fields[6] {
             b"*" | b"=" => None,
-            n => Some(resolve(n, "mate reference ")),
+            n => Some(names.get(n).copied()),
         };
         self.scratch.clear();
         for (i, f) in fields.iter().enumerate() {
@@ -289,29 +289,16 @@ impl Parser {
             }
         }
         let Some(header) = &self.header else {
-            return bad("reference names samx cannot represent");
+            // Reference names samx cannot represent.
+            return Err(FormatError::Other);
         };
-        let mut reader = sam::io::Reader::new(&self.scratch[..]);
-        match reader.read_record_buf(header.parsed(), &mut self.rb) {
-            Ok(0) => return bad("empty line"),
-            Ok(_) => {}
-            Err(e) => return bad(&e.to_string()),
-        }
+        sam::io::reader::record_buf::parse_record_buf_unchecked(
+            &self.scratch,
+            header.parsed(),
+            &mut self.rb,
+        )
+        .map_err(|_| FormatError::Other)?;
         let rb = &mut self.rb;
-        let mut qlen = 0usize;
-        for op in rb.cigar().as_ref() {
-            // `parse_cigar`: an operation length must fit 28 bits.
-            if op.len() >= 1 << 28 {
-                return bad("CIGAR length too long");
-            }
-            if op.kind().consumes_read() {
-                qlen += op.len();
-            }
-        }
-        let l_seq = rb.sequence().len();
-        if l_seq > 0 && !rb.cigar().as_ref().is_empty() && qlen != l_seq {
-            return bad("CIGAR and query sequence are of different length");
-        }
         if rb.reference_sequence_id().is_some() && rb.alignment_start().is_none() {
             *rb.reference_sequence_id_mut() = None;
         }
@@ -328,7 +315,7 @@ impl Parser {
             *b = NT16_STR[usize::from(NT16[usize::from(*b)])];
         }
         let start = out.len();
-        samx_core::format::format_record(header, rb, out).map_err(|e| e.to_string())?;
+        samx_core::format::format_record(header, rb, out).map_err(|_| FormatError::Other)?;
         // The FLAG bits noodles dropped.
         if let Some(text_flag) = samx_core::samline::text_flag(&self.scratch) {
             let full = text_flag | flags.bits();
@@ -392,7 +379,9 @@ mod tests {
 
     fn fmt(refs: &[(&[u8], i64)], line: &[u8]) -> Result<String, String> {
         let mut out = Vec::new();
-        parser(refs).format(line, &mut out)?;
+        parser(refs)
+            .format(line, &mut out)
+            .map_err(|e| format!("{e:?}"))?;
         Ok(String::from_utf8(out).unwrap())
     }
 

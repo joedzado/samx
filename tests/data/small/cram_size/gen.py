@@ -249,8 +249,9 @@ def mk_slice(ver, blocks, embed=-1, nrec=10, unmapped=False, ref=0):
     return out
 
 
-def mk_container(ver, comp, slices, nrec=10, ref=0, start=1, span=100, nbases=1000, counter=0, extra_lm=0):
-    chb = block(ver, RAW, COMP_HEADER, 0, comp)
+def mk_container(ver, comp, slices, nrec=10, ref=0, start=1, span=100, nbases=1000, counter=0, extra_lm=0, chb=None):
+    if chb is None:
+        chb = block(ver, RAW, COMP_HEADER, 0, comp)
     parts = [chb]
     lm = []
     off = len(chb)
@@ -470,6 +471,29 @@ def build_defects(ver):
     return out
 
 
+def build_log_defects(ver):
+    """Defects for htslib's remaining compression header messages (CRAM 3.0 only)."""
+    out = {}
+    # warnings, decoding goes on: a data series given twice, two tag dictionaries
+    out["dup_series"] = good_then(ver, bad_ch(ver, comp_header(ver, series=base_series(ver) + [(b"BF", huff([1], [0]))])))
+    out["td_twice"] = good_then(ver, bad_ch(ver, comp_header(ver, pm=pmap([b"TD" + itf8(4) + b"XYC\0"]))))
+    # codec parameter errors
+    out["subexp_byte"] = good_then(ver, bad_ch(ver, with_series(ver, [(b"FC", subexp(0, 2))])))
+    out["gamma_byte"] = good_then(ver, bad_ch(ver, with_series(ver, [(b"BA", gamma(1))])))
+    out["huff_negcount"] = good_then(ver, bad_ch(ver, with_series(ver, [(b"BF", (E_HUFFMAN, itf8(-1 & 0xFFFFFFFF)))])))
+    out["huff_long"] = good_then(ver, bad_ch(ver, with_series(ver, [(b"BF", huff(list(range(33)), [32] + [1] * 32))])))
+    out["bal_size"] = good_then(ver, bad_ch(ver, with_series(ver, [(b"BB", (E_BAL, itf8(E_EXTERNAL) + itf8(50) + itf8(19)))])))
+    # gzip compression header: impossible ratio, more data than announced, less data
+    comp = comp_header(ver)
+    c = zlib.compressobj(6, zlib.DEFLATED, 31)
+    z = c.compress(comp) + c.flush()
+    sl = [mk_slice(ver, std_blocks(ver))]
+    for name, usize in (("gz_ratio", 2048 * (len(z) + 1)), ("gz_long", len(comp) - 1), ("gz_short", len(comp) + 5)):
+        chb = block(ver, GZIP, COMP_HEADER, 0, z, usize)
+        out[name] = good_then(ver, mk_container(ver, comp, sl, chb=chb))
+    return out
+
+
 def main(out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -487,6 +511,8 @@ def main(out):
     for ver, tag in ((300, "30"), (201, "21")):
         for k, v in build_defects(ver).items():
             files[f"e_{k}_{tag}"] = v
+    for k, v in build_log_defects(300).items():
+        files[f"e_{k}_30"] = v
     base = files["s_base30"]
     h = len(file_def(300)) + len(header_container(300, gzip=True, pad=True))
     # Cut files: inside the second container's blocks, inside its header, right after the first

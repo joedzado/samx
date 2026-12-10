@@ -270,6 +270,9 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
             },
             opts::WRITE_INDEX => {}
             opts::VERBOSITY => {
+                if let Some(n) = crate::cmd::flagstat::parse_int_value(&v) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if crate::cmd::flagstat::parse_int_value(&v).is_none() {
                     eprintln!("Invalid verbosity value.");
                     return Err(unknown());
@@ -304,6 +307,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
         fai_list: None,
         threads,
         minimal: false,
+        shared_reference: false,
     };
     let header_failed = || {
         eprintln!("samtools stats: failed to read header for \"{bam_fname}\"");
@@ -312,6 +316,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
     let mut input = match open_input(&bam_fname) {
         Ok(r) => r,
         Err(e) => {
+            samx_core::hts_log::open_failed_io(&bam_fname, &e);
             eprintln!(
                 "samtools stats: failed to open \"{bam_fname}\": {}",
                 crate::cmd::flagstat::errno_text(&e)
@@ -388,6 +393,15 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
                 i
             }
             Err(_) => {
+                // `sam_index_load2`: `hts_idx_load3`'s lines (CRAM and FASTQ log other lines or none).
+                if matches!(
+                    reader.format(),
+                    samx_core::io::Format::Sam
+                        | samx_core::io::Format::SamGz
+                        | samx_core::io::Format::Bam
+                ) {
+                    samx_core::hts_log::idx_failure(&bam_fname, bam_idx_fname.as_deref());
+                }
                 if let Some(i) = &bam_idx_fname {
                     eprintln!("Invalid index file '{i}'");
                 }
@@ -658,7 +672,13 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
                 match samx_core::raw::next_record(bgzf, n_targets, &mut rec) {
                     Ok(true) => run.record(&rec)?,
                     Ok(false) => break,
-                    Err(_) => return Err(read_failure("Failure while decoding file")),
+                    Err(e) => {
+                        let m = e.to_string();
+                        if m.starts_with("[E::bgzf") {
+                            samx_core::hts_log::error_lines(&m);
+                        }
+                        return Err(read_failure("Failure while decoding file"));
+                    }
                 }
             }
         }
@@ -690,6 +710,7 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
         }
         Format::Sam | Format::SamGz => {
             let mut lines = SamLines::new(header);
+            let mut lineno = reader.sam_lines();
             let body = reader.sam_body().expect("SAM input");
             let mut line = Vec::with_capacity(1024);
             let mut raw = Vec::with_capacity(1024);
@@ -701,6 +722,7 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
                 if buf.is_empty() {
                     break;
                 }
+                lineno += 1;
                 let res = match memchr::memchr(b'\n', buf) {
                     Some(i) => {
                         let res = lines.encode(header, &buf[..=i], &mut raw);
@@ -716,7 +738,10 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
                 match res {
                     Ok(Some(pos)) => run.record_at(&raw, pos)?,
                     Ok(None) => break,
-                    Err(_) => return Err(failed()),
+                    Err(e) => {
+                        noodles::sam::samx_log::read1_failed(e, lineno);
+                        return Err(failed());
+                    }
                 }
             }
         }

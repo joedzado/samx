@@ -1,0 +1,1 @@
+samtools samples: Expected path-to-bam(tab)path-to-index but got "no/such/reference.fa": Inappropriate ioctl for device

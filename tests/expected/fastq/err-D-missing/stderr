@@ -1,0 +1,1 @@
+samtools fastq: failed to open "/data/small/fastq/nonexistent.txt" for reading: No such file or directory

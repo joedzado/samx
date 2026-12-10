@@ -1,0 +1,1 @@
+samtools split: Unaccounted header reference 2 "chr2" is not the same length as in the input file

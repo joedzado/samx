@@ -69,6 +69,10 @@ pub struct ReaderOptions {
     /// no names, bases, qualities or tags, and no reference (so no MD/NM). Like htslib's
     /// `CRAM_OPT_REQUIRED_FIELDS` for `samtools view -c`. Other formats ignore it.
     pub minimal: bool,
+    /// CRAM: the reference is another input's (`CRAM_OPT_SHARED_REF`, as `mpileup` sets for every
+    /// file after the first), so this input never loads `-T` itself: no `sanitise_SQ_lines`
+    /// (its warnings, and the `@SQ` lengths it corrects).
+    pub shared_reference: bool,
 }
 
 /// A sequential reader over SAM, BGZF-SAM, BAM or CRAM.
@@ -96,6 +100,9 @@ pub struct AlignmentReader {
     /// The input held no bytes at all (htslib's format detection then fails, so
     /// `sam_hdr_read` does too).
     empty: bool,
+    /// SAM: lines read so far, header lines included (htslib's `fp->lineno`, for `Parse error
+    /// at line N`).
+    sam_lines: u64,
 }
 
 pub(crate) fn open_input(path: &str) -> io::Result<Input> {
@@ -105,14 +112,15 @@ pub(crate) fn open_input(path: &str) -> io::Result<Input> {
 /// Like [`open_input`], for consumers that read on another thread.
 pub(crate) fn open_input_send(path: &str) -> io::Result<Box<dyn BufRead + Send>> {
     if path == STDIO {
+        crate::hts_log::set_opened_eof(crate::hts_log::check_eof_path(STDIO));
         return Ok(Box::new(BufReader::with_capacity(1 << 16, io::stdin())));
     }
-    let file = File::open(Path::new(path)).map_err(|e| {
-        io::Error::new(
-            e.kind(),
-            format!("failed to open \"{path}\" for reading: {e}"),
-        )
-    })?;
+    // The error keeps its errno but displays as `strerror` alone, as the commands print it
+    // after their own `: `.
+    let mut file = File::open(Path::new(path)).map_err(crate::hts_log::from_os)?;
+    // `bgzf_check_EOF`, for the BAM header reader of whatever reads this input (the error of
+    // a directory only shows on the first read).
+    crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut file));
     Ok(Box::new(BufReader::with_capacity(1 << 16, file)))
 }
 
@@ -158,7 +166,21 @@ impl AlignmentReader {
     /// A `file##idx##index` name opens `file` (htslib `hts_open` drops the index part).
     pub fn open(path: &str, opts: &ReaderOptions) -> io::Result<Self> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-        let mut r = Self::from_reader(open_input(path)?, opts)?;
+        let mut input =
+            open_input(path).inspect_err(|e| crate::hts_log::open_failed_io(path, e))?;
+        // A directory opens but cannot be read: `hts_hopen` is what fails.
+        let head = input
+            .fill_buf()
+            .map_err(crate::hts_log::from_os)
+            .inspect_err(|e| crate::hts_log::open_failed_io(path, e))?;
+        if let Some(e) = crate::hts_log::cram_v4_open_failure(path, head) {
+            return Err(e);
+        }
+        let r = Self::from_reader(input, opts);
+        // The EOF verdict of this file belongs to its BGZF reader (taken there), not to whatever
+        // reader is built next.
+        crate::hts_log::take_opened_eof();
+        let mut r = r.inspect_err(|e| crate::hts_log::reference_open_failed(path, e))?;
         r.set_name_prefix(path);
         Ok(r)
     }
@@ -194,7 +216,7 @@ impl AlignmentReader {
         let mut header_refs = None;
         let (inner, format) = if head.starts_with(b"CRAM") {
             let (repo, refs) = crate::cram_ref::repository(opts.reference.as_deref())?;
-            header_refs = Some(refs);
+            header_refs = Some(refs.shared(opts.shared_reference));
             let mut r = cram::io::reader::Builder::default()
                 .set_reference_sequence_repository(repo)
                 .build_from_reader(input);
@@ -240,6 +262,7 @@ impl AlignmentReader {
             eof_warning: true,
             cram_md: true,
             empty,
+            sam_lines: 0,
         })
     }
 
@@ -271,7 +294,15 @@ impl AlignmentReader {
             eof_warning: true,
             cram_md: true,
             empty: false,
+            sam_lines: 0,
         })
+    }
+
+    /// SAM / SAM.gz: the lines read so far, header lines included (htslib's `fp->lineno`). A
+    /// caller that reads record lines itself ([`Self::sam_body`]) counts on from here and
+    /// reports a failed line with [`noodles::sam::samx_log::read1_failed`].
+    pub fn sam_lines(&self) -> u64 {
+        self.sam_lines
     }
 
     /// Whether the input held no bytes at all (see [`Self::from_reader`]).
@@ -342,24 +373,52 @@ impl AlignmentReader {
         match &mut self.inner {
             Inner::Sam(r) => {
                 r.header_reader().read_to_end(&mut text)?;
+                self.sam_lines = count_lines(&text);
+                check_sam_header(&text, self.fai_list.as_deref())?;
                 sam_header(text, self.fai_list.as_deref())
             }
             Inner::SamGz(r) => {
                 r.header_reader().read_to_end(&mut text)?;
+                self.sam_lines = count_lines(&text);
+                check_sam_header(&text, self.fai_list.as_deref())?;
                 sam_header(text, self.fai_list.as_deref())
             }
             Inner::Bam(r) => {
-                r.header_reader().read_magic_number()?;
-                // All `l_text` bytes, NUL padding included (`bam_hdr_read`; noodles' text
-                // reader stops at the padding).
-                let inner = r.get_mut();
-                let mut l_text = [0u8; 4];
-                inner.read_exact(&mut l_text)?;
-                inner
-                    .take(u64::from(u32::from_le_bytes(l_text)))
-                    .read_to_end(&mut text)?;
-                let refs = r.header_reader().read_reference_sequences()?;
-                Header::from_text_and_refs(text, refs)
+                r.get_ref().warn_if_eof_absent();
+                let mut magic = true;
+                let res = (|| {
+                    r.header_reader().read_magic_number()?;
+                    magic = false;
+                    // All `l_text` bytes, NUL padding included (`bam_hdr_read`; noodles' text
+                    // reader stops at the padding).
+                    let inner = r.get_mut();
+                    let mut l_text = [0u8; 4];
+                    inner.read_exact(&mut l_text)?;
+                    inner
+                        .take(u64::from(u32::from_le_bytes(l_text)))
+                        .read_to_end(&mut text)?;
+                    let refs = r.header_reader().read_reference_sequences()?;
+                    // `sam_hdr_sanitise`: its messages, and a line not starting with `@` fails.
+                    if crate::hrecs::sanitise(&text).is_err() {
+                        return Err(header_failed());
+                    }
+                    Header::from_bam(text, refs)
+                })();
+                if let Err(e) = &res {
+                    // A BGZF failure inside `bam_hdr_read`, logged as htslib does.
+                    if crate::index::bgzf::BgzfError::of(e).is_some() {
+                        eprintln!("{e}");
+                        crate::hts_log::error(
+                            "bam_hdr_read",
+                            if magic {
+                                "Invalid BAM binary header"
+                            } else {
+                                "Error reading BGZF stream"
+                            },
+                        );
+                    }
+                }
+                res
             }
             Inner::Cram(r) => {
                 let mut header = read_cram_header(r)?;
@@ -500,16 +559,21 @@ impl AlignmentReader {
             Inner::SamGz(r) => r.get_mut(),
             _ => return Ok(false),
         };
+        let lineno = &mut self.sam_lines;
         let mut fast =
             crate::samfast::SamFast::new(header.reference_sequences().keys().map(|n| &n[..]));
         let (mut line, mut raw, mut rb) = (Vec::new(), Vec::new(), RecordBuf::default());
         let mut one = |line: &[u8], raw: &mut Vec<u8>| -> io::Result<bool> {
+            *lineno += 1;
             let text = line.strip_suffix(b"\n").unwrap_or(line);
             if fast.encode(text, raw) {
                 return f(SamRecord::Raw(raw));
             }
             let mut r = sam::io::Reader::new(line);
-            if r.read_record_buf(header, &mut rb)? == 0 {
+            let n = r
+                .read_record_buf(header, &mut rb)
+                .map_err(|e| sam::samx_log::read1_failed(e, *lineno))?;
+            if n == 0 {
                 return Ok(false);
             }
             normalize_sam_sequence(&mut rb);
@@ -547,9 +611,15 @@ impl AlignmentReader {
         F: FnMut(&RecordBuf) -> io::Result<bool>,
     {
         let mut record = RecordBuf::default();
+        let lineno = &mut self.sam_lines;
+        // `sam_read1_sam`: one line, with htslib's warning when it fails to parse.
+        let mut sam_read1 = |n: io::Result<usize>| {
+            *lineno += 1;
+            n.map_err(|e| sam::samx_log::read1_failed(e, *lineno))
+        };
         match &mut self.inner {
             Inner::Sam(r) => {
-                while r.read_record_buf(header, &mut record)? != 0 {
+                while sam_read1(r.read_record_buf(header, &mut record))? != 0 {
                     normalize_sam_sequence(&mut record);
                     if !f(&record)? {
                         break;
@@ -557,7 +627,7 @@ impl AlignmentReader {
                 }
             }
             Inner::SamGz(r) => {
-                while r.read_record_buf(header, &mut record)? != 0 {
+                while sam_read1(r.read_record_buf(header, &mut record))? != 0 {
                     normalize_sam_sequence(&mut record);
                     if !f(&record)? {
                         break;
@@ -636,6 +706,22 @@ fn sam_header(mut text: Vec<u8>, fai_list: Option<&Path>) -> io::Result<Header> 
     Header::from_text(text)
 }
 
+/// `sam_hdr_build_from_sam_file`'s checks on a SAM header text (logged as htslib logs them).
+fn check_sam_header(text: &[u8], fai_list: Option<&Path>) -> io::Result<()> {
+    crate::hrecs::check_sam_file(text, fai_list).map_err(|()| header_failed())
+}
+
+/// `sam_hdr_read` failed after logging why.
+fn header_failed() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, sam::samx_log::Reported)
+}
+
+/// The lines of a SAM header text (htslib counts each as it reads it).
+fn count_lines(text: &[u8]) -> u64 {
+    let n = memchr::memchr_iter(b'\n', text).count() as u64;
+    n + u64::from(!text.is_empty() && !text.ends_with(b"\n"))
+}
+
 /// A SAM record from [`AlignmentReader::for_each_sam`].
 pub enum SamRecord<'a> {
     /// Raw BAM record (no `block_size`), byte for byte what noodles' BAM writer makes of the
@@ -685,10 +771,12 @@ pub fn open_output(path: &str) -> io::Result<Output> {
         Ok(Box::new(BufWriter::with_capacity(1 << 16, io::stdout())))
     } else {
         let file = File::create(Path::new(path)).map_err(|e| {
-            io::Error::new(
-                e.kind(),
-                format!("failed to open \"{path}\" for writing: {e}"),
-            )
+            let msg = format!("failed to open \"{path}\" for writing: {e}");
+            // The errno stays with the error (`hts_log::errno_of`).
+            match e.raw_os_error() {
+                Some(code) => io::Error::new(e.kind(), crate::hts_log::Errno::with_text(code, msg)),
+                None => io::Error::new(e.kind(), msg),
+            }
         })?;
         Ok(Box::new(BufWriter::with_capacity(1 << 16, file)))
     }

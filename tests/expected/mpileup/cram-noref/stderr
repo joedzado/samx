@@ -1,0 +1,8 @@
+[mpileup] 1 samples in 1 input files
+[E::fai_build3_core] Failed to open the file /o/mpileup.ref.fa : No such file or directory
+[E::refs_load_fai] Failed to open reference file '/o/mpileup.ref.fa'
+[W::cram_get_ref] Failed to populate reference "17"
+[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions
+[E::cram_decode_slice] Unable to fetch reference 17:1-4101
+[E::cram_next_slice] Failure to decode slice
+samtools mpileup: error reading from input file

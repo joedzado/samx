@@ -1,0 +1,2 @@
+[W::sam_hdr_sanitise] Unexpected NUL character in header. Possibly truncated
+[W::sam_hdr_sanitise] Missing trailing newline on SAM header. Possibly truncated

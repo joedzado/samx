@@ -117,7 +117,7 @@ fn encode(
     use noodles::sam::alignment::io::Write as _;
     w.get_mut().clear();
     w.write_alignment_record(parsed, rb)
-        .map_err(|e| ReadError(e.to_string()))?;
+        .map_err(|e| ReadError::io(&e))?;
     rec.clear();
     rec.extend_from_slice(&w.get_ref()[4..]);
     from_bam_block(rec, n_targets)
@@ -190,6 +190,7 @@ fn reader_thread(
                 fai_list: None,
                 threads: 0,
                 minimal: false,
+                shared_reference: false,
             };
             let opened =
                 IndexedReader::open_with_header(&path, index.as_deref(), &opts, Some(&header));
@@ -235,7 +236,7 @@ fn reader_thread(
                 Query::Multi(l) => ir.query_multi(&header, l, &mut cb),
             };
             if let Err(e) = res {
-                failed = Some(ReadError(e.to_string()));
+                failed = Some(ReadError::io(&e));
             }
             match failed {
                 None => {
@@ -434,10 +435,12 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         // `@SQ` length sanitising.
         let mut hin = match Input::open(h, None, 1) {
             Ok((input, hdr)) if !input.is_unrecognised() => hdr,
+            // `goto mem_fail`, which also prints "Out of memory".
             Ok(_) | Err(OpenError::Header) => {
-                return Err(SortError::sort(format!(
-                    "couldn't read headers from \"{h}\""
-                )));
+                return Err(
+                    SortError::sort(format!("couldn't read headers from \"{h}\""))
+                        .then_sort("Out of memory"),
+                );
             }
             Err(OpenError::Open(e)) => {
                 return Err(SortError::sort(format!(
@@ -448,8 +451,10 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         };
         // `trans_tbl_init` looks the lines up through htslib's header records, built from the
         // reference list (`sam_hdr_fill_hrecs`): `@SQ` lengths the list corrects are rewritten.
-        hin.sync_ln()
-            .map_err(|_| SortError::sort(format!("couldn't read headers from \"{h}\"")))?;
+        hin.sync_ln().map_err(|_| {
+            SortError::sort(format!("couldn't read headers from \"{h}\""))
+                .then_sort("Out of memory")
+        })?;
         merged
             .add_header(&hin, cfg.combine_rg, cfg.combine_pg, true, None)
             .map_err(SortError::sort)?;
@@ -493,6 +498,8 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         });
     }
     let mut tbls = Vec::new();
+    // The BED regions' references each input's header lacks (`hts_itr_regions` warns of them).
+    let mut unknown_bed_refs: Vec<Vec<Vec<u8>>> = Vec::new();
     let mut reset_order = false;
     for (i, p) in pending.iter().enumerate() {
         let path = &cfg.inputs[i];
@@ -515,6 +522,19 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         header
             .sync_ln()
             .map_err(|_| SortError::sort(format!("failed to read header from \"{path}\"")))?;
+        if let Some(list) = &cfg.bed_regions {
+            let refs = header.parsed().reference_sequences();
+            let mut unknown: Vec<Vec<u8>> = Vec::new();
+            for r in list {
+                if let Region::Ref { name, .. } = r
+                    && !refs.contains_key(&name[..])
+                    && !unknown.contains(name)
+                {
+                    unknown.push(name.clone());
+                }
+            }
+            unknown_bed_refs.push(unknown);
+        }
         let rg = cfg.attach_rg.then(|| rg_from_name(path));
         let tbl = merged
             .add_header(&header, cfg.combine_rg, cfg.combine_pg, true, rg.as_deref())
@@ -557,8 +577,27 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
     }
     for (i, p) in pending.iter().enumerate() {
         match p.rx.recv() {
-            Ok(Msg::Ready) => {}
+            Ok(Msg::Ready) => {
+                // `sam_itr_regions` on this input's header: one warning per BED reference it
+                // lacks (in BED order; htslib's list follows its hash table, the same for one).
+                for name in unknown_bed_refs.get(i).into_iter().flatten() {
+                    crate::hts_log::warning(
+                        "hts_itr_regions",
+                        format_args!(
+                            "Region '{}' specifies an unknown reference name. Continue anyway",
+                            String::from_utf8_lossy(name)
+                        ),
+                    );
+                }
+            }
             _ => {
+                // `idx_find_and_load` logs why: no index file for this input.
+                let ext = if cfg.inputs[i].ends_with(".cram") {
+                    ".crai"
+                } else {
+                    ".bai"
+                };
+                let _ = crate::hts_log::find_index_logged(&cfg.inputs[i], None, ext);
                 return Err(SortError::raw(format!(
                     "[bam_merge_core2] failed to load index for {}. Random alignment retrieval \
                      only works for indexed BAM or CRAM files.",
@@ -588,8 +627,10 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
 
     // The output.
     let fnout = cfg.output.as_str();
-    let failed_create =
-        |e: &io::Error| SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e)));
+    let failed_create = |e: &io::Error| {
+        crate::hts_log::open_failed_io(fnout, e);
+        SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e)))
+    };
     let (path, idx_name) = output_names(fnout);
     let out: crate::io::Output = if path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, io::stdout()))
@@ -642,7 +683,7 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         if w.start_index_named(&hout, min_shift, &name).is_err() {
             let _ = w.finish();
             return Err(SortError::raw(format!(
-                "[auto_index] failed to open index \"{name}\" for writing"
+                "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
             )));
         }
         index_file = Some(name);
@@ -752,9 +793,9 @@ fn drive<O: Order>(
         };
         w.write_record(header, bytes).map_err(|e| {
             match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
-                Some(IndexPushError(m)) => {
-                    SortError::raw(m.clone()).then_sort(format!("failed writing to \"{fnout}\""))
-                }
+                Some(IndexPushError(m)) => SortError::raw(m.clone()).then_sort(format!(
+                    "failed writing to \"{fnout}\": No such file or directory"
+                )),
                 None => {
                     SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e)))
                 }

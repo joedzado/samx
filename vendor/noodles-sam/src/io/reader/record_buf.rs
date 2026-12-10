@@ -3,6 +3,9 @@
 pub mod cigar;
 pub mod data;
 pub mod flags;
+mod htslib;
+
+pub use self::htslib::sam_parse1;
 pub mod mapping_quality;
 pub mod name;
 pub mod position;
@@ -78,6 +81,8 @@ pub enum ParseError {
     /// samx patch: the CIGAR's query length differs from a non-empty SEQ (htslib `sam_parse1`
     /// checks this whatever the flags say).
     CigarSequenceLengthMismatch,
+    /// samx patch: htslib's `sam_parse1` fails the line (its log lines are written).
+    Htslib,
 }
 
 impl error::Error for ParseError {
@@ -95,7 +100,7 @@ impl error::Error for ParseError {
             Self::InvalidSequence(e) => Some(e),
             Self::InvalidQualityScores(e) => Some(e),
             Self::InvalidData(e) => Some(e),
-            Self::CigarSequenceLengthMismatch => None,
+            Self::CigarSequenceLengthMismatch | Self::Htslib => None,
         }
     }
 }
@@ -120,11 +125,26 @@ impl fmt::Display for ParseError {
             Self::CigarSequenceLengthMismatch => {
                 write!(f, "CIGAR and query sequence are of different length")
             }
+            Self::Htslib => write!(f, "SAM record parse error"),
         }
     }
 }
 
-pub(crate) fn parse_record_buf(
+/// samx patch: a SAM record line (without its line end) as noodles reads it, after htslib's
+/// `sam_parse1` check and its log lines (`ParseError::Htslib` when htslib fails it).
+pub fn parse_record_buf(
+    src: &[u8],
+    header: &Header,
+    record: &mut RecordBuf,
+) -> Result<(), ParseError> {
+    // samx patch: htslib's verdict and log lines first; noodles then builds the record.
+    htslib::check(src, header).map_err(|()| ParseError::Htslib)?;
+    parse_record_buf_unchecked(src, header, record)
+}
+
+/// samx patch: a SAM record line (without its line end) as noodles reads it, without htslib's
+/// check (for a caller that ran [`sam_parse1`] on the line itself).
+pub fn parse_record_buf_unchecked(
     mut src: &[u8],
     header: &Header,
     record: &mut RecordBuf,
@@ -145,16 +165,13 @@ pub(crate) fn parse_record_buf(
 
     let reference_sequence_id = match next_field(&mut src) {
         MISSING => None,
-        // samx patch: like htslib `sam_parse1`, an unknown RNAME is treated as unmapped (with a
-        // warning) when the header has reference sequences; it is an error only without any.
+        // samx patch: like htslib `sam_parse1`, an unknown RNAME is treated as unmapped (the
+        // warning is `htslib::check`'s) when the header has reference sequences; it is an
+        // error only without any.
         field if !header.reference_sequences().is_empty() => {
             match parse_reference_sequence_id(header, field) {
                 Ok(id) => Some(id),
                 Err(_) => {
-                    eprintln!(
-                        "[W::sam_parse1] urecognized reference name {}; treated as unmapped",
-                        bstr::BStr::new(field)
-                    );
                     record
                         .flags_mut()
                         .insert(crate::alignment::record::Flags::UNMAPPED);
@@ -257,16 +274,9 @@ fn parse_mate_reference_sequence_id(
 
     match src {
         EQ => Ok(reference_sequence_id),
-        // samx patch: unknown RNEXT is treated as `*` with a warning, like htslib.
-        _ if !header.reference_sequences().is_empty()
-            && header.reference_sequences().get_index_of(src).is_none() =>
-        {
-            eprintln!(
-                "[W::sam_parse1] urecognized mate reference name {}; treated as unmapped",
-                bstr::BStr::new(src)
-            );
-            Ok(None)
-        }
+        // samx patch: unknown RNEXT is treated as `*` (with `htslib::check`'s warning), like
+        // htslib, also when the header has no reference sequences.
+        _ if header.reference_sequences().get_index_of(src).is_none() => Ok(None),
         _ => parse_reference_sequence_id(header, src)
             .map(Some)
             .map_err(ParseError::InvalidMateReferenceSequenceId),
@@ -336,14 +346,15 @@ mod tests {
             Ok(Some(1))
         );
 
-        assert!(matches!(
+        // samx patch: `*` (no mate reference) like any unknown name.
+        assert_eq!(
             parse_mate_reference_sequence_id(&header, reference_sequence_id, b"*"),
-            Err(ParseError::InvalidMateReferenceSequenceId(_))
-        ));
+            Ok(None)
+        );
 
-        assert!(matches!(
+        assert_eq!(
             parse_mate_reference_sequence_id(&header, reference_sequence_id, b"sq2"),
-            Err(ParseError::InvalidMateReferenceSequenceId(_))
-        ));
+            Ok(None)
+        );
     }
 }

@@ -1,0 +1,2 @@
+samtools markdup: error, --move-umi-to-tag requires --barcode-name or --barcode-rgx.
+

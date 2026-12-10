@@ -117,9 +117,23 @@ fn strtol(s: &[u8], v: usize) -> (i64, usize) {
     (n, i)
 }
 
+/// `bam_aux_next`'s error line for corrupted aux data.
+fn log_aux_next(rec: &[u8]) {
+    let _ = std::io::Write::flush(&mut std::io::stdout());
+    samx_core::hts_log::error(
+        "bam_aux_next",
+        format_args!(
+            "Corrupted aux data for read {} flag {}",
+            String::from_utf8_lossy(rec.qname()),
+            rec.flag()
+        ),
+    );
+}
+
 /// Aux tag starts as `bam_aux_first`/`bam_aux_next` give them (offset of the tag's first key
-/// byte). Iteration stops quietly at corrupted data.
-fn tag_starts(rec: &[u8]) -> Vec<usize> {
+/// byte). Iteration stops at corrupted data, which `bam_aux_next` logs when `log` (fixmate
+/// turns htslib's logging off while it validates the modifications).
+fn tag_starts(rec: &[u8], log: bool) -> Vec<usize> {
     let end = rec.len();
     let mut s = rb::aux_off(rec);
     let mut out = Vec::new();
@@ -130,16 +144,32 @@ fn tag_starts(rec: &[u8]) -> Vec<usize> {
         out.push(s);
         match rb::skip_aux(rec, s + 2) {
             Some(n) if end - n > 2 => s = n,
-            _ => return out,
+            Some(_) => return out,
+            None => {
+                if log {
+                    log_aux_next(rec);
+                }
+                return out;
+            }
         }
     }
+}
+
+/// `bam_aux_get` while fixmate has htslib's logging off: the tag's type-byte offset, `None` when
+/// absent or the aux data is corrupted.
+fn find_quiet(rec: &[u8], tag: &[u8; 2]) -> Option<usize> {
+    let off = rb::aux_off(rec);
+    samx_core::sort::record::aux_get(&rec[off..], *tag)
+        .ok()
+        .flatten()
+        .map(|i| off + i)
 }
 
 /// Type-byte offsets of the MM, ML and MN tags (the last of each), as `find_tags` finds them;
 /// lower-case `Mm`/`Ml`/`Mn` keys are renamed to upper case on the way.
 fn find_tags(rec: &mut [u8]) -> (Option<usize>, Option<usize>, Option<usize>) {
     let (mut mm, mut ml, mut mn) = (None, None, None);
-    for s in tag_starts(rec) {
+    for s in tag_starts(rec, true) {
         if rec[s] != b'M' {
             continue;
         }
@@ -211,9 +241,9 @@ fn get_mod_info(rec: &mut [u8]) -> ModInfo {
     }
 }
 
-/// `delete_mod_tags`: drop MM, Mm, ML, Ml and MN.
-fn delete_mod_tags(rec: &mut Vec<u8>) {
-    let starts = tag_starts(rec);
+/// `delete_mod_tags`: drop MM, Mm, ML, Ml and MN. `log`: htslib's logging is on.
+fn delete_mod_tags(rec: &mut Vec<u8>, log: bool) {
+    let starts = tag_starts(rec, log);
     if starts.is_empty() {
         return;
     }
@@ -451,13 +481,21 @@ fn trim_mm(pre: &[u8], cur: &mut Vec<u8>, end5: i64, end3: i64, mm: usize, ml: O
             // from there.
             match rb::skip_aux(cur, tag + 2) {
                 Some(n) if tag_end - n > 2 => tag = n + 2,
-                _ => break,
+                Some(_) => break,
+                None => {
+                    log_aux_next(cur);
+                    break;
+                }
             }
         } else {
             let from = tag;
             tag = match rb::skip_aux(cur, tag + 2) {
                 Some(n) if tag_end - n > 2 => n,
-                _ => tag_end,
+                Some(_) => tag_end,
+                None => {
+                    log_aux_next(cur);
+                    tag_end
+                }
             };
             out.extend_from_slice(&cur[from..tag]);
         }
@@ -477,7 +515,7 @@ pub fn fix_mm(
         (None, Some(_)) => {
             let info = get_mod_info(cur);
             if info.mm.is_none() {
-                delete_mod_tags(cur);
+                delete_mod_tags(cur, true);
                 return Ok(());
             }
             if info.end5 == 0 && info.end3 == 0 && info.mn_i <= 0 {
@@ -485,18 +523,18 @@ pub fn fix_mm(
                     rb::update_int(cur, b"MN", cur.l_seq() as i64).map_err(|_| ())?;
                 }
             } else if (info.end3 != 0 || info.end5 != 0) && cur.l_seq() as i64 != info.mn_i {
-                delete_mod_tags(cur);
+                delete_mod_tags(cur, true);
             }
         }
         (Some(pre), Some(_)) => {
             let info = get_mod_info(cur);
             let Some(mm) = info.mm else {
-                delete_mod_tags(cur);
+                delete_mod_tags(cur, true);
                 return Ok(());
             };
             if info.mn_i != cur.l_seq() as i64 {
                 if pre.l_seq() as i64 != cur.l_seq() as i64 + info.end3 + info.end5 {
-                    delete_mod_tags(cur);
+                    delete_mod_tags(cur, true);
                     return Ok(());
                 } else if (info.end5 != 0 || info.end3 != 0)
                     && (info.mn_i < 0 || info.mn_i == pre.l_seq() as i64)
@@ -510,13 +548,13 @@ pub fn fix_mm(
         }
         _ => {}
     }
-    // validate: bam_parse_basemod, then walk every modification.
+    // validate: bam_parse_basemod, then walk every modification, with htslib's logging off.
     let mut st = ModState::default();
     if parse_basemod(cur, &mut st).is_err() {
-        delete_mod_tags(cur);
+        delete_mod_tags(cur, false);
     }
     if validate(cur, &mut st).is_err() {
-        delete_mod_tags(cur);
+        delete_mod_tags(cur, false);
     }
     Ok(())
 }
@@ -542,18 +580,18 @@ struct ModState {
 fn parse_basemod(rec: &[u8], st: &mut ModState) -> Result<(), ()> {
     st.seq_pos = 0;
     st.nmods = 0;
-    let mm = rb::find(rec, b"MM").or_else(|| rb::find(rec, b"Mm"));
+    let mm = find_quiet(rec, b"MM").or_else(|| find_quiet(rec, b"Mm"));
     let Some(mm) = mm else { return Ok(()) };
     if rec[mm] != b'Z' {
         return Err(());
     }
-    if let Some(mi) = rb::find(rec, b"MN")
+    if let Some(mi) = find_quiet(rec, b"MN")
         && rb::aux2i(&rec[mi..]) != rec.l_seq() as i64
         && rec.l_seq() > 0
     {
         return Err(());
     }
-    let ml = rb::find(rec, b"ML").or_else(|| rb::find(rec, b"Ml"));
+    let ml = find_quiet(rec, b"ML").or_else(|| find_quiet(rec, b"Ml"));
     if let Some(m) = ml
         && (rec[m] != b'B' || rec[m + 1] != b'C')
     {

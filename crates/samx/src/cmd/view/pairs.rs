@@ -154,6 +154,27 @@ impl RegHash {
         n > 0 && c.a[n - 1].1 > beg
     }
 
+    /// `hts_itr_regions`' warnings for the `bed_reglist` entries `names` (the header's
+    /// references) lacks. htslib lists them in its hash table's order; this is the order they
+    /// were added (the same for one).
+    pub fn warn_unknown(&self, only_filtered: bool, names: &[&[u8]]) {
+        for name in &self.order {
+            if only_filtered && !self.map[name].filtered {
+                continue;
+            }
+            if name.as_slice() == b"." || name.as_slice() == b"*" || names.contains(&&name[..]) {
+                continue;
+            }
+            samx_core::hts_log::warning(
+                "hts_itr_regions",
+                format_args!(
+                    "Region '{}' specifies an unknown reference name. Continue anyway",
+                    String::from_utf8_lossy(name)
+                ),
+            );
+        }
+    }
+
     /// `bed_reglist` turned into regions for the multi-region iterator.
     pub fn regions(&self, only_filtered: bool) -> Vec<Region> {
         let mut out = Vec::new();
@@ -229,9 +250,12 @@ pub(super) fn run(
         error("Region list is empty or could not be created. Aborting.");
         return Err(Exit(1));
     }
+    hash.warn_unknown(only_filtered, &ctx.names);
     let raw = matches!(format, Format::Bam | Format::Cram);
     let fail_read = |e: io::Error| {
-        if e.kind() != io::ErrorKind::Other || !e.to_string().is_empty() {
+        if noodles::sam::samx_log::is_reported(&e) {
+            error(format!("error reading file \"{}\"", ctx.s.fn_in));
+        } else if e.kind() != io::ErrorKind::Other || !e.to_string().is_empty() {
             error(format!(
                 "error reading file \"{}\": {}",
                 ctx.s.fn_in,

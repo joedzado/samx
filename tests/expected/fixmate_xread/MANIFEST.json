@@ -10,8 +10,10 @@
   "xread-fixmate-mode-s/stdout": "ce35a6d03c768f57c45796436214c5534c9d1da26ab46372ad723aae0d582121",
   "xread-fixmate-optical-supp/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "xread-fixmate-optical-supp/stats.txt": "a1858ec714b7ceb1af1733231f2d59aa638f2feb9f1c0d0a94efb602bad205e1",
+  "xread-fixmate-optical-supp/stderr": "13922b550d87fbe0d8e88628eaed326e21bb90c678ae0843774f4794654ad6e4",
   "xread-fixmate-optical-supp/stdout": "3ede16bad7ddb8d93fb688684823cd875d4025bb9879bb3f5904cfd29ede9685",
   "xread-fixmate-read-groups/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "xread-fixmate-read-groups/stderr": "46fba7d604a4a6d7fd9e198843853a2b8c658219cf99572d1d8c51baf62c909e",
   "xread-fixmate-read-groups/stdout": "4c7baf9da72cfd4020d0b55b1456644b700c8cd5838306c58037efb51871641b",
   "xread-fixmate-sam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "xread-fixmate-sam/stdout": "21c945fcbac9e2c278181897f2957787ef2482682c201f71ef255c7c6d92c29d"

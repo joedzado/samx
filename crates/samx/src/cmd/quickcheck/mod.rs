@@ -15,7 +15,7 @@ use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
 use anyhow::Result;
 use samx_core::io::{AlignmentReader, ReaderOptions};
 
-use crate::cmd::htsopts::{Ev, getopt};
+use crate::cmd::htsopts::{Ev, getopt_short};
 use detect::{Category, Compression, Exact, Format};
 use stream::{Bgzf, Src};
 
@@ -189,7 +189,9 @@ pub(crate) fn hts_open<R: Read + 'static>(
                 },
             ));
         }
-        let mut reader = AlignmentReader::from_reader(input, ropts).ok()?;
+        let mut reader = AlignmentReader::from_reader(input, ropts)
+            .inspect_err(|e| samx_core::hts_log::reference_open_failed(path, e))
+            .ok()?;
         let header = reader.read_header().ok()?;
         let lines = samhdr::parse_lines(header.text()).ok()?;
         return Some((
@@ -366,6 +368,10 @@ impl Check {
                     Exact::Fasta | Exact::Fastq => Some(0),
                     Exact::Bam => match Bgzf::new(src) {
                         Ok(mut bg) => {
+                            // `bam_hdr_read` checks the EOF marker first.
+                            if bgzf_check_eof(eof_handle) == 0 {
+                                samx_core::hts_log::bam_hdr_read_eof_warning();
+                            }
                             let h = samhdr::bam_hdr_read(&mut |b| bg.read(b));
                             read_error = bg.err;
                             h.filter(|h| samhdr::sanitise(&h.text).is_ok())
@@ -469,7 +475,7 @@ pub mod fuzzing {
 }
 
 pub fn run(args: &[String]) -> Result<u8> {
-    let parsed = getopt(args, "vqu", &[]);
+    let parsed = getopt_short(args, "vqu");
     let mut c = Check {
         verbose: 0,
         quiet: false,
@@ -497,6 +503,8 @@ pub fn run(args: &[String]) -> Result<u8> {
     if c.verbose >= 2 {
         eprintln!("verbosity set to {}", c.verbose);
     }
+    // `hts_verbose = 0`, or 3 from `-vvvv`.
+    samx_core::hts_log::set_verbosity(if c.verbose >= 4 { 3 } else { 0 });
     let mut ret = 0u8;
     let stdout = io::stdout();
     for name in &files {

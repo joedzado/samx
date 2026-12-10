@@ -1,0 +1,2 @@
+[E::hts_open_format] Failed to open file "nonexistent.sam" : No such file or directory
+samtools split: Could not open unaccounted header file "nonexistent.sam": No such file or directory

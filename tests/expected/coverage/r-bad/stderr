@@ -1,0 +1,1 @@
+samtools coverage: Failed to parse region "chrX". Check the region format or region name presence in the file "/data/small/depth/a.bam"

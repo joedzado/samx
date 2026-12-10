@@ -1,0 +1,3 @@
+[W::bam_hdr_read] EOF marker is absent. The input is probably truncated
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/flagstat/noeof.bam'
+samtools idxstats: fail to load index for "/data/small/flagstat/noeof.bam", reverting to slow method

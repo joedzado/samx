@@ -1,0 +1,5 @@
+[E::hts_parse_region] Unexpected string "x" after region
+[W::fai_get_val] Reference seq1:5-x not found in FASTA file, returning empty sequence
+[E::hts_parse_region] Unexpected string "x" after region
+[W::fai_get_val] Reference seq1:5-x not found in FASTA file, returning empty sequence
+[faidx] Failed to fetch sequence in seq1:5-x

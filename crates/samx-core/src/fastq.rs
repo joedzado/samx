@@ -554,7 +554,11 @@ impl<R: BufRead> Reader<R> {
         )
         .is_err()
         {
-            status = Err(bad());
+            // htslib logged why (`sam_parse_B_vals_r`).
+            status = Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                noodles::sam::samx_log::Reported,
+            ));
         }
         rec.extend_from_slice(&self.aux);
         status
@@ -811,6 +815,7 @@ fn skip_to_comma(buf: &[u8], mut q: usize) -> usize {
 /// `sam_parse_B_vals_r`: `q` points at the first `,`; returns the index after the values.
 fn parse_b_array(buf: &[u8], ty: u8, q0: usize, out: &mut Vec<u8>, ctr: u32) -> Result<usize, ()> {
     if ctr + 1 > 2 {
+        b_error(b"Malformed data in B:", ty, b" array");
         return Err(());
     }
     let at = |i: usize| buf.get(i).copied().unwrap_or(0);
@@ -818,7 +823,10 @@ fn parse_b_array(buf: &[u8], ty: u8, q0: usize, out: &mut Vec<u8>, ctr: u32) -> 
         b'A' | b'c' | b'C' => 1,
         b's' | b'S' => 2,
         b'i' | b'I' | b'f' => 4,
-        _ => return Err(()),
+        _ => {
+            b_error(b"Unrecognized type B:", ty, b"");
+            return Err(());
+        }
     };
     let orig = out.len();
     out.push(b'B');
@@ -854,6 +862,7 @@ fn parse_b_array(buf: &[u8], ty: u8, q0: usize, out: &mut Vec<u8>, ctr: u32) -> 
         }
     }
     if at(q) != b'\t' && at(q) != 0 {
+        b_error(b"Malformed B:", ty, b"");
         return Err(());
     }
     out[len_at..len_at + 4].copy_from_slice(&n.to_le_bytes());
@@ -896,7 +905,20 @@ fn parse_b_array(buf: &[u8], ty: u8, q0: usize, out: &mut Vec<u8>, ctr: u32) -> 
             return parse_b_array(buf, t, q0, out, ctr + 1);
         }
     }
+    noodles::sam::samx_log::log(
+        b"[E::sam_parse_B_vals_r] Numeric value in B array out of allowed range",
+    );
     Err(())
+}
+
+/// `[E::sam_parse_B_vals_r] <pre><ty><post>`, as htslib logs a bad `B` array.
+#[cold]
+fn b_error(pre: &[u8], ty: u8, post: &[u8]) {
+    let mut l = b"[E::sam_parse_B_vals_r] ".to_vec();
+    l.extend_from_slice(pre);
+    l.push(ty);
+    l.extend_from_slice(post);
+    noodles::sam::samx_log::log(&l);
 }
 
 /// htslib `hts_str2int` (signed, `bits` wide): value and end index; sets `failed` on overflow.

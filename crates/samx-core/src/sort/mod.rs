@@ -86,6 +86,10 @@ pub struct SortConfig {
     pub pg: Option<String>,
     /// Log level allows the "merging from" note (htslib verbosity >= 2).
     pub verbose: bool,
+    /// `-O vcf` (`Some(false)`) or `-O bcf` (`Some(true)`, BGZF): htslib opens the output but
+    /// `sam_hdr_write` has no case for the format and fails with `EBADF`; closing the BGZF
+    /// stream still writes its EOF block.
+    pub variant_out: Option<bool>,
 }
 
 /// One diagnostic line: `print_error("sort", …)` style or printed as is.
@@ -102,8 +106,13 @@ impl SortError {
     fn sort(msg: impl Into<String>) -> Self {
         Self(vec![Diag::Sort(msg.into())])
     }
+    /// A message printed as is (none when empty: htslib's own lines said it).
     fn raw(msg: impl Into<String>) -> Self {
-        Self(vec![Diag::Raw(msg.into())])
+        let msg = msg.into();
+        if msg.is_empty() {
+            return Self(Vec::new());
+        }
+        Self(vec![Diag::Raw(msg)])
     }
     fn then_sort(mut self, msg: impl Into<String>) -> Self {
         self.0.push(Diag::Sort(msg.into()));
@@ -142,7 +151,7 @@ impl Drop for Temps {
 }
 
 /// Create a new temporary file exclusively (`"wbx1"`), retrying with a `-NNN` suffix when the
-/// name exists.
+/// name exists. Every failed `sam_open_format` logs `hts_open_format`'s line.
 fn create_temp(prefix: &str, counter: usize) -> Result<(PathBuf, File), SortError> {
     const MAX_TRIES: usize = 1000;
     let mut tries = 0;
@@ -152,7 +161,11 @@ fn create_temp(prefix: &str, counter: usize) -> Result<(PathBuf, File), SortErro
         } else {
             format!("{prefix}.{counter:04}.bam")
         };
-        match OpenOptions::new().write(true).create_new(true).open(&name) {
+        let opened = OpenOptions::new().write(true).create_new(true).open(&name);
+        if let Err(e) = &opened {
+            crate::hts_log::create_failed(&name, e);
+        }
+        match opened {
             Ok(f) => return Ok((PathBuf::from(name), f)),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && tries < MAX_TRIES => tries += 1,
             Err(e) => {
@@ -179,22 +192,23 @@ struct Ctx<'a> {
 pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
     let n_threads = cfg.threads.max(1);
     let io_threads = cfg.io_threads.max(1);
-    let (mut input, header) = match Input::open(&cfg.input, cfg.reference.clone(), io_threads) {
-        Ok(x) => x,
-        Err(OpenError::Open(e)) => {
-            return Err(SortError::sort(format!(
-                "can't open \"{}\": {}",
-                cfg.input,
-                errno_text(&e)
-            )));
-        }
-        Err(OpenError::Header) => {
-            return Err(SortError::sort(format!(
-                "failed to read header from \"{}\"",
-                cfg.input
-            )));
-        }
-    };
+    let (mut input, header) =
+        match Input::open_set_block_size(&cfg.input, cfg.reference.clone(), io_threads) {
+            Ok(x) => x,
+            Err(OpenError::Open(e)) => {
+                return Err(SortError::sort(format!(
+                    "can't open \"{}\": {}",
+                    cfg.input,
+                    errno_text(&e)
+                )));
+            }
+            Err(OpenError::Header) => {
+                return Err(SortError::sort(format!(
+                    "failed to read header from \"{}\"",
+                    cfg.input
+                )));
+            }
+        };
     input.set_decode_md(cfg.decode_md);
     let large_pos = header
         .parsed()
@@ -476,8 +490,13 @@ fn write_output<O: Order>(
     let fnout = cfg.output.as_str();
     let failed_create = |e: Option<&io::Error>| -> SortError {
         match e {
-            Some(e) => SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e))),
-            None => SortError::sort(format!("failed to create \"{fnout}\"")),
+            Some(e) => {
+                crate::hts_log::open_failed_io(fnout, e);
+                SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e)))
+            }
+            None => SortError::sort(format!(
+                "failed to create \"{fnout}\": No such file or directory"
+            )),
         }
     };
     let (path, idx_name) = output_names(fnout);
@@ -495,6 +514,19 @@ fn write_output<O: Order>(
                 "failed to add PG line to the header of \"{fnout}\""
             ))
         })?;
+    }
+    if let Some(bgzf) = cfg.variant_out {
+        let mut out = out;
+        if bgzf {
+            let _ = out.write_all(crate::index::bgzf::EOF_BLOCK);
+        }
+        let _ = out.flush();
+        let merge = !temps.files.is_empty() || bounds.len() >= 2;
+        return Err(SortError::sort(if merge {
+            format!("failed to write header to \"{fnout}\": Bad file descriptor")
+        } else {
+            format!("failed to create \"{fnout}\": Bad file descriptor")
+        }));
     }
     let header = &ctx.header;
     let mut w = RecordWriter::open(
@@ -532,23 +564,43 @@ fn write_output<O: Order>(
             let _ = w.finish();
             return Err(SortError(vec![
                 Diag::Raw(format!(
-                    "[auto_index] failed to open index \"{name}\" for writing"
+                    "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
                 )),
-                Diag::Sort(format!("failed to create \"{fnout}\"")),
+                Diag::Sort(format!(
+                    "failed to create \"{fnout}\": No such file or directory"
+                )),
             ]));
         }
         index_file = Some(name);
     }
 
+    let merge = !(temps.files.is_empty() && bounds.len() < 2);
+    // A CRAM container htslib encodes inside a later `sam_write1`: `write_buffer` fails
+    // ("failed to create") or `bam_merge_simple`'s write does ("failed writing to"), whether
+    // samx's encoder threads report it at a write or at the close.
+    let encode_fail = || {
+        let why = crate::cram_write::ENCODE_FAILURE_ERRNO;
+        SortError::sort(if merge {
+            format!("failed writing to \"{fnout}\": {why}")
+        } else {
+            format!("failed to create \"{fnout}\": {why}")
+        })
+    };
     let write_fail =
         |e: io::Error| match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
+            _ if crate::cram_write::encode_failed_at_write(&e) => encode_fail(),
             Some(IndexPushError(m)) => {
-                SortError::raw(m.clone()).then_sort(format!("failed writing to \"{fnout}\""))
+                let why = if m.contains("cannot be stored in a bai index") {
+                    "Numerical result out of range"
+                } else {
+                    "No such file or directory"
+                };
+                SortError::raw(m.clone()).then_sort(format!("failed to create \"{fnout}\": {why}"))
             }
-            None => SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e))),
+            None => SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(&e))),
         };
     let written = (|| {
-        if temps.files.is_empty() && bounds.len() < 2 {
+        if !merge {
             for e in &batch.entries {
                 w.write_record(header, batch.rec(e)).map_err(write_fail)?;
             }
@@ -575,6 +627,9 @@ fn write_output<O: Order>(
         return Err(e);
     }
     let index = w.finish().map_err(|e| {
+        if crate::cram_write::encode_failed_at_write(&e) {
+            return encode_fail();
+        }
         SortError::sort(format!(
             "error closing output file \"{fnout}\": {}",
             errno_text(&e)

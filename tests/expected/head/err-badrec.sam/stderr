@@ -1,0 +1,2 @@
+[W::sam_read1_sam] Parse error at line 4
+samtools head: "/data/small/head/badrec.sam" is truncated

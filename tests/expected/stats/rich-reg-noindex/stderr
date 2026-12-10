@@ -1,0 +1,2 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/stats/gen/unsorted.bam'
+Random alignment retrieval only works for indexed files

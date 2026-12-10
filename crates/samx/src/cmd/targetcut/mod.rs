@@ -63,54 +63,7 @@ fn usage() -> Result<u8> {
     Ok(1)
 }
 
-/// `sam_global_opt_help(stderr, shortopts)`
-pub fn global_help(shortopts: &str) -> String {
-    const ITEMS: [(&str, &str); 8] = [
-        (
-            "input-fmt FORMAT[,OPT[=VAL]]...\n",
-            "               Specify input format (SAM, BAM, CRAM)\n",
-        ),
-        (
-            "input-fmt-option OPT[=VAL]\n",
-            "               Specify a single input file format option in the form\n               of OPTION or OPTION=VALUE\n",
-        ),
-        (
-            "output-fmt FORMAT[,OPT[=VAL]]...\n",
-            "               Specify output format (SAM, BAM, CRAM)\n",
-        ),
-        (
-            "output-fmt-option OPT[=VAL]\n",
-            "               Specify a single output file format option in the form\n               of OPTION or OPTION=VALUE\n",
-        ),
-        (
-            "reference FILE\n",
-            "               Reference sequence FASTA FILE [null]\n",
-        ),
-        (
-            "threads INT\n",
-            "               Number of additional threads to use [0]\n",
-        ),
-        (
-            "write-index\n",
-            "               Automatically index the output files [off]\n",
-        ),
-        ("verbosity INT\n", "               Set level of verbosity\n"),
-    ];
-    let mut s = String::new();
-    for (c, (name, help)) in shortopts.chars().zip(ITEMS) {
-        match c {
-            '-' => continue,
-            '.' => s.push_str("      --"),
-            _ => s.push_str(&format!("  -{c}, --")),
-        }
-        s.push_str(name);
-        s.push_str(help);
-    }
-    s.push_str(
-        "\nSee https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS\nfor more details.\n",
-    );
-    s
-}
+pub use super::htsopts::global_help;
 
 fn print_error(msg: &str) {
     let _ = io::stdout().flush();
@@ -182,7 +135,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
                 let _ = io::stdout().flush();
-                eprintln!("samtools targetcut: {m}");
+                eprintln!("targetcut: {m}");
                 usage_flag = true;
                 continue;
             }
@@ -224,6 +177,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
         reference: ga.input_reference(),
         threads: if baq_workers > 0 { 0 } else { extra },
         decode_md: false,
+        shared_reference: false,
     };
     let mut input = match Input::open(path, None, false, &opts) {
         Ok(i) => i,

@@ -22,6 +22,7 @@ use std::io::{self, Write};
 
 use anyhow::Result;
 
+use crate::cmd::htsopts;
 use crate::cmd::view::bed::Bed;
 use getopt::{Ev, LongOpt, code};
 use input::{Input, OpenError, OpenOpts, Rec};
@@ -542,7 +543,7 @@ impl<W: Write> Depth<'_, W> {
         let mut end_pos = b.endpos();
         if b.tid < self.dh.last_ref || (self.dh.last_ref == b.tid && end_pos < self.dh.last_output)
         {
-            err("Data is not position sorted");
+            err("Data is not position sorted: No such file or directory");
             return Err(Fail);
         }
 
@@ -1070,7 +1071,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         let (c, arg) = match ev {
             Ev::Opt(c, a) => (c, a.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools depth: {m}");
+                eprintln!("depth: {m}");
                 return usage_exit(false, 1);
             }
         };
@@ -1088,7 +1089,12 @@ pub fn run(args: &[String]) -> Result<u8> {
             x if x == 'b' as i32 => match Bed::read(&arg) {
                 Ok(b) => opt.bed = Some(b),
                 Err(e) => {
-                    err(format!("Could not read file \"{arg}\": {e}"));
+                    let suffix = if e.raw_os_error().is_some() {
+                        format!(": {}", htsopts::errno_text(&e))
+                    } else {
+                        String::new()
+                    };
+                    err(format!("Could not read file \"{arg}\"{suffix}"));
                     return Ok(1);
                 }
             },
@@ -1120,7 +1126,10 @@ pub fn run(args: &[String]) -> Result<u8> {
                     match std::fs::File::create(&arg) {
                         Ok(f) => out_file = Some((arg, f)),
                         Err(e) => {
-                            err(format!("Cannot open \"{arg}\" for writing.: {e}"));
+                            err(format!(
+                                "Cannot open \"{arg}\" for writing.: {}",
+                                htsopts::errno_text(&e)
+                            ));
                             return Ok(1);
                         }
                     }
@@ -1144,6 +1153,9 @@ pub fn run(args: &[String]) -> Result<u8> {
             code::REFERENCE => reference = Some(arg),
             code::WRITE_INDEX => {}
             code::VERBOSITY => {
+                if let Some(n) = parse_int_value(&arg) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if parse_int_value(&arg).is_none() {
                     eprintln!("Invalid verbosity value.");
                     return usage_exit(false, 1);
@@ -1166,7 +1178,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         match input::read_file_list(list) {
             Ok(v) => v,
             Err(m) => {
-                eprintln!("{m}");
+                eprintln!("{}", htsopts::errno_str(&m));
                 return Ok(1);
             }
         }
@@ -1200,13 +1212,22 @@ pub fn run(args: &[String]) -> Result<u8> {
         } else {
             None
         };
+        if htsopts::garbage_text_input(fname) {
+            return Ok(1);
+        }
         match Input::open(fname, index, opt.reg.as_deref(), &opts) {
             Ok(inp) => inputs.push(inp),
+            // htslib opens an empty file but finds no header; depth says nothing.
+            Err(OpenError::Open(m)) if m == "empty file" => return Ok(1),
             Err(OpenError::Open(m)) => {
-                err(format!("Cannot open input file \"{fname}\": {m}"));
+                err(format!(
+                    "Cannot open input file \"{fname}\": {}",
+                    htsopts::open_errno_str(fname, &m)
+                ));
                 return Ok(1);
             }
             Err(OpenError::Index(_)) => {
+                samx_core::hts_log::idx_failure(fname, index);
                 err(format!("cannot load index for \"{fname}\""));
                 return Ok(1);
             }

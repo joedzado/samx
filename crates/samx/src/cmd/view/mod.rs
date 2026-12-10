@@ -17,7 +17,7 @@ use anyhow::Result;
 use noodles::bgzf;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
-use samx_core::cram_write::CramOptions;
+use samx_core::cram_write::{self, CramOptions};
 use samx_core::header::{Header, line_tag};
 use samx_core::io::{
     AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, SamRecord,
@@ -44,8 +44,9 @@ impl Write for BgzfOut {
 }
 
 /// htslib's CRAM settings for a view output: the mode's level digit, `--output-fmt-option`s
-/// (with `-T`'s `reference=`), then `hts_set_fai_filename` and `--remove-UR`.
-fn cram_options(s: &Settings) -> Result<CramOptions, Exit> {
+/// (with `-T`'s `reference=`), then `hts_set_fai_filename` and `--remove-UR`. An option
+/// `hts_open_format` refuses (a bad `version=`) fails the open of `file_name`.
+fn cram_options(s: &Settings, file_name: &str, path: Option<&str>) -> Result<CramOptions, Exit> {
     let mut o = CramOptions::new((s.compress_level >= 0).then_some(s.compress_level.min(9)));
     let mut opts = s.ga.out_opts.clone();
     if let Some(r) = &s.ga.reference {
@@ -53,6 +54,20 @@ fn cram_options(s: &Settings) -> Result<CramOptions, Exit> {
     }
     if let Err(m) = o.apply(&opts) {
         eprintln!("{m}");
+        // `cram_set_voption` sets `EINVAL` for an unknown version; a malformed one leaves the
+        // `ENOENT` from before.
+        use samx_core::hts_log;
+        let errno = if m.contains("Unknown version") {
+            hts_log::EINVAL
+        } else {
+            hts_log::ENOENT
+        };
+        hts_log::open_failed(file_name, errno, false);
+        error(format!(
+            "failed to open \"{}\" for writing: {}",
+            path.unwrap_or("standard output"),
+            hts_log::strerror(errno)
+        ));
         return Err(Exit(1));
     }
     if let Some(f) = &s.fn_fai {
@@ -60,6 +75,54 @@ fn cram_options(s: &Settings) -> Result<CramOptions, Exit> {
     }
     o.remove_ur |= s.remove_ur;
     Ok(o)
+}
+
+/// `hts_open_format` of a CRAM output applies the `reference=` options (`-T` last) once the file
+/// is open: `cram_load_reference` of a FASTA that cannot be opened logs `fai_path`'s attempt to
+/// index it, `refs_load_fai`'s failure, and the open fails with `EINVAL`.
+fn missing_out_reference(file_name: &str, path: Option<&str>, s: &Settings) -> Result<(), Exit> {
+    let refs =
+        s.ga.out_opts
+            .iter()
+            .filter(|(k, _)| k == "reference")
+            .map(|(_, v)| v)
+            .chain(s.ga.reference.iter());
+    use samx_core::hts_log;
+    for r in refs {
+        let e = match std::fs::File::open(r) {
+            Ok(_) => continue,
+            Err(e) => hts_log::errno_text(&e),
+        };
+        let build = || {
+            hts_log::error(
+                "fai_build3_core",
+                format_args!("Failed to open the file {r} : {e}"),
+            )
+        };
+        if std::path::Path::new(&format!("{r}.fai")).exists() {
+            // `refs_load_fai`'s `perror` of the FASTA.
+            hts_log::error_lines(&format!("{r}: {e}"));
+        } else {
+            // `fai_path` builds the missing index, then `refs_load_fai` tries again.
+            build();
+            hts_log::error(
+                "fai_path",
+                format_args!("Failed to build index file for reference file '{r}'"),
+            );
+            build();
+        }
+        hts_log::error(
+            "refs_load_fai",
+            format_args!("Failed to open reference file '{r}'"),
+        );
+        hts_log::open_failed(file_name, hts_log::EINVAL, false);
+        error(format!(
+            "failed to open \"{}\" for writing: Invalid argument",
+            path.unwrap_or("standard output")
+        ));
+        return Err(Exit(1));
+    }
+    Ok(())
 }
 
 /// `auto_index`: where `--write-index` puts the `.crai` (`None`: standard output, no index).
@@ -78,11 +141,6 @@ fn make_writer(
     s: &Settings,
 ) -> Result<AlignmentWriter, Exit> {
     let name = path.unwrap_or("-");
-    let cram = if spec.kind == OutKind::Cram {
-        Some(cram_options(s)?)
-    } else {
-        None
-    };
     // Standard output gets no index: `run` stops after the header.
     let crai = if spec.kind == OutKind::Cram && s.ga.write_index {
         crai_path(path)
@@ -92,6 +150,7 @@ fn make_writer(
     // `hts_open` opens the name before `##idx##`.
     let file_name = name.split_once("##idx##").map_or(name, |(f, _)| f);
     let out = open_output(file_name).map_err(|e| {
+        samx_core::hts_log::create_failed(file_name, &e);
         let shown = path.unwrap_or("standard output");
         let msg = errno_text(&e);
         if msg.starts_with("failed to open") {
@@ -101,6 +160,15 @@ fn make_writer(
         }
         Exit(1)
     })?;
+    // `hts_open_format` applies the options once the file is open.
+    let cram = if spec.kind == OutKind::Cram {
+        Some(cram_options(s, file_name, path)?)
+    } else {
+        None
+    };
+    if spec.kind == OutKind::Cram {
+        missing_out_reference(file_name, path, s)?;
+    }
     let level = spec.level;
     let (out, format): (Output, OutFormat) = match spec.kind {
         OutKind::Sam => (out, OutFormat::Sam),
@@ -158,9 +226,13 @@ fn fastq_out_opts(w: &mut AlignmentWriter, s: &Settings, path: Option<&str>) -> 
     w.set_fastq_options(s.ga.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())))
         .map_err(|m| {
             eprintln!("{m}");
+            // `hts_open_format` fails with the `ENOENT` left from before.
+            let name = path.unwrap_or("-");
+            let name = name.split_once("##idx##").map_or(name, |(f, _)| f);
+            samx_core::hts_log::open_failed(name, samx_core::hts_log::ENOENT, false);
             error(format!(
-                "failed to open \"{}\" for writing",
-                path.unwrap_or("-")
+                "failed to open \"{}\" for writing: No such file or directory",
+                path.unwrap_or("standard output")
             ));
             Exit(1)
         })
@@ -278,7 +350,7 @@ impl Ctx<'_> {
         };
         let mut rejected = match self.filters.rejects_expr(self.header, rec) {
             Ok(r) => r,
-            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+            Err(FilterError::Expr(m)) => return Err(expr_io_error(m)),
         };
         let unb;
         let rec = if !rejected && self.s.remove_b {
@@ -331,7 +403,7 @@ impl Ctx<'_> {
         match self.filters.rejects_raw_expr(self.header, rec) {
             Ok(true) => return Ok(true),
             Ok(false) => {}
-            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+            Err(FilterError::Expr(m)) => return Err(expr_io_error(m)),
         }
         if self.s.remove_b {
             edits::remove_b(rec);
@@ -389,7 +461,7 @@ impl Ctx<'_> {
         self.processed += 1;
         let rejected = match self.filters.rejects_raw(self.header, &self.names, rec) {
             Ok(r) => r,
-            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+            Err(FilterError::Expr(m)) => return Err(expr_io_error(m)),
         };
         if !rejected {
             if !self.s.is_count {
@@ -477,7 +549,15 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         fai_list: s.fn_fai.as_ref().map(PathBuf::from),
         threads: s.ga.threads().max(0) as usize,
         minimal: count_needs_core_fields_only(&s),
+        shared_reference: false,
     };
+    if super::htsopts::hopen_exec_format_error(&s.fn_in) {
+        error(format!(
+            "failed to open \"{}\" for reading: Exec format error",
+            s.fn_in
+        ));
+        return Err(Exit(1));
+    }
     let mut reader = AlignmentReader::open(&s.fn_in, &ropts).map_err(|e| {
         let m = errno_text(&e);
         if m.starts_with("failed to open") {
@@ -491,7 +571,12 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         reader.set_fastq_options(s.ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())))
     {
         eprintln!("{m}");
-        error(format!("failed to open \"{}\" for reading", s.fn_in));
+        // `hts_open_format` fails with the `ENOENT` left from before.
+        samx_core::hts_log::open_failed(&s.fn_in, samx_core::hts_log::ENOENT, false);
+        error(format!(
+            "failed to open \"{}\" for reading: No such file or directory",
+            s.fn_in
+        ));
         return Err(Exit(1));
     }
     reader.set_decode_md(super::htsopts::decode_md(&s.ga.in_opts));
@@ -681,11 +766,22 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
             .map_or("file".to_string(), |f| format!("\"{f}\"")),
     ];
     for (w, name) in [out, un_out].into_iter().zip(names) {
-        if let Some(w) = w
-            && w.finish().is_err()
-        {
-            error(format!("error closing {name}: -1"));
-            ret = 1;
+        let Some(w) = w else { continue };
+        match w.finish() {
+            Ok(()) => {}
+            // A CRAM container that htslib encodes in the `sam_write1` of a later record: the
+            // write fails (`check_sam_write1`), `stream_view` stops reading and the close
+            // succeeds.
+            Err(e) if cram_write::encode_failed_at_write(&e) => {
+                let why = cram_write::ENCODE_FAILURE_ERRNO;
+                error(format!("writing to {name} failed: {why}"));
+                error(format!("error reading file \"{}\": {why}", s.fn_in));
+                ret = 1;
+            }
+            Err(_) => {
+                error(format!("error closing {name}: -1"));
+                ret = 1;
+            }
         }
     }
     Ok(ret)
@@ -719,6 +815,10 @@ fn run_records(
                 indexed = Some(ir);
             }
             Err(_) => {
+                // `sam_index_load2`: `hts_idx_load3`'s lines (CRAM and FASTQ log other lines or none).
+                if matches!(reader.format(), Format::Sam | Format::SamGz | Format::Bam) {
+                    samx_core::hts_log::idx_failure(&s.fn_in, idx_file.as_deref());
+                }
                 error(NO_INDEX_MSG);
                 return Err(Exit(1));
             }
@@ -758,6 +858,9 @@ fn run_records(
         if let Some(w) = e.get_ref().and_then(|x| x.downcast_ref::<WriteFailed>()) {
             let suffix = match w.err.raw_os_error() {
                 Some(_) => format!(": {}", errno_text(&w.err)),
+                None if cram_write::encode_failed_at_write(&w.err) => {
+                    format!(": {}", cram_write::ENCODE_FAILURE_ERRNO)
+                }
                 None => String::new(),
             };
             let name = if w.un {
@@ -772,11 +875,33 @@ fn run_records(
             error(format!("error reading file \"{}\"{suffix}", s.fn_in));
             return Exit(1);
         }
-        error(format!(
-            "error reading file \"{}\": {}",
-            s.fn_in,
-            errno_text(&e)
-        ));
+        // htslib logged why the record failed to parse (a SAM line).
+        if noodles::sam::samx_log::is_reported(&e) {
+            error(format!("error reading file \"{}\"", s.fn_in));
+            return Exit(1);
+        }
+        // htslib's reports show `strerror(errno)` only when errno was set.
+        let msg = e.to_string();
+        let suffix = if msg.starts_with("[E::") {
+            // A parse failure that htslib logged itself (and left EINVAL behind).
+            eprintln!("{msg}");
+            if msg.starts_with("[E::bam_read1]") {
+                String::new()
+            } else {
+                ": Invalid argument".to_string()
+            }
+        } else if msg.starts_with("reference sequence not found") {
+            ": No such file or directory".to_string()
+        } else if noodles::cram::samx_log::is_logged(&e) {
+            // A CRAM reference that could not be loaded: the lookup's errno.
+            format!(": {msg}")
+        } else {
+            match e.raw_os_error() {
+                Some(_) => format!(": {}", errno_text(&e)),
+                None => String::new(),
+            }
+        };
+        error(format!("error reading file \"{}\"{suffix}", s.fn_in));
         Exit(1)
     };
 
@@ -878,6 +1003,10 @@ fn run_records(
         };
         for r in regions {
             match region::parse(r, header) {
+                // `*` on an index with no placed or unplaced reads: `sam_itr_querys` is NULL.
+                Ok(Region::Unmapped) if ir.unmapped_query_fails() => eprintln!(
+                    "[main_samview] region \"{r}\" specifies an invalid region or unknown reference. Continue anyway."
+                ),
                 Err(_) => eprintln!(
                     "[main_samview] region \"{r}\" specifies an invalid region or unknown reference. Continue anyway."
                 ),
@@ -921,4 +1050,14 @@ fn count_needs_core_fields_only(s: &Settings) -> bool {
         && s.subsam_frac <= 0.0
         && s.sanitize == 0
         && !s.fetch_pairs
+}
+
+/// The read error for a failed `-e` expression: the message is `"ENOENT"` when htslib leaves that
+/// errno behind, else empty.
+fn expr_io_error(m: String) -> std::io::Error {
+    if m == "ENOENT" {
+        std::io::Error::from_raw_os_error(2)
+    } else {
+        std::io::Error::other(String::new())
+    }
 }

@@ -1,0 +1,2 @@
+[E::sam_hrecs_error] Malformed key:value pair at line 1: "	ID:x	bad"
+[init] Error adding RG line with ID:x to the output header.

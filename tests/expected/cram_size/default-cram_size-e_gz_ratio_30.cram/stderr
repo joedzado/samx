@@ -1,0 +1,3 @@
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[E::cram_uncompress_block] GZIP cram block has impossibly large compression ratio
+samtools cram_size: Failed in decoding CRAM file

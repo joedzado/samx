@@ -66,10 +66,33 @@ impl<R: Read> RawBamReader<R> {
         Ok(())
     }
 
-    /// `bam_hdr_read`: the header text and the binary reference list.
+    /// `bam_hdr_read`: the header text and the binary reference list. Like htslib it warns
+    /// first when the file it was opened from has no EOF marker, and logs a BGZF failure
+    /// (`Invalid BAM binary header` when the magic number could not be read).
     pub fn read_header(&mut self) -> io::Result<(Vec<u8>, Vec<RefSeq>)> {
+        self.bgzf.warn_if_eof_absent();
+        let mut magic_read = false;
+        let res = self.read_header_fields(&mut magic_read);
+        if let Err(e) = &res
+            && crate::index::bgzf::BgzfError::of(e).is_some()
+        {
+            crate::hts_log::error_lines(&e.to_string());
+            crate::hts_log::error(
+                "bam_hdr_read",
+                if magic_read {
+                    "Error reading BGZF stream"
+                } else {
+                    "Invalid BAM binary header"
+                },
+            );
+        }
+        res
+    }
+
+    fn read_header_fields(&mut self, magic_read: &mut bool) -> io::Result<(Vec<u8>, Vec<RefSeq>)> {
         let mut magic = [0u8; 4];
         self.read_exact_or(&mut magic, "header")?;
+        *magic_read = true;
         if &magic != b"BAM\x01" {
             return Err(bad("invalid BAM binary header"));
         }

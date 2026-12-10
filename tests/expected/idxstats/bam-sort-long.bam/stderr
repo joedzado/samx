@@ -1,0 +1,4 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/sort/long.bam'
+samtools idxstats: fail to load index for "/data/small/sort/long.bam", reverting to slow method
+samtools idxstats: file is not position sorted
+samtools idxstats: failed to process "/data/small/sort/long.bam"

@@ -1,0 +1,6 @@
+verbosity set to 3
+checking /data/small/quickcheck/trunc.bam
+opened /data/small/quickcheck/trunc.bam
+/data/small/quickcheck/trunc.bam is sequence data
+/data/small/quickcheck/trunc.bam has 2 targets in header.
+/data/small/quickcheck/trunc.bam was missing EOF block when one should be present.

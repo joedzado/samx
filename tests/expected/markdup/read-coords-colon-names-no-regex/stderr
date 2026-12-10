@@ -1,0 +1,24 @@
+samtools markdup: warning, cannot decipher read name L1M1_tile1102_FC1-x1037-y2041 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L2M2_tile1103_FC0-x4000-y2041 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L2M2_tile1103_FC0-x4000-y2041 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L1M1_tile1102_FC1-x1037-y2041 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L3M0_tile1101_FC0-x1000-y2000 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L3M0_tile1101_FC0-x1037-y7000 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L3M0_tile1101_FC0-x1037-y7000 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L1M1_tile1102_FC1-x1037-y2041 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L2M2_tile1103_FC0-x4000-y2041 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name L2M2_tile1103_FC0-x4000-y2041 for optical duplicate marking.
+
+samtools markdup: warning, 10 decipher read name warnings.  New warnings will not be reported.
+
+samtools markdup: warning, number of failed attempts to get coordinates from read names = 222
+

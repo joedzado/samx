@@ -1,0 +1,2 @@
+[E::hts_idx_load3] Could not load local index file '/data/small/tview/reads.bam##idx##/data/small/tview/custom/idx.bai' : No such file or directory
+samtools tview: cannot read index for "/data/small/tview/reads.bam##idx##/data/small/tview/custom/idx.bai"

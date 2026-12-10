@@ -1,0 +1,6 @@
+verbosity set to 3
+checking /data/small/quickcheck/ok.sam
+opened /data/small/quickcheck/ok.sam
+/data/small/quickcheck/ok.sam is sequence data
+/data/small/quickcheck/ok.sam has 2 targets in header.
+/data/small/quickcheck/ok.sam cannot be checked for EOF block because its filetype does not contain one.

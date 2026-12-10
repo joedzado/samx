@@ -1,0 +1,2 @@
+[E::fai_build3_core] Failed to open the file >chrA : No such file or directory
+samtools samples: Cannot load index from ">chrA": No such file or directory

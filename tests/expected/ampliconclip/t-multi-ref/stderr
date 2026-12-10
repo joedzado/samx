@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --no-PG --output-fmt=sam --keep-tag --primer-counts /out/t-multi-ref/files/pc.tsv -b /data/small/amplicon/multi_ref.bed /data/small/amplicon/3_multi_ref_data.sam
+TOTAL READS: 18
+TOTAL CLIPPED: 17
+FORWARD CLIPPED: 8
+REVERSE CLIPPED: 9
+BOTH CLIPPED: 0
+NOT CLIPPED: 1
+EXCLUDED: 0
+FILTERED: 0
+FAILED: 0
+WRITTEN: 18

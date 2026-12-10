@@ -1,0 +1,5 @@
+[W::bam_hdr_read] EOF marker is absent. The input is probably truncated
+[E::bgzf_read_block] Failed to read BGZF block data at offset 174 expected 18976 bytes; hread returned 5808
+[E::bgzf_read] Read block operation failed with error 4 after 0 of 4 bytes
+samtools markdup: error, truncated input file.
+

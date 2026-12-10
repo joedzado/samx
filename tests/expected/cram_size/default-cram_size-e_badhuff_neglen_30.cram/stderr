@@ -1,0 +1,5 @@
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[E::cram_huffman_decode_init] Huffman code length (-1) is negative
+[E::cram_huffman_decode_init] Malformed huffman header stream
+samtools cram_size: Failed in decoding CRAM file

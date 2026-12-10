@@ -43,7 +43,7 @@ const LONG: &[(&str, bool, u32)] = &[
 
 fn error(msg: impl std::fmt::Display) {
     let _ = io::stdout().flush();
-    eprintln!("samx reheader: {msg}");
+    eprintln!("samtools reheader: {msg}");
 }
 
 fn errno_text(e: &io::Error) -> String {
@@ -444,6 +444,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         input = match open_input(in_name, inplace) {
             Ok(i) => i,
             Err(e) => {
+                samx_core::hts_log::open_failed_io(in_name, &e);
                 error(format!("fail to open file '{in_name}': {}", errno_text(&e)));
                 return Ok(1);
             }
@@ -516,6 +517,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         input = match open_input(in_name, inplace) {
             Ok(i) => i,
             Err(e) => {
+                samx_core::hts_log::open_failed_io(in_name, &e);
                 error(format!("fail to open file '{in_name}': {}", errno_text(&e)));
                 return Ok(1);
             }
@@ -528,7 +530,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 error(format!("cannot reheader BAM '{in_name}' in-place"));
                 -1
             } else {
-                bam_reheader(&mut b, &mut h, external.is_some(), h_parsed, pg)
+                bam_reheader(&mut b, in_name, &mut h, external.is_some(), h_parsed, pg)
             }
         }
         Input::Cram(mut rd) => {
@@ -559,11 +561,16 @@ fn open_input(path: &str, inplace: bool) -> io::Result<Input> {
 /// `bam_reheader`.
 fn bam_reheader(
     b: &mut BamIn<BufReader<Box<dyn Read>>>,
+    in_name: &str,
     h: &mut Header,
     skip_header: bool,
     h_parsed: bool,
     pg: Option<&str>,
 ) -> i32 {
+    // `bam_hdr_read` checks the EOF marker first.
+    if !skip_header && samx_core::hts_log::check_eof_path(in_name) == Some(false) {
+        samx_core::hts_log::bam_hdr_read_eof_warning();
+    }
     if !skip_header && b.read_header().is_err() {
         eprintln!("Couldn't read header");
         return -1;

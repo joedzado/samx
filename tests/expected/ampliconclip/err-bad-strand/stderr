@@ -1,0 +1,2 @@
+[amplicon] error: bad strand value in line 2, expecting '+' or '-', found 'x'.
+[ampliconclip] error: unable to load bed file.

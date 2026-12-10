@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --tolerance=8 --unmap-len=20 -O sam -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam
+TOTAL READS: 561
+TOTAL CLIPPED: 492
+FORWARD CLIPPED: 259
+REVERSE CLIPPED: 233
+BOTH CLIPPED: 0
+NOT CLIPPED: 26
+EXCLUDED: 43
+FILTERED: 0
+FAILED: 0
+WRITTEN: 561

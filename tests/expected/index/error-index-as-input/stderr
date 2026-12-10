@@ -1,0 +1,3 @@
+[E::hts_hopen] Failed to open file /data/small/htslib/index.bam.bai
+[E::hts_open_format] Failed to open file "/data/small/htslib/index.bam.bai" : Exec format error
+samtools index: failed to open "/data/small/htslib/index.bam.bai": Exec format error

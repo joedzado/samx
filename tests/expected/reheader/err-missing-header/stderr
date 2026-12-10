@@ -1,0 +1,2 @@
+[E::hts_open_format] Failed to open file "missing.sam" : No such file or directory
+samtools reheader: fail to read the header from 'missing.sam': No such file or directory

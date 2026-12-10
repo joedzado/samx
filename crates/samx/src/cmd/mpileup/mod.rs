@@ -176,6 +176,9 @@ Generic options:
       --verbosity INT
                Set level of verbosity
 
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS
+for more details.
+
 Note that using \"samtools mpileup\" to generate BCF or VCF files has been
 removed.  To output these formats, please use \"bcftools mpileup\" instead.
 ";
@@ -437,7 +440,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools mpileup: {m}");
+                eprintln!("mpileup: {m}");
                 return usage_exit();
             }
         };
@@ -979,16 +982,20 @@ fn mpileup(
     }
     let n = files.len();
     let threads = conf.extra_threads.saturating_sub(n.saturating_sub(1)) / n;
-    let opts = InputOpts {
+    let mut opts = InputOpts {
         reference,
         threads,
         decode_md: false,
+        shared_reference: false,
     };
     let mut inputs: Vec<Input> = Vec::with_capacity(n);
     let mut samples = Samples::default();
     let (mut tid0, mut beg0, mut end0) = (0i32, 0i64, i64::MAX);
     for (i, f) in files.iter().enumerate() {
         let index = idx.map(|v| v[i].as_str());
+        // `-f` is loaded for the first CRAM only; the files after it share its reference
+        // (`CRAM_OPT_SHARED_REF`), so `sanitise_SQ_lines` runs once.
+        opts.shared_reference = i > 0 && inputs[0].format == samx_core::io::Format::Cram;
         let mut inp = match Input::open_logged(f, index, conf.reg.is_some(), &opts) {
             Ok(x) => x,
             Err(OpenError::Open(m)) => {

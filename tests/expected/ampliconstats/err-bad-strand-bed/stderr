@@ -1,0 +1,2 @@
+[amplicon] error: bad strand value in line 2, expecting '+' or '-', found 'x'.
+samtools ampliconstats: Could not read file "/data/small/amplicon/edge/bad_strand.bed": No such file or directory

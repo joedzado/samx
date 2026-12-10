@@ -1,0 +1,6 @@
+[W::fai_get_val] Reference nosuchseq not found in FASTA file, returning empty sequence
+[W::fai_get_val] Reference nosuchseq not found in FASTA file, returning empty sequence
+[faidx] Failed to fetch sequence in nosuchseq
+[W::fai_get_val] Reference nosuch2 not found in FASTA file, returning empty sequence
+[W::fai_get_val] Reference nosuch2 not found in FASTA file, returning empty sequence
+[faidx] Failed to fetch sequence in nosuch2

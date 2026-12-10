@@ -1,0 +1,4 @@
+[E::fai_build3_core] Failed to open the file /data/small/head/missing.fa : No such file or directory
+[E::refs_load_fai] Failed to open reference file '/data/small/head/missing.fa'
+[E::hts_open_format] Failed to open file "/data/small/head/ok.cram" : Invalid argument
+samtools head: failed to open "/data/small/head/ok.cram" for reading: Invalid argument

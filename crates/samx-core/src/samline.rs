@@ -234,7 +234,54 @@ pub fn text_flag(line: &[u8]) -> Option<u16> {
         done: false,
     };
     it.next()?;
-    uint(it.next()?, 0xffff).map(|v| v as u16)
+    sam_flag(it.next()?)
+}
+
+/// A whole FLAG field as htslib's `parse_sam_flag` reads it: decimal from `1`-`9`, and from a
+/// leading `0` `strtoul(v, &end, 0)`, so octal (`016` is 14), or hex after `0x`/`0X`. `None`
+/// where `sam_parse1` fails: a field it does not consume to the end (`09`), or over 16 bits.
+#[inline]
+pub fn sam_flag(s: &[u8]) -> Option<u16> {
+    let digits = |d: &[u8], radix: u32| {
+        let mut v: u32 = 0;
+        for &c in d {
+            v = v * radix + (c as char).to_digit(radix)?;
+            if v > 0xffff {
+                return None;
+            }
+        }
+        Some(v)
+    };
+    let v = match s {
+        [b'0'] => 0,
+        [b'0', b'x' | b'X', d @ ..] if !d.is_empty() => digits(d, 16)?,
+        [b'0', d @ ..] => digits(d, 8)?,
+        _ => uint(s, 0xffff)? as u32,
+    };
+    u16::try_from(v).ok()
+}
+
+/// [`warn_fixups`]: `mapped query cannot have zero coordinate`.
+pub const WARN_POS: u8 = 1;
+/// [`warn_fixups`]: `mapped query must have a CIGAR`.
+pub const WARN_CIGAR: u8 = 2;
+/// [`warn_fixups`]: `mapped mate cannot have zero coordinate`.
+pub const WARN_MPOS: u8 = 4;
+
+/// htslib `sam_parse1`'s warnings for the repairs it makes to a line it reads (`warn`: the
+/// `WARN_*` bits), in its order. For fast paths, once they take the line.
+#[cold]
+pub fn warn_fixups(warn: u8) {
+    use noodles::sam::samx_log::log;
+    if warn & WARN_POS != 0 {
+        log(b"[W::sam_parse1] mapped query cannot have zero coordinate; treated as unmapped");
+    }
+    if warn & WARN_CIGAR != 0 {
+        log(b"[W::sam_parse1] mapped query must have a CIGAR; treated as unmapped");
+    }
+    if warn & WARN_MPOS != 0 {
+        log(b"[W::sam_parse1] mapped mate cannot have zero coordinate; treated as unmapped");
+    }
 }
 
 impl SamParser {
@@ -271,7 +318,7 @@ impl SamParser {
         if qname.is_empty() || qname.len() > 254 || qname == b"*" || !qname_ok(qname) {
             return None;
         }
-        let flag = uint(it.next()?, 0xffff)? as u16;
+        let flag = sam_flag(it.next()?)?;
         let tid = self.tid(it.next()?)?;
         let pos = uint(it.next()?, i32::MAX as u64)? as i64 - 1;
         let mapq = uint(it.next()?, 255)? as u8;
@@ -318,6 +365,7 @@ impl SamParser {
         if cigar != b"*" {
             let mut len: u32 = 0;
             let mut nd = 0;
+            let mut qlen = 0u64;
             for &c in cigar {
                 if c.is_ascii_digit() {
                     nd += 1;
@@ -329,7 +377,11 @@ impl SamParser {
                     if nd == 0 || len >= 1 << 28 {
                         return None;
                     }
-                    rec.cigar.push((len << 4) | cigar_code(c)?);
+                    let op = cigar_code(c)?;
+                    if matches!(op, 0 | 1 | 4 | 7 | 8) {
+                        qlen += u64::from(len);
+                    }
+                    rec.cigar.push((len << 4) | op);
                     len = 0;
                     nd = 0;
                 }
@@ -337,6 +389,27 @@ impl SamParser {
             if nd != 0 || rec.cigar.is_empty() {
                 return None;
             }
+            // htslib fails the line (noodles reports it as htslib does).
+            if l_qseq > 0 && qlen != l_qseq as u64 {
+                return None;
+            }
+        }
+        // htslib's repairs are the caller's; its warnings for them are written here.
+        let mut warn = 0u8;
+        let fixed_tid = if tid >= 0 && pos < 0 {
+            warn |= WARN_POS;
+            -1
+        } else {
+            tid
+        };
+        if rec.cigar.is_empty() && flag & 4 == 0 && fixed_tid >= 0 {
+            warn |= WARN_CIGAR;
+        }
+        if mpos < 0 && (if rnext == b"=" { fixed_tid } else { mtid }) >= 0 {
+            warn |= WARN_MPOS;
+        }
+        if warn != 0 {
+            warn_fixups(warn);
         }
         rec.tid = tid;
         rec.pos = pos;

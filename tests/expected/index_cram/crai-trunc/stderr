@@ -1,0 +1,1 @@
+samtools index: failed to create index for "/data/small/flagstat/trunc.cram": Numerical result out of range

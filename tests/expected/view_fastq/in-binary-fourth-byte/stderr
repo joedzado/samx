@@ -1,0 +1,3 @@
+[E::hts_hopen] Failed to open file /data/small/view_fastq/binary4.fq
+[E::hts_open_format] Failed to open file "/data/small/view_fastq/binary4.fq" : Exec format error
+samtools view: failed to open "/data/small/view_fastq/binary4.fq" for reading: Exec format error

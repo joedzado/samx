@@ -25,6 +25,40 @@ fn strerror(e: &io::Error) -> String {
     }
 }
 
+/// `fai_path` for a local FASTA: the index name after `##idx##`, else `fa.fai`, building it
+/// (`fai_build3`) when it, or the `.gzi` of a `.gz`/`.bgzf` file, is missing. `None` when
+/// that build fails (logged) or for a remote reference (not looked up).
+pub fn fai_path(fa: &str) -> Option<String> {
+    const DELIM: &str = concat!("##", "idx", "##");
+    if let Some((_, fai)) = fa.split_once(DELIM) {
+        return Some(fai.to_string());
+    }
+    if fa.contains("://") && !fa.starts_with("file://") {
+        return None;
+    }
+    // `hts_idx_check_local`
+    let local = fa
+        .strip_prefix("file://localhost")
+        .filter(|s| s.starts_with('/'))
+        .or_else(|| fa.strip_prefix("file://").filter(|s| s.starts_with('/')))
+        .unwrap_or(fa);
+    let gzi_ok = !(local.len() > 3 && local.ends_with(".gz")
+        || local.len() > 5 && local.ends_with(".bgzf"))
+        || Path::new(&format!("{local}.gzi")).exists();
+    let fai = format!("{local}.fai");
+    if std::fs::metadata(&fai).is_ok() && gzi_ok {
+        return Some(fai);
+    }
+    if build3(fa, Some(&fai), None).is_err() {
+        log_error(
+            "fai_path",
+            format!("Failed to build index file for reference file '{fa}'"),
+        );
+        return None;
+    }
+    Some(fai)
+}
+
 /// `fai_build3_core`: index `fn_`, writing the `.fai` (and the `.gzi` for BGZF input). The
 /// default index names add `.fai` / `.gzi` to `fn_`, whatever bytes it holds.
 pub fn build3(fn_: impl AsRef<Path>, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(), ()> {
@@ -34,10 +68,15 @@ pub fn build3(fn_: impl AsRef<Path>, fnfai: Option<&str>, fngzi: Option<&str>) -
     let mut r = match ByteReader::open(path) {
         Ok(r) => r,
         Err(e) => {
-            log_error(
-                F,
-                format!("Failed to open the file {fn_} : {}", strerror(&e)),
-            );
+            // `%s` of the name's bytes as they are.
+            #[cfg(unix)]
+            let name = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()).to_vec();
+            #[cfg(not(unix))]
+            let name = fn_.to_string().into_bytes();
+            let mut m = b"Failed to open the file ".to_vec();
+            m.extend_from_slice(&name);
+            m.extend_from_slice(format!(" : {}", strerror(&e)).as_bytes());
+            index::log_error_bytes(F, &m);
             return Err(());
         }
     };
@@ -58,8 +97,12 @@ pub fn build3(fn_: impl AsRef<Path>, fnfai: Option<&str>, fngzi: Option<&str>) -
         }
     };
     if r.had_error() {
-        // bgzf_close() reports the earlier read error.
-        log_error(F, format!("Error on closing {fn_} : Input/output error"));
+        // bgzf_close() reports the earlier read error, with whatever `errno` was left from
+        // before (htslib's own failed look-ups leave ENOENT; a short read sets none).
+        log_error(
+            F,
+            format!("Error on closing {fn_} : No such file or directory"),
+        );
         return Err(());
     }
     let fasta = idx.format == Some(Format::Fasta);

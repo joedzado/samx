@@ -183,6 +183,10 @@ fn bracket(chars: &[char], mut i: usize, out: &mut String) -> Result<usize, Stri
         out.push('^');
         i += 1;
     }
+    // glibc: the pattern ending right after `[` or `[^` is REG_BADPAT, not REG_EBRACK.
+    if chars.get(i).is_none() {
+        return Err("Invalid regular expression".to_string());
+    }
     let mut first = true;
     // Whether the previous emitted item can start a range.
     let mut can_range = false;

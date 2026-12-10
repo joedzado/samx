@@ -6,11 +6,16 @@ use std::collections::HashMap;
 use super::sums::{Crcs, Sums};
 use super::{Opts, Version, bam_str2flag};
 
-/// Why a file could not be combined (the message `fprintf(stderr, ...)` prints, when any).
-pub struct ParseError(pub Option<String>);
+/// Why a file could not be combined (the message `fprintf(stderr, ...)` prints, when any: raw
+/// bytes, as `%s` prints the file's text).
+pub struct ParseError(pub Option<Vec<u8>>);
 
-fn fail<T>(msg: &str) -> Result<T, ParseError> {
-    Err(ParseError(Some(msg.to_string())))
+fn fail<T>(msg: impl AsRef<[u8]>) -> Result<T, ParseError> {
+    Err(ParseError(Some(msg.as_ref().to_vec())))
+}
+
+fn cat(parts: &[&[u8]]) -> Vec<u8> {
+    parts.concat()
 }
 
 fn is_space(b: u8) -> bool {
@@ -224,7 +229,7 @@ pub fn sums_parse(
             if let Some((major, minor)) = scan_version(&line)
                 && (major != ver.major || minor != ver.minor)
             {
-                return fail(&format!(
+                return fail(format!(
                     "Not current checksum output version:found {major}.{minor}, expected {}.{}",
                     ver.major, ver.minor
                 ));
@@ -239,6 +244,7 @@ pub fn sums_parse(
             hdr = Hdr::Sam;
             let mut i = 0;
             let mut ptr = 2;
+            let mut overflow = false;
             while let Some((tok, used)) = scan_token(&line[ptr..], 19) {
                 let col = match tok {
                     b"Group" => Col::Group,
@@ -262,19 +268,20 @@ pub fn sums_parse(
                     }
                     b"combined" => Col::Combined,
                     _ => {
-                        return fail(&format!(
-                            "Unrecognised header token '{}'",
-                            String::from_utf8_lossy(tok)
-                        ));
+                        return fail(cat(&[b"Unrecognised header token '", tok, b"'"]));
                     }
                 };
-                if i >= header.len() {
-                    // samtools writes past its array here
-                    return Err(ParseError(None));
+                // samtools writes past its array here; a later unknown token still fails
+                // with its message first.
+                match header.get_mut(i) {
+                    Some(h) => *h = col,
+                    None => overflow = true,
                 }
-                header[i] = col;
                 i += 1;
                 ptr += used;
+            }
+            if overflow {
+                return Err(ParseError(None));
             }
             nheader = i;
             continue;
@@ -286,11 +293,7 @@ pub fn sums_parse(
                 match &o.tag_str {
                     None => o.tag_str = Some(val.to_vec()),
                     Some(t) if t.as_slice() != val => {
-                        return fail(&format!(
-                            "Aux tag mismatch, {} - {}",
-                            String::from_utf8_lossy(t),
-                            String::from_utf8_lossy(val)
-                        ));
+                        return fail(cat(&[b"Aux tag mismatch, ", t, b" - ", val]));
                     }
                     Some(_) => {}
                 }
@@ -313,6 +316,7 @@ pub fn sums_parse(
             min_fields = 7;
             let mut i = 0;
             let mut ptr = 0;
+            let mut overflow = false;
             while let Some((tok, used)) = scan_token(&line[ptr..], 49) {
                 let col = match tok {
                     b"###" => Col::Group,
@@ -328,29 +332,25 @@ pub fn sums_parse(
                         match &o.tag_str {
                             None => o.tag_str = Some(tag),
                             Some(cur) if *cur != tag => {
-                                return fail(&format!(
-                                    "Aux tag mismatch, {} - {}",
-                                    String::from_utf8_lossy(cur),
-                                    String::from_utf8_lossy(&tag)
-                                ));
+                                return fail(cat(&[b"Aux tag mismatch, ", cur, b" - ", &tag]));
                             }
                             Some(_) => {}
                         }
                         Col::Aux
                     }
                     _ => {
-                        return fail(&format!(
-                            "Unrecognised header token '{}'",
-                            String::from_utf8_lossy(tok)
-                        ));
+                        return fail(cat(&[b"Unrecognised header token '", tok, b"'"]));
                     }
                 };
-                if i >= header.len() {
-                    return Err(ParseError(None));
+                match header.get_mut(i) {
+                    Some(h) => *h = col,
+                    None => overflow = true,
                 }
-                header[i] = col;
                 i += 1;
                 ptr += used;
+            }
+            if overflow {
+                return Err(ParseError(None));
             }
             nheader = i;
             continue;
@@ -387,10 +387,7 @@ pub fn sums_parse(
         }
 
         if nf < min_fields || nf != nheader {
-            return fail(&format!(
-                "Incorrect number of columns in line: {}",
-                String::from_utf8_lossy(&line)
-            ));
+            return fail(cat(&[b"Incorrect number of columns in line: ", &line]));
         }
 
         let mut qc = 0usize;

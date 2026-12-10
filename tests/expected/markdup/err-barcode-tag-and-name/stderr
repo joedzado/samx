@@ -1,0 +1,2 @@
+samtools markdup: error, cannot specify --barcode-tag and --barcode-name (or --barcode-rgx) at same time.
+

@@ -28,7 +28,7 @@ use bins::{Bins, MEM_BUDGET};
 use fast::{FastFail, collate_fast};
 
 const USAGE_HEAD: &str = "\
-Usage: samx collate [options...] <in.bam> [<prefix>]
+Usage: samtools collate [options...] <in.bam> [<prefix>]
 
 Options:
       -O       Output to stdout
@@ -37,8 +37,7 @@ Options:
       -f       Fast (only primary alignments)
 ";
 
-const USAGE_GLOBAL: &str = "\
-      --input-fmt-option OPT[=VAL]
+const USAGE_GLOBAL: &str = "      --input-fmt-option OPT[=VAL]
                Specify a single input file format option in the form
                of OPTION or OPTION=VALUE
       --output-fmt FORMAT[,OPT[=VAL]]...
@@ -77,6 +76,8 @@ const LONG: &[(&str, bool, u32)] = &[
     ("no-PG", false, NO_PG),
 ];
 
+static NON_ALIGNMENT_FMT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// `usage()`: always returns 1.
 fn usage(to_stdout: bool, n_files: i32, reads_store: i32) -> u8 {
     let text = format!(
@@ -96,7 +97,7 @@ fn usage(to_stdout: bool, n_files: i32, reads_store: i32) -> u8 {
 
 fn print_error(msg: &str) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx collate: {msg}");
+    eprintln!("samtools collate: {msg}");
 }
 
 /// Everything `bamshuf` gets from the command line.
@@ -191,6 +192,12 @@ pub fn parse(args: &[String]) -> Result<Config, u8> {
             _ if c == NO_PG => no_pg = true,
             _ => {
                 let c = if c == OUTPUT_FMT { 'O' as u32 } else { c };
+                // `vcf`/`bcf` parse as formats; samtools fails only when writing the header.
+                let kw = optarg.split(',').next().unwrap_or("").to_ascii_lowercase();
+                if c == 'O' as u32 && (kw == "vcf" || kw == "bcf") {
+                    NON_ALIGNMENT_FMT.store(true, std::sync::atomic::Ordering::Relaxed);
+                    continue;
+                }
                 if !ga.apply(c, &optarg) {
                     return Err(usage(false, n_files, reads_store));
                 }
@@ -324,12 +331,17 @@ pub fn run(args: &[String]) -> Result<u8> {
         print_error("failed to update HD line");
         return Ok(1);
     }
+    if NON_ALIGNMENT_FMT.load(std::sync::atomic::Ordering::Relaxed) {
+        print_error("Couldn't write header: Bad file descriptor");
+        return Ok(1);
+    }
     let out: samx_core::io::Output = if cfg.out_path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, std::io::stdout()))
     } else {
         match File::create(&cfg.out_path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(&cfg.out_path, &e);
                 let what = if cfg.is_stdout {
                     "Cannot open standard output".to_string()
                 } else {
@@ -441,7 +453,11 @@ fn collate(
         bins.abandon();
         return Err(vec![m]);
     }
-    let read_fail = |m: String| vec![m, "Error reading input file".to_string()];
+    let read_fail = |m: String| {
+        let mut v: Vec<String> = [m].into_iter().filter(|m| !m.is_empty()).collect();
+        v.push("Error reading input file".to_string());
+        v
+    };
     if cfg.fast {
         match collate_fast(input, header, out, &mut bins, cfg.store_max) {
             Ok(()) => {}

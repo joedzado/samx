@@ -1,0 +1,2 @@
+[E::bam_plp_push] The input is not sorted (reads out of order)
+samtools targetcut: error reading from "/data/small/phase/unsorted.bam"

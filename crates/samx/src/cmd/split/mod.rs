@@ -31,7 +31,7 @@ pub fn fuzz(data: &[u8]) {
 }
 
 const USAGE_HEAD: &str = "\
-Usage: samx split [-u <unaccounted.bam>] [-h <unaccounted_header.sam>]
+Usage: samtools split [-u <unaccounted.bam>] [-h <unaccounted_header.sam>]
                       [-f <format_string>] [-v] <merged.bam>
 Options:
   -f STRING           output filename format string [\"%*_%#.%.\"]
@@ -89,7 +89,7 @@ fn print_error(msg: impl std::fmt::Display) {
         return;
     }
     let _ = io::stdout().flush();
-    eprintln!("samx split: {msg}");
+    eprintln!("samtools split: {msg}");
 }
 
 /// `print_error_errno("split", ...)`.
@@ -222,7 +222,7 @@ pub fn run(args: &[String]) -> Result<u8> {
 
     // `init`: the input, then the `-h` header.
     let (read_threads, _) = o.ga.io_threads(OutKind::Bam);
-    let (mut input, header) = match o.ga.open_input(input_name, read_threads) {
+    let (mut input, header) = match o.ga.open_input_checked(input_name, read_threads) {
         Ok(x) => x,
         Err(OpenError::Open(e)) => {
             print_error_errno(format!("Could not open \"{input_name}\""), &e);
@@ -239,6 +239,10 @@ pub fn run(args: &[String]) -> Result<u8> {
     };
     let unaccounted_header = match (&o.unaccounted_name, &o.unaccounted_header_name) {
         (Some(_), Some(hname)) => {
+            if super::htsopts::garbage_text_input(hname) {
+                print_error(format!("Could not read header from \"{hname}\""));
+                return Ok(1);
+            }
             let h = match Input::open(hname, o.ga.input_reference(), 1) {
                 Ok((_, h)) => h,
                 Err(OpenError::Open(e)) => {
@@ -306,20 +310,13 @@ fn lossy(b: &[u8]) -> String {
 }
 
 /// What htslib's header parser (`sam_hrecs_update_hashes`) does that matters here: an `@RG`
-/// line without a (non-empty) `ID` fails the read, a repeated `@RG` ID is only warned about (the
-/// later line stays in the text but not in the lookup). The header is also kept the way htslib
-/// writes a parsed header: `@HD` first.
+/// line without an `ID` fails the read (a repeated `@RG` ID was warned about as the header was
+/// read; an empty `ID:` passes, and fails `count_RG` later). The header is also kept the way htslib writes a parsed header: `@HD` first.
 fn check_header(mut h: Header) -> Option<Header> {
-    let mut seen: HashSet<Vec<u8>> = HashSet::new();
     for l in h.text().split(|&b| b == b'\n') {
+        // htslib reads an `@RG` line with an empty `ID:` (`init` then fails on it).
         if l.starts_with(b"@RG\t") {
-            let id = rg_id(l)?;
-            if !seen.insert(id.to_vec()) {
-                warn(format!(
-                    "[W::sam_hrecs_update_hashes] Duplicate entry \"{}\" in sam header",
-                    lossy(id)
-                ));
-            }
+            line_tag(l, b"ID")?;
         }
     }
     // htslib builds the records from the reference list first: an `@SQ` length the input
@@ -327,6 +324,23 @@ fn check_header(mut h: Header) -> Option<Header> {
     h.sync_ln().ok()?;
     htsopts::hd_to_top(&mut h).ok()?;
     Some(h)
+}
+
+/// `sam_hdr_dup` drops htslib's records, so the copy's first lookup parses the text again,
+/// logging what reading it logged (a repeated `@RG` ID, say).
+fn log_fill(h: &Header) {
+    if fuzzing::quiet() {
+        return;
+    }
+    let targets: Vec<(Vec<u8>, i64)> = h
+        .parsed()
+        .reference_sequences()
+        .iter()
+        .map(|(n, r)| (n.to_vec(), usize::from(r.length()) as i64))
+        .collect();
+    let _ = io::stdout().flush();
+    let _ =
+        samx_core::hrecs::Hashes::fill(targets.iter().map(|(n, l)| (n.as_slice(), *l)), h.text());
 }
 
 /// The `ID` of an `@RG` line; an empty value counts as missing.
@@ -500,6 +514,7 @@ impl Split<'_> {
     /// `samtools_add_pg_line`).
     fn dup_header(&self) -> Result<Header, ()> {
         let mut h = self.merged.clone();
+        log_fill(&h);
         if let Some(cl) = self.arg_list {
             h.add_pg(cl).map_err(|_| ())?;
         }
@@ -546,10 +561,6 @@ impl Split<'_> {
         ) {
             let _ = io::stdout().flush();
             eprintln!("{m}");
-            eprintln!(
-                "[E::hts_open_format] Failed to open file \"{}\" : No such file or directory",
-                lossy(path)
-            );
             return Err(OpenErr::Io(io::Error::from_raw_os_error(2)));
         }
         Ok(Out {
@@ -585,7 +596,7 @@ impl Split<'_> {
             };
             if started.is_err() {
                 warn(format!(
-                    "[auto_index] failed to open index \"{}\" for writing",
+                    "samtools auto_index: failed to open index \"{}\" for writing: No such file or directory",
                     lossy(&name)
                 ));
                 return Err((false, None));
@@ -673,6 +684,7 @@ impl Split<'_> {
             match self.open_out(uname.clone().into_bytes(), hdr) {
                 Ok(f) => self.un = Some(f),
                 Err(OpenErr::Io(e)) => {
+                    samx_core::hts_log::open_failed_io(uname, &e);
                     print_error_errno(
                         format!("Could not open unaccounted output file \"{uname}\""),
                         &e,
@@ -689,6 +701,24 @@ impl Split<'_> {
         let is_rg = o.is_rg();
         let mut ids: Vec<Vec<u8>> = Vec::new();
         if is_rg && !self.sorted {
+            // `count_RG`: `sam_hdr_find_tag_pos` fails on an empty `ID:` value, reported with
+            // the `errno` htslib left (ENOENT; none once a thread pool exists).
+            let empty_id = self
+                .merged
+                .text()
+                .split(|&b| b == b'\n')
+                .any(|l| l.starts_with(b"@RG\t") && rg_id(l).is_none());
+            if empty_id {
+                if samx_core::hts_log::pool() {
+                    print_error("Failed to get @RG IDs");
+                } else {
+                    print_error_errno(
+                        "Failed to get @RG IDs",
+                        &io::Error::from_raw_os_error(samx_core::hts_log::ENOENT),
+                    );
+                }
+                return Err(());
+            }
             ids = rg_ids(&self.merged);
             self.output_count = ids.len();
             if o.verbose {
@@ -717,6 +747,7 @@ impl Split<'_> {
             };
             // `sam_hdr_remove_except` + `samtools_add_pg_line`
             let mut hdr = self.merged.clone();
+            log_fill(&hdr);
             let mut found = false;
             hdr.retain_lines(|l| {
                 if !l.starts_with(b"@RG\t") {
@@ -739,6 +770,7 @@ impl Split<'_> {
             match self.open_out(fname.clone(), hdr) {
                 Ok(f) => self.files.push(Some(f)),
                 Err(OpenErr::Io(e)) => {
+                    samx_core::hts_log::open_failed_io(&lossy(&fname), &e);
                     print_error_errno(format!("Could not open \"{}\"", lossy(&fname)), &e);
                     return Err(());
                 }
@@ -826,7 +858,9 @@ impl Split<'_> {
             Ok(()) => {}
             Err(Ok(())) => return Err(()),
             Err(Err(ReadError(m))) => {
-                warn(m);
+                if !m.is_empty() {
+                    warn(m);
+                }
                 print_error(if first {
                     "Could not read first input record"
                 } else {
@@ -968,7 +1002,7 @@ impl Split<'_> {
                 Ok(n) => n,
                 Err(e) => {
                     print_error(e.0);
-                    print_error("Filename creation failed");
+                    print_error("Filename creation failed: No such file or directory");
                     return None;
                 }
             };

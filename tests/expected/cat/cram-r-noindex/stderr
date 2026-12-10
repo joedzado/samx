@@ -1,0 +1,2 @@
+[E::cram_index_load] Could not retrieve index file for '/data/small/cat/big2_er.cram'
+samtools cat: failed to load index

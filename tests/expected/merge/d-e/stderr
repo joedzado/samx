@@ -1,0 +1,4 @@
+[bam_merge_core] Order of targets in file /data/small/merge/e.bam caused coordinate sort to be lost
+[bam_translate] RG tag "ghost" on read "e_008" encountered with no corresponding entry in header, tag lost. Unknown tags are only reported once per input file for each tag ID.
+[bam_translate] RG tag "ghost2" on read "e_002" encountered with no corresponding entry in header, tag lost. Unknown tags are only reported once per input file for each tag ID.
+[bam_translate] PG tag "nopg" on read "e_002" encountered with no corresponding entry in header, tag lost. Unknown tags are only reported once per input file for each tag ID.

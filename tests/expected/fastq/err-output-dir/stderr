@@ -1,0 +1,2 @@
+[E::hts_open_format] Failed to open file "/out/err-output-dir/files/nodir/1.fq" : No such file or directory
+samtools bam2fq: Cannot open r1 file "/out/err-output-dir/files/nodir/1.fq": No such file or directory

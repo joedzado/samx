@@ -43,6 +43,29 @@ impl Names {
     }
 }
 
+/// An htslib log line (`[E::func] msg` / `[W::func] msg`) whose text may hold the raw bytes of
+/// the region string.
+fn log(level: u8, func: &str, parts: &[&[u8]]) {
+    use std::io::Write;
+    if !samx_core::hts_log::enabled(if level == b'E' { 1 } else { 3 }) {
+        return;
+    }
+    let mut line = format!("[{}::{func}] ", level as char).into_bytes();
+    for p in parts {
+        line.extend_from_slice(p);
+    }
+    line.push(b'\n');
+    let _ = std::io::stderr().lock().write_all(&line);
+}
+
+fn unexpected(rest: &[u8]) {
+    log(
+        b'E',
+        "hts_parse_region",
+        &[b"Unexpected string \"", rest, b"\" after region"],
+    );
+}
+
 fn is_space(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
 }
@@ -118,9 +141,18 @@ pub fn parse_decimal(b: &[u8]) -> (i64, usize) {
         n = n.wrapping_mul(10);
         e -= 1;
     }
+    let mut lost = 0u64;
     while e < 0 && n != 0 {
+        lost = lost.wrapping_add(n % 10);
         n /= 10;
         e += 1;
+    }
+    if lost > 0 {
+        log(
+            b'W',
+            "hts_parse_decimal",
+            &[b"Discarding fractional part of ", &b[..i]],
+        );
     }
     let v = if neg {
         (n as i64).wrapping_neg()
@@ -135,7 +167,14 @@ pub fn parse_region(s: &[u8], names: &Names) -> Option<(i32, i64, i64)> {
     // C strings stop at the first NUL.
     let s = &s[..s.iter().position(|&c| c == 0).unwrap_or(s.len())];
     if s.first() == Some(&b'{') {
-        let close = s.iter().position(|&c| c == b'}')?;
+        let Some(close) = s.iter().position(|&c| c == b'}') else {
+            log(
+                b'E',
+                "hts_parse_region",
+                &[b"Mismatching braces in \"", s, b"\""],
+            );
+            return None;
+        };
         // The braces are dropped; `colon` indexes the text after `{`.
         let colon = (s.get(close + 1) == Some(&b':')).then_some(close);
         return finish(&s[1..], colon, 1, names);
@@ -148,7 +187,20 @@ pub fn parse_region(s: &[u8], names: &Names) -> Option<(i32, i64, i64)> {
     let tid = names.id(st);
     if tid >= 0 {
         if names.id(&st[..c]) >= 0 {
-            return None; // "Range is ambiguous"
+            log(
+                b'E',
+                "hts_parse_region",
+                &[
+                    b"Range is ambiguous. Use {",
+                    st,
+                    b"} or {",
+                    &st[..c],
+                    b"}",
+                    &st[c..],
+                    b" instead",
+                ],
+            );
+            return None;
         }
         return Some((tid, 0, HTS_POS_MAX));
     }
@@ -177,13 +229,15 @@ fn finish(
     let hyphen = &after[used..];
     if beg < 0 {
         if beg != -1 && hyphen.first() == Some(&b'-') && !after.is_empty() {
-            return None; // "Coordinates must be > 0"
+            log(b'E', "hts_parse_region", &[b"Coordinates must be > 0"]);
+            return None;
         }
         match hyphen.first() {
             None => {}
             Some(&ch) if ch.is_ascii_digit() || ch == b',' => {}
             Some(_) => {
                 if beg < -1 {
+                    unexpected(hyphen);
                     return None;
                 }
                 return rest(tid, beg, hyphen);
@@ -210,10 +264,14 @@ fn rest(tid: i32, beg: i64, hyphen: &[u8]) -> Option<(i32, i64, i64)> {
             end = v;
             let r = &h[used..];
             if !(r.is_empty() || r[0] == b',') {
+                unexpected(r);
                 return None;
             }
         }
-        Some(_) => return None,
+        Some(_) => {
+            unexpected(hyphen);
+            return None;
+        }
     }
     if end == 0 {
         end = HTS_POS_MAX;

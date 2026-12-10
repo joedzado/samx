@@ -1,0 +1,3 @@
+[W::fai_get_val] Reference seq1:5--3 not found in FASTA file, returning empty sequence
+[W::fai_get_val] Reference seq1:5--3 not found in FASTA file, returning empty sequence
+[faidx] Failed to fetch sequence in seq1:5--3

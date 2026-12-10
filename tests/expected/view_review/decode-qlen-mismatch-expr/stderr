@@ -1,0 +1,2 @@
+[E::bam_read1] CIGAR and query sequence lengths differ for r1659
+samtools view: error reading file "/data/small/view_review/fuzz_qlen_mismatch.bam"

@@ -21,6 +21,38 @@ use crate::io::{AlignmentReader, Format, ReaderOptions, open_input_send};
 use crate::rawbam::RefSeq;
 use crate::samline::{Need, Rec as SamRec, SamParser, text_flag};
 
+/// `bgzf_mt_read_block` reading the first `blocks` BGZF blocks of `path` as htslib's reader
+/// thread does: the error code of the first one it cannot read (`BGZF_ERR_HEADER` 2 for a short
+/// or bad block header, `BGZF_ERR_IO` 4 for a short block). Inflating is not its job, and plain
+/// gzip makes htslib fall back to reading unthreaded (`None`).
+fn mt_read_ahead_failure(path: &str, blocks: usize) -> Option<i32> {
+    const BGZF_ERR_HEADER: i32 = 2;
+    const BGZF_ERR_IO: i32 = 4;
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut hdr = [0u8; bgzf::BLOCK_HEADER_LENGTH];
+    for _ in 0..blocks {
+        match bgzf::read_full(&mut f, &mut hdr).ok()? {
+            0 => return None,
+            n if n < hdr.len() => return Some(BGZF_ERR_HEADER),
+            _ => {}
+        }
+        match bgzf::check_header(&hdr) {
+            None => return Some(BGZF_ERR_HEADER),
+            Some(false) => return None,
+            Some(true) => {}
+        }
+        let len = usize::from(u16::from_le_bytes([hdr[16], hdr[17]])) + 1;
+        if len < hdr.len() {
+            return Some(BGZF_ERR_HEADER);
+        }
+        let rest = (len - hdr.len()) as u64;
+        if io::copy(&mut (&mut f).take(rest), &mut io::sink()).ok()? != rest {
+            return Some(BGZF_ERR_IO);
+        }
+    }
+    None
+}
+
 /// The fields of one record that the statistics commands use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Core {
@@ -90,8 +122,9 @@ fn sniff_bam(
 impl StatReader {
     /// See [`AlignmentReader::set_hts_thread_pool`].
     pub fn set_hts_thread_pool(&mut self, pool: bool) {
-        if let Kind::Other { reader, .. } = &mut self.kind {
-            reader.set_hts_thread_pool(pool);
+        match &mut self.kind {
+            Kind::Other { reader, .. } => reader.set_hts_thread_pool(pool),
+            Kind::Bam { scanner, .. } => scanner.set_mt(pool),
         }
     }
 
@@ -105,12 +138,48 @@ impl StatReader {
         minimal: bool,
         reference: Option<PathBuf>,
     ) -> Result<Self, OpenError> {
+        Self::open_mt(path, threads, minimal, reference, false)
+    }
+
+    /// [`StatReader::open`] for a command that gave htslib a thread pool before reading the
+    /// header (`header_pool`), which changes the BGZF failure messages.
+    pub fn open_mt(
+        path: &str,
+        threads: usize,
+        minimal: bool,
+        reference: Option<PathBuf>,
+        header_pool: bool,
+    ) -> Result<Self, OpenError> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-        Self::from_input_ref(
-            open_input_send(path).map_err(OpenError::Open)?,
-            threads,
-            minimal,
-            reference,
+        let mut input = open_input_send(path).map_err(|e| {
+            crate::hts_log::open_failed_io(path, &e);
+            OpenError::Open(e)
+        })?;
+        // A directory opens but cannot be read: `hts_hopen` is what fails.
+        match input.fill_buf() {
+            Err(e) => {
+                crate::hts_log::open_failed_io(path, &e);
+                return Err(OpenError::Open(e));
+            }
+            Ok(head) => {
+                if let Some(e) = crate::hts_log::cram_v4_open_failure(path, head) {
+                    return Err(OpenError::Open(e));
+                }
+            }
+        }
+        // htslib's reader thread runs ahead of the header read: a block it cannot read near the
+        // start ends the queue before the header's block is handed over.
+        let ahead = if header_pool && path != crate::io::STDIO {
+            mt_read_ahead_failure(path, 2 * threads.max(1))
+        } else {
+            None
+        };
+        Self::from_input_ref(input, threads, minimal, reference, header_pool, ahead).inspect_err(
+            |e| {
+                if let OpenError::Open(e) = e {
+                    crate::hts_log::reference_open_failed(path, e);
+                }
+            },
         )
     }
 
@@ -121,7 +190,7 @@ impl StatReader {
         threads: usize,
         minimal: bool,
     ) -> Result<Self, OpenError> {
-        Self::from_input_ref(input, threads, minimal, None)
+        Self::from_input_ref(input, threads, minimal, None, false, None)
     }
 
     fn from_input_ref(
@@ -129,7 +198,10 @@ impl StatReader {
         threads: usize,
         minimal: bool,
         reference: Option<PathBuf>,
+        header_pool: bool,
+        ahead_failure: Option<i32>,
     ) -> Result<Self, OpenError> {
+        let eof = crate::hts_log::take_opened_eof();
         let head = input.fill_buf().map_err(OpenError::Open)?;
         if head.is_empty() {
             // htslib: `sam_hdr_read` fails on an empty file or stream.
@@ -140,7 +212,24 @@ impl StatReader {
             match sniff_bam(&mut input, &mut raw) {
                 Ok(Some((pos, first))) => {
                     let mut scanner = Box::new(BamScanner::new(input, pos, first, threads));
-                    let targets = read_bam_header(&mut *scanner).map_err(|_| OpenError::Header)?;
+                    scanner.set_mt(header_pool);
+                    if eof == Some(false) {
+                        crate::hts_log::bam_hdr_read_eof_warning();
+                    }
+                    if let Some(code) = ahead_failure {
+                        crate::hts_log::error(
+                            "bgzf_read",
+                            format_args!(
+                                "Read block operation failed with error {code} after 0 of 4 bytes"
+                            ),
+                        );
+                        crate::hts_log::error("bam_hdr_read", "Invalid BAM binary header");
+                        return Err(OpenError::Header);
+                    }
+                    let targets = read_bam_header(&mut *scanner).map_err(|m| {
+                        eprintln!("{m}");
+                        OpenError::Header
+                    })?;
                     let mut records = BamRecords::new(targets.len());
                     records.skip_qname();
                     return Ok(Self {
@@ -216,8 +305,9 @@ impl StatReader {
                 })
             }),
             Kind::Other { reader, header } => {
+                let lineno = reader.sam_lines();
                 if let Some(body) = reader.sam_body() {
-                    return sam_lines(body, header, &self.targets, f);
+                    return sam_lines(body, header, &self.targets, lineno, f);
                 }
                 let core = |tid, mtid, flag, mapq| Core {
                     tid,
@@ -259,6 +349,7 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
     body: &mut dyn BufRead,
     header: &noodles::sam::Header,
     targets: &[(Vec<u8>, i64)],
+    mut lineno: u64,
     mut f: F,
 ) -> Result<(), String> {
     let refs: Vec<RefSeq> = targets
@@ -274,12 +365,13 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
     let need = Need::default();
     // One line (with its newline, if any); `Ok(false)` stops the scan.
     let mut one = |line: &[u8]| -> Result<bool, String> {
+        lineno += 1;
         let text = line.strip_suffix(b"\n").unwrap_or(line);
         if parser.parse(text, need, &mut rec).is_none() {
             let mut r = noodles::sam::io::Reader::new(line);
             let n = r
                 .read_record_buf(header, &mut rb)
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| noodles::sam::samx_log::read1_failed(e, lineno).to_string())?;
             if n == 0 {
                 return Ok(false);
             }
@@ -520,6 +612,17 @@ pub fn parse_index(data: &[u8]) -> Option<IndexStats> {
 /// Load the index at `path` (see [`parse_index`]); `None` when it can't be read or parsed.
 pub fn load_index(path: &str) -> Option<IndexStats> {
     load_index_bytes(&std::fs::read(path).ok()?)
+}
+
+/// The index of the BAM `path` as `sam_index_load2(fp, path, explicit)` loads it, logging what
+/// htslib logs (`explicit`: the `-X` file; `path##idx##index` names one too).
+pub fn load_index_logged(path: &str, explicit: Option<&str>) -> Option<IndexStats> {
+    let idx = crate::hts_log::find_index_logged(path, explicit, ".bai")?;
+    let stats = load_index(&idx.to_string_lossy());
+    if stats.is_none() {
+        crate::hts_log::idx_load_failed(&idx);
+    }
+    stats
 }
 
 /// Like [`load_index`] on the file's bytes (also used by fuzzing).

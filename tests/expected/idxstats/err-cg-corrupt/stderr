@@ -1,0 +1,4 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/sort/cg_corrupt.bam'
+samtools idxstats: fail to load index for "/data/small/sort/cg_corrupt.bam", reverting to slow method
+[E::bam_aux_next] Corrupted aux data for read b flag 0
+samtools idxstats: failed to process "/data/small/sort/cg_corrupt.bam"

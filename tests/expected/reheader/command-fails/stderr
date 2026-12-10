@@ -1,0 +1,4 @@
+[external_reheader] failed to read the header from the temp file.
+samtools reheader: Non-zero exit code returned by command '( false ) < /tmp/reheaderXKmVYB'
+
+[main_reheader] failed to read the header from 'false'.

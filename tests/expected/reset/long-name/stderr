@@ -1,0 +1,4 @@
+[E::bam_set1] Query name too long
+samtools reset: Failed to set output data (22)!
+: Invalid argument
+Error during write!

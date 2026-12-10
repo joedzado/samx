@@ -1,0 +1,2 @@
+[E::fai_build_core] Different line length in sequence 'bad' at line 7
+[faidx] Could not build fai index /out/idxerr-nonuniform/files/o.fai or compressed index /out/idxerr-nonuniform/files/o.gzi

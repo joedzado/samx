@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --hard-clip --original -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/longcig.sam
+TOTAL READS: 2
+TOTAL CLIPPED: 2
+FORWARD CLIPPED: 2
+REVERSE CLIPPED: 0
+BOTH CLIPPED: 0
+NOT CLIPPED: 0
+EXCLUDED: 0
+FILTERED: 0
+FAILED: 0
+WRITTEN: 2

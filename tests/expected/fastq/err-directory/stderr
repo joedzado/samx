@@ -1,0 +1,3 @@
+[E::hts_hopen] Failed to open file /data/small/fastq
+[E::hts_open_format] Failed to open file "/data/small/fastq" : Is a directory
+samtools bam2fq: Cannot read file "/data/small/fastq": Is a directory

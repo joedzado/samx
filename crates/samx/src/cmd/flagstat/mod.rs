@@ -389,11 +389,16 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             },
             Ev::Opt(code::WRITE_INDEX, _) => {}
-            Ev::Opt(code::VERBOSITY, Some(v)) => {
-                if parse_int_value(&v).is_none() {
+            Ev::Opt(code::VERBOSITY, Some(v)) => match parse_int_value(&v) {
+                Some(n) => samx_core::hts_log::set_verbosity(n),
+                None => {
                     eprintln!("Invalid verbosity value.");
                     return usage_err();
                 }
+            },
+            Ev::Bad(m) => {
+                eprintln!("flagstat: {m}");
+                return usage_err();
             }
             _ => return usage_err(),
         }
@@ -408,19 +413,32 @@ pub fn run(args: &[String]) -> Result<u8> {
         return usage_err();
     }
     let input = &files[0];
-    let mut reader = match StatReader::open(
+    if super::htsopts::garbage_text_input(input) {
+        let _ = std::io::stdout().flush();
+        eprintln!("Failed to read header for \"{input}\"");
+        return Ok(1);
+    }
+    samx_core::hts_log::set_pool(threads.is_some_and(|n| n > 0));
+    let mut reader = match StatReader::open_mt(
         input,
         threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize),
         true,
         super::htsopts::input_reference(&in_opts),
+        threads.is_some_and(|n| n > 0),
     ) {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {
             let _ = std::io::stdout().flush();
-            eprintln!(
-                "samtools flagstat: Cannot open input file \"{input}\": {}",
-                errno_text(&e)
-            );
+            // An open htslib failed after logging why shows the errno it left (none: no ": ").
+            let m = match samx_core::hts_log::open_failed_of(&e) {
+                Some(f) => f.to_string(),
+                None => super::htsopts::open_errno_str(input, &e.to_string()),
+            };
+            if m.is_empty() {
+                eprintln!("samtools flagstat: Cannot open input file \"{input}\"");
+            } else {
+                eprintln!("samtools flagstat: Cannot open input file \"{input}\": {m}");
+            }
             return Ok(1);
         }
         Err(OpenError::Header) => {
@@ -431,13 +449,14 @@ pub fn run(args: &[String]) -> Result<u8> {
     };
     reader.set_hts_thread_pool(threads.is_some_and(|n| n > 0));
     let mut s = Stat::default();
-    if reader
-        .for_each(|c| {
-            s.add(c);
-            true
-        })
-        .is_err()
-    {
+    if let Err(m) = reader.for_each(|c| {
+        s.add(c);
+        true
+    }) {
+        // The BGZF / BAM record lines htslib logged while reading.
+        if m.starts_with("[E::bgzf") || m.starts_with("[E::bam_aux") {
+            samx_core::hts_log::error_lines(&m);
+        }
         eprintln!("samtools flagstat: error reading from \"{input}\"");
         return Ok(1);
     }

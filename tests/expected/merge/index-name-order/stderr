@@ -1,0 +1,3 @@
+[E::hts_idx_push] Chromosome blocks not continuous
+[E::bam_write_idx1] Read 'R3' with ref_name='chr2', ref_length=4000, flags=163, pos=198 cannot be indexed
+samtools merge: failed writing to "/out/index-name-order/files/o.bam": No such file or directory

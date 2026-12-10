@@ -1,0 +1,15 @@
+# Cases whose stderr may differ from samtools 1.25: KNOWN_DIFFERENCES.md #6 (Ravi, 2026-12-11).
+# One `suite/case` per line. Every other case's normalized stderr must match samtools byte for byte.
+# samtools' thread pool decides the order or wording of these messages
+calmd/threads-bytes
+consensus/in-edge_sam_gz-fasta-thr
+fixmate_cram/threads2
+stats/rich-cram-threads1
+stats/rich-cram-threads3
+view_cram/threads4-small-slices
+# in-place reheader sizes include samx's own @PG line (KNOWN_DIFFERENCES #1)
+reheader/cram30-in-place-no-room
+reheader/cram21-in-place-no-room
+# temp-file names with a process id, time or temp directory
+reheader/command-fails
+markdup/supp-tmp-bad-dir

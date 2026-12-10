@@ -1,0 +1,6 @@
+[W::bam_hdr_read] EOF marker is absent. The input is probably truncated
+[E::idx_find_and_load] Could not retrieve index file for '-'
+samtools idxstats: fail to load index for "-", reverting to slow method
+[E::bgzf_read_block] Failed to read BGZF block data at offset 142 expected 17534 bytes; hread returned 8840
+[E::bgzf_read] Read block operation failed with error 4 after 0 of 4 bytes
+samtools idxstats: failed to process "-"

@@ -17,7 +17,7 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    patches.
 5. Unknown RNAME/RNEXT in SAM input (`io/reader/record_buf.rs`): when the header has `@SQ` lines,
    an unknown RNAME sets UNMAP and no reference, an unknown RNEXT becomes `*`, each with htslib's
-   `sam_parse1` warning, instead of failing the record.
+   `sam_parse1` warning (1.25 wording, name written as is), instead of failing the record.
 6. Duplicate aux tags are kept (`Data::push`, used by the SAM reader instead of `insert`), as
    htslib keeps them.
 7. `Data::shift_remove` (`alignment/record_buf/data.rs`): order-preserving removal of one field

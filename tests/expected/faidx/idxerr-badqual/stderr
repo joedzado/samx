@@ -1,0 +1,2 @@
+[E::fai_build_core] Quality line length too short in 'r1' at line 4
+[faidx] Could not build fai index /out/idxerr-badqual/files/o.fai or compressed index /out/idxerr-badqual/files/o.gzi

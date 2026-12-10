@@ -1,0 +1,2 @@
+[E::hts_hopen] Failed to open file /data/small/cram_size/e_short_def.cram
+samtools cram_size: failed to open file '/data/small/cram_size/e_short_def.cram': No such file or directory

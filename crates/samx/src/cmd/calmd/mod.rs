@@ -113,7 +113,7 @@ fn usage() -> Result<u8> {
 
 fn print_error(msg: &str) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx calmd: {msg}");
+    eprintln!("samtools calmd: {msg}");
 }
 
 /// What `bam_fillmd1_core` is asked to do.
@@ -539,10 +539,11 @@ pub fn run(args: &[String]) -> Result<u8> {
             _ => {
                 if !ga.apply(c, &optarg) {
                     let _ = std::io::stdout().flush();
-                    eprintln!(
-                        "[bam_fillmd] unrecognized option '-{}'\n",
-                        char::from_u32(c).unwrap_or('?')
-                    );
+                    // `%c` of an int: the low byte, written as is.
+                    let mut m = b"[bam_fillmd] unrecognized option '-".to_vec();
+                    m.push(c as u8);
+                    m.extend_from_slice(b"'\n\n");
+                    let _ = std::io::stderr().write_all(&m);
                     return usage();
                 }
             }
@@ -711,6 +712,9 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             let rf: &[u8] = cur.as_deref().map_or(&[][..], |v| v.as_slice());
+            if is_realn {
+                realn_check_tags(rec, baq_flag);
+            }
             if is_realn && baq.realn(rec, rf, baq_flag) < -3 {
                 print_error("BAQ alignment failed");
                 return Err(Stop::Fail);
@@ -742,7 +746,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
         Err(Err(ReadError(m))) => {
             let _ = std::io::stdout().flush();
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             eprintln!("[bam_fillmd] Error reading input.");
             code = 1;
         }
@@ -782,6 +788,58 @@ fn input_is_sam_text(path: &str) -> bool {
         return r.read_exact(&mut b).is_ok() && &b != b"BAM\x01";
     }
     n > 0
+}
+
+/// The value (type byte first, to the end of the aux data) of aux tag `tag` in a raw BAM record,
+/// as `bam_aux_get` finds it.
+fn aux_value<'a>(rec: &'a [u8], tag: &[u8; 2]) -> Option<&'a [u8]> {
+    let aux = rec.aux();
+    let at = samx_core::sort::record::aux_get(aux, *tag).ok()??;
+    aux.get(at..)
+}
+
+/// htslib `realn_check_tag` for the BQ (warning) and ZQ (error) tags `sam_prob_realn` inspects.
+fn realn_check_tags(rec: &[u8], flag: i32) {
+    let l_seq = rec.l_seq();
+    if rec.flag() & 4 != 0 || l_seq == 0 {
+        return;
+    }
+    let qual_at = 32 + rec.l_read_name() + 4 * rec.n_cigar() + l_seq.div_ceil(2);
+    if rec.get(qual_at) == Some(&0xff) {
+        return;
+    }
+    let name = String::from_utf8_lossy(rec.qname()).into_owned();
+    let log = |sev: char, m: String| {
+        if sev == 'W' {
+            samx_core::hts_log::warning("realn_check_tag", m);
+        } else {
+            samx_core::hts_log::error("realn_check_tag", m);
+        }
+    };
+    let check = |v: &[u8], sev: char, ty: &str| -> bool {
+        if v[0] != b'Z' {
+            log(
+                sev,
+                format!("Incorrect {ty} tag type ({}) for read {name}", v[0] as char),
+            );
+            return false;
+        }
+        let n = v[1..].iter().position(|&c| c == 0).unwrap_or(v.len() - 1);
+        if n != l_seq {
+            log(sev, format!("Read {name} {ty} tag is wrong length"));
+            return false;
+        }
+        true
+    };
+    // BAQ_REDO is bit 2 of the flag.
+    if let Some(v) = aux_value(rec, b"BQ")
+        && flag & 4 == 0
+    {
+        check(v, 'W', "BQ");
+    }
+    if let Some(v) = aux_value(rec, b"ZQ") {
+        check(v, 'E', "ZQ");
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,2 @@
+[bam_merge_core] Order of targets in file /data/small/merge/c.bam caused coordinate sort to be lost
+[bam_merge_core2] Badly formatted region or unknown reference name: "chr5"

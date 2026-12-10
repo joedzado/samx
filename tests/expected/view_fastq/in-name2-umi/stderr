@@ -1,0 +1,2 @@
+[E::bam_set1] Query name too long
+samtools view: error reading file "/data/small/view_fastq/umi.fq": Invalid argument

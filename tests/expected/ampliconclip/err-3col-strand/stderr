@@ -1,0 +1,4 @@
+[amplicon] error: invalid bed file format in line 1 of /data/small/amplicon/edge/edge3.bed.
+Parsed 3 columns, but need at least 6
+(N.B. ref/chrom name limited to 1023 characters.)
+[ampliconclip] error: unable to load bed file.

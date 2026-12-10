@@ -293,7 +293,9 @@ pub fn run(argv: &[String]) -> Result<u8> {
             if !m.is_empty() {
                 eprintln!("{m}");
             }
-            eprintln!("samtools ampliconstats: Could not read file \"{bedfile}\"");
+            eprintln!(
+                "samtools ampliconstats: Could not read file \"{bedfile}\": No such file or directory"
+            );
             return Ok(1);
         }
     };
@@ -379,7 +381,25 @@ impl Run {
     }
 
     fn open(&self, path: &str, threads: usize) -> Result<(Input, Header), ()> {
+        if htsopts::garbage_text_input(path) {
+            // htslib finds no header; ampliconstats exits without a word.
+            return Err(());
+        }
+        let exec_format_error = if path == "-" {
+            htsopts::stdin_exec_format_error()
+        } else {
+            htsopts::hopen_exec_format_error(path)
+        };
+        if exec_format_error {
+            eprintln!(
+                "samtools ampliconstats: Cannot open input file \"{path}\": Exec format error"
+            );
+            return Err(());
+        }
         match Input::open(path, self.ga.input_reference(), threads) {
+            // Text htslib does not recognise (standard input reopened mid-record after the
+            // first open, say): `sam_hdr_read` fails and ampliconstats exits without a word.
+            Ok((i, _)) if i.is_unrecognised() => Err(()),
             Ok((mut i, h)) => {
                 i.set_decode_md(super::ampliconclip::decode_md(&self.ga));
                 Ok((i, h))
@@ -496,7 +516,7 @@ impl Run {
                     .all(|(t, r)| r.sites.is_none() || (r.name == hn[t] && r.len == hl[t]));
             if !consistent {
                 eprintln!(
-                    "samtools ampliconstats: SAM headers are not consistent across input files"
+                    "samtools ampliconstats: SAM headers are not consistent across input files: No such file or directory"
                 );
                 return Err(());
             }
@@ -531,7 +551,9 @@ impl Run {
                 Err(Ok(())) => return Err(()),
                 Err(Err(ReadError(m))) => {
                     let _ = std::io::stdout().flush();
-                    eprintln!("{m}");
+                    if !m.is_empty() {
+                        eprintln!("{m}");
+                    }
                     eprintln!("samtools ampliconstats: Fail reading record");
                     return Err(());
                 }

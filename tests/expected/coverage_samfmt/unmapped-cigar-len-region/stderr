@@ -1,0 +1,2 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/samfmt/unmapped_cigar_len.sam'
+samtools coverage: Failed to load index for "/data/small/samfmt/unmapped_cigar_len.sam": No such file or directory

@@ -1,0 +1,4 @@
+[bam_merge_core] Order of targets in file /data/small/merge/a.bam caused coordinate sort to be lost
+[E::hts_idx_push] Chromosome blocks not continuous
+[E::bam_write_idx1] Read 'a_064' with ref_name='chr2', ref_length=4000, flags=1024, pos=41 cannot be indexed
+samtools merge: failed writing to "/out/index-unsorted-order/files/o.bam": No such file or directory

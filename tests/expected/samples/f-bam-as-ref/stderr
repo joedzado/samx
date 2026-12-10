@@ -1,0 +1,2 @@
+[E::fai_build_core] Format error, unexpected "B" at line 1
+samtools samples: Cannot load index from "/data/small/samples/m_A.bam": No such file or directory

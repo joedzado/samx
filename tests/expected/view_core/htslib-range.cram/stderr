@@ -1,0 +1,6 @@
+[E::fai_build3_core] Failed to open the file / : Is a directory
+[E::refs_load_fai] Failed to open reference file '/'
+[W::cram_get_ref] Failed to populate reference "CHROMOSOME_I"
+[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions
+[E::cram_next_slice] Failure to decode slice
+samtools view: error reading file "/data/small/htslib/range.cram": Is a directory

@@ -1,0 +1,4 @@
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+[E::hts_idx_push] Unsorted positions on sequence #1: 16 followed by 7
+[E::bam_write_idx1] Read 'r031' with ref_name='ref1', ref_length=35, flags=0, pos=7 cannot be indexed
+samtools depad: error writing to output: No such file or directory

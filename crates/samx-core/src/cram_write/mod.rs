@@ -414,12 +414,52 @@ pub struct CramWriter {
     pool: Option<Pool>,
     next_seq: u64,
     write_seq: u64,
+    /// The first container `finish` flushed (the ones before were flushed by record writes).
+    close_seq: Option<u64>,
+    /// A container flushed by a record write failed to encode ([`EncodeFailedAtWrite`]).
+    write_failed: bool,
     pending: BTreeMap<u64, Result<Encoded, EncodeError>>,
     lg: Logq,
 }
 
 fn io_err(m: impl Into<String>) -> io::Error {
     io::Error::other(m.into())
+}
+
+/// A container failed to encode that single-threaded htslib encodes inside `sam_write1` (the
+/// record that starts the next container), so samtools reports a failed write, not a failed
+/// close, even when samx's encoder threads report it later.
+#[derive(Debug)]
+pub struct EncodeFailedAtWrite;
+
+impl std::fmt::Display for EncodeFailedAtWrite {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CRAM encoding failed")
+    }
+}
+
+impl std::error::Error for EncodeFailedAtWrite {}
+
+/// The `errno` samtools reports with a failed CRAM encode (`print_error_errno` after
+/// `cram_encode_container` fails): nothing in the encoder sets it, so it is the ENOENT an earlier
+/// lookup left behind (seen in `view` and `sort` alike).
+pub const ENCODE_FAILURE_ERRNO: &str = "No such file or directory";
+
+/// Whether `e` is (or wraps, through `io::Error`s and error sources) an
+/// [`EncodeFailedAtWrite`].
+pub fn encode_failed_at_write(e: &io::Error) -> bool {
+    let mut cur: Option<&(dyn std::error::Error + 'static)> =
+        e.get_ref().map(|x| x as &(dyn std::error::Error + 'static));
+    while let Some(x) = cur {
+        if x.is::<EncodeFailedAtWrite>() {
+            return true;
+        }
+        cur = match x.downcast_ref::<io::Error>() {
+            Some(i) => i.get_ref().map(|y| y as &(dyn std::error::Error + 'static)),
+            None => x.source(),
+        };
+    }
+    false
 }
 
 impl CramWriter {
@@ -456,6 +496,8 @@ impl CramWriter {
             pool: None,
             next_seq: 0,
             write_seq: 0,
+            close_seq: None,
+            write_failed: false,
             pending: BTreeMap::new(),
             lg: Logq::default(),
             failed: false,
@@ -1237,6 +1279,8 @@ impl CramWriter {
     fn dispatch(&mut self, job: Job) -> io::Result<()> {
         if self.threads == 0 {
             let r = encode::encode(&self.shared(), &job);
+            self.next_seq += 1;
+            self.write_seq = self.next_seq;
             return self.write_encoded(r);
         }
         if self.pool.is_none() {
@@ -1323,6 +1367,12 @@ impl CramWriter {
             Err(e) => {
                 self.lg.done(&[e.to_string()]);
                 self.lg.flush();
+                // `write_seq` has moved past the container that failed.
+                let seq = self.write_seq.wrapping_sub(1);
+                if self.close_seq.is_none_or(|c| seq < c) {
+                    self.write_failed = true;
+                    return Err(io::Error::other(EncodeFailedAtWrite));
+                }
                 return Err(io_err("CRAM encoding failed"));
             }
         };
@@ -1439,12 +1489,37 @@ impl CramWriter {
         if self.failed {
             return Err(io_err("CRAM output failed"));
         }
+        self.close_seq = Some(self.next_seq);
+        // After a write whose container failed to encode, htslib has dropped the container
+        // being filled and `cram_close` only writes the EOF container.
+        let r = if self.write_failed {
+            self.c = None;
+            Ok(())
+        } else {
+            self.flush_rest()
+        };
+        match r {
+            Ok(()) => {}
+            Err(e) if self.write_failed => {
+                self.write_eof()?;
+                return Err(e);
+            }
+            Err(e) => return Err(e),
+        }
+        self.write_eof()
+    }
+
+    fn flush_rest(&mut self) -> io::Result<()> {
         if let Some(c) = self.c.take() {
             self.flush(c)?;
         }
         if self.pool.is_some() {
             self.drain(true)?;
         }
+        Ok(())
+    }
+
+    fn write_eof(&mut self) -> io::Result<()> {
         match self.opts.major {
             1 => {}
             2 => self.emit(&fmt::EOF_V2)?,

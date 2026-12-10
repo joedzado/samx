@@ -36,7 +36,10 @@ impl Fields {
 
     pub fn flags(&self) -> io::Result<u16> {
         let src = &self.buf[self.bounds.flags_range()];
-        lexical_core::parse(src).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+        // samx patch: htslib's `parse_sam_flag` (octal or hex after a leading `0`).
+        crate::io::reader::record_buf::parse_flags(src)
+            .map(u16::from)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
     }
 
     pub fn reference_sequence_id(&self, header: &Header) -> Option<io::Result<usize>> {

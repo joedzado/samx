@@ -1,0 +1,2 @@
+Qual calibration file is not in ascending order
+samtools consensus: failed to load quality calibration '/data/small/consensus/qcal_bad.txt'

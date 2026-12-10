@@ -1,0 +1,2 @@
+samtools auto_index: failed to open index "/out/index-sam-fails/files/o.sam.csi" for writing: No such file or directory
+samtools sort: failed to create "/out/index-sam-fails/files/o.sam": No such file or directory

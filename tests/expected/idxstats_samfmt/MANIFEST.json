@@ -1,20 +1,27 @@
 {
  "files": {
   "aux-double-sam/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+  "aux-double-sam/stderr": "b5e8a32ea8d0b62b03f71a51ad8d6cd1dcb37387174a87dab94c22e4f1a3e60b",
   "aux-double-sam/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "aux-junk-sam/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+  "aux-junk-sam/stderr": "aee4db2fa9f3b9d4672ee4d011da047b684765a70ae7ab4d7682d98b5fbf3dcb",
   "aux-junk-sam/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "extra-sq-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "extra-sq-bam/stderr": "d9f63f7458ae025658f5fccd652fd726cbdc81eb87da0494fdc29095c9e2b444",
   "extra-sq-bam/stdout": "1f4aa0c4ed8bd653433b5eb2dc386ebe02166ac0887e42c63485d812566ac391",
   "hdr-pad-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "hdr-pad-bam/stderr": "8d36da7031c13088d955e27175e0a2a7e63658dfdef166d29f3371430885f49d",
   "hdr-pad-bam/stdout": "1f4aa0c4ed8bd653433b5eb2dc386ebe02166ac0887e42c63485d812566ac391",
   "hibyte-names-sam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "hibyte-names-sam/stdout": "b1290786e34ad3b4df962965bbac788bd0ec468c65b205bd6783811103817f1a",
   "no-sq-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "no-sq-bam/stderr": "0e6db3d1a4cad78e97d973523b215405742615af54a105f738f835b04289aee2",
   "no-sq-bam/stdout": "1f4aa0c4ed8bd653433b5eb2dc386ebe02166ac0887e42c63485d812566ac391",
   "partial-sq-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "partial-sq-bam/stderr": "b685c31e79bb24aeddc92cdade5e73f56e2e58e70af3e7958e9a1b11ae90c6e7",
   "partial-sq-bam/stdout": "1f4aa0c4ed8bd653433b5eb2dc386ebe02166ac0887e42c63485d812566ac391",
   "partial-sq-ln-bam/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "partial-sq-ln-bam/stderr": "39c52b8702498d29eb6229c997835acc74403684490c69de3379863c11c6f9ed",
   "partial-sq-ln-bam/stdout": "1f4aa0c4ed8bd653433b5eb2dc386ebe02166ac0887e42c63485d812566ac391"
  },
  "reference": {

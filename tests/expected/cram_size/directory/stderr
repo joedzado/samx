@@ -1,0 +1,2 @@
+[E::hts_hopen] Failed to open file /data/small/cram_size
+samtools cram_size: failed to open file '/data/small/cram_size': Is a directory

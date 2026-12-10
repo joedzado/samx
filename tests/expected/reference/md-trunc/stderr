@@ -1,0 +1,4 @@
+[W::bam_hdr_read] EOF marker is absent. The input is probably truncated
+[E::bgzf_read_block] Failed to read BGZF block data at offset 2585 expected 1626 bytes; hread returned 397
+[E::bgzf_read] Read block operation failed with error 4 after 65272 of 102360 bytes
+[E::bam_hdr_read] Error reading BGZF stream

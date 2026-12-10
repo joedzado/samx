@@ -1,0 +1,53 @@
+[W::sam_parse1] mapped query must have a CIGAR; treated as unmapped
+[bam_fillmd1] different NM for read 'r004': 0 -> 3
+[bam_fillmd1] no sequence in alignment record for 'noseq2' at chr1:151, skipped
+[bam_fillmd1] different NM for read 'r011': 99 -> 4
+[bam_fillmd1] different MD for read 'r011': '0A0' -> '0A9C16T15A4'
+[bam_fillmd1] different NM for read 'r010': 0 -> 8
+[bam_fillmd1] different MD for read 'r010': '50' -> '3A6^AT12A3A2T0'
+[bam_fillmd1] different MD for read 'r037': '?' -> '11T14C19A1'
+[bam_fillmd1] different NM for read 'r043': 99 -> 12
+[bam_fillmd1] different MD for read 'r043': '0A0' -> '5C2T15^GCAT5G0G15'
+[bam_fillmd1] different NM for read 'lowerMD': 0 -> 2
+[bam_fillmd1] different MD for read 'lowerMD': '50' -> '24A16C8'
+[bam_fillmd1] different MD for read 'r050': '50' -> '45'
+[bam_fillmd1] different NM for read 'r020': 0 -> 3
+[bam_fillmd1] different NM for read 'r030': 1 -> 0
+[bam_fillmd1] different NM for read 'r012': 0 -> 1
+[bam_fillmd1] different NM for read 'r054': 1 -> 5
+[bam_fillmd1] different NM for read 'r022': 1 -> 2
+[bam_fillmd1] different NM for read 'r019': 99 -> 0
+[bam_fillmd1] different MD for read 'r019': '0A0' -> '40'
+[bam_fillmd1] different MD for read 'r005': '?' -> '17T27'
+[bam_fillmd1] different MD for read 'r045': '?' -> '50'
+[bam_fillmd1] different NM for read 'r034': 0 -> 1
+[bam_fillmd1] different MD for read 'r034': '50' -> '14C25'
+[bam_fillmd1] different NM for read 'r014': 1 -> 2
+[bam_fillmd1] different MD for read 'r021': '?' -> '21C15A12'
+[bam_fillmd1] different MD for read 'r013': '?' -> '7C2T13^GCCT22'
+[bam_fillmd1] different NM for read 'r027': 99 -> 2
+[bam_fillmd1] different MD for read 'r027': '0A0' -> '24G4T20'
+[bam_fillmd1] different MD for read 'r029': '?' -> '12G14G2A4'
+[bam_fillmd1] no sequence in alignment record for 'noseq' at chr1:150, skipped
+[W::fai_get_val] Reference chr3 not found in FASTA file, returning empty sequence
+[bam_fillmd] fail to find sequence 'chr3' in the reference.
+[W::fai_get_val] Reference chr3 not found in FASTA file, returning empty sequence
+[bam_fillmd] fail to find sequence 'chr3' in the reference.
+[bam_fillmd1] different NM for read 'r003': 99 -> 1
+[bam_fillmd1] different MD for read 'r003': '0A0' -> '22A17'
+[bam_fillmd1] different NM for read 'r018': 0 -> 1
+[bam_fillmd1] different MD for read 'r018': '50' -> '36A3'
+[bam_fillmd1] different NM for read 'r052': 0 -> 2
+[bam_fillmd1] different NM for read 'r035': 99 -> 2
+[bam_fillmd1] different MD for read 'r035': '0A0' -> '28G4A11'
+[bam_fillmd1] different NM for read 'r042': 0 -> 2
+[bam_fillmd1] different MD for read 'r042': '50' -> '6G24G18'
+[W::fai_get_val] Reference chr3 not found in FASTA file, returning empty sequence
+[bam_fillmd] fail to find sequence 'chr3' in the reference.
+[bam_fillmd1] different NM for read 'r028': 0 -> 11
+[bam_fillmd1] different NM for read 'r051': 99 -> 1
+[bam_fillmd1] different MD for read 'r051': '0A0' -> '23C26'
+[bam_fillmd1] different NM for read 'r046': 1 -> 4
+[bam_fillmd1] different NM for read 'r044': 0 -> 1
+[bam_fillmd1] different MD for read 'r026': '50' -> '48'
+[calmd] Warning: 2 records skipped due to no query sequence

@@ -1,0 +1,2 @@
+[bed_read] Parse error reading "/data/small/depth/bad.bed" at line 1
+samtools depth: Could not read file "/data/small/depth/bad.bed"

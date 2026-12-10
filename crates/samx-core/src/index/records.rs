@@ -113,22 +113,33 @@ fn io_msg(e: std::io::Error) -> String {
     }
 }
 
+/// A BGZF failure inside `bam_hdr_read`: the BGZF lines, then `bam_hdr_read`'s own (`Invalid BAM
+/// binary header` when the magic number could not be read, `Error reading BGZF stream` after).
+fn hdr_msg(e: std::io::Error, magic: bool) -> String {
+    let what = if magic {
+        "Invalid BAM binary header"
+    } else {
+        "Error reading BGZF stream"
+    };
+    format!("{}\n[E::bam_hdr_read] {what}", io_msg(e))
+}
+
 /// `bam_hdr_read`: the reference dictionary (the text is skipped).
 pub fn read_bam_header<S: ByteSource>(r: &mut S) -> Result<Vec<Target>, String> {
     const INVALID: &str = "[E::bam_hdr_read] Invalid BAM binary header";
     const TRUNCATED: &str = "[E::bam_hdr_read] Truncated BAM header";
     let mut b4 = [0u8; 4];
-    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 || &b4 != b"BAM\x01" {
+    if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, true))? != 4 || &b4 != b"BAM\x01" {
         return Err(INVALID.into());
     }
-    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
+    if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, false))? != 4 {
         return Err(TRUNCATED.into());
     }
     let l_text = u32::from_le_bytes(b4) as u64;
-    if r.skip_bytes(l_text).map_err(io_msg)? != l_text {
+    if r.skip_bytes(l_text).map_err(|e| hdr_msg(e, false))? != l_text {
         return Err(TRUNCATED.into());
     }
-    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
+    if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, false))? != 4 {
         return Err(TRUNCATED.into());
     }
     let n_targets = i32::from_le_bytes(b4);
@@ -137,21 +148,21 @@ pub fn read_bam_header<S: ByteSource>(r: &mut S) -> Result<Vec<Target>, String> 
     }
     let mut targets = Vec::new();
     for _ in 0..n_targets {
-        if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
+        if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, false))? != 4 {
             return Err(TRUNCATED.into());
         }
         let name_len = i32::from_le_bytes(b4);
         if name_len <= 0 {
             return Err(INVALID.into());
         }
-        let mut name = read_vec(r, name_len as usize).map_err(io_msg)?;
+        let mut name = read_vec(r, name_len as usize).map_err(|e| hdr_msg(e, false))?;
         if name.len() != name_len as usize {
             return Err(TRUNCATED.into());
         }
         if let Some(nul) = name.iter().position(|&b| b == 0) {
             name.truncate(nul);
         }
-        if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
+        if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, false))? != 4 {
             return Err(TRUNCATED.into());
         }
         targets.push(Target {
@@ -284,7 +295,19 @@ impl BamRecords {
         // Fast path: a record that lies wholly in the current block is parsed in place (no copy).
         // The checks and messages are those of the copying path; only reads that cannot fail
         // are skipped.
-        if r.block_rest().is_empty() && r.peek().map_err(io_msg)?.is_none() {
+        // (A failed refill is the first `bam_read1` read of 4 bytes.)
+        if r.block_rest().is_empty()
+            && r.peek()
+                .map_err(|e| {
+                    io_msg(crate::index::bgzf::BgzfError::seal(
+                        e,
+                        crate::hts_log::pool(),
+                        0,
+                        4,
+                    ))
+                })?
+                .is_none()
+        {
             return Ok(false);
         }
         let rest = r.block_rest();
@@ -405,7 +428,7 @@ fn parse_record(
     {
         let s = find_cg(aux).map_err(|()| {
             format!(
-                "[E::bam_aux_get] Corrupted aux data for read {} flag {flag}",
+                "[E::bam_aux_next] Corrupted aux data for read {} flag {flag}",
                 String::from_utf8_lossy(qname_of(&data[..l_qname]))
             )
         })?;
@@ -477,66 +500,30 @@ fn qname_of(q: &[u8]) -> &[u8] {
     }
 }
 
-/// Parses SAM lines the way `sam_parse1` does for the fields an index needs, with noodles
-/// validating the whole record.
+/// Parses SAM lines the way `sam_parse1` does for the fields an index needs (htslib's check and
+/// log lines, then noodles builds the record).
 pub struct SamRecords {
     header: sam::Header,
-    n_targets: usize,
     record: sam::alignment::RecordBuf,
-    line: Vec<u8>,
 }
 
 impl SamRecords {
     pub fn new(header: sam::Header) -> Self {
-        let n_targets = header.reference_sequences().len();
         Self {
             header,
-            n_targets,
             record: Default::default(),
-            line: Vec::new(),
         }
     }
 
-    /// Parse one line (without its newline).
-    pub fn parse(&mut self, line: &[u8], rec: &mut Rec) -> Result<(), String> {
-        let bad = |m: &str| format!("[E::sam_parse1] {m}");
-        let mut fields: Vec<&[u8]> = line.splitn(12, |&b| b == b'\t').collect();
-        if fields.len() < 11 {
-            return Err(bad("missing SAM fields"));
-        }
-        // htslib treats an unknown RNAME/RNEXT as unmapped (with a warning); noodles rejects it.
-        let known = |name: &[u8]| self.header.reference_sequences().contains_key(name);
-        if fields[2] != b"*" {
-            if self.n_targets == 0 {
-                return Err(bad("no SQ lines present in the header"));
-            }
-            if !known(fields[2]) {
-                eprintln!(
-                    "[W::sam_parse1] unrecognized reference name \"{}\"; treated as unmapped",
-                    String::from_utf8_lossy(fields[2])
-                );
-                fields[2] = b"*";
-            }
-        }
-        if fields[6] != b"=" && fields[6] != b"*" && !known(fields[6]) {
-            eprintln!(
-                "[W::sam_parse1] unrecognized mate reference name \"{}\"; treated as unmapped",
-                String::from_utf8_lossy(fields[6])
-            );
-            fields[6] = b"*";
-        }
-        self.line.clear();
-        for (i, f) in fields.iter().enumerate() {
-            if i > 0 {
-                self.line.push(b'\t');
-            }
-            self.line.extend_from_slice(f);
-        }
-        let mut reader = sam::io::Reader::new(&self.line[..]);
-        match reader.read_record_buf(&self.header, &mut self.record) {
-            Ok(0) => return Err(bad("empty line")),
-            Ok(_) => {}
-            Err(e) => return Err(bad(&e.to_string())),
+    /// Parse one line (without its newline), `lineno` as `sam_read1_sam` reports a failure
+    /// (`None`: no warning). `Err` holds the messages left to print (htslib's own are written).
+    pub fn parse(&mut self, line: &[u8], lineno: Option<u64>, rec: &mut Rec) -> Result<(), String> {
+        if let Err(e) =
+            sam::io::reader::record_buf::parse_record_buf(line, &self.header, &mut self.record)
+        {
+            let e = std::io::Error::new(std::io::ErrorKind::InvalidData, e);
+            noodles::sam::samx_log::parse_failed(e, lineno);
+            return Err(String::new());
         }
         let r = &self.record;
         let mut tid = r.reference_sequence_id().map_or(-1, |t| t as i32);
@@ -560,9 +547,8 @@ impl SamRecords {
             flag |= BAM_FUNMAP;
         }
         let l_qseq = r.sequence().len() as i64;
-        // bam_tag2cigar(b, 1, 1)
+        // bam_tag2cigar(b, 1, 1) (htslib's check logged its warning)
         let mut cigar = ops;
-        let mut t2c = false;
         if !cigar.is_empty()
             && cigar[0] == BAM_CSOFT_CLIP | ((l_qseq as u32) << 4)
             && tid >= 0
@@ -578,21 +564,8 @@ impl SamRecords {
                 && vals.len() >= cigar.len()
                 && vals.len() < 1 << 29
             {
-                eprintln!(
-                    "[W::bam_tag2cigar] {} encodes a CIGAR with {} operators at the CG tag",
-                    String::from_utf8_lossy(fields[0]),
-                    vals.len()
-                );
                 cigar = vals;
-                t2c = true;
-                if l_qseq != 0 && cigar_lens(cigar.iter().copied()).1 != l_qseq {
-                    return Err(bad("CIGAR and query sequence are of different length"));
-                }
             }
-        }
-        if !t2c && l_qseq != 0 && !cigar.is_empty() && cigar_lens(cigar.iter().copied()).1 != l_qseq
-        {
-            return Err(bad("CIGAR and query sequence are of different length"));
         }
         let rlen = if flag & BAM_FUNMAP != 0 {
             0
@@ -605,7 +578,10 @@ impl SamRecords {
         rec.end = pos + rlen;
         rec.flag = flag;
         rec.qname.clear();
-        rec.qname.extend_from_slice(fields[0]);
+        match r.name() {
+            Some(n) => rec.qname.extend_from_slice(n),
+            None => rec.qname.push(b'*'),
+        }
         Ok(())
     }
 }

@@ -1,0 +1,4 @@
+/data/small/quickcheck/nosq.sam had no targets in header.
+/data/small/quickcheck/noeof.bam was missing EOF block when one should be present.
+/data/small/quickcheck/s.vcf was not identified as sequence data.
+/data/small/quickcheck/missing.bam could not be opened for reading.

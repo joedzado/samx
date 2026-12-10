@@ -1,0 +1,3 @@
+samtools split: Unknown specifier %z in filename format string
+samtools split: Filename creation failed: No such file or directory
+samtools split: Could not create output file for tag "XS:alpha"
