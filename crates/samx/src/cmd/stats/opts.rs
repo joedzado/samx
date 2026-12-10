@@ -60,27 +60,13 @@ pub struct Parsed {
 
 enum Long {
     Found(bool, u32),
-    Ambiguous,
-    Unknown,
+    Bad(String),
 }
 
-fn find_long(name: &str) -> Long {
-    if let Some(&(_, a, c)) = LONG.iter().find(|(n, _, _)| *n == name) {
-        return Long::Found(a, c);
-    }
-    let mut found: Option<(bool, u32)> = None;
-    for &(n, a, c) in LONG {
-        if n.starts_with(name) {
-            match found {
-                None => found = Some((a, c)),
-                Some(f) if f == (a, c) => {}
-                Some(_) => return Long::Ambiguous,
-            }
-        }
-    }
-    match found {
-        Some((a, c)) => Long::Found(a, c),
-        None => Long::Unknown,
+fn find_long(arg: &str, name: &str) -> Long {
+    match crate::cmd::htsopts::resolve_long(LONG, arg, name) {
+        Ok((_, a, c)) => Long::Found(a, c),
+        Err(m) => Long::Bad(m),
     }
 }
 
@@ -108,7 +94,7 @@ pub fn parse(args: &[String]) -> Parsed {
                 Some((n, v)) => (n, Some(v.to_string())),
                 None => (body, None),
             };
-            match find_long(name) {
+            match find_long(a, name) {
                 Long::Found(true, c) => {
                     let v = match value {
                         Some(v) => v,
@@ -134,12 +120,8 @@ pub fn parse(args: &[String]) -> Parsed {
                     }
                     opts.push((c, None));
                 }
-                Long::Ambiguous => {
-                    bad(&mut opts, format!("option '{a}' is ambiguous"));
-                    break;
-                }
-                Long::Unknown => {
-                    bad(&mut opts, format!("unrecognized option '{a}'"));
+                Long::Bad(m) => {
+                    bad(&mut opts, m);
                     break;
                 }
             }

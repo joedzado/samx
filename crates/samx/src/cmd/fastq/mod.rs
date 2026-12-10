@@ -1172,7 +1172,11 @@ fn main_bam2fq(command: &str, args: &[String]) -> u8 {
             .for_each(Out::set_exact);
     }
 
-    let header: Header = match src.read_header() {
+    let header: Header = match if htsopts::garbage_text_input(&o.fn_input) {
+        Err(())
+    } else {
+        src.read_header().map_err(|_| ())
+    } {
         Ok(h) => h,
         Err(_) => {
             let _ = std::io::stdout().flush();

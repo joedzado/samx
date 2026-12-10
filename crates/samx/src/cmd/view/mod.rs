@@ -782,7 +782,11 @@ fn run_records(
         let suffix = if msg.starts_with("[E::") {
             // A parse failure that htslib logged itself (and left EINVAL behind).
             eprintln!("{msg}");
-            ": Invalid argument".to_string()
+            if msg.starts_with("[E::bam_read1]") {
+                String::new()
+            } else {
+                ": Invalid argument".to_string()
+            }
         } else if msg.starts_with("reference sequence not found") {
             ": No such file or directory".to_string()
         } else {

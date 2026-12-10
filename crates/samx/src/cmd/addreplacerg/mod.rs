@@ -671,9 +671,10 @@ fn readgroupise(
             None => (format!("{fname}.csi"), 14),
         };
         if !w.start_index(header, min_shift) {
-            print_error(&format!(
-                "auto_index: failed to open index \"{name}\" for writing"
-            ));
+            let _ = std::io::stdout().flush();
+            eprintln!(
+                "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
+            );
             return Err(());
         }
         index_name = Some(name);

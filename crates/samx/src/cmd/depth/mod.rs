@@ -1212,8 +1212,13 @@ pub fn run(args: &[String]) -> Result<u8> {
         } else {
             None
         };
+        if htsopts::garbage_text_input(fname) {
+            return Ok(1);
+        }
         match Input::open(fname, index, opt.reg.as_deref(), &opts) {
             Ok(inp) => inputs.push(inp),
+            // htslib opens an empty file but finds no header; depth says nothing.
+            Err(OpenError::Open(m)) if m == "empty file" => return Ok(1),
             Err(OpenError::Open(m)) => {
                 err(format!(
                     "Cannot open input file \"{fname}\": {}",
