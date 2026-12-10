@@ -1536,10 +1536,9 @@ pub fn mark_duplicates(
         Ok(()) => {}
         Err(Ok(e)) => return Err(e),
         Err(Err(ReadError(m))) => {
-            return Err(Fail(vec![
-                m,
-                "samtools markdup: error, truncated input file.".into(),
-            ]));
+            let mut lines: Vec<String> = [m].into_iter().filter(|m| !m.is_empty()).collect();
+            lines.push("samtools markdup: error, truncated input file.".into());
+            return Err(Fail(lines));
         }
     }
     md.write_out(true)?;

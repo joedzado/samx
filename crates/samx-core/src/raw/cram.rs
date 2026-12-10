@@ -346,6 +346,8 @@ struct Batch {
     recs: Vec<u8>,
     ends: Vec<usize>,
     err: Option<io::Error>,
+    /// Log lines of the decode, printed when the consumer reaches the container.
+    log: Vec<u8>,
 }
 
 /// What the decode threads need: the header, the reference for slice decoding (`decode_repo`),
@@ -436,6 +438,8 @@ where
                 if skip_tags || !t.md_nm {
                     conv = conv.without_md_nm();
                 }
+                // Decode messages wait for the consumer, which prints them in file order.
+                cram::samx_log::capture();
                 loop {
                     let job = job_rx.lock().expect("unpoisoned").recv();
                     let Ok((i, container, q)) = job else { break };
@@ -474,6 +478,7 @@ where
                             )
                         }
                     }));
+                    batch.log = cram::samx_log::take();
                     match result {
                         Ok(r) => batch.err = r.err(),
                         Err(p) => {
@@ -550,7 +555,16 @@ where
             ready.insert(i, b);
         };
         next += 1;
-        let Batch { recs, ends, err } = batch;
+        let Batch {
+            recs,
+            ends,
+            err,
+            log,
+        } = batch;
+        if !log.is_empty() {
+            use std::io::Write;
+            let _ = io::stderr().lock().write_all(&log);
+        }
         let mut start = 0;
         for end in ends {
             if !f(&recs[start..end])? {

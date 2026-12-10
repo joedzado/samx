@@ -34,10 +34,15 @@ pub fn build3(fn_: impl AsRef<Path>, fnfai: Option<&str>, fngzi: Option<&str>) -
     let mut r = match ByteReader::open(path) {
         Ok(r) => r,
         Err(e) => {
-            log_error(
-                F,
-                format!("Failed to open the file {fn_} : {}", strerror(&e)),
-            );
+            // `%s` of the name's bytes as they are.
+            #[cfg(unix)]
+            let name = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()).to_vec();
+            #[cfg(not(unix))]
+            let name = fn_.to_string().into_bytes();
+            let mut m = b"Failed to open the file ".to_vec();
+            m.extend_from_slice(&name);
+            m.extend_from_slice(format!(" : {}", strerror(&e)).as_bytes());
+            index::log_error_bytes(F, &m);
             return Err(());
         }
     };

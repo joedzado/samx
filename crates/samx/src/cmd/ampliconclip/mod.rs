@@ -745,7 +745,9 @@ fn bam_clip(
         }
         Err(Err(ReadError(m))) => {
             let _ = std::io::stdout().flush();
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             eprintln!("[ampliconclip] error: failed to read input.");
             return 1;
         }

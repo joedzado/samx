@@ -675,7 +675,9 @@ fn readgroupise(
         }
         Err(Err(ReadError(m))) => {
             let _ = std::io::stdout().flush();
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             print_error("[readgroupise] Error reading from input file");
             Err(())
         }

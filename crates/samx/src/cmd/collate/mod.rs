@@ -441,7 +441,11 @@ fn collate(
         bins.abandon();
         return Err(vec![m]);
     }
-    let read_fail = |m: String| vec![m, "Error reading input file".to_string()];
+    let read_fail = |m: String| {
+        let mut v: Vec<String> = [m].into_iter().filter(|m| !m.is_empty()).collect();
+        v.push("Error reading input file".to_string());
+        v
+    };
     if cfg.fast {
         match collate_fast(input, header, out, &mut bins, cfg.store_max) {
             Ok(()) => {}

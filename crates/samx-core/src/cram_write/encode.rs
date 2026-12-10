@@ -919,7 +919,7 @@ impl<'a> Enc<'a> {
                 });
             };
             if t == b'd' {
-                return err("Unsupported SAM aux type 'd'");
+                return err("[E::cram_encode_aux] Unsupported SAM aux type 'd'");
             }
             let v = p + 3;
             if v + vlen > aux.len() {

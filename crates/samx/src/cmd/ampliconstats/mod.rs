@@ -533,7 +533,9 @@ impl Run {
                 Err(Ok(())) => return Err(()),
                 Err(Err(ReadError(m))) => {
                     let _ = std::io::stdout().flush();
-                    eprintln!("{m}");
+                    if !m.is_empty() {
+                        eprintln!("{m}");
+                    }
                     eprintln!("samtools ampliconstats: Fail reading record");
                     return Err(());
                 }

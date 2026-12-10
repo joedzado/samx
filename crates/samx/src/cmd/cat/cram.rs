@@ -329,6 +329,27 @@ pub(super) fn find_crai(path: &str) -> Option<String> {
     std::path::Path::new(&p).exists().then_some(p)
 }
 
+/// `cram_index_load` as `sam_index_load` calls it: the index of CRAM `name` (`file##idx##index`
+/// names its index), with htslib's message when it cannot be found or opened.
+pub(super) fn load_index(name: &str, nref: usize) -> Option<Index> {
+    let path = match name.split_once("##idx##") {
+        Some((_, i)) => i.to_string(),
+        None => match find_crai(name) {
+            Some(p) => p,
+            None => {
+                eprintln!("[E::cram_index_load] Could not retrieve index file for '{name}'");
+                return None;
+            }
+        },
+    };
+    if std::fs::File::open(&path).is_err() {
+        eprintln!("[E::cram_index_load] Could not open index file '{path}'");
+        return None;
+    }
+    let text = read_index_text(&path).ok()?;
+    Index::parse(&text, nref).ok()
+}
+
 pub(super) fn read_index_text(path: &str) -> io::Result<Vec<u8>> {
     let raw = std::fs::read(path)?;
     if raw.starts_with(&[0x1f, 0x8b]) {
@@ -366,10 +387,7 @@ pub(super) fn query_ncont(infns: &[String], reg: Option<&str>) -> u8 {
 
 fn query_ncont_to(infns: &[String], reg: Option<&str>, out: &mut dyn std::io::Write) -> u8 {
     for name in infns {
-        let (file, idx_name) = match name.split_once("##idx##") {
-            Some((f, i)) => (f, Some(i.to_string())),
-            None => (name.as_str(), None),
-        };
+        let file = name.split_once("##idx##").map_or(name.as_str(), |(f, _)| f);
         let mut reader = match AlignmentReader::open(file, &ReaderOptions::default()) {
             Ok(r) if r.format() == Format::Cram => r,
             _ => {
@@ -384,12 +402,8 @@ fn query_ncont_to(infns: &[String], reg: Option<&str>, out: &mut dyn std::io::Wr
             return 1;
         };
         let nref = header.parsed().reference_sequences().len();
-        let index = idx_name
-            .or_else(|| find_crai(file))
-            .and_then(|p| read_index_text(&p).ok())
-            .and_then(|t| Index::parse(&t, nref).ok());
-        let Some(index) = index else {
-            let _ = out.flush();
+        let _ = out.flush();
+        let Some(index) = load_index(name, nref) else {
             eprintln!("samtools cat: No index found");
             return 1;
         };
