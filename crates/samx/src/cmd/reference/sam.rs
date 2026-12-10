@@ -46,11 +46,14 @@ pub(super) fn md2ref(path: &str, h: &Header, out: &mut dyn Write, verbose: bool)
     };
     let mut rd = BufReader::with_capacity(1 << 16, f);
     let mut line = Vec::with_capacity(1024);
+    // htslib's line count, for `Parse error at line N`.
+    let mut lineno = 0u64;
     // The header lines (already parsed by the caller).
     loop {
         match rd.fill_buf() {
             Ok(b) if b.first() == Some(&b'@') => {
                 line.clear();
+                lineno += 1;
                 if rd.read_until(b'\n', &mut line).is_err() {
                     return -1;
                 }
@@ -78,6 +81,7 @@ pub(super) fn md2ref(path: &str, h: &Header, out: &mut dyn Write, verbose: bool)
                 break;
             }
         }
+        lineno += 1;
         let text = line.strip_suffix(b"\n").unwrap_or(&line);
         seq_codes.clear();
         let md: Option<&[u8]> = if parser.parse(text, NEED, &mut rec).is_some() {
@@ -91,7 +95,8 @@ pub(super) fn md2ref(path: &str, h: &Header, out: &mut dyn Write, verbose: bool)
             match r.read_record_buf(h.parsed(), &mut rb) {
                 Ok(0) => break,
                 Ok(_) => {}
-                Err(_) => {
+                Err(e) => {
+                    noodles::sam::samx_log::read1_failed(e, lineno);
                     read_err = true;
                     break;
                 }

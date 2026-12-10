@@ -34,14 +34,25 @@ struct Sq {
 pub(crate) struct HeaderRefs(
     Arc<OnceLock<HashMap<Vec<u8>, Sq>>>,
     Arc<HashMap<Vec<u8>, usize>>,
+    /// The reference is another input's ([`crate::io::ReaderOptions::shared_reference`]).
+    bool,
 );
 
 impl HeaderRefs {
+    /// Mark the reference as another input's: [`Self::sanitise`] then leaves the header alone.
+    pub(crate) fn shared(mut self, shared: bool) -> Self {
+        self.2 = shared;
+        self
+    }
+
     /// htslib `sanitise_SQ_lines` (run when `-T` is loaded, before the caller gets the
     /// header): an `@SQ` whose length in `-T`'s index differs from its `LN` takes the index's
     /// length, with htslib's warning. Only the reference list changes (htslib's `target_len`,
     /// which `-a`, region ends and BAM output use); the text keeps its `LN`.
     pub(crate) fn sanitise(&self, header: Header) -> io::Result<Header> {
+        if self.2 {
+            return Ok(header);
+        }
         let mut refs = header.parsed().reference_sequences().clone();
         let mut changed = false;
         for (name, rs) in refs.iter_mut() {
@@ -52,12 +63,15 @@ impl HeaderRefs {
                 continue;
             };
             if len != rs.length() {
-                eprintln!(
-                    "[W::sanitise_SQ_lines] Header @SQ length mismatch for ref {}, {} vs {}",
-                    String::from_utf8_lossy(name),
-                    rs.length(),
-                    // htslib prints the index length as an `int`.
-                    len.get() as i32
+                crate::hts_log::warning(
+                    "sanitise_SQ_lines",
+                    format_args!(
+                        "Header @SQ length mismatch for ref {}, {} vs {}",
+                        String::from_utf8_lossy(name),
+                        rs.length(),
+                        // htslib prints the index length as an `int`.
+                        len.get() as i32
+                    ),
                 );
                 *rs.length_mut() = len;
                 changed = true;
@@ -559,7 +573,7 @@ pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Reposit
                 .or_insert(rec.length() as usize);
         }
     }
-    let refs = HeaderRefs(Arc::default(), Arc::new(lengths));
+    let refs = HeaderRefs(Arc::default(), Arc::new(lengths), false);
     let adapter = Adapter {
         primary,
         refs: refs.clone(),

@@ -313,6 +313,7 @@ fn head_input<R: io::Read + 'static>(
         fai_list: None,
         threads,
         minimal: false,
+        shared_reference: false,
     };
     let records = o.nrecords > 0;
     let Some((fmt, opened)) = input.and_then(|f| quickcheck::hts_open(fname, f, &ropts, records))
@@ -510,6 +511,8 @@ fn sam<R: io::Read>(
     let mut text = TextIn::new(fmt, src).map_err(|_| Failure::Header)?;
     let (mut h, mut pending) =
         quickcheck::read_sam_header(fmt, &mut text).map_err(|_| Failure::Header)?;
+    // htslib's `fp->lineno`: the header lines read so far (each kept with its `\n`).
+    let mut lineno = memchr::memchr_iter(b'\n', &h.text).count() as u64;
     if !h.has_sq()
         && let Some(fn_aux) = o.ga.input_reference()
     {
@@ -526,6 +529,9 @@ fn sam<R: io::Read>(
     let mut line = Vec::new();
     let mut l = Vec::new();
     for _ in 0..o.nrecords {
+        // The first line of a headerless file is read with the header, and fails to parse
+        // without `sam_read1_sam`'s warning.
+        let first = pending.is_some();
         match pending.take() {
             Some(p) => l = p,
             None => match text.getline_into(&mut l) {
@@ -534,6 +540,7 @@ fn sam<R: io::Read>(
                 Err(()) => return Err(Failure::Records),
             },
         }
+        lineno += 1;
         // Most lines print as they are (and have no NUL for `puts` to stop at).
         if parser.verbatim(&l) {
             wr(out.write_all(&l))?;
@@ -541,7 +548,14 @@ fn sam<R: io::Read>(
             continue;
         }
         line.clear();
-        parser.format(&l, &mut line).map_err(|_| Failure::Records)?;
+        if let Err(e) = parser.format(&l, &mut line) {
+            if matches!(e, samrec::FormatError::Parse) && !first {
+                noodles::sam::samx_log::log(
+                    format!("[W::sam_read1_sam] Parse error at line {lineno}").as_bytes(),
+                );
+            }
+            return Err(Failure::Records);
+        }
         wr(put_record(out, &line))?;
     }
     Ok(())

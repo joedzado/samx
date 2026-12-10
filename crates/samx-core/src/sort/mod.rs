@@ -102,8 +102,13 @@ impl SortError {
     fn sort(msg: impl Into<String>) -> Self {
         Self(vec![Diag::Sort(msg.into())])
     }
+    /// A message printed as is (none when empty: htslib's own lines said it).
     fn raw(msg: impl Into<String>) -> Self {
-        Self(vec![Diag::Raw(msg.into())])
+        let msg = msg.into();
+        if msg.is_empty() {
+            return Self(Vec::new());
+        }
+        Self(vec![Diag::Raw(msg)])
     }
     fn then_sort(mut self, msg: impl Into<String>) -> Self {
         self.0.push(Diag::Sort(msg.into()));

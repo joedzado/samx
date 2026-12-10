@@ -190,6 +190,7 @@ fn reader_thread(
                 fai_list: None,
                 threads: 0,
                 minimal: false,
+                shared_reference: false,
             };
             let opened =
                 IndexedReader::open_with_header(&path, index.as_deref(), &opts, Some(&header));

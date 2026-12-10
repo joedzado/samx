@@ -124,9 +124,16 @@ impl StatReader {
             OpenError::Open(e)
         })?;
         // A directory opens but cannot be read: `hts_hopen` is what fails.
-        if let Err(e) = input.fill_buf() {
-            crate::hts_log::open_failed_io(path, &e);
-            return Err(OpenError::Open(e));
+        match input.fill_buf() {
+            Err(e) => {
+                crate::hts_log::open_failed_io(path, &e);
+                return Err(OpenError::Open(e));
+            }
+            Ok(head) => {
+                if let Some(e) = crate::hts_log::cram_v4_open_failure(path, head) {
+                    return Err(OpenError::Open(e));
+                }
+            }
         }
         Self::from_input_ref(input, threads, minimal, reference, header_pool)
     }
@@ -242,8 +249,9 @@ impl StatReader {
                 })
             }),
             Kind::Other { reader, header } => {
+                let lineno = reader.sam_lines();
                 if let Some(body) = reader.sam_body() {
-                    return sam_lines(body, header, &self.targets, f);
+                    return sam_lines(body, header, &self.targets, lineno, f);
                 }
                 let core = |tid, mtid, flag, mapq| Core {
                     tid,
@@ -285,6 +293,7 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
     body: &mut dyn BufRead,
     header: &noodles::sam::Header,
     targets: &[(Vec<u8>, i64)],
+    mut lineno: u64,
     mut f: F,
 ) -> Result<(), String> {
     let refs: Vec<RefSeq> = targets
@@ -300,12 +309,13 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
     let need = Need::default();
     // One line (with its newline, if any); `Ok(false)` stops the scan.
     let mut one = |line: &[u8]| -> Result<bool, String> {
+        lineno += 1;
         let text = line.strip_suffix(b"\n").unwrap_or(line);
         if parser.parse(text, need, &mut rec).is_none() {
             let mut r = noodles::sam::io::Reader::new(line);
             let n = r
                 .read_record_buf(header, &mut rb)
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| noodles::sam::samx_log::read1_failed(e, lineno).to_string())?;
             if n == 0 {
                 return Ok(false);
             }

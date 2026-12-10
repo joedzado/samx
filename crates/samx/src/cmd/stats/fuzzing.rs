@@ -65,6 +65,7 @@ pub fn fuzz_stats(data: &[u8]) {
         fai_list: None,
         threads: 0,
         minimal: false,
+        shared_reference: false,
     };
     if bit(o0, 1) {
         check_sam_lines(&bytes, &ropts);

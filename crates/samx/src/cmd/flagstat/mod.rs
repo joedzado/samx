@@ -429,10 +429,16 @@ pub fn run(args: &[String]) -> Result<u8> {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {
             let _ = std::io::stdout().flush();
-            eprintln!(
-                "samtools flagstat: Cannot open input file \"{input}\": {}",
-                super::htsopts::open_errno_str(input, &e.to_string())
-            );
+            // An open htslib failed after logging why shows the errno it left (none: no ": ").
+            let m = match samx_core::hts_log::open_failed_of(&e) {
+                Some(f) => f.to_string(),
+                None => super::htsopts::open_errno_str(input, &e.to_string()),
+            };
+            if m.is_empty() {
+                eprintln!("samtools flagstat: Cannot open input file \"{input}\"");
+            } else {
+                eprintln!("samtools flagstat: Cannot open input file \"{input}\": {m}");
+            }
             return Ok(1);
         }
         Err(OpenError::Header) => {

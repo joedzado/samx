@@ -350,9 +350,9 @@ pub struct ReadError(pub String);
 impl ReadError {
     /// A reader's error, as the line the command prints before its own: none (an empty
     /// message) when the reader logged htslib's messages already (a CRAM reference that cannot
-    /// be loaded).
+    /// be loaded, a SAM line that failed to parse).
     pub fn io(e: &std::io::Error) -> Self {
-        if noodles::cram::samx_log::is_logged(e) {
+        if crate::hts_log::already_logged(e) {
             Self(String::new())
         } else {
             Self(e.to_string())

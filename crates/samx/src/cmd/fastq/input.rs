@@ -77,6 +77,7 @@ impl Source {
             fai_list: None,
             threads,
             minimal: false,
+            shared_reference: false,
         };
         samx_core::hts_log::set_opened_eof(eof);
         let reader = AlignmentReader::from_reader(Box::new(br), &opts);

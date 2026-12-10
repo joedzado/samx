@@ -231,7 +231,9 @@ pub(super) fn run(
     }
     let raw = matches!(format, Format::Bam | Format::Cram);
     let fail_read = |e: io::Error| {
-        if e.kind() != io::ErrorKind::Other || !e.to_string().is_empty() {
+        if noodles::sam::samx_log::is_reported(&e) {
+            error(format!("error reading file \"{}\"", ctx.s.fn_in));
+        } else if e.kind() != io::ErrorKind::Other || !e.to_string().is_empty() {
             error(format!(
                 "error reading file \"{}\": {}",
                 ctx.s.fn_in,

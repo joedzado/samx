@@ -26,6 +26,9 @@ pub fn take() -> Vec<u8> {
 
 /// Write `line` (without its newline) as a log line.
 pub fn log(line: &[u8]) {
+    if !noodles_sam::samx_log::line_enabled(line) {
+        return;
+    }
     let kept = CAPTURED.with(|c| match c.borrow_mut().as_mut() {
         Some(buf) => {
             buf.extend_from_slice(line);

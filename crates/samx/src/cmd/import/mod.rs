@@ -260,6 +260,9 @@ enum Src {
     Empty,
     /// SAM, BAM or CRAM: `sam_read1` without a header fails at the first record.
     Other,
+    /// SAM text: `sam_read1_sam` parses its first line (header lines are records here) against
+    /// no references, and fails.
+    SamText(Vec<u8>),
 }
 
 impl Src {
@@ -282,6 +285,14 @@ impl Src {
                 }
             },
             Src::Empty if allow_empty => -1,
+            Src::SamText(line) => {
+                // htslib's lines for it, then `Parse error at line 1`.
+                let _ = io::stdout().flush();
+                if noodles::sam::io::reader::record_buf::sam_parse1(line, 0, &|_| None).is_err() {
+                    noodles::sam::samx_log::log(b"[W::sam_read1_sam] Parse error at line 1");
+                }
+                -3
+            }
             Src::Empty | Src::Other => -3,
         }
     }
@@ -293,11 +304,21 @@ fn open_src(path: &str, o: &Opts) -> io::Result<Src> {
         Format::Fastq | Format::Fasta => {}
         Format::Sam | Format::SamGz => {
             let empty = r.sam_body().map(|b| b.fill_buf().map(<[u8]>::is_empty));
-            return Ok(if matches!(empty, Some(Ok(true))) {
-                Src::Empty
-            } else {
-                Src::Other
-            });
+            if matches!(empty, Some(Ok(true))) {
+                return Ok(Src::Empty);
+            }
+            // No header is read: the first line of the file is the first record.
+            let mut line = Vec::new();
+            if let Some(b) = r.sam_body() {
+                b.read_until(b'\n', &mut line)?;
+            }
+            if line.ends_with(b"\n") {
+                line.pop();
+                if line.ends_with(b"\r") {
+                    line.pop();
+                }
+            }
+            return Ok(Src::SamText(line));
         }
         _ => return Ok(Src::Other),
     }
@@ -382,70 +403,11 @@ fn order_string(width: i32, n: u64) -> Vec<u8> {
     s
 }
 
-/// The lines of `-r`/`-R` as `sam_hdr_add_lines` checks them: each starts `@` and a two-letter
-/// type, then tab-separated `XX:value` fields (`@CO` takes free text); an `@RG` needs `ID`
-/// and an `@SQ` needs `SN` and `LN`. `false` is htslib's parse error.
+/// The lines of `-r`/`-R` as `sam_hdr_add_lines` checks them (`sam_hrecs_parse_lines`, logging
+/// what htslib logs). `false` is htslib's parse error.
 fn header_lines_ok(text: &[u8]) -> bool {
-    let len = text.len();
-    if len < 3 {
-        return len == 0 || text[0] == 0;
-    }
-    let mut i = 0;
-    while i < len - 3 && text[i] != 0 {
-        let h = &text[i..];
-        if h[0] != b'@' || !h[1].is_ascii_alphabetic() || !h[2].is_ascii_alphabetic() {
-            return false;
-        }
-        if h.len() < 3 || h.get(3) == Some(&b'\n') {
-            return false;
-        }
-        let typ = [h[1], h[2]];
-        let rest = &h[3..];
-        let mut tags: Vec<&[u8]> = Vec::new();
-        let line_len = if typ == *b"CO" {
-            if rest.first() != Some(&b'\t') {
-                return false;
-            }
-            let mut j = 1;
-            while j < rest.len() && rest[j] != 0 && rest[j] != b'\n' {
-                j += 1;
-            }
-            j
-        } else {
-            let mut k = 0;
-            loop {
-                if k == rest.len() || rest[k] != b'\t' {
-                    return false;
-                }
-                k += 1;
-                let mut j = k;
-                while j < rest.len() && rest[j] != 0 && rest[j] != b'\n' && rest[j] != b'\t' {
-                    j += 1;
-                }
-                if j - k < 3 || rest[k + 2] != b':' {
-                    return false;
-                }
-                tags.push(&rest[k..j]);
-                k = j;
-                if !(k < rest.len() && rest[k] != 0 && rest[k] != b'\n') {
-                    break;
-                }
-            }
-            k
-        };
-        let has = |t: &[u8]| tags.iter().any(|f| f.starts_with(t));
-        match &typ {
-            b"RG" if !has(b"ID:") => {
-                let _ = io::stdout().flush();
-                eprintln!("[E::sam_hrecs_update_hashes] Header includes @RG line with no ID: tag");
-                return false;
-            }
-            b"SQ" if !has(b"SN:") || !has(b"LN:") => return false,
-            _ => {}
-        }
-        i += line_len + 3 + 1;
-    }
-    true
+    let _ = io::stdout().flush();
+    samx_core::hrecs::parse_lines(text).is_ok()
 }
 
 /// `import_fastq`: `Ok(true)` for success (exit 0).

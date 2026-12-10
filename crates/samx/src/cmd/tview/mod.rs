@@ -225,6 +225,7 @@ pub(crate) fn run_impl(args: &[String], extra: usize, print: bool) -> Result<u8>
         reference: ga.input_reference(),
         threads: extra,
         decode_md: ga.decode_md(),
+        shared_reference: false,
     };
     // `-X` with `-d T`/`-d H`: samtools loads the index from the very file it opened as the
     // alignment (`sam_index_load2(fp, fn, fn)` with `fn` the second argument, `##idx##` and all),
