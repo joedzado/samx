@@ -386,6 +386,9 @@ impl Run {
             return Err(());
         }
         match Input::open(path, self.ga.input_reference(), threads) {
+            // Text htslib does not recognise (standard input reopened mid-record after the
+            // first open, say): `sam_hdr_read` fails and ampliconstats exits without a word.
+            Ok((i, _)) if i.is_unrecognised() => Err(()),
             Ok((mut i, h)) => {
                 i.set_decode_md(super::ampliconclip::decode_md(&self.ga));
                 Ok((i, h))

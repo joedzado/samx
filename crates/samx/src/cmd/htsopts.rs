@@ -89,16 +89,28 @@ pub fn resolve_long<'a, C: Copy + PartialEq>(
 /// GNU `getopt_long(argc, argv, short, long)` with argument permutation. `short` uses getopt's
 /// syntax (`x:` takes a value). Stops at the first error.
 pub fn getopt(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Parsed {
-    getopt_impl(args, short, table, true)
+    getopt_impl(args, short, Some(table), true)
+}
+
+/// glibc `getopt(argc, argv, short)` (or `getopt_long` with no long-option table): a word
+/// starting with `--` (other than `--` itself) is a cluster of short options, so `--help` is
+/// `invalid option -- '-'`. Stops at the first error.
+pub fn getopt_short(args: &[String], short: &str) -> Parsed {
+    getopt_impl(args, short, None, true)
 }
 
 /// [`getopt`] for callers that, like GNU getopt's own loop, carry on after an error (`?`):
 /// every bad option is an [`Ev::Bad`] and parsing goes on.
 pub fn getopt_all(args: &[String], short: &str, table: &[(&str, bool, u32)]) -> Parsed {
-    getopt_impl(args, short, table, false)
+    getopt_impl(args, short, Some(table), false)
 }
 
-fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: bool) -> Parsed {
+fn getopt_impl(
+    args: &[String],
+    short: &str,
+    table: Option<&[(&str, bool, u32)]>,
+    stop: bool,
+) -> Parsed {
     let sb = short.as_bytes();
     let short_kind = |ch: char| -> Option<bool> {
         if ch == ':' || !ch.is_ascii() {
@@ -120,7 +132,7 @@ fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: 
             positional.extend(args[i..].iter().cloned());
             break;
         }
-        if let Some(body) = a.strip_prefix("--") {
+        if let (Some(table), Some(body)) = (table, a.strip_prefix("--")) {
             let (name, value) = match body.split_once('=') {
                 Some((n, v)) => (n, Some(v.to_string())),
                 None => (body, None),

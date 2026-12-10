@@ -86,6 +86,10 @@ pub struct SortConfig {
     pub pg: Option<String>,
     /// Log level allows the "merging from" note (htslib verbosity >= 2).
     pub verbose: bool,
+    /// `-O vcf` (`Some(false)`) or `-O bcf` (`Some(true)`, BGZF): htslib opens the output but
+    /// `sam_hdr_write` has no case for the format and fails with `EBADF`; closing the BGZF
+    /// stream still writes its EOF block.
+    pub variant_out: Option<bool>,
 }
 
 /// One diagnostic line: `print_error("sort", …)` style or printed as is.
@@ -506,6 +510,19 @@ fn write_output<O: Order>(
             ))
         })?;
     }
+    if let Some(bgzf) = cfg.variant_out {
+        let mut out = out;
+        if bgzf {
+            let _ = out.write_all(crate::index::bgzf::EOF_BLOCK);
+        }
+        let _ = out.flush();
+        let merge = !temps.files.is_empty() || bounds.len() >= 2;
+        return Err(SortError::sort(if merge {
+            format!("failed to write header to \"{fnout}\": Bad file descriptor")
+        } else {
+            format!("failed to create \"{fnout}\": Bad file descriptor")
+        }));
+    }
     let header = &ctx.header;
     let mut w = RecordWriter::open(
         out,
@@ -552,8 +569,21 @@ fn write_output<O: Order>(
         index_file = Some(name);
     }
 
+    let merge = !(temps.files.is_empty() && bounds.len() < 2);
+    // A CRAM container htslib encodes inside a later `sam_write1`: `write_buffer` fails
+    // ("failed to create") or `bam_merge_simple`'s write does ("failed writing to"), whether
+    // samx's encoder threads report it at a write or at the close.
+    let encode_fail = || {
+        let why = crate::cram_write::ENCODE_FAILURE_ERRNO;
+        SortError::sort(if merge {
+            format!("failed writing to \"{fnout}\": {why}")
+        } else {
+            format!("failed to create \"{fnout}\": {why}")
+        })
+    };
     let write_fail =
         |e: io::Error| match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
+            _ if crate::cram_write::encode_failed_at_write(&e) => encode_fail(),
             Some(IndexPushError(m)) => {
                 let why = if m.contains("cannot be stored in a bai index") {
                     "Numerical result out of range"
@@ -565,7 +595,7 @@ fn write_output<O: Order>(
             None => SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(&e))),
         };
     let written = (|| {
-        if temps.files.is_empty() && bounds.len() < 2 {
+        if !merge {
             for e in &batch.entries {
                 w.write_record(header, batch.rec(e)).map_err(write_fail)?;
             }
@@ -592,6 +622,9 @@ fn write_output<O: Order>(
         return Err(e);
     }
     let index = w.finish().map_err(|e| {
+        if crate::cram_write::encode_failed_at_write(&e) {
+            return encode_fail();
+        }
         SortError::sort(format!(
             "error closing output file \"{fnout}\": {}",
             errno_text(&e)

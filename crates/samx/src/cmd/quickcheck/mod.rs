@@ -15,7 +15,7 @@ use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
 use anyhow::Result;
 use samx_core::io::{AlignmentReader, ReaderOptions};
 
-use crate::cmd::htsopts::{Ev, getopt};
+use crate::cmd::htsopts::{Ev, getopt_short};
 use detect::{Category, Compression, Exact, Format};
 use stream::{Bgzf, Src};
 
@@ -469,7 +469,7 @@ pub mod fuzzing {
 }
 
 pub fn run(args: &[String]) -> Result<u8> {
-    let parsed = getopt(args, "vqu", &[]);
+    let parsed = getopt_short(args, "vqu");
     let mut c = Check {
         verbose: 0,
         quiet: false,

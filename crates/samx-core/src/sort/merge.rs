@@ -435,10 +435,12 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         // `@SQ` length sanitising.
         let mut hin = match Input::open(h, None, 1) {
             Ok((input, hdr)) if !input.is_unrecognised() => hdr,
+            // `goto mem_fail`, which also prints "Out of memory".
             Ok(_) | Err(OpenError::Header) => {
-                return Err(SortError::sort(format!(
-                    "couldn't read headers from \"{h}\""
-                )));
+                return Err(
+                    SortError::sort(format!("couldn't read headers from \"{h}\""))
+                        .then_sort("Out of memory"),
+                );
             }
             Err(OpenError::Open(e)) => {
                 return Err(SortError::sort(format!(
@@ -449,8 +451,10 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         };
         // `trans_tbl_init` looks the lines up through htslib's header records, built from the
         // reference list (`sam_hdr_fill_hrecs`): `@SQ` lengths the list corrects are rewritten.
-        hin.sync_ln()
-            .map_err(|_| SortError::sort(format!("couldn't read headers from \"{h}\"")))?;
+        hin.sync_ln().map_err(|_| {
+            SortError::sort(format!("couldn't read headers from \"{h}\""))
+                .then_sort("Out of memory")
+        })?;
         merged
             .add_header(&hin, cfg.combine_rg, cfg.combine_pg, true, None)
             .map_err(SortError::sort)?;
