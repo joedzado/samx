@@ -368,6 +368,10 @@ impl Check {
                     Exact::Fasta | Exact::Fastq => Some(0),
                     Exact::Bam => match Bgzf::new(src) {
                         Ok(mut bg) => {
+                            // `bam_hdr_read` checks the EOF marker first.
+                            if bgzf_check_eof(eof_handle) == 0 {
+                                samx_core::hts_log::bam_hdr_read_eof_warning();
+                            }
                             let h = samhdr::bam_hdr_read(&mut |b| bg.read(b));
                             read_error = bg.err;
                             h.filter(|h| samhdr::sanitise(&h.text).is_ok())

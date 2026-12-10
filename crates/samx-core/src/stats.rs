@@ -21,6 +21,38 @@ use crate::io::{AlignmentReader, Format, ReaderOptions, open_input_send};
 use crate::rawbam::RefSeq;
 use crate::samline::{Need, Rec as SamRec, SamParser, text_flag};
 
+/// `bgzf_mt_read_block` reading the first `blocks` BGZF blocks of `path` as htslib's reader
+/// thread does: the error code of the first one it cannot read (`BGZF_ERR_HEADER` 2 for a short
+/// or bad block header, `BGZF_ERR_IO` 4 for a short block). Inflating is not its job, and plain
+/// gzip makes htslib fall back to reading unthreaded (`None`).
+fn mt_read_ahead_failure(path: &str, blocks: usize) -> Option<i32> {
+    const BGZF_ERR_HEADER: i32 = 2;
+    const BGZF_ERR_IO: i32 = 4;
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut hdr = [0u8; bgzf::BLOCK_HEADER_LENGTH];
+    for _ in 0..blocks {
+        match bgzf::read_full(&mut f, &mut hdr).ok()? {
+            0 => return None,
+            n if n < hdr.len() => return Some(BGZF_ERR_HEADER),
+            _ => {}
+        }
+        match bgzf::check_header(&hdr) {
+            None => return Some(BGZF_ERR_HEADER),
+            Some(false) => return None,
+            Some(true) => {}
+        }
+        let len = usize::from(u16::from_le_bytes([hdr[16], hdr[17]])) + 1;
+        if len < hdr.len() {
+            return Some(BGZF_ERR_HEADER);
+        }
+        let rest = (len - hdr.len()) as u64;
+        if io::copy(&mut (&mut f).take(rest), &mut io::sink()).ok()? != rest {
+            return Some(BGZF_ERR_IO);
+        }
+    }
+    None
+}
+
 /// The fields of one record that the statistics commands use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Core {
@@ -135,11 +167,20 @@ impl StatReader {
                 }
             }
         }
-        Self::from_input_ref(input, threads, minimal, reference, header_pool).inspect_err(|e| {
-            if let OpenError::Open(e) = e {
-                crate::hts_log::reference_open_failed(path, e);
-            }
-        })
+        // htslib's reader thread runs ahead of the header read: a block it cannot read near the
+        // start ends the queue before the header's block is handed over.
+        let ahead = if header_pool && path != crate::io::STDIO {
+            mt_read_ahead_failure(path, 2 * threads.max(1))
+        } else {
+            None
+        };
+        Self::from_input_ref(input, threads, minimal, reference, header_pool, ahead).inspect_err(
+            |e| {
+                if let OpenError::Open(e) = e {
+                    crate::hts_log::reference_open_failed(path, e);
+                }
+            },
+        )
     }
 
     /// Like [`StatReader::open`] on an already-open input, without a reference (also used by
@@ -149,7 +190,7 @@ impl StatReader {
         threads: usize,
         minimal: bool,
     ) -> Result<Self, OpenError> {
-        Self::from_input_ref(input, threads, minimal, None, false)
+        Self::from_input_ref(input, threads, minimal, None, false, None)
     }
 
     fn from_input_ref(
@@ -158,6 +199,7 @@ impl StatReader {
         minimal: bool,
         reference: Option<PathBuf>,
         header_pool: bool,
+        ahead_failure: Option<i32>,
     ) -> Result<Self, OpenError> {
         let eof = crate::hts_log::take_opened_eof();
         let head = input.fill_buf().map_err(OpenError::Open)?;
@@ -173,6 +215,16 @@ impl StatReader {
                     scanner.set_mt(header_pool);
                     if eof == Some(false) {
                         crate::hts_log::bam_hdr_read_eof_warning();
+                    }
+                    if let Some(code) = ahead_failure {
+                        crate::hts_log::error(
+                            "bgzf_read",
+                            format_args!(
+                                "Read block operation failed with error {code} after 0 of 4 bytes"
+                            ),
+                        );
+                        crate::hts_log::error("bam_hdr_read", "Invalid BAM binary header");
+                        return Err(OpenError::Header);
                     }
                     let targets = read_bam_header(&mut *scanner).map_err(|m| {
                         eprintln!("{m}");

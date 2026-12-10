@@ -476,6 +476,8 @@ fn open_seq(path: &str, opts: &InputOpts) -> Result<(SeqSrc, Header, Format), Op
     let (fmt, head) = detect(&mut stream).map_err(|_| OpenError::Header)?;
     let chained = io::Cursor::new(head).chain(stream);
     if fmt == Format::Bam {
+        // `bam_hdr_read`'s `bgzf_check_EOF`.
+        crate::hts_log::set_opened_eof(crate::hts_log::check_eof_path(path));
         let mut r = RawBamReader::new(chained, opts.threads);
         let (text, refs) = r.read_header().map_err(|_| OpenError::Header)?;
         let header = header_from_raw(text, &refs).map_err(|_| OpenError::Header)?;
@@ -620,7 +622,9 @@ fn open_idx(
     }
     if fmt == Format::Bam {
         let idx = rawbam::load_index(&path, index.as_deref()).map_err(|_| no_index())?;
-        let file = File::open(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+        let mut file = File::open(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+        // `bam_hdr_read`'s `bgzf_check_EOF`.
+        crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut file));
         let mut reader = RawBamReader::new(BufReader::new(file), opts.threads);
         let (text, refs) = reader.read_header().map_err(|_| OpenError::Header)?;
         let header = header_from_raw(text, &refs).map_err(|_| OpenError::Header)?;

@@ -299,6 +299,11 @@ pub fn atoi(s: &str) -> i32 {
 /// htslib `get_int_kmg`/`get_int`: `strtol` of the whole value (an empty one is 0), optionally
 /// with a k/m/g suffix, checked against `min..=max`. Logs htslib's error lines.
 fn get_int_kmg(s: &str, min: i64, max: i64, kmg: bool) -> bool {
+    parse_int_kmg(s, min, max, kmg).is_some()
+}
+
+/// [`get_int_kmg`] with the value.
+fn parse_int_kmg(s: &str, min: i64, max: i64, kmg: bool) -> Option<i64> {
     let b = s.as_bytes();
     let mut i = 0;
     while i < b.len() && matches!(b[i], b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r') {
@@ -333,7 +338,7 @@ fn get_int_kmg(s: &str, min: i64, max: i64, kmg: bool) -> bool {
     }
     let out_of_range = || {
         eprintln!("[E::get_int_kmg] Value of out range: expected >= {min}_val and <= {max}");
-        false
+        None
     };
     if l < i32::MIN as i64 || l > i32::MAX as i64 {
         return out_of_range();
@@ -360,18 +365,18 @@ fn get_int_kmg(s: &str, min: i64, max: i64, kmg: bool) -> bool {
             "[E::get_int_kmg] Unrecognised suffix '{}'",
             String::from_utf8_lossy(&b[end..])
         );
-        return false;
+        return None;
     }
     if l < min || l > max {
         return out_of_range();
     }
-    true
+    Some(l)
 }
 
 /// htslib `hts_opt_add` validation (values are checked, then only `level` and `reference` are
 /// used). Names are matched in lower or upper case only, as htslib does.
 pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
-    let (name, val) = match arg.split_once('=') {
+    let (name, mut val) = match arg.split_once('=') {
         Some((n, v)) => (n, v.to_string()),
         None => (arg, "1".to_string()),
     };
@@ -398,7 +403,14 @@ pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
         // SAM_RGAUX * 2 - 1
         "required_fields" => int_range(0, (1 << 21) - 1),
         "cache_size" => get_int_kmg(&val, 0, (i32::MAX / 2) as i64, true),
-        "block_size" => get_int_kmg(&val, 0, i32::MAX as i64, true),
+        // Kept as the number, for [`apply_block_size`].
+        "block_size" => match parse_int_kmg(&val, 0, i32::MAX as i64, true) {
+            Some(n) => {
+                val = n.to_string();
+                true
+            }
+            None => false,
+        },
         "fast" | "normal" | "small" | "archive" | "reference" | "version" | "name_prefix"
         | "filter" | "fastq_aux" | "fastq_barcode" | "fastq_rnum" | "fastq_casava"
         | "fastq_name2" | "fastq_umi" | "fastq_umi_regex" => true,
@@ -411,6 +423,40 @@ pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
         opts.push((lname, val));
     }
     ok
+}
+
+/// `hts_opt_apply`'s `block_size` options on an opened input (`hts_set_opt(..,
+/// HTS_OPT_BLOCK_SIZE, ..)`): `has_hfile` is false for formats without one (an empty file).
+/// `hfile_set_blksize` cannot shrink the buffer below what opening already read into it: one
+/// `read` of up to the file's block size (128 KiB at most), taken here as that much of the file.
+/// For a pipe that amount is not known and no warning is given.
+pub fn apply_block_size(in_opts: &[(String, String)], path: &str, has_hfile: bool) {
+    use std::os::unix::fs::MetadataExt;
+    for (_, val) in in_opts.iter().filter(|(n, _)| n == "block_size") {
+        if !has_hfile {
+            samx_core::hts_log::warning("hts_set_opt", "Cannot change block size for this format");
+            continue;
+        }
+        let Some(m) = (path != "-")
+            .then(|| std::fs::metadata(path).ok())
+            .flatten()
+            .filter(|m| m.is_file())
+        else {
+            continue;
+        };
+        let cap = match m.blksize() {
+            0 => 128 * 1024,
+            b => b.min(128 * 1024),
+        };
+        let used = m.len().min(cap);
+        let size = match val.parse::<u64>().unwrap_or(0) {
+            0 => 32768,
+            n => n,
+        };
+        if size < used {
+            samx_core::hts_log::warning("hts_set_opt", "Failed to change block size");
+        }
+    }
 }
 
 /// `-O` format.

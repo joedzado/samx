@@ -391,7 +391,9 @@ impl Run {
             htsopts::hopen_exec_format_error(path)
         };
         if exec_format_error {
-            eprintln!("samtools ampliconstats: Cannot open input file \"{path}\": Exec format error");
+            eprintln!(
+                "samtools ampliconstats: Cannot open input file \"{path}\": Exec format error"
+            );
             return Err(());
         }
         match Input::open(path, self.ga.input_reference(), threads) {

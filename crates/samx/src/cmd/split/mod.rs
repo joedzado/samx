@@ -310,8 +310,9 @@ fn lossy(b: &[u8]) -> String {
 /// header was read). The header is also kept the way htslib writes a parsed header: `@HD` first.
 fn check_header(mut h: Header) -> Option<Header> {
     for l in h.text().split(|&b| b == b'\n') {
+        // htslib reads an `@RG` line with an empty `ID:` (`init` then fails on it).
         if l.starts_with(b"@RG\t") {
-            rg_id(l)?;
+            line_tag(l, b"ID")?;
         }
     }
     // htslib builds the records from the reference list first: an `@SQ` length the input
@@ -696,6 +697,24 @@ impl Split<'_> {
         let is_rg = o.is_rg();
         let mut ids: Vec<Vec<u8>> = Vec::new();
         if is_rg && !self.sorted {
+            // `count_RG`: `sam_hdr_find_tag_pos` fails on an empty `ID:` value, reported with
+            // the `errno` htslib left (ENOENT; none once a thread pool exists).
+            let empty_id = self
+                .merged
+                .text()
+                .split(|&b| b == b'\n')
+                .any(|l| l.starts_with(b"@RG\t") && rg_id(l).is_none());
+            if empty_id {
+                if samx_core::hts_log::pool() {
+                    print_error("Failed to get @RG IDs");
+                } else {
+                    print_error_errno(
+                        "Failed to get @RG IDs",
+                        &io::Error::from_raw_os_error(samx_core::hts_log::ENOENT),
+                    );
+                }
+                return Err(());
+            }
             ids = rg_ids(&self.merged);
             self.output_count = ids.len();
             if o.verbose {

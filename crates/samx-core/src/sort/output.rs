@@ -317,9 +317,15 @@ impl RecordWriter {
         {
             let (tid, beg, end) = (rec.tid(), rec.pos() as i64, endpos(rec));
             let mapped = rec.flag() & BAM_FUNMAP == 0;
+            let func = if self.kind == OutKind::Bam {
+                "bam_write_idx1"
+            } else {
+                "sam_write1"
+            };
             if let Some(c) = self.check.as_mut() {
                 c.push(tid, beg, end, 0, mapped).map_err(|m| {
-                    // `bam_write_idx1` names the read that cannot be indexed.
+                    // `bam_write_idx1` (`sam_write1` for SAM) names the read that cannot be
+                    // indexed.
                     let refs = header.parsed().reference_sequences();
                     let (name, len) = usize::try_from(tid)
                         .ok()
@@ -328,7 +334,7 @@ impl RecordWriter {
                             (n.to_string(), usize::from(r.length()))
                         });
                     io::Error::other(IndexPushError(format!(
-                        "{m}\n[E::bam_write_idx1] Read '{}' with ref_name='{name}', ref_length={len}, flags={}, pos={} cannot be indexed",
+                        "{m}\n[E::{func}] Read '{}' with ref_name='{name}', ref_length={len}, flags={}, pos={} cannot be indexed",
                         String::from_utf8_lossy(rec.qname()),
                         rec.flag(),
                         i64::from(rec.pos()) + 1

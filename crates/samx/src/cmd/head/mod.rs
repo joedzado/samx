@@ -320,6 +320,19 @@ fn head_input<R: io::Read + 'static>(
     else {
         return Err(open_failed());
     };
+    // `hts_hfile`: the formats read through an hFILE.
+    let has_hfile = matches!(
+        fmt.exact,
+        Exact::Bam
+            | Exact::Bcf
+            | Exact::Cram
+            | Exact::Text
+            | Exact::Vcf
+            | Exact::Fasta
+            | Exact::Fastq
+            | Exact::Sam
+    );
+    super::htsopts::apply_block_size(&o.ga.in_opts, fname, has_hfile);
     if let Some(opt) = unsupported_option(&o.ga.in_opts, &fmt, o.nrecords > 0) {
         eprintln!("samx head: --input-fmt-option {opt} is not supported yet");
         return Err(open_failed());

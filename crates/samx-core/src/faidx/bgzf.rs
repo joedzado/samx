@@ -86,7 +86,10 @@ fn le16(b: &[u8]) -> usize {
 enum BlockErr {
     /// Not BGZF but a gzip member (htslib switches to gzip mode, which cannot be indexed/seeked).
     Gzip,
+    /// A `bgzf_read_block` failure.
     Other(String),
+    /// A `bgzf_uncompress` failure.
+    Uncompress(String),
 }
 
 /// Read as many bytes as available into `buf` (`hread` semantics).
@@ -201,8 +204,9 @@ impl ByteReader {
         loop {
             let start = self.next;
             let mut h = [0u8; HEADER_LEN];
-            let n =
-                read_full(&mut self.file, &mut h).map_err(|e| BlockErr::Other(e.to_string()))?;
+            let n = read_full(&mut self.file, &mut h).map_err(|_| {
+                BlockErr::Other(format!("Failed to read BGZF header at offset {start}"))
+            })?;
             if n == 0 {
                 return Ok(None);
             }
@@ -231,17 +235,19 @@ impl ByteReader {
                 )));
             }
             let mut cdata = vec![0u8; block_len - HEADER_LEN];
-            let got = read_full(&mut self.file, &mut cdata)
-                .map_err(|e| BlockErr::Other(e.to_string()))?;
-            if got != cdata.len() {
+            let got = read_full(&mut self.file, &mut cdata).map_or(-1, |g| g as i64);
+            if got != cdata.len() as i64 {
                 return Err(BlockErr::Other(format!(
                     "Failed to read BGZF block data at offset {start} expected {} bytes; hread returned {got}",
                     cdata.len()
                 )));
             }
             self.next = start + block_len as u64;
+            // `bgzf_uncompress` (libdeflate): 1 for bad data, 3 when it does not fit a block.
+            let inflate_failed =
+                |code: u8| BlockErr::Uncompress(format!("Inflate operation failed: {code}"));
             if cdata.len() < FOOTER_LEN {
-                return Err(BlockErr::Other("Inflate operation failed".into()));
+                return Err(inflate_failed(1));
             }
             let crc = u32::from_le_bytes([
                 cdata[cdata.len() - 8],
@@ -257,15 +263,21 @@ impl ByteReader {
                     &mut out,
                     FlushDecompress::Finish,
                 )
-                .map_err(|_| BlockErr::Other("Inflate operation failed".into()))?;
+                .map_err(|_| inflate_failed(1))?;
             if status != Status::StreamEnd {
-                return Err(BlockErr::Other("Inflate operation failed".into()));
+                return Err(inflate_failed(
+                    if d.total_out() as usize == MAX_BLOCK_SIZE {
+                        3
+                    } else {
+                        1
+                    },
+                ));
             }
             out.truncate(d.total_out() as usize);
             let mut c = Crc::new();
             c.update(&out);
             if c.sum() != crc {
-                return Err(BlockErr::Other("BGZF CRC32 checksum mismatch".into()));
+                return Err(BlockErr::Uncompress("CRC32 checksum mismatch".into()));
             }
             if out.is_empty() {
                 continue; // empty block (e.g. the EOF marker): skipped
@@ -327,13 +339,18 @@ impl ByteReader {
                     self.failed = true;
                     false
                 }
-                Err(BlockErr::Other(m)) => {
-                    self.last_error = Some(m);
-                    self.failed = true;
-                    false
-                }
+                Err(BlockErr::Other(m)) => self.fail_logged("bgzf_read_block", m),
+                Err(BlockErr::Uncompress(m)) => self.fail_logged("bgzf_uncompress", m),
             },
         }
+    }
+
+    /// A logged read failure (`refill` then returns false).
+    fn fail_logged(&mut self, func: &str, m: String) -> bool {
+        super::index::log_error(func, &m);
+        self.last_error = Some(m);
+        self.failed = true;
+        false
     }
 
     /// `bgzf_getc`: next byte, or `None` at EOF/error.

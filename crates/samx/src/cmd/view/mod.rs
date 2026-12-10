@@ -878,6 +878,9 @@ fn run_records(
             }
         } else if msg.starts_with("reference sequence not found") {
             ": No such file or directory".to_string()
+        } else if noodles::cram::samx_log::is_logged(&e) {
+            // A CRAM reference that could not be loaded: the lookup's errno.
+            format!(": {msg}")
         } else {
             match e.raw_os_error() {
                 Some(_) => format!(": {}", errno_text(&e)),

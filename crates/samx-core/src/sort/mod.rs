@@ -188,22 +188,23 @@ struct Ctx<'a> {
 pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
     let n_threads = cfg.threads.max(1);
     let io_threads = cfg.io_threads.max(1);
-    let (mut input, header) = match Input::open(&cfg.input, cfg.reference.clone(), io_threads) {
-        Ok(x) => x,
-        Err(OpenError::Open(e)) => {
-            return Err(SortError::sort(format!(
-                "can't open \"{}\": {}",
-                cfg.input,
-                errno_text(&e)
-            )));
-        }
-        Err(OpenError::Header) => {
-            return Err(SortError::sort(format!(
-                "failed to read header from \"{}\"",
-                cfg.input
-            )));
-        }
-    };
+    let (mut input, header) =
+        match Input::open_set_block_size(&cfg.input, cfg.reference.clone(), io_threads) {
+            Ok(x) => x,
+            Err(OpenError::Open(e)) => {
+                return Err(SortError::sort(format!(
+                    "can't open \"{}\": {}",
+                    cfg.input,
+                    errno_text(&e)
+                )));
+            }
+            Err(OpenError::Header) => {
+                return Err(SortError::sort(format!(
+                    "failed to read header from \"{}\"",
+                    cfg.input
+                )));
+            }
+        };
     input.set_decode_md(cfg.decode_md);
     let large_pos = header
         .parsed()

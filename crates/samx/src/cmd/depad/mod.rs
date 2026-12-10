@@ -160,9 +160,10 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
 
     // `fai_path` + `fai_load3(.., FAI_CREATE)`: a FASTA that cannot be loaded is no FASTA.
     let reference = ga.reference.clone();
-    let mut fai = reference
-        .as_deref()
-        .and_then(|r| Faidx::load3(r, None, None, FaFormat::Fasta).ok());
+    let mut fai = reference.as_deref().and_then(|r| {
+        let fn_fai = samx_core::faidx::fai_path(r);
+        Faidx::load3(r, fn_fai.as_deref(), None, FaFormat::Fasta).ok()
+    });
 
     let (read_threads, _) = match &kind_level {
         Ok((k, _)) => io_threads(&ga, *k),
@@ -1180,7 +1181,8 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> 
             rb::cg_last(rec);
         }
         let written = match w {
-            Out::Rw(w) => w.write_record(h_out, rec),
+            // `sam_write1(out, h, b)` gets the input header, not the fixed one written.
+            Out::Rw(w) => w.write_record(h, rec),
             Out::Sam(o) => {
                 line.clear();
                 samx_core::raw::sam::format_record(&names, rec, &mut line)

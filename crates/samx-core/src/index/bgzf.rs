@@ -14,7 +14,7 @@ use std::thread;
 
 use super::deflate::{Compressor, Decompressor, crc32};
 
-const BLOCK_HEADER_LENGTH: usize = 18;
+pub const BLOCK_HEADER_LENGTH: usize = 18;
 const BLOCK_FOOTER_LENGTH: usize = 8;
 /// `BGZF_MAX_BLOCK_SIZE`
 pub(crate) const MAX_BLOCK_SIZE: usize = 0x10000;
