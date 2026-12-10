@@ -82,7 +82,8 @@ impl Source {
         samx_core::hts_log::set_opened_eof(eof);
         let reader = AlignmentReader::from_reader(Box::new(br), &opts);
         samx_core::hts_log::take_opened_eof();
-        let mut reader = reader?;
+        let mut reader =
+            reader.inspect_err(|e| samx_core::hts_log::reference_open_failed(path, e))?;
         if reader.format() == Format::Cram {
             reader.disable_cram_md();
         }

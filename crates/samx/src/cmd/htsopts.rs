@@ -747,6 +747,49 @@ pub fn hd_to_top(header: &mut Header) -> std::io::Result<()> {
     }
 }
 
+/// `hts_hopen`'s format check of the input `path`: htslib detects a format it cannot open for
+/// reading (an index, unknown binary data), logs `hts_hopen`'s and `hts_open_format`'s lines
+/// and fails the open with `ENOEXEC`. `true` when that happened. Standard input and paths that
+/// cannot be read are left to the reader.
+pub fn hopen_exec_format_error(path: &str) -> bool {
+    use std::io::Read;
+    let path = path.split_once("##idx##").map_or(path, |(f, _)| f);
+    if path == "-" {
+        return false;
+    }
+    let Ok(f) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut head = Vec::with_capacity(2048);
+    if f.take(2048).read_to_end(&mut head).is_err() {
+        return false;
+    }
+    exec_format_error(&head, path)
+}
+
+/// [`hopen_exec_format_error`] for standard input, from what is left of it (a command that
+/// opens `-` again, as ampliconstats does, reads on from where the first reader stopped). It
+/// only peeks at the standard input buffer: nothing is consumed.
+pub fn stdin_exec_format_error() -> bool {
+    use std::io::BufRead;
+    let mut lock = std::io::stdin().lock();
+    let head = match lock.fill_buf() {
+        Ok(h) => h,
+        Err(_) => return false,
+    };
+    exec_format_error(head, "-")
+}
+
+fn exec_format_error(head: &[u8], path: &str) -> bool {
+    match super::quickcheck::detect::detect(head, path) {
+        Some(fmt) if !fmt.openable() => {
+            samx_core::hts_log::open_failed(path, samx_core::hts_log::ENOEXEC, true);
+            true
+        }
+        _ => false,
+    }
+}
+
 /// Whether `path` is a text (or gzip/BGZF text) file that is not an alignment file: its first
 /// line is neither a `@` header line nor a SAM record (fewer than 11 tab-separated fields).
 /// htslib's `sam_hdr_read` fails on such input, which the commands report in their own words.

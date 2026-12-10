@@ -385,6 +385,15 @@ impl Run {
             // htslib finds no header; ampliconstats exits without a word.
             return Err(());
         }
+        let exec_format_error = if path == "-" {
+            htsopts::stdin_exec_format_error()
+        } else {
+            htsopts::hopen_exec_format_error(path)
+        };
+        if exec_format_error {
+            eprintln!("samtools ampliconstats: Cannot open input file \"{path}\": Exec format error");
+            return Err(());
+        }
         match Input::open(path, self.ga.input_reference(), threads) {
             Ok((mut i, h)) => {
                 i.set_decode_md(super::ampliconclip::decode_md(&self.ga));

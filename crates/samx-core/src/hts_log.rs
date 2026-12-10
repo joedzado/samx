@@ -25,6 +25,13 @@ pub struct Errno {
     text: String,
 }
 
+impl Errno {
+    /// An error with errno `code` that displays as `text`.
+    pub fn with_text(code: i32, text: String) -> Self {
+        Self { code, text }
+    }
+}
+
 impl fmt::Display for Errno {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.text)
@@ -50,10 +57,38 @@ pub fn from_os(e: io::Error) -> io::Error {
 /// The `errno` of an error made by [`from_os`] (or a plain OS error).
 pub fn errno_of(e: &io::Error) -> Option<i32> {
     e.raw_os_error().or_else(|| {
-        e.get_ref()
-            .and_then(|i| i.downcast_ref::<Errno>())
-            .map(|x| x.code)
+        let inner = e.get_ref()?;
+        if inner.is::<ReferenceLoadFailed>() {
+            return Some(EINVAL);
+        }
+        inner.downcast_ref::<Errno>().map(|x| x.code)
     })
+}
+
+/// `hts_open_format` of a CRAM whose `reference=` FASTA `cram_load_reference` could not load
+/// (`refs_load_fai` logged why): the open fails with `EINVAL`. Shows as `strerror(EINVAL)`.
+#[derive(Debug)]
+pub struct ReferenceLoadFailed;
+
+impl fmt::Display for ReferenceLoadFailed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&strerror(EINVAL))
+    }
+}
+
+impl std::error::Error for ReferenceLoadFailed {}
+
+/// The error for [`ReferenceLoadFailed`].
+pub fn reference_load_failed() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, ReferenceLoadFailed)
+}
+
+/// `hts_open_format`'s failure line for an open of `path` that failed loading the CRAM
+/// reference (after `refs_load_fai`'s lines); other errors log nothing here.
+pub fn reference_open_failed(path: &str, e: &io::Error) {
+    if e.get_ref().is_some_and(|i| i.is::<ReferenceLoadFailed>()) {
+        open_failed(path, EINVAL, false);
+    }
 }
 
 pub const ENOENT: i32 = 2;
@@ -112,6 +147,12 @@ pub fn open_failed(path: &str, errno: i32, hopen_ok: bool) {
 pub fn open_failed_io(path: &str, e: &io::Error) {
     let code = errno_of(e).unwrap_or(0);
     open_failed(path, code, code == EISDIR);
+}
+
+/// [`open_failed`] for an output `hopen` could not create (`e` from `File::create`): the
+/// failure is `hopen`'s own, so only `hts_open_format` logs. The `##idx##` part is dropped.
+pub fn create_failed(path: &str, e: &io::Error) {
+    open_failed(path, errno_of(e).unwrap_or(0), false);
 }
 
 /// An open that htslib failed after logging why: the error shows as the `errno` it left

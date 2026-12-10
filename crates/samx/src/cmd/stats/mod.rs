@@ -393,6 +393,13 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
                 i
             }
             Err(_) => {
+                // `sam_index_load2`: `hts_idx_load3`'s lines (CRAM and FASTQ log other lines or none).
+                if matches!(
+                    reader.format(),
+                    samx_core::io::Format::Sam | samx_core::io::Format::SamGz | samx_core::io::Format::Bam
+                ) {
+                    samx_core::hts_log::idx_failure(&bam_fname, bam_idx_fname.as_deref());
+                }
                 if let Some(i) = &bam_idx_fname {
                     eprintln!("Invalid index file '{i}'");
                 }

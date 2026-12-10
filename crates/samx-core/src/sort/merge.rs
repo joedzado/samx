@@ -494,6 +494,8 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         });
     }
     let mut tbls = Vec::new();
+    // The BED regions' references each input's header lacks (`hts_itr_regions` warns of them).
+    let mut unknown_bed_refs: Vec<Vec<Vec<u8>>> = Vec::new();
     let mut reset_order = false;
     for (i, p) in pending.iter().enumerate() {
         let path = &cfg.inputs[i];
@@ -516,6 +518,19 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         header
             .sync_ln()
             .map_err(|_| SortError::sort(format!("failed to read header from \"{path}\"")))?;
+        if let Some(list) = &cfg.bed_regions {
+            let refs = header.parsed().reference_sequences();
+            let mut unknown: Vec<Vec<u8>> = Vec::new();
+            for r in list {
+                if let Region::Ref { name, .. } = r
+                    && !refs.contains_key(&name[..])
+                    && !unknown.contains(name)
+                {
+                    unknown.push(name.clone());
+                }
+            }
+            unknown_bed_refs.push(unknown);
+        }
         let rg = cfg.attach_rg.then(|| rg_from_name(path));
         let tbl = merged
             .add_header(&header, cfg.combine_rg, cfg.combine_pg, true, rg.as_deref())
@@ -558,7 +573,19 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
     }
     for (i, p) in pending.iter().enumerate() {
         match p.rx.recv() {
-            Ok(Msg::Ready) => {}
+            Ok(Msg::Ready) => {
+                // `sam_itr_regions` on this input's header: one warning per BED reference it
+                // lacks (in BED order; htslib's list follows its hash table, the same for one).
+                for name in unknown_bed_refs.get(i).into_iter().flatten() {
+                    crate::hts_log::warning(
+                        "hts_itr_regions",
+                        format_args!(
+                            "Region '{}' specifies an unknown reference name. Continue anyway",
+                            String::from_utf8_lossy(name)
+                        ),
+                    );
+                }
+            }
             _ => {
                 // `idx_find_and_load` logs why: no index file for this input.
                 let ext = if cfg.inputs[i].ends_with(".cram") {

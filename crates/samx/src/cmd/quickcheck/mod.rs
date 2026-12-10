@@ -189,7 +189,9 @@ pub(crate) fn hts_open<R: Read + 'static>(
                 },
             ));
         }
-        let mut reader = AlignmentReader::from_reader(input, ropts).ok()?;
+        let mut reader = AlignmentReader::from_reader(input, ropts)
+            .inspect_err(|e| samx_core::hts_log::reference_open_failed(path, e))
+            .ok()?;
         let header = reader.read_header().ok()?;
         let lines = samhdr::parse_lines(header.text()).ok()?;
         return Some((

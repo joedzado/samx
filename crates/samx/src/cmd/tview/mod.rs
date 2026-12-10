@@ -231,6 +231,10 @@ pub(crate) fn run_impl(args: &[String], extra: usize, print: bool) -> Result<u8>
     // alignment (`sam_index_load2(fp, fn, fn)` with `fn` the second argument, `##idx##` and all),
     // which no alignment file can satisfy.
     let index_is_aln = fn_idx.is_some();
+    if super::htsopts::hopen_exec_format_error(&aln) {
+        eprintln!("samtools tview: can't open \"{aln}\": Exec format error");
+        return Ok(1);
+    }
     let input = match Input::open(&aln, None, !index_is_aln, &opts) {
         Ok(i) => i,
         Err(OpenError::Open(m)) => {

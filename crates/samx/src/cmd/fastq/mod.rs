@@ -1161,6 +1161,7 @@ fn main_bam2fq(command: &str, args: &[String]) -> u8 {
         match Out::open(name, &cfg) {
             Ok(x) => outs.push(x),
             Err(e) => {
+                samx_core::hts_log::create_failed(name, &e);
                 print_error("bam2fq", &format!("{err}: {}", errno_text(&e)));
                 return 1;
             }

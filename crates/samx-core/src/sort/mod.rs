@@ -147,7 +147,7 @@ impl Drop for Temps {
 }
 
 /// Create a new temporary file exclusively (`"wbx1"`), retrying with a `-NNN` suffix when the
-/// name exists.
+/// name exists. Every failed `sam_open_format` logs `hts_open_format`'s line.
 fn create_temp(prefix: &str, counter: usize) -> Result<(PathBuf, File), SortError> {
     const MAX_TRIES: usize = 1000;
     let mut tries = 0;
@@ -157,7 +157,11 @@ fn create_temp(prefix: &str, counter: usize) -> Result<(PathBuf, File), SortErro
         } else {
             format!("{prefix}.{counter:04}.bam")
         };
-        match OpenOptions::new().write(true).create_new(true).open(&name) {
+        let opened = OpenOptions::new().write(true).create_new(true).open(&name);
+        if let Err(e) = &opened {
+            crate::hts_log::create_failed(&name, e);
+        }
+        match opened {
             Ok(f) => return Ok((PathBuf::from(name), f)),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && tries < MAX_TRIES => tries += 1,
             Err(e) => {

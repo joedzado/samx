@@ -135,7 +135,11 @@ impl StatReader {
                 }
             }
         }
-        Self::from_input_ref(input, threads, minimal, reference, header_pool)
+        Self::from_input_ref(input, threads, minimal, reference, header_pool).inspect_err(|e| {
+            if let OpenError::Open(e) = e {
+                crate::hts_log::reference_open_failed(path, e);
+            }
+        })
     }
 
     /// Like [`StatReader::open`] on an already-open input, without a reference (also used by
