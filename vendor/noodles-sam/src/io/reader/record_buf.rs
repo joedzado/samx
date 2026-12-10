@@ -346,10 +346,11 @@ mod tests {
             Ok(Some(1))
         );
 
-        assert!(matches!(
+        // samx patch: `*` (no mate reference) like any unknown name.
+        assert_eq!(
             parse_mate_reference_sequence_id(&header, reference_sequence_id, b"*"),
-            Err(ParseError::InvalidMateReferenceSequenceId(_))
-        ));
+            Ok(None)
+        );
 
         assert_eq!(
             parse_mate_reference_sequence_id(&header, reference_sequence_id, b"sq2"),
