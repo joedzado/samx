@@ -390,9 +390,12 @@ pub fn run(args: &[String]) -> Result<u8> {
             },
             Ev::Opt(code::WRITE_INDEX, _) => {}
             Ev::Opt(code::VERBOSITY, Some(v)) => {
-                if parse_int_value(&v).is_none() {
-                    eprintln!("Invalid verbosity value.");
-                    return usage_err();
+                match parse_int_value(&v) {
+                    Some(n) => samx_core::hts_log::set_verbosity(n),
+                    None => {
+                        eprintln!("Invalid verbosity value.");
+                        return usage_err();
+                    }
                 }
             }
             _ => return usage_err(),
@@ -408,11 +411,13 @@ pub fn run(args: &[String]) -> Result<u8> {
         return usage_err();
     }
     let input = &files[0];
-    let mut reader = match StatReader::open(
+    samx_core::hts_log::set_pool(threads.is_some_and(|n| n > 0));
+    let mut reader = match StatReader::open_mt(
         input,
         threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize),
         true,
         super::htsopts::input_reference(&in_opts),
+        threads.is_some_and(|n| n > 0),
     ) {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {
@@ -431,13 +436,14 @@ pub fn run(args: &[String]) -> Result<u8> {
     };
     reader.set_hts_thread_pool(threads.is_some_and(|n| n > 0));
     let mut s = Stat::default();
-    if reader
-        .for_each(|c| {
-            s.add(c);
-            true
-        })
-        .is_err()
-    {
+    if let Err(m) = reader.for_each(|c| {
+        s.add(c);
+        true
+    }) {
+        // The BGZF / BAM record lines htslib logged while reading.
+        if m.starts_with("[E::bgzf") || m.starts_with("[E::bam_aux") {
+            samx_core::hts_log::error_lines(&m);
+        }
         eprintln!("samtools flagstat: error reading from \"{input}\"");
         return Ok(1);
     }

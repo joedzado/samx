@@ -49,15 +49,18 @@ pub enum OpenError {
     Header,
 }
 
-fn open_stream(path: &str) -> io::Result<Box<dyn Read + Send>> {
+/// The input and its `bgzf_check_EOF` verdict (taken before anything is read from it).
+fn open_stream(path: &str) -> io::Result<(Box<dyn Read + Send>, Option<bool>)> {
     if path == "-" {
-        return Ok(Box::new(io::stdin()));
+        let eof = crate::hts_log::check_eof_path(path);
+        return Ok((Box::new(io::stdin()), eof));
     }
-    let f = File::open(path)?;
+    let mut f = File::open(path).map_err(crate::hts_log::from_os)?;
     if f.metadata().is_ok_and(|m| m.is_dir()) {
-        return Err(io::Error::from_raw_os_error(21));
+        return Err(crate::hts_log::from_os(io::Error::from_raw_os_error(21)));
     }
-    Ok(Box::new(f))
+    let eof = crate::hts_log::check_eof(&mut f);
+    Ok((Box::new(f), eof))
 }
 
 impl Input {
@@ -68,7 +71,10 @@ impl Input {
         threads: usize,
     ) -> Result<(Self, Header), OpenError> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-        let mut stream = open_stream(path).map_err(OpenError::Open)?;
+        let (mut stream, eof) = open_stream(path).map_err(|e| {
+            crate::hts_log::open_failed_io(path, &e);
+            OpenError::Open(e)
+        })?;
         // Enough to hold the first BGZF block (at most 64 KiB) for format detection.
         let mut head = vec![0u8; 0x10000 + 32];
         let n = read_full(&mut stream, &mut head).map_err(OpenError::Open)?;
@@ -88,8 +94,13 @@ impl Input {
         let chained: Stream = io::Cursor::new(head).chain(stream);
         if is_bam {
             let workers = if threads > 1 { threads as i32 } else { 0 };
+            crate::hts_log::set_opened_eof(eof);
             let mut r = BgzfReader::with_read_thread(chained, workers);
-            let header = read_bam_header(&mut r).map_err(|_| OpenError::Header)?;
+            r.warn_if_eof_absent();
+            let header = read_bam_header(&mut r).map_err(|e| {
+                log_header_failure(&e);
+                OpenError::Header
+            })?;
             let n_targets = header.parsed().reference_sequences().len() as i32;
             return Ok((
                 Self {
@@ -368,7 +379,7 @@ impl TempReader {
     pub fn open(path: &std::path::Path, n_targets: i32, threads: i32) -> io::Result<Self> {
         let f = File::open(path)?;
         let mut r = BgzfReader::with_threads(BufReader::with_capacity(1 << 16, f), threads);
-        read_bam_header(&mut r)?;
+        read_bam_header(&mut r).map_err(|(e, _)| e)?;
         Ok(Self { r, n_targets })
     }
 
@@ -377,19 +388,38 @@ impl TempReader {
     }
 }
 
-/// `bam_hdr_read` via noodles (as [`AlignmentReader::read_header`] does for BAM).
-fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> io::Result<Header> {
+/// `bam_hdr_read` via noodles (as [`AlignmentReader::read_header`] does for BAM). A BGZF failure
+/// is returned as the error of its first read (`Invalid BAM binary header`) or a later one.
+fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> Result<Header, (io::Error, bool)> {
     let mut br = bam::io::Reader::from(BgzfRead(r));
     let mut hr = br.header_reader();
-    hr.read_magic_number()?;
+    hr.read_magic_number().map_err(|e| (e, true))?;
     let mut text = Vec::new();
-    {
-        let mut raw = hr.raw_sam_header_reader()?;
-        raw.read_to_end(&mut text)?;
-        raw.discard_to_end()?;
+    let rest = (|| {
+        {
+            let mut raw = hr.raw_sam_header_reader()?;
+            raw.read_to_end(&mut text)?;
+            raw.discard_to_end()?;
+        }
+        let refs = hr.read_reference_sequences()?;
+        Header::from_text_and_refs(text, refs)
+    })();
+    rest.map_err(|e| (e, false))
+}
+
+/// What `bam_hdr_read` logs when a BGZF read fails.
+fn log_header_failure((e, magic): &(io::Error, bool)) {
+    if crate::index::bgzf::BgzfError::of(e).is_some() {
+        eprintln!("{e}");
+        crate::hts_log::error(
+            "bam_hdr_read",
+            if *magic {
+                "Invalid BAM binary header"
+            } else {
+                "Error reading BGZF stream"
+            },
+        );
     }
-    let refs = hr.read_reference_sequences()?;
-    Header::from_text_and_refs(text, refs)
 }
 
 /// htslib's SAM parser repairs a few inconsistencies on input (same as `samx view`): unknown or

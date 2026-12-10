@@ -489,6 +489,7 @@ impl Global {
                 Some(n) => {
                     self.nthreads = n;
                     self.threads_given = true;
+                    samx_core::hts_log::set_pool(n > 0);
                     true
                 }
                 None => {
@@ -501,11 +502,15 @@ impl Global {
                 true
             }
             code::VERBOSITY => {
-                if parse_int_value(optarg).is_none() {
-                    eprintln!("Invalid verbosity value.");
-                    false
-                } else {
-                    true
+                match parse_int_value(optarg) {
+                    Some(n) => {
+                        samx_core::hts_log::set_verbosity(n);
+                        true
+                    }
+                    None => {
+                        eprintln!("Invalid verbosity value.");
+                        false
+                    }
                 }
             }
             _ => {

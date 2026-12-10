@@ -18,6 +18,7 @@ use std::io::{self, BufRead, BufReader, Cursor, Read, Write};
 
 use anyhow::Result;
 use samx_core::header::{Header, line_tag};
+use samx_core::hts_log;
 use samx_core::io::{AlignmentReader, ReaderOptions};
 
 use super::htsopts::{self, Ev, Global, hd_to_top};
@@ -179,6 +180,8 @@ enum Kind {
 /// An opened input with its first bytes inspected.
 struct Source {
     kind: Kind,
+    /// `bgzf_check_EOF` of the file (`Some(false)`: no EOF block).
+    eof: Option<bool>,
     /// The stream positioned after what [`bam::scan_header`] consumed (stdin only: it cannot
     /// be reopened).
     stdin: Option<BufReader<Box<dyn Read>>>,
@@ -186,10 +189,12 @@ struct Source {
 
 fn open_source(path: &str) -> io::Result<Source> {
     let is_stdin = path == "-";
-    let inner: Box<dyn Read> = if is_stdin {
-        Box::new(io::stdin())
+    let (inner, eof): (Box<dyn Read>, Option<bool>) = if is_stdin {
+        (Box::new(io::stdin()), hts_log::check_eof_path(path))
     } else {
-        Box::new(File::open(path)?)
+        let mut f = File::open(path)?;
+        let eof = hts_log::check_eof(&mut f);
+        (Box::new(f), eof)
     };
     let mut r = BufReader::with_capacity(1 << 16, inner);
     let head = r.fill_buf()?;
@@ -206,6 +211,7 @@ fn open_source(path: &str) -> io::Result<Source> {
     };
     Ok(Source {
         kind,
+        eof,
         stdin: is_stdin.then_some(r),
     })
 }
@@ -226,7 +232,10 @@ fn load_header_file(f: &str) -> Result<Header, HeaderError> {
         let mut head = Vec::new();
         File::open(f)
             .and_then(|file| file.take(1 << 16).read_to_end(&mut head))
-            .map_err(|_| HeaderError::Open)?;
+            .map_err(|e| {
+                hts_log::open_failed_io(f, &e);
+                HeaderError::Open
+            })?;
         let text = if head.starts_with(b"CRAM") {
             None
         } else if head.starts_with(&[0x1f, 0x8b]) {
@@ -315,21 +324,23 @@ fn write_all(
             Some(s) => bam::copy_raw(s, out, &mut buf, &mut ebuf),
             None => {
                 let mut file =
-                    File::open(&*name).map_err(|e| format!("fail to open file '{name}': {e}"))?;
+                    File::open(&*name).map_err(|e| {
+                        format!("fail to open file '{name}': {}", hts_log::errno_text(&e))
+                    })?;
                 bam::copy_file(out, &mut file, p.offset, &mut buf, &mut ebuf)
             }
         };
         match copied {
             Ok(()) => {}
             Err(bam::CopyError::Truncated) => {
-                return Err(format!("[main_cat] ERROR: truncated file?: '{name}'."));
+                return Err(format!("[bam_cat] ERROR: truncated file?: '{name}'."));
             }
             Err(bam::CopyError::Read(e)) => return Err(format!("error reading '{name}': {e}")),
             Err(bam::CopyError::Write(e)) => return Err(werr(e)),
         }
         if !bam::tail_is_eof(&ebuf) {
             eprintln!(
-                "[main_cat] WARNING: Unexpected block structure in file '{name}'. Possible output corruption."
+                "[bam_cat] WARNING: Unexpected block structure in file '{name}'. Possible output corruption."
             );
             out.write_all(&ebuf).map_err(werr)?;
         }
@@ -400,7 +411,12 @@ pub fn run(args: &[String]) -> Result<u8> {
     let first = match open_source(infns[0].split_once("##idx##").map_or(&infns[0], |(f, _)| f)) {
         Ok(s) => s,
         Err(e) => {
-            error(format!("failed to open file '{}': {e}", infns[0]));
+            hts_log::open_failed_io(infns[0].split_once("##idx##").map_or(&infns[0], |(f, _)| f), &e);
+            error(format!(
+                "failed to open file '{}': {}",
+                infns[0],
+                hts_log::errno_text(&e)
+            ));
             return Ok(1);
         }
     };
@@ -449,12 +465,22 @@ fn cat_bam(
         let src = match first.take().map_or_else(|| open_source(name), Ok) {
             Ok(s) => s,
             Err(e) => {
-                error(format!("fail to open file '{name}': {e}"));
+                hts_log::open_failed_io(name.split_once("##idx##").map_or(name, |(f, _)| f), &e);
+                error(format!(
+                    "fail to open file '{name}': {}",
+                    hts_log::errno_text(&e)
+                ));
                 return 1;
             }
         };
         let scan = match src.kind {
-            Kind::Bam(s) => s,
+            Kind::Bam(s) => {
+                // `sam_hdr_read` -> `bam_hdr_read` checks the EOF block.
+                if src.eof == Some(false) {
+                    hts_log::bam_hdr_read_eof_warning();
+                }
+                s
+            }
             Kind::BamDamaged(e) => {
                 eprintln!(
                     "[cat_check_merge_hdr] ERROR: header reading for file '{name}' filed: {e}."
@@ -525,7 +551,10 @@ fn cat_bam(
     let mut out = match open_out(outname) {
         Ok(o) => o,
         Err(e) => {
-            error(format!("fail to open output file '{outname}': {e}"));
+            error(format!(
+                "fail to open output file '{outname}': {}",
+                hts_log::errno_text(&e)
+            ));
             return 1;
         }
     };

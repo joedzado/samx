@@ -105,14 +105,15 @@ pub(crate) fn open_input(path: &str) -> io::Result<Input> {
 /// Like [`open_input`], for consumers that read on another thread.
 pub(crate) fn open_input_send(path: &str) -> io::Result<Box<dyn BufRead + Send>> {
     if path == STDIO {
+        crate::hts_log::set_opened_eof(crate::hts_log::check_eof_path(STDIO));
         return Ok(Box::new(BufReader::with_capacity(1 << 16, io::stdin())));
     }
-    let file = File::open(Path::new(path)).map_err(|e| {
-        io::Error::new(
-            e.kind(),
-            format!("failed to open \"{path}\" for reading: {e}"),
-        )
-    })?;
+    // The error keeps its errno but displays as `strerror` alone, as the commands print it
+    // after their own `: `.
+    let mut file = File::open(Path::new(path)).map_err(crate::hts_log::from_os)?;
+    // `bgzf_check_EOF`, for the BAM header reader of whatever reads this input (the error of
+    // a directory only shows on the first read).
+    crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut file));
     Ok(Box::new(BufReader::with_capacity(1 << 16, file)))
 }
 
@@ -158,7 +159,17 @@ impl AlignmentReader {
     /// A `file##idx##index` name opens `file` (htslib `hts_open` drops the index part).
     pub fn open(path: &str, opts: &ReaderOptions) -> io::Result<Self> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-        let mut r = Self::from_reader(open_input(path)?, opts)?;
+        let mut input = open_input(path).inspect_err(|e| crate::hts_log::open_failed_io(path, e))?;
+        // A directory opens but cannot be read: `hts_hopen` is what fails.
+        input
+            .fill_buf()
+            .map_err(crate::hts_log::from_os)
+            .inspect_err(|e| crate::hts_log::open_failed_io(path, e))?;
+        let r = Self::from_reader(input, opts);
+        // The EOF verdict of this file belongs to its BGZF reader (taken there), not to whatever
+        // reader is built next.
+        crate::hts_log::take_opened_eof();
+        let mut r = r?;
         r.set_name_prefix(path);
         Ok(r)
     }
@@ -349,17 +360,37 @@ impl AlignmentReader {
                 sam_header(text, self.fai_list.as_deref())
             }
             Inner::Bam(r) => {
-                r.header_reader().read_magic_number()?;
-                // All `l_text` bytes, NUL padding included (`bam_hdr_read`; noodles' text
-                // reader stops at the padding).
-                let inner = r.get_mut();
-                let mut l_text = [0u8; 4];
-                inner.read_exact(&mut l_text)?;
-                inner
-                    .take(u64::from(u32::from_le_bytes(l_text)))
-                    .read_to_end(&mut text)?;
-                let refs = r.header_reader().read_reference_sequences()?;
-                Header::from_text_and_refs(text, refs)
+                r.get_ref().warn_if_eof_absent();
+                let mut magic = true;
+                let res = (|| {
+                    r.header_reader().read_magic_number()?;
+                    magic = false;
+                    // All `l_text` bytes, NUL padding included (`bam_hdr_read`; noodles' text
+                    // reader stops at the padding).
+                    let inner = r.get_mut();
+                    let mut l_text = [0u8; 4];
+                    inner.read_exact(&mut l_text)?;
+                    inner
+                        .take(u64::from(u32::from_le_bytes(l_text)))
+                        .read_to_end(&mut text)?;
+                    let refs = r.header_reader().read_reference_sequences()?;
+                    Header::from_text_and_refs(text, refs)
+                })();
+                if let Err(e) = &res {
+                    // A BGZF failure inside `bam_hdr_read`, logged as htslib does.
+                    if crate::index::bgzf::BgzfError::of(e).is_some() {
+                        eprintln!("{e}");
+                        crate::hts_log::error(
+                            "bam_hdr_read",
+                            if magic {
+                                "Invalid BAM binary header"
+                            } else {
+                                "Error reading BGZF stream"
+                            },
+                        );
+                    }
+                }
+                res
             }
             Inner::Cram(r) => {
                 let mut header = read_cram_header(r)?;
