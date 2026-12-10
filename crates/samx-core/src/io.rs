@@ -180,7 +180,7 @@ impl AlignmentReader {
         // The EOF verdict of this file belongs to its BGZF reader (taken there), not to whatever
         // reader is built next.
         crate::hts_log::take_opened_eof();
-        let mut r = r?;
+        let mut r = r.inspect_err(|e| crate::hts_log::reference_open_failed(path, e))?;
         r.set_name_prefix(path);
         Ok(r)
     }
@@ -771,10 +771,12 @@ pub fn open_output(path: &str) -> io::Result<Output> {
         Ok(Box::new(BufWriter::with_capacity(1 << 16, io::stdout())))
     } else {
         let file = File::create(Path::new(path)).map_err(|e| {
-            io::Error::new(
-                e.kind(),
-                format!("failed to open \"{path}\" for writing: {e}"),
-            )
+            let msg = format!("failed to open \"{path}\" for writing: {e}");
+            // The errno stays with the error (`hts_log::errno_of`).
+            match e.raw_os_error() {
+                Some(code) => io::Error::new(e.kind(), crate::hts_log::Errno::with_text(code, msg)),
+                None => io::Error::new(e.kind(), msg),
+            }
         })?;
         Ok(Box::new(BufWriter::with_capacity(1 << 16, file)))
     }

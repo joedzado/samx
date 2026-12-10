@@ -524,6 +524,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let out = match open_out(&fnout) {
         Ok(o) => o,
         Err(e) => {
+            samx_core::hts_log::create_failed(&fnout, &e);
             eprintln!(
                 "samtools ampliconclip: cannot open output file: {}",
                 errno_text(&e)
@@ -552,6 +553,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         let o = match open_out(name) {
             Ok(o) => o,
             Err(e) => {
+                samx_core::hts_log::create_failed(name, &e);
                 eprintln!(
                     "samtools ampliconclip: cannot open rejects file: {}",
                     errno_text(&e)

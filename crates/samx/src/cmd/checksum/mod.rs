@@ -487,7 +487,12 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
                 Err(e) => {
                     let _ = std::io::stdout().flush();
-                    eprintln!("{optarg}: {}", errno_text(&e));
+                    // `perror(optarg)`: an empty name prints the message alone.
+                    if optarg.is_empty() {
+                        eprintln!("{}", errno_text(&e));
+                    } else {
+                        eprintln!("{optarg}: {}", errno_text(&e));
+                    }
                     return Ok(1);
                 }
             },

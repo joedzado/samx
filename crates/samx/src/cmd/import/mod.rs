@@ -434,9 +434,16 @@ fn import(pos: &[String], o: &mut Opts) -> Result<bool> {
                 return Ok(false);
             }
             Err(e) => {
+                // `AlignmentReader::open` logged the failures of the open itself.
+                let logged = e.get_ref().is_some_and(|i| {
+                    i.is::<samx_core::hts_log::Errno>()
+                        || i.is::<samx_core::hts_log::ReferenceLoadFailed>()
+                });
                 // htslib leaves a stale ENOENT behind when it fails for another reason.
                 let e = norm_errno(e);
-                samx_core::hts_log::open_failed_io(&path, &e);
+                if !logged {
+                    samx_core::hts_log::open_failed_io(&path, &e);
+                }
                 perror(&path, &e);
                 return Ok(false);
             }

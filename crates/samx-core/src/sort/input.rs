@@ -70,6 +70,25 @@ impl Input {
         reference: Option<PathBuf>,
         threads: usize,
     ) -> Result<(Self, Header), OpenError> {
+        Self::open_with(path, reference, threads, false)
+    }
+
+    /// [`Input::open`] followed by `hts_set_opt(fp, HTS_OPT_BLOCK_SIZE, ..)` (`samtools sort`),
+    /// which warns for an empty input (a format without an hFILE).
+    pub fn open_set_block_size(
+        path: &str,
+        reference: Option<PathBuf>,
+        threads: usize,
+    ) -> Result<(Self, Header), OpenError> {
+        Self::open_with(path, reference, threads, true)
+    }
+
+    fn open_with(
+        path: &str,
+        reference: Option<PathBuf>,
+        threads: usize,
+        set_block_size: bool,
+    ) -> Result<(Self, Header), OpenError> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
         let (mut stream, eof) = open_stream(path).map_err(|e| {
             crate::hts_log::open_failed_io(path, &e);
@@ -80,12 +99,19 @@ impl Input {
         let n = read_full(&mut stream, &mut head).map_err(OpenError::Open)?;
         head.truncate(n);
         if n == 0 {
+            if set_block_size {
+                crate::hts_log::warning("hts_set_opt", "Cannot change block size for this format");
+            }
             return Err(OpenError::Header);
         }
         let is_bam = head.starts_with(&[0x1f, 0x8b]) && {
             let mut probe = [0u8; 4];
             let mut r = BgzfReader::new(&head[..]);
-            matches!(r.peek_into(&mut probe), Ok(4)) && &probe == b"BAM\x01"
+            match r.peek_into(&mut probe) {
+                Ok(n) => n == 4 && &probe == b"BAM\x01",
+                // `hts_detect_format` inflates what there is of a truncated first block.
+                Err(_) => gzip_peek(&head).starts_with(b"BAM\x01"),
+            }
         };
         let format_ok = head.starts_with(b"CRAM")
             || head.starts_with(&[0x1f, 0x8b])
@@ -119,7 +145,10 @@ impl Input {
             shared_reference: false,
         };
         let buffered: Box<dyn BufRead> = Box::new(BufReader::with_capacity(1 << 16, chained));
-        let mut reader = AlignmentReader::from_reader(buffered, &opts).map_err(OpenError::Open)?;
+        let mut reader = AlignmentReader::from_reader(buffered, &opts).map_err(|e| {
+            crate::hts_log::reference_open_failed(path, &e);
+            OpenError::Open(e)
+        })?;
         reader.set_name_prefix(path);
         let sam = matches!(reader.format(), Format::Sam | Format::SamGz);
         let mut header = reader.read_header().map_err(|_| OpenError::Header)?;
@@ -356,7 +385,9 @@ fn next_bam_record<R: Read>(
     while have < want {
         let step = (want - have).min(1 << 20);
         rec.resize(have + step, 0);
-        let got = r.read(&mut rec[have..have + step]).map_err(io_err)?;
+        let got = r
+            .read(&mut rec[have..have + step])
+            .map_err(|e| body_read_error(&e, rec, have, want))?;
         have += got;
         if got < step {
             return Err(ReadError("[E::bam_read1] Truncated BAM record".into()));
@@ -364,6 +395,41 @@ fn next_bam_record<R: Read>(
     }
     from_bam_block(rec, n_targets)?;
     Ok(true)
+}
+
+/// A BGZF failure while reading a record body of `want` bytes, `have` of them read before the
+/// failing read. `bam_read1` reads the body in three parts (the 32-byte core, the name, the
+/// rest), so htslib's closing `bgzf_read` line counts within the part the failure hit.
+#[cold]
+fn body_read_error(e: &io::Error, rec: &[u8], have: usize, want: usize) -> ReadError {
+    let mut err = ReadError::io(e);
+    if crate::index::bgzf::BgzfError::of(e).is_none() {
+        return err;
+    }
+    let Some(at) = err.0.rfind(" after ") else {
+        return err;
+    };
+    let Some(done) = err.0[at + 7..]
+        .split(' ')
+        .next()
+        .and_then(|d| d.parse::<usize>().ok())
+    else {
+        return err;
+    };
+    let total = have + done;
+    let (done, want) = if total < 32 {
+        (total, 32)
+    } else {
+        let l_qname = usize::from(rec[8]);
+        if total < 32 + l_qname {
+            (total - 32, l_qname)
+        } else {
+            (total - 32 - l_qname, want - 32 - l_qname)
+        }
+    };
+    err.0.truncate(at);
+    err.0.push_str(&format!(" after {done} of {want} bytes"));
+    err
 }
 
 /// A temporary run file written by the sort (BAM).
@@ -403,6 +469,15 @@ fn read_bam_header<R: Read>(r: &mut BgzfReader<R>) -> Result<Header, (io::Error,
         Header::from_bam(text, refs)
     })();
     rest.map_err(|e| (e, false))
+}
+
+/// `decompress_peek_gz`: the first bytes a gzip inflater gets out of `head`, however it ends.
+fn gzip_peek(head: &[u8]) -> Vec<u8> {
+    let mut z = flate2::Decompress::new_gzip(15);
+    let mut out = vec![0u8; 4];
+    let _ = z.decompress(head, &mut out, flate2::FlushDecompress::None);
+    out.truncate(z.total_out() as usize);
+    out
 }
 
 /// What `bam_hdr_read` logs when a BGZF read fails.

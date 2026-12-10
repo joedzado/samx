@@ -331,6 +331,7 @@ fn start_outputs(
         let f = match std::fs::File::create(&name) {
             Ok(f) => f,
             Err(e) => {
+                samx_core::hts_log::create_failed(&name, &e);
                 print_error(&format!(
                     "Failed to open output file '{name}': {}",
                     errno_text(&e)

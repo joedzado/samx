@@ -129,8 +129,6 @@ pub(crate) fn open_fasta(path: &Path) -> io::Result<Fasta> {
         .build_from_path(&fasta)
 }
 
-const EINVAL: i32 = 22;
-
 /// C's `strerror` text for an OS error (Rust appends " (os error N)").
 fn strerror(e: &io::Error) -> String {
     let s = e.to_string();
@@ -560,7 +558,7 @@ pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Reposit
         .map(|p| {
             open_fasta(p).map_err(|_| {
                 log_load_failure(&p.to_string_lossy(), true);
-                io::Error::from_raw_os_error(EINVAL)
+                crate::hts_log::reference_load_failed()
             })
         })
         .transpose()?;

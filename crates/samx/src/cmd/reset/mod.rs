@@ -206,10 +206,8 @@ pub fn run(argv: &[String]) -> Result<u8> {
         Err(()) => None,
         Ok(_) => match ga.open_input(inname, read_threads) {
             Ok(x) => Some(Ok(x)),
-            Err(OpenError::Open(e)) => {
-                samx_core::hts_log::open_failed_io(inname, &e);
-                None
-            }
+            // `open_input` logged htslib's lines.
+            Err(OpenError::Open(_)) => None,
             Err(e) => Some(Err(e)),
         },
     };
@@ -217,7 +215,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
         Ok((kind, level)) => match open_output(&outname) {
             Ok(o) => Some((o, kind, level)),
             Err(e) => {
-                samx_core::hts_log::open_failed_io(&outname, &e);
+                samx_core::hts_log::create_failed(&outname, &e);
                 None
             }
         },

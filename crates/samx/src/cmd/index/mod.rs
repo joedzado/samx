@@ -228,9 +228,13 @@ pub fn run(args: &[String]) -> Result<u8> {
                 return Ok(1);
             }
             Err(BuildError::Unindexable) => {
-                error(format!(
-                    "\"{input}\" is in a format that cannot be usefully indexed"
-                ));
+                if super::htsopts::hopen_exec_format_error(input) {
+                    error(format!("failed to open \"{input}\": Exec format error"));
+                } else {
+                    error(format!(
+                        "\"{input}\" is in a format that cannot be usefully indexed"
+                    ));
+                }
                 return Ok(1);
             }
             Err(BuildError::Cram) => {
