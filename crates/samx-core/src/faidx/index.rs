@@ -23,6 +23,16 @@ pub fn log_error(func: &str, msg: impl std::fmt::Display) {
     }
 }
 
+/// `log_error` for a message holding raw bytes (a file name printed with `%s`).
+pub fn log_error_bytes(func: &str, msg: &[u8]) {
+    if VERBOSITY.load(Ordering::Relaxed) >= 1 {
+        let mut e = std::io::stderr().lock();
+        let _ = write!(e, "[E::{func}] ");
+        let _ = e.write_all(msg);
+        let _ = e.write_all(b"\n");
+    }
+}
+
 pub fn log_warning(func: &str, msg: impl std::fmt::Display) {
     if VERBOSITY.load(Ordering::Relaxed) >= 3 {
         eprintln!("[W::{func}] {msg}");

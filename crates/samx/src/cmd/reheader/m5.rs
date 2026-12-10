@@ -134,23 +134,33 @@ pub(super) fn fill(h: &mut Header) -> Result<(), String> {
         );
         order.push((name.to_vec(), li));
     }
+    // `hrecs->ref[].len`: the `LN` of each name's line, as `sanitise_SQ_lines` corrects it.
+    let ln = |l: &[u8]| line_tag(l, b"LN").map_or(0, |v| strtoll(v, &mut 0));
+    let mut sq: Vec<(Vec<u8>, i64)> = order
+        .iter()
+        .map(|(name, li)| (name.clone(), ln(&lines[*li])))
+        .collect();
     let mut changed = false;
-    for (name, li) in &order {
+    for (k, (name, li)) in order.iter().enumerate() {
         if line_tag(&lines[*li], b"M5").is_some() {
             continue;
         }
-        match ref_md5(&mut refs, name, &lines[*li]) {
+        match ref_md5(&mut refs, name, &lines[*li], &mut sq) {
             Ok(md5) => {
                 lines[*li].extend_from_slice(b"\tM5:");
                 for b in md5 {
                     lines[*li].extend_from_slice(format!("{b:02x}").as_bytes());
                 }
+                // `sam_hdr_update_line` re-reads the line's `LN`.
+                sq[k].1 = ln(&lines[*li]);
                 changed = true;
             }
             Err(Fail::Crash(msg)) => return Err(msg),
             Err(Fail::NotFound) => {
-                let shown = String::from_utf8_lossy(name);
-                eprintln!("[W::cram_get_ref] Failed to populate reference \"{shown}\"");
+                log_bytes(&[b"[W::cram_get_ref] Failed to populate reference \"", name, b"\""]);
+                eprintln!(
+                    "[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions"
+                );
                 eprintln!(
                     "[W::cram_write_SAM_hdr] No M5 tags present and could not find reference"
                 );
@@ -174,9 +184,15 @@ pub(super) fn fill(h: &mut Header) -> Result<(), String> {
 }
 
 /// `cram_get_ref(fd, id, 1, len)`, and the MD5 of the `len` bases it returns.
-fn ref_md5(refs: &mut Refs, name: &[u8], sq: &[u8]) -> Result<[u8; 16], Fail> {
+fn ref_md5(
+    refs: &mut Refs,
+    name: &[u8],
+    line: &[u8],
+    sq: &mut [(Vec<u8>, i64)],
+) -> Result<[u8; 16], Fail> {
     if refs.meta[name].length == 0 {
-        populate(refs, sq).map_err(|()| Fail::NotFound)?;
+        populate(refs, line).map_err(|()| Fail::NotFound)?;
+        sanitise_sq_lines(refs, sq);
     }
     let e = refs.meta[name].clone();
     // `cram_ref_load`.
@@ -267,10 +283,11 @@ fn load_fai(refs: &mut Refs, file: &[u8]) -> Result<(), ()> {
     // `cram_populate_ref` closes the FASTA `refs_load_fai` opens; `cram_ref_load` reopens it.
     refs.open = None;
     if open_ref(&current).is_none() {
-        eprintln!(
-            "[E::refs_load_fai] Failed to open reference file '{}'",
-            String::from_utf8_lossy(&current)
-        );
+        log_bytes(&[
+            b"[E::refs_load_fai] Failed to open reference file '",
+            &current,
+            b"'",
+        ]);
         return Err(());
     }
     let mut data = Vec::new();
@@ -279,10 +296,7 @@ fn load_fai(refs: &mut Refs, file: &[u8]) -> Result<(), ()> {
         .and_then(|mut f| f.read_to_end(&mut data).ok())
         .is_none()
     {
-        eprintln!(
-            "[E::refs_load_fai] Failed to open index file '{}'",
-            String::from_utf8_lossy(&fai)
-        );
+        log_bytes(&[b"[E::refs_load_fai] Failed to open index file '", &fai, b"'"]);
         return Err(());
     }
     // `hgets` writes each line and a NUL over what the previous lines left in its buffer.
@@ -301,6 +315,34 @@ fn load_fai(refs: &mut Refs, file: &[u8]) -> Result<(), ()> {
         }
     }
     Ok(())
+}
+
+/// An htslib log line made of `parts` (names and paths as raw bytes, as `%s` prints them).
+fn log_bytes(parts: &[&[u8]]) {
+    use std::io::Write;
+    let mut e = std::io::stderr().lock();
+    for p in parts {
+        let _ = e.write_all(p);
+    }
+    let _ = e.write_all(b"\n");
+}
+
+/// `sanitise_SQ_lines`, run after each `.fai` `cram_populate_ref` loads: an `@SQ` length the
+/// loaded entries contradict is reported and taken from the `.fai` (until the line is updated).
+fn sanitise_sq_lines(refs: &Refs, sq: &mut [(Vec<u8>, i64)]) {
+    for (name, len) in sq.iter_mut() {
+        let Some(e) = refs.meta.get(name) else {
+            continue;
+        };
+        if e.length != 0 && e.length != *len {
+            log_bytes(&[
+                b"[W::sanitise_SQ_lines] Header @SQ length mismatch for ref ",
+                name,
+                format!(", {len} vs {}", e.length as i32).as_bytes(),
+            ]);
+            *len = e.length;
+        }
+    }
 }
 
 /// The lines `hgets(line, 8192, fp)` returns: up to 8191 bytes each, newline included.
