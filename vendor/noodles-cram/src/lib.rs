@@ -11,6 +11,7 @@ pub mod fs;
 pub mod io;
 pub mod md5;
 pub mod record;
+pub mod samx_log;
 
 use self::md5::Md5;
 

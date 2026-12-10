@@ -11,7 +11,8 @@ thread_local! {
     static CAPTURED: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
 }
 
-/// htslib's `hts_verbose` (3, warnings, by default).
+/// htslib's `hts_verbose` (3, warnings, by default): the one log level of every htslib line samx
+/// prints (`samx_core::hts_log` and the CRAM reader's log read it too).
 static VERBOSITY: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(3);
 
 /// Set htslib's `hts_verbose`: `[E::` lines need 1, `[W::` lines 3, `[M::` / `[I::` lines 4.
@@ -19,14 +20,22 @@ pub fn set_verbosity(v: i32) {
     VERBOSITY.store(v, std::sync::atomic::Ordering::Relaxed);
 }
 
-fn enabled(line: &[u8]) -> bool {
+/// `hts_log`'s test for a message of `severity` (1 error, 3 warning, 4 info): the level converts
+/// to unsigned, so a negative one shows everything.
+pub fn level_enabled(severity: u32) -> bool {
+    severity <= VERBOSITY.load(std::sync::atomic::Ordering::Relaxed) as u32
+}
+
+/// Whether the log line `line` shows at the current level (by its `[E::` / `[W::` / `[M::` /
+/// `[I::` prefix; other lines always do).
+pub fn line_enabled(line: &[u8]) -> bool {
     let need = match line.get(..4) {
         Some(b"[E::") => 1,
         Some(b"[W::") => 3,
         Some(b"[M::" | b"[I::") => 4,
         _ => return true,
     };
-    VERBOSITY.load(std::sync::atomic::Ordering::Relaxed) >= need
+    level_enabled(need)
 }
 
 /// Keep this thread's log lines (until [`take`]) instead of writing them.
@@ -47,7 +56,7 @@ pub fn pending() -> bool {
 
 /// Write `line` (without its newline) as a log line.
 pub fn log(line: &[u8]) {
-    if !enabled(line) {
+    if !line_enabled(line) {
         return;
     }
     let kept = CAPTURED.with(|c| match c.borrow_mut().as_mut() {

@@ -270,6 +270,9 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
             },
             opts::WRITE_INDEX => {}
             opts::VERBOSITY => {
+                if let Some(n) = crate::cmd::flagstat::parse_int_value(&v) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if crate::cmd::flagstat::parse_int_value(&v).is_none() {
                     eprintln!("Invalid verbosity value.");
                     return Err(unknown());
@@ -658,7 +661,13 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
                 match samx_core::raw::next_record(bgzf, n_targets, &mut rec) {
                     Ok(true) => run.record(&rec)?,
                     Ok(false) => break,
-                    Err(_) => return Err(read_failure("Failure while decoding file")),
+                    Err(e) => {
+                        let m = e.to_string();
+                        if m.starts_with("[E::bgzf") {
+                            samx_core::hts_log::error_lines(&m);
+                        }
+                        return Err(read_failure("Failure while decoding file"));
+                    }
                 }
             }
         }

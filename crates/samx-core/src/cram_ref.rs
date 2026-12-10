@@ -18,6 +18,7 @@ use noodles::fasta;
 use noodles::sam;
 
 use crate::header::Header;
+use noodles::cram::samx_log::log;
 
 type Fasta = fasta::io::IndexedReader<fasta::io::BufReader<File>>;
 
@@ -114,14 +115,77 @@ pub(crate) fn open_fasta(path: &Path) -> io::Result<Fasta> {
         .build_from_path(&fasta)
 }
 
+const EINVAL: i32 = 22;
+
+/// C's `strerror` text for an OS error (Rust appends " (os error N)").
+fn strerror(e: &io::Error) -> String {
+    let s = e.to_string();
+    match s.rfind(" (os error ") {
+        Some(p) => s[..p].to_string(),
+        None => s,
+    }
+}
+
+/// htslib's messages when `refs_load_fai(file, is_err)` cannot open the FASTA or its index
+/// (`bgzf_open_ref` building a missing `.fai`, else `perror`), recording the `errno` it leaves
+/// for the caller ([`noodles::cram::samx_log::set_errno`]). Other failures log nothing.
+fn log_load_failure(file: &str, is_err: bool) {
+    use noodles::cram::samx_log::set_errno;
+    let (r_fn, fai_fn) = if let Some((f, i)) = file.split_once("##idx##") {
+        (f, i.to_string())
+    } else if let Some(f) = file.strip_suffix(".fai").filter(|_| file.len() > 4) {
+        (f, file.to_string())
+    } else {
+        (file, format!("{file}.fai"))
+    };
+    // `bgzf_open` reads the start of the file to tell its compression (a directory opens, then
+    // fails there).
+    let probe = |p: &str| -> io::Result<()> {
+        use std::io::Read;
+        let mut b = [0u8; 1];
+        File::open(p)?.read(&mut b).map(|_| ())
+    };
+    let errno = |e: &io::Error| e.raw_os_error().unwrap_or(0);
+    let open_fn = r_fn.strip_prefix("file://").unwrap_or(r_fn);
+    let opened = if File::open(format!("{open_fn}.fai")).is_err() {
+        // `fai_build` of the FASTA (whose index samx keeps in memory).
+        probe(open_fn).inspect_err(|e| {
+            log(format!(
+                "[E::fai_build3_core] Failed to open the file {open_fn} : {}",
+                strerror(e)
+            )
+            .as_bytes());
+        })
+    } else {
+        probe(open_fn).inspect_err(|e| {
+            log(format!("{open_fn}: {}", strerror(e)).as_bytes());
+        })
+    };
+    if let Err(e) = opened {
+        log(format!("[E::refs_load_fai] Failed to open reference file '{r_fn}'").as_bytes());
+        set_errno(errno(&e));
+        return;
+    }
+    if let Err(e) = File::open(&fai_fn) {
+        log(format!("[E::refs_load_fai] Failed to open index file '{fai_fn}'").as_bytes());
+        if is_err {
+            log(format!("{fai_fn}: {}", strerror(&e)).as_bytes());
+        }
+        set_errno(errno(&e));
+    }
+}
+
 /// The repository adapter: `-T` first, then the header-driven lookups.
 struct Adapter {
     primary: Option<Fasta>,
     refs: HeaderRefs,
     ref_path: Option<OsString>,
     ref_cache: Option<OsString>,
-    /// FASTAs opened from `UR` fields (`None`: could not be opened).
-    ur_files: HashMap<String, Option<Fasta>>,
+    /// FASTAs opened from `UR` fields.
+    ur_files: HashMap<String, Fasta>,
+    /// Log htslib's messages for references that cannot be loaded (the reader's
+    /// `cram_get_ref`; the writer logs its own).
+    log: bool,
 }
 
 fn has_name(reader: &Fasta, name: &[u8]) -> bool {
@@ -278,6 +342,23 @@ impl fasta::repository::Adapter for Adapter {
     }
 
     fn get(&mut self, name: &[u8]) -> Option<io::Result<fasta::Record>> {
+        // The error a failed lookup leaves is this lookup's (whichever thread made the last).
+        noodles::cram::samx_log::set_errno(0);
+        let found = self.find(name);
+        if found.is_none() && self.log {
+            let mut m = b"[W::cram_get_ref] Failed to populate reference \"".to_vec();
+            m.extend_from_slice(name);
+            m.push(b'"');
+            log(&m);
+            log(b"[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions");
+        }
+        found
+    }
+}
+
+impl Adapter {
+    /// `cram_populate_ref`: `-T`, then `M5` in `REF_CACHE`/`REF_PATH`, then `UR`.
+    fn find(&mut self, name: &[u8]) -> Option<io::Result<fasta::Record>> {
         if let Some(r) = &mut self.primary
             && has_name(r, name)
         {
@@ -299,11 +380,21 @@ impl fasta::repository::Adapter for Adapter {
             None if ur.contains("://") => return None,
             None => ur,
         };
-        let reader = self
-            .ur_files
-            .entry(path.clone())
-            .or_insert_with(|| open_fasta(Path::new(&path)).ok())
-            .as_mut()?;
+        // A FASTA that failed to open is tried again (with htslib's messages) each time.
+        if !self.ur_files.contains_key(&path) {
+            match open_fasta(Path::new(&path)) {
+                Ok(r) => {
+                    self.ur_files.insert(path.clone(), r);
+                }
+                Err(_) => {
+                    if self.log {
+                        log_load_failure(&path, false);
+                    }
+                    return None;
+                }
+            }
+        }
+        let reader = self.ur_files.get_mut(&path)?;
         if !has_name(reader, name) {
             return None;
         }
@@ -450,7 +541,15 @@ pub fn repository_for(
 /// The repository for a CRAM reader: `-T` (if given) with htslib's fallbacks. The returned
 /// [`HeaderRefs`] must be [set](HeaderRefs::set) from the file's header before records are read.
 pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Repository, HeaderRefs)> {
-    let primary = reference.map(open_fasta).transpose()?;
+    // htslib's `cram_load_reference` failing makes the open fail with `EINVAL`.
+    let primary = reference
+        .map(|p| {
+            open_fasta(p).map_err(|_| {
+                log_load_failure(&p.to_string_lossy(), true);
+                io::Error::from_raw_os_error(EINVAL)
+            })
+        })
+        .transpose()?;
     let mut lengths = HashMap::new();
     if let Some(r) = &primary {
         for rec in r.index().as_ref() {
@@ -467,6 +566,7 @@ pub(crate) fn repository(reference: Option<&Path>) -> io::Result<(fasta::Reposit
         ref_path: std::env::var_os("REF_PATH"),
         ref_cache: std::env::var_os("REF_CACHE"),
         ur_files: HashMap::new(),
+        log: true,
     };
     Ok((fasta::Repository::new(adapter), refs))
 }
@@ -510,6 +610,7 @@ impl RefLoader {
             ref_path: std::env::var_os("REF_PATH"),
             ref_cache: std::env::var_os("REF_CACHE"),
             ur_files: HashMap::new(),
+            log: false,
         }))
     }
 

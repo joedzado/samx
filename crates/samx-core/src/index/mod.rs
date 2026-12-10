@@ -83,10 +83,11 @@ pub fn build_from_path(path: &str, opts: BuildOptions) -> Result<Vec<u8>, BuildE
     if path == "-" {
         return build(io::stdin().lock(), opts);
     }
-    let f = File::open(path).map_err(BuildError::Open)?;
+    let mut f = File::open(path).map_err(BuildError::Open)?;
     if f.metadata().is_ok_and(|m| m.is_dir()) {
         return Err(BuildError::Open(io::Error::from_raw_os_error(21)));
     }
+    crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut f));
     // A file can be handed to a read-ahead thread (htslib's multithreaded BGZF reader), which
     // takes the compressed reads off the thread that parses records.
     build_with(
@@ -145,7 +146,9 @@ fn build_with<R: Read>(
         .peek_into(&mut probe)
         .map_err(|e| BuildError::Failed(vec![e.to_string()]))?;
     let probe = &probe[..n];
+    crate::hts_log::take_opened_eof();
     if probe.starts_with(b"BAM\x01") {
+        r.warn_if_eof_absent();
         build_bam(r, opts)
     } else if !probe.is_empty() && looks_like_sam(probe) {
         build_sam(r, opts)

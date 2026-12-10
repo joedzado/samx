@@ -47,6 +47,9 @@ Options:
       --verbosity INT
                Set level of verbosity
 
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS
+for more details.
+
 As elsewhere in samtools, use '-' as the filename for stdin/stdout. The input
 file must be grouped by read name (e.g. sorted by name). Coordinated sorted
 input is not accepted.
@@ -289,9 +292,9 @@ fn mating_core(
         Ok(()) => {}
         Err(Ok(e)) => return Err(e),
         Err(Err(ReadError(m))) => {
-            let mut v: Vec<String> = (!m.is_empty()).then_some(m).into_iter().collect();
-            v.push("samtools fixmate: Couldn't read from input file".into());
-            return Err(Fail::Msg(v));
+            let mut lines: Vec<String> = [m].into_iter().filter(|m| !m.is_empty()).collect();
+            lines.push("samtools fixmate: Couldn't read from input file".into());
+            return Err(Fail::Msg(lines));
         }
     }
     if !group.is_empty() {

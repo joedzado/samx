@@ -299,7 +299,7 @@ fn checksum(ga: &Global, o: &mut Opts, ver: Version, fn_: &str, out: &mut dyn Wr
         Err(OpenError::Open(e)) => {
             print_error(&format!(
                 "Cannot open input file \"{fn_}\": {}",
-                errno_text(&e)
+                htsopts::open_errno_str(fn_, &e.to_string())
             ));
             return false;
         }
@@ -417,7 +417,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             Ev::Opt(c, a) => (c, a.unwrap_or_default()),
             Ev::Bad(m) => {
                 let _ = std::io::stdout().flush();
-                eprintln!("samtools checksum: {m}");
+                eprintln!("checksum: {m}");
                 return usage_exit(false, 1);
             }
         };

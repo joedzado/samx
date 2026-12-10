@@ -45,6 +45,91 @@ fn bgzf_err(msg: String) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg)
 }
 
+/// `BGZF_ERR_*` flags of htslib's `bgzf.h`.
+pub mod errcode {
+    pub const ZLIB: u32 = 1;
+    pub const HEADER: u32 = 2;
+    pub const IO: u32 = 4;
+    pub const CRC: u32 = 32;
+}
+
+/// A BGZF failure as htslib logs it. `bgzf_read_block` and `bgzf_uncompress` print the first
+/// lines; `bgzf_read` (the caller's read) then closes with `Read block operation failed with
+/// error N after X of Y bytes`, N being the handle's accumulated error flags. With a thread pool
+/// (`-@`) the lines differ: decoding runs in the pool, whose failures surface as `BGZF decode
+/// jobs returned error` (a failure of the block reader itself, truncation or a bad header, is
+/// silent and leaves only the IO flag).
+#[derive(Debug, Clone)]
+pub struct BgzfError {
+    st: Vec<String>,
+    mt: Vec<String>,
+    st_code: u32,
+    mt_code: u32,
+    sealed: Option<String>,
+}
+
+impl BgzfError {
+    fn wrap(st: Vec<String>, mt: Vec<String>, st_code: u32, mt_code: u32) -> io::Error {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            Self {
+                st,
+                mt,
+                st_code,
+                mt_code,
+                sealed: None,
+            },
+        )
+    }
+
+    /// The error of `e`, if it is one made here.
+    pub fn of(e: &io::Error) -> Option<&BgzfError> {
+        e.get_ref().and_then(|i| i.downcast_ref::<BgzfError>())
+    }
+
+    /// `e` with the closing `bgzf_read` line for a read of `want` bytes that got `done`
+    /// (a no-op for other errors and for one already sealed).
+    pub fn seal(e: io::Error, mt: bool, done: usize, want: usize) -> io::Error {
+        let Some(b) = Self::of(&e) else { return e };
+        if b.sealed.is_some() {
+            return e;
+        }
+        let (lines, code) = if mt {
+            (&b.mt, b.mt_code)
+        } else {
+            (&b.st, b.st_code)
+        };
+        let mut text = lines.join("\n");
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&format!(
+            "[E::bgzf_read] Read block operation failed with error {code} after {done} of {want} bytes"
+        ));
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            Self {
+                st: Vec::new(),
+                mt: Vec::new(),
+                st_code: code,
+                mt_code: code,
+                sealed: Some(text),
+            },
+        )
+    }
+}
+
+impl std::fmt::Display for BgzfError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.sealed {
+            Some(t) => f.write_str(t),
+            None => f.write_str(&self.st.join("\n")),
+        }
+    }
+}
+
+impl std::error::Error for BgzfError {}
+
 /// Read until `buf` is full or EOF; returns the count.
 pub fn read_full<R: Read>(r: &mut R, buf: &mut [u8]) -> io::Result<usize> {
     let mut n = 0;
@@ -79,24 +164,38 @@ pub(crate) fn read_raw_block<R: Read>(
         } else {
             "Failed to read"
         };
-        return Err(bgzf_err(format!(
-            "[E::bgzf_read_block] {what} BGZF header at offset {address}"
-        )));
+        let line = format!("[E::bgzf_read_block] {what} BGZF header at offset {address}");
+        return Err(BgzfError::wrap(
+            vec![line],
+            Vec::new(),
+            errcode::HEADER,
+            errcode::IO,
+        ));
     }
     let block_length = u16::from_le_bytes([header[16], header[17]]) as usize + 1;
     if block_length < BLOCK_HEADER_LENGTH {
-        return Err(bgzf_err(format!(
-            "[E::bgzf_read_block] Invalid BGZF block length at offset {address}"
-        )));
+        return Err(BgzfError::wrap(
+            vec![format!(
+                "[E::bgzf_read_block] Invalid BGZF block length at offset {address}"
+            )],
+            Vec::new(),
+            errcode::HEADER,
+            errcode::IO,
+        ));
     }
     out[..BLOCK_HEADER_LENGTH].copy_from_slice(&header);
     let remaining = block_length - BLOCK_HEADER_LENGTH;
     let got = read_full(r, &mut out[BLOCK_HEADER_LENGTH..block_length])?;
     if got != remaining {
-        return Err(bgzf_err(format!(
-            "[E::bgzf_read_block] Failed to read BGZF block data at offset \
-             {address} expected {remaining} bytes; hread returned {got}"
-        )));
+        return Err(BgzfError::wrap(
+            vec![format!(
+                "[E::bgzf_read_block] Failed to read BGZF block data at offset \
+                 {address} expected {remaining} bytes; hread returned {got}"
+            )],
+            Vec::new(),
+            errcode::IO,
+            errcode::IO,
+        ));
     }
     Ok(block_length)
 }
@@ -113,14 +212,35 @@ pub(crate) fn inflate_block(
     // header + footer; `read_raw_block` guarantees at least the 18 header bytes.
     let n = block.len();
     let expected_crc = u32::from_le_bytes([block[n - 8], block[n - 7], block[n - 6], block[n - 5]]);
-    let Some(count) = decomp.deflate_decompress(&block[BLOCK_HEADER_LENGTH..n], out) else {
-        return Err(bgzf_err(format!(
-            "[E::bgzf_uncompress] Inflate operation failed for block at offset {address}"
-        )));
+    let count = match decomp.deflate_decompress(&block[BLOCK_HEADER_LENGTH..n], out) {
+        Ok(count) => count,
+        Err(code) => {
+            let line = format!("[E::bgzf_uncompress] Inflate operation failed: {code}");
+            return Err(BgzfError::wrap(
+                vec![line.clone()],
+                vec![
+                    line,
+                    format!(
+                        "[E::bgzf_read_block] BGZF decode jobs returned error 1 for block offset {address}"
+                    ),
+                ],
+                errcode::ZLIB,
+                errcode::ZLIB,
+            ));
+        }
     };
     if crc32(&out[..count]) != expected_crc {
-        return Err(bgzf_err(
-            "[E::bgzf_uncompress] CRC32 checksum mismatch".into(),
+        let line = "[E::bgzf_uncompress] CRC32 checksum mismatch".to_string();
+        return Err(BgzfError::wrap(
+            vec![line.clone()],
+            vec![
+                line,
+                format!(
+                    "[E::bgzf_read_block] BGZF decode jobs returned error 1 for block offset {address}"
+                ),
+            ],
+            errcode::ZLIB | errcode::CRC,
+            errcode::ZLIB,
         ));
     }
     Ok(count)
@@ -497,6 +617,8 @@ pub struct Reader<R> {
     /// Uncompressed bytes consumed so far.
     upos: u64,
     pipeline: Option<Pipeline<R>>,
+    /// `bgzf_check_EOF` of the file this was opened from (`Some(false)`: no EOF block).
+    eof: Option<bool>,
 }
 
 impl<R: Read> Reader<R> {
@@ -513,7 +635,20 @@ impl<R: Read> Reader<R> {
             last_block_eof: false,
             upos: 0,
             pipeline: None,
+            eof: crate::hts_log::take_opened_eof(),
         }
+    }
+
+    /// `bam_hdr_read`'s EOF check: warn when the file this was opened from has no EOF block.
+    pub fn warn_if_eof_absent(&self) {
+        if self.eof == Some(false) {
+            crate::hts_log::bam_hdr_read_eof_warning();
+        }
+    }
+
+    /// The `bgzf_check_EOF` verdict taken when the file was opened.
+    pub fn eof_marker(&self) -> Option<bool> {
+        self.eof
     }
 
     /// Like [`Reader::new`], inflating blocks on `threads` worker threads (`-@`). Offsets and
@@ -644,7 +779,9 @@ impl<R: Read> Reader<R> {
         while done < buf.len() {
             let mut available = self.block_length - self.block_offset;
             if available == 0 {
-                self.read_block()?;
+                let mt = crate::hts_log::pool();
+                self.read_block()
+                    .map_err(|e| BgzfError::seal(e, mt, done, buf.len()))?;
                 available = self.block_length - self.block_offset;
                 if available == 0 {
                     break; // EOF

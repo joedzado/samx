@@ -37,8 +37,7 @@ Options:
       -f       Fast (only primary alignments)
 ";
 
-const USAGE_GLOBAL: &str = "\
-      --input-fmt-option OPT[=VAL]
+const USAGE_GLOBAL: &str = "      --input-fmt-option OPT[=VAL]
                Specify a single input file format option in the form
                of OPTION or OPTION=VALUE
       --output-fmt FORMAT[,OPT[=VAL]]...
@@ -330,6 +329,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         match File::create(&cfg.out_path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(&cfg.out_path, &e);
                 let what = if cfg.is_stdout {
                     "Cannot open standard output".to_string()
                 } else {
@@ -441,9 +441,8 @@ fn collate(
         bins.abandon();
         return Err(vec![m]);
     }
-    // `m` is empty when htslib's own lines were already logged.
     let read_fail = |m: String| {
-        let mut v: Vec<String> = (!m.is_empty()).then_some(m).into_iter().collect();
+        let mut v: Vec<String> = [m].into_iter().filter(|m| !m.is_empty()).collect();
         v.push("Error reading input file".to_string());
         v
     };

@@ -2545,3 +2545,73 @@ id = "global-all-ok"
 args = ["--input-fmt-option", "nthreads=1", "--verbosity", "1", "--write-index", "-e", "{in:cram_size/s_base31.cram}"]
 stdout = "text"
 flags = ["--input-fmt-option", "--verbosity", "--write-index", "-e"]
+
+# htslib's log lines for the remaining compression header defects (gen.py build_log_defects)
+[[case]]
+id = "default-cram_size-e_dup_series_30.cram"
+args = ["{in:cram_size/e_dup_series_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_td_twice_30.cram"
+args = ["{in:cram_size/e_td_twice_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_subexp_byte_30.cram"
+args = ["{in:cram_size/e_subexp_byte_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_gamma_byte_30.cram"
+args = ["{in:cram_size/e_gamma_byte_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_huff_negcount_30.cram"
+args = ["{in:cram_size/e_huff_negcount_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_huff_long_30.cram"
+args = ["{in:cram_size/e_huff_long_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_bal_size_30.cram"
+args = ["{in:cram_size/e_bal_size_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_gz_ratio_30.cram"
+args = ["{in:cram_size/e_gz_ratio_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_gz_long_30.cram"
+args = ["{in:cram_size/e_gz_long_30.cram}"]
+stdout = "text"
+
+[[case]]
+id = "default-cram_size-e_gz_short_30.cram"
+args = ["{in:cram_size/e_gz_short_30.cram}"]
+stdout = "text"
+
+# CRAMs that fail to open, from stdin (the errno samtools prints after hts_hopen's message)
+[[case]]
+id = "stdin-e_ver5"
+args = ["-"]
+stdout = "text"
+stdin = "cram_size/e_ver5.cram"
+
+[[case]]
+id = "stdin-e_header_container_crc"
+args = []
+stdout = "text"
+stdin = "cram_size/e_header_container_crc.cram"
+
+[[case]]
+id = "stdin-e_ver0"
+args = []
+stdout = "text"
+stdin = "cram_size/e_ver0.cram"

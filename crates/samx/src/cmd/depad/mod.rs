@@ -66,12 +66,13 @@ Options:\n\
 \x20     --output-fmt-option OPT[=VAL]\n\
 \x20              Specify a single output file format option in the form\n\
 \x20              of OPTION or OPTION=VALUE\n\
-\x20 -T, --reference FILE\n\
-\x20              Reference sequence FASTA FILE [null]\n\
 \x20     --write-index\n\
 \x20              Automatically index the output files [off]\n\
 \x20     --verbosity INT\n\
-\x20              Set level of verbosity\n",
+\x20              Set level of verbosity\n\
+\n\
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS\n\
+for more details.\n",
     );
     if is_long_help {
         s.push_str(
@@ -103,7 +104,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools depad: {m}");
+                eprintln!("depad: {m}");
                 is_long_help = true;
                 continue;
             }
@@ -223,6 +224,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         match File::create(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(cap, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(path, &e);
                 eprintln!(
                     "samtools depad: failed to open \"{}\" for writing: {}",
                     fn_out.as_deref().unwrap_or("standard output"),
@@ -1186,10 +1188,18 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> 
             }
         };
         if let Err(e) = written {
-            eprintln!(
-                "samtools depad: error writing to output: {}",
-                errno_text(&e)
-            );
+            // An index push failure logs its own lines first; `errno` is then a stale ENOENT.
+            let why = match e
+                .get_ref()
+                .and_then(|x| x.downcast_ref::<samx_core::sort::IndexPushError>())
+            {
+                Some(m) => {
+                    eprintln!("{}", m.0);
+                    "No such file or directory".to_string()
+                }
+                None => errno_text(&e),
+            };
+            eprintln!("samtools depad: error writing to output: {why}");
             return Err(-1);
         }
         Ok(())

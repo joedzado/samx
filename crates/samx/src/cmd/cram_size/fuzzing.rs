@@ -11,7 +11,7 @@ pub fn fuzz(data: &[u8]) {
         let mut rd = Reader::new(SliceSrc::new(data));
         rd.check_crc = false;
         rd.quiet = true;
-        super::cram_size(rd, &mut io::sink(), verbose, encodings);
+        super::cram_size(rd, &mut io::sink(), verbose, encodings, "-", false);
     }
 }
 

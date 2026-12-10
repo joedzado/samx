@@ -45,32 +45,6 @@ const LONG: &[(&str, bool, u32)] = &[
 const SHORT_WITH_ARG: &str = "lmoOT@tIKw";
 const SHORT_NO_ARG: &str = "nNMuRH";
 
-enum Long {
-    Found(bool, u32),
-    Ambiguous,
-    Unknown,
-}
-
-fn find_long(name: &str) -> Long {
-    if let Some(&(_, a, c)) = LONG.iter().find(|(n, _, _)| *n == name) {
-        return Long::Found(a, c);
-    }
-    let mut found: Option<(bool, u32)> = None;
-    for &(n, a, c) in LONG {
-        if n.starts_with(name) {
-            match found {
-                None => found = Some((a, c)),
-                Some(f) if f == (a, c) => {}
-                Some(_) => return Long::Ambiguous,
-            }
-        }
-    }
-    match found {
-        Some((a, c)) => Long::Found(a, c),
-        None => Long::Unknown,
-    }
-}
-
 /// Parse `args` (without the program and subcommand names). Stops at the first error.
 pub fn parse(args: &[String]) -> Parsed {
     parse_with(args, SHORT_WITH_ARG, SHORT_NO_ARG)
@@ -94,14 +68,10 @@ pub fn parse_with(args: &[String], with_arg: &str, no_arg: &str) -> Parsed {
                 Some((n, v)) => (n, Some(v.to_string())),
                 None => (body, None),
             };
-            let (takes_arg, c) = match find_long(name) {
-                Long::Found(t, c) => (t, c),
-                Long::Ambiguous => {
-                    events.push(Ev::Bad(format!("option '{a}' is ambiguous")));
-                    break;
-                }
-                Long::Unknown => {
-                    events.push(Ev::Bad(format!("unrecognized option '{a}'")));
+            let (full, takes_arg, c) = match crate::cmd::htsopts::resolve_long(LONG, a, name) {
+                Ok(e) => e,
+                Err(m) => {
+                    events.push(Ev::Bad(m));
                     break;
                 }
             };
@@ -113,14 +83,14 @@ pub fn parse_with(args: &[String], with_arg: &str, no_arg: &str) -> Parsed {
                         args[i - 1].clone()
                     }
                     None => {
-                        events.push(Ev::Bad(format!("option '--{name}' requires an argument")));
+                        events.push(Ev::Bad(format!("option '--{full}' requires an argument")));
                         break;
                     }
                 };
                 events.push(Ev::Opt(c, Some(v)));
             } else if value.is_some() {
                 events.push(Ev::Bad(format!(
-                    "option '--{name}' doesn't allow an argument"
+                    "option '--{full}' doesn't allow an argument"
                 )));
                 break;
             } else {

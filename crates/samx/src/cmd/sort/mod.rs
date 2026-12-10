@@ -88,52 +88,7 @@ pub(crate) fn parse_int_value(s: &str) -> Option<i32> {
     i32::try_from(if neg { -v } else { v }).ok()
 }
 
-/// htslib `hts_opt_add` validation (values are checked, then only `level` and `reference` are
-/// used).
-pub(crate) fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
-    let (name, val) = match arg.split_once('=') {
-        Some((n, v)) => (n, v.to_string()),
-        None => (arg, "1".to_string()),
-    };
-    let lname = name.to_ascii_lowercase();
-    let int_range = |lo: i64, hi: i64| -> bool {
-        let t = val.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
-        let d = t.strip_prefix(['+', '-']).unwrap_or(t);
-        if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
-            return false;
-        }
-        match t.parse::<i64>() {
-            Ok(v) => v >= lo && v <= hi,
-            Err(_) => false,
-        }
-    };
-    let ok = match lname.as_str() {
-        "decode_md" | "no_ref" | "pos_delta" | "ignore_md5" | "use_bzip2" | "use_rans"
-        | "use_lzma" | "use_tok" | "use_fqz" | "use_arith" | "store_md" | "store_nm"
-        | "remove_ur" => int_range(0, 1),
-        "verbosity" => int_range(0, i32::MAX as i64),
-        "seqs_per_slice" => int_range(1, (i32::MAX / 512) as i64),
-        "bases_per_slice" => int_range(1, i32::MAX as i64),
-        "slices_per_container" => int_range(1, 512),
-        "embed_ref" => int_range(-1, 2),
-        "multi_seq_per_slice" => int_range(-1, 1),
-        "nthreads" => int_range(0, (i32::MAX / 2) as i64),
-        "level" => int_range(-1, i32::MAX as i64),
-        "lossy_names" => int_range(0, i32::MAX as i64),
-        "required_fields" => int_range(0, 1 << 20),
-        "fast" | "normal" | "small" | "archive" | "reference" | "version" | "name_prefix"
-        | "filter" | "fastq_aux" | "fastq_barcode" | "fastq_rnum" | "fastq_casava"
-        | "fastq_name2" | "fastq_umi" | "fastq_umi_regex" | "cache_size" | "block_size" => true,
-        _ => {
-            eprintln!("[E::hts_opt_add] Unknown option '{name}'");
-            false
-        }
-    };
-    if ok {
-        opts.push((lname, val));
-    }
-    ok
-}
+pub(crate) use super::htsopts::add_fmt_option;
 
 /// `-O` format: `None` is SAM (with whether BGZF was asked for), `Some('b')` BAM, `Some('c')`
 /// CRAM.
@@ -160,10 +115,7 @@ pub(crate) fn parse_out_format(
         "sam.gz" => OutFmt::Sam { bgzf: true },
         "bam" => OutFmt::Bam,
         "cram" => OutFmt::Cram,
-        _ => {
-            eprintln!("[E::hts_parse_format] Format '{kw}' not recognised");
-            return false;
-        }
+        _ => return false,
     });
     rest.split(',')
         .filter(|p| !p.is_empty())
@@ -313,7 +265,10 @@ pub fn run(args: &[String]) -> Result<u8> {
             },
             code::WRITE_INDEX => write_index = true,
             code::VERBOSITY => match parse_int_value(&optarg) {
-                Some(v) => verbosity = v,
+                Some(v) => {
+                    verbosity = v;
+                    samx_core::hts_log::set_verbosity(v);
+                }
                 None => {
                     eprintln!("Invalid verbosity value.");
                     return usage_err();
@@ -489,6 +444,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             for d in &e.0 {
                 match d {
                     Diag::Sort(m) => eprintln!("samtools sort: {m}"),
+                    Diag::Raw(m) if m.is_empty() => {}
                     Diag::Raw(m) => eprintln!("{m}"),
                 }
             }

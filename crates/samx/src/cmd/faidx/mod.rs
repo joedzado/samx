@@ -167,6 +167,10 @@ const KNOWN_FMT_OPTIONS: &[&str] = &[
 /// `hts_opt_add` for an output-format option. Returns the compression level if `arg` is `level`.
 /// Value validation is exact for `level` and not performed for the CRAM-only options.
 fn add_fmt_option(arg: &str) -> Result<Option<i32>, ()> {
+    // htslib's own checks (and their `[E::...]` lines) first.
+    if !super::htsopts::add_fmt_option(&mut Vec::new(), arg) {
+        return Err(());
+    }
     let (name, val) = match arg.split_once('=') {
         Some((n, v)) => (n, v),
         None => (arg, "1"),
@@ -483,7 +487,10 @@ fn run_inner(argv: &[String], fqidx: bool) -> u8 {
         let (c, arg) = match ev {
             Ev::Bad(msg) => {
                 if let Some(m) = msg {
-                    eprintln!("{m}");
+                    match m.strip_prefix("faidx:") {
+                        Some(rest) if fqidx => eprintln!("fqidx:{rest}"),
+                        _ => eprintln!("{m}"),
+                    }
                 }
                 return usage(false, format == Format::Fastq);
             }
@@ -545,7 +552,10 @@ fn run_inner(argv: &[String], fqidx: bool) -> u8 {
             code::GZI_IDX => gzi_name = Some(arg.to_string()),
             code::WRITE_INDEX => write_idx = true,
             code::VERBOSITY => match parse_int_value(arg) {
-                Some(v) => set_verbosity(v),
+                Some(v) => {
+                    set_verbosity(v);
+                    samx_core::hts_log::set_verbosity(v);
+                }
                 None => {
                     eprintln!("Invalid verbosity value.");
                     eprintln!("[faidx] Invalid option \"{arg}\"");

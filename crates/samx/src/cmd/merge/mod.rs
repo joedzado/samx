@@ -170,6 +170,9 @@ pub fn run(args: &[String]) -> Result<u8> {
             }
             code::WRITE_INDEX => write_index = true,
             code::VERBOSITY => {
+                if let Some(n) = parse_int_value(&optarg) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if parse_int_value(&optarg).is_none() {
                     eprintln!("Invalid verbosity value.");
                     return usage_err();
@@ -405,6 +408,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             for d in &e.0 {
                 match d {
                     Diag::Sort(m) => eprintln!("samtools merge: {m}"),
+                    Diag::Raw(m) if m.is_empty() => {}
                     Diag::Raw(m) => eprintln!("{m}"),
                 }
             }

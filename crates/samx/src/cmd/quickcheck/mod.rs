@@ -498,7 +498,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         eprintln!("verbosity set to {}", c.verbose);
     }
     // `hts_verbose = 0`, or 3 from `-vvvv`.
-    noodles::sam::samx_log::set_verbosity(if c.verbose >= 4 { 3 } else { 0 });
+    samx_core::hts_log::set_verbosity(if c.verbose >= 4 { 3 } else { 0 });
     let mut ret = 0u8;
     let stdout = io::stdout();
     for name in &files {

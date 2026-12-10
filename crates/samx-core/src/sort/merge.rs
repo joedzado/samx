@@ -117,7 +117,7 @@ fn encode(
     use noodles::sam::alignment::io::Write as _;
     w.get_mut().clear();
     w.write_alignment_record(parsed, rb)
-        .map_err(ReadError::io)?;
+        .map_err(|e| ReadError::io(&e))?;
     rec.clear();
     rec.extend_from_slice(&w.get_ref()[4..]);
     from_bam_block(rec, n_targets)
@@ -235,7 +235,7 @@ fn reader_thread(
                 Query::Multi(l) => ir.query_multi(&header, l, &mut cb),
             };
             if let Err(e) = res {
-                failed = Some(ReadError::io(e));
+                failed = Some(ReadError::io(&e));
             }
             match failed {
                 None => {
@@ -559,6 +559,13 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         match p.rx.recv() {
             Ok(Msg::Ready) => {}
             _ => {
+                // `idx_find_and_load` logs why: no index file for this input.
+                let ext = if cfg.inputs[i].ends_with(".cram") {
+                    ".crai"
+                } else {
+                    ".bai"
+                };
+                let _ = crate::hts_log::find_index_logged(&cfg.inputs[i], None, ext);
                 return Err(SortError::raw(format!(
                     "[bam_merge_core2] failed to load index for {}. Random alignment retrieval \
                      only works for indexed BAM or CRAM files.",
@@ -588,8 +595,10 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
 
     // The output.
     let fnout = cfg.output.as_str();
-    let failed_create =
-        |e: &io::Error| SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e)));
+    let failed_create = |e: &io::Error| {
+        crate::hts_log::open_failed_io(fnout, e);
+        SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e)))
+    };
     let (path, idx_name) = output_names(fnout);
     let out: crate::io::Output = if path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, io::stdout()))
@@ -642,7 +651,7 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
         if w.start_index_named(&hout, min_shift, &name).is_err() {
             let _ = w.finish();
             return Err(SortError::raw(format!(
-                "[auto_index] failed to open index \"{name}\" for writing"
+                "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
             )));
         }
         index_file = Some(name);
@@ -752,9 +761,9 @@ fn drive<O: Order>(
         };
         w.write_record(header, bytes).map_err(|e| {
             match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
-                Some(IndexPushError(m)) => {
-                    SortError::raw(m.clone()).then_sort(format!("failed writing to \"{fnout}\""))
-                }
+                Some(IndexPushError(m)) => SortError::raw(m.clone()).then_sort(format!(
+                    "failed writing to \"{fnout}\": No such file or directory"
+                )),
                 None => {
                     SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e)))
                 }

@@ -172,7 +172,10 @@ pub fn run(args: &[String]) -> Result<u8> {
                     return Ok(1);
                 }
             },
-            _ => {
+            other => {
+                if let Ev::Bad(m) = other {
+                    eprintln!("index: {m}");
+                }
                 eprint!("{}", usage());
                 return Ok(1);
             }
@@ -220,6 +223,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             Err(BuildError::Open(e)) => {
+                samx_core::hts_log::open_failed_io(input, &e);
                 error(format!("failed to open \"{input}\": {}", errno_text(&e)));
                 return Ok(1);
             }
@@ -235,10 +239,24 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             }
             Err(BuildError::Failed(msgs)) => {
-                for m in msgs {
-                    eprintln!("{m}");
+                for m in &msgs {
+                    // htslib names the file in this one.
+                    if m == "[E::sam_index_build3] SAM file not BGZF compressed" {
+                        eprintln!("[E::sam_index_build3] SAM file \"{input}\" not BGZF compressed");
+                    } else {
+                        eprintln!("{m}");
+                    }
                 }
-                error(format!("failed to create index for \"{input}\""));
+                // The errno an earlier call left behind: ERANGE for a position a BAI cannot hold.
+                let why = if msgs
+                    .iter()
+                    .any(|m| m.contains("cannot be stored in a bai index"))
+                {
+                    "Numerical result out of range"
+                } else {
+                    "No such file or directory"
+                };
+                error(format!("failed to create index for \"{input}\": {why}"));
                 return Ok(1);
             }
         }

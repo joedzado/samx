@@ -161,8 +161,12 @@ struct Opts {
 enum Failure {
     /// `sam_hdr_read` failed.
     Header,
+    /// `sam_open` failed (already reported).
+    Open,
     /// A record could not be read or formatted.
     Records,
+    /// Opening failed and the message is printed.
+    Opened,
     /// samtools dereferences a NULL header text (FASTA/FASTQ input) and is killed by SIGSEGV.
     Crash,
 }
@@ -192,7 +196,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 o.ga.apply(c, v.as_deref().unwrap_or(""))
             }
             Ev::Bad(m) => {
-                eprintln!("samtools head: {m}");
+                eprintln!("head: {m}");
                 false
             }
         };
@@ -226,10 +230,12 @@ pub fn run(args: &[String]) -> Result<u8> {
             }
             Ok(1)
         }
+        Err(Failure::Open) => Ok(1),
         Err(Failure::Records) => {
             eprintln!("samtools head: \"{fname}\" is truncated");
             Ok(1)
         }
+        Err(Failure::Opened) => Ok(1),
         Err(Failure::Crash) => {
             eprintln!(
                 "samtools head: no header text for FASTA/FASTQ input (samtools 1.25 crashes here)"
@@ -244,9 +250,32 @@ const THREADS_MIN_RECORDS: u64 = 5000;
 
 /// Open failures are reported here; header and record failures by the caller.
 fn head(fname: &str, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
-    match quickcheck::hopen(fname) {
-        Ok(file) => head_input(fname, Some(file), o, out),
-        Err(_) => head_input(fname, None::<io::Empty>, o, out),
+    let opened = quickcheck::hopen(fname).and_then(|f| {
+        // A directory opens; reading it fails (EISDIR) inside `hts_hopen`.
+        if f.metadata().is_ok_and(|m| m.is_dir()) {
+            Err(samx_core::hts_log::from_os(io::Error::from_raw_os_error(
+                samx_core::hts_log::EISDIR,
+            )))
+        } else {
+            Ok(f)
+        }
+    });
+    match opened {
+        Ok(mut file) => {
+            samx_core::hts_log::set_opened_eof(samx_core::hts_log::check_eof(&mut file));
+            head_input(fname, Some(file), o, out)
+        }
+        Err(e) => {
+            let path = fname.split_once("##idx##").map_or(fname, |(p, _)| p);
+            samx_core::hts_log::open_failed_io(path, &e);
+            let why = samx_core::hts_log::errno_text(&e);
+            if fname == "-" {
+                eprintln!("samtools head: failed to open standard input for reading: {why}");
+            } else {
+                eprintln!("samtools head: failed to open \"{fname}\" for reading: {why}");
+            }
+            Err(Failure::Opened)
+        }
     }
 }
 
@@ -261,9 +290,15 @@ fn head_input<R: io::Read + 'static>(
         if fname == "-" {
             eprintln!("samtools head: failed to open standard input for reading");
         } else {
-            eprintln!("samtools head: failed to open \"{fname}\" for reading");
+            // `print_error_errno`: htslib's errno (a missing CRAM reference is EINVAL).
+            let why = match std::fs::File::open(fname) {
+                Err(e) => super::htsopts::errno_text(&e),
+                Ok(_) if std::path::Path::new(fname).is_dir() => "Is a directory".to_string(),
+                Ok(_) => "Invalid argument".to_string(),
+            };
+            eprintln!("samtools head: failed to open \"{fname}\" for reading: {why}");
         }
-        Failure::Header
+        Failure::Open
     };
     // The default threads only pay for themselves on a long read: starting them (and the
     // read-ahead/inflate batches they queue, which `Drop` then waits for) costs more than
@@ -355,6 +390,7 @@ fn bam<R: io::Read + 'static>(
     let wr = |r: io::Result<()>| r.map_err(|_| Failure::Records);
     let mut line = Vec::new();
     let mut rec = Vec::new();
+    let eof = samx_core::hts_log::take_opened_eof();
     if fmt.compression == Compression::Bgzf {
         // samx-core's BGZF reader (libdeflate, optional inflate threads).
         let input: Box<dyn io::BufRead> = Box::new(BufReader::new(src.into_rest()));
@@ -362,7 +398,38 @@ fn bam<R: io::Read + 'static>(
         let Some(bg) = reader.bam_stream() else {
             return Err(Failure::Header);
         };
-        let h = samhdr::bam_hdr_read(&mut |b| bg.read(b).map_err(|_| ())).ok_or(Failure::Header)?;
+        if eof == Some(false) {
+            samx_core::hts_log::bam_hdr_read_eof_warning();
+        }
+        let last: std::cell::RefCell<Option<io::Error>> = std::cell::RefCell::new(None);
+        let calls = std::cell::Cell::new(0u32);
+        let h = samhdr::bam_hdr_read(&mut |b| {
+            calls.set(calls.get() + 1);
+            bg.read(b).map_err(|e| {
+                *last.borrow_mut() = Some(e);
+            })
+        });
+        let Some(h) = h else {
+            let magic = calls.get() <= 1;
+            match last.borrow().as_ref() {
+                Some(e) => {
+                    samx_core::hts_log::error_lines(&e.to_string());
+                    samx_core::hts_log::error(
+                        "bam_hdr_read",
+                        if magic {
+                            "Invalid BAM binary header"
+                        } else {
+                            "Error reading BGZF stream"
+                        },
+                    );
+                }
+                None if magic => {
+                    samx_core::hts_log::error("bam_hdr_read", "Invalid BAM binary header");
+                }
+                None => samx_core::hts_log::error("bam_hdr_read", "Truncated BAM header"),
+            }
+            return Err(Failure::Header);
+        };
         let text = samhdr::sanitise(&h.text).map_err(|_| Failure::Header)?;
         wr(out.write_all(header_part(&text, o.all_headers, o.nheaders)))?;
         let names: Vec<&[u8]> = h.refs.iter().map(|(n, _)| n.as_slice()).collect();
@@ -371,7 +438,13 @@ fn bam<R: io::Read + 'static>(
             match samx_core::raw::next_record(bg, n_targets, &mut rec) {
                 Ok(true) => {}
                 Ok(false) => break,
-                Err(_) => return Err(Failure::Records),
+                Err(e) => {
+                    let m = e.to_string();
+                    if m.starts_with("[E::bgzf") {
+                        samx_core::hts_log::error_lines(&m);
+                    }
+                    return Err(Failure::Records);
+                }
             }
             line.clear();
             wr(samx_core::raw::sam::format_record(&names, &rec, &mut line))?;
@@ -381,6 +454,9 @@ fn bam<R: io::Read + 'static>(
     }
     // Uncompressed or plain-gzip BAM.
     let mut bg = Bgzf::new(src).map_err(|_| Failure::Header)?;
+    if eof == Some(false) {
+        samx_core::hts_log::bam_hdr_read_eof_warning();
+    }
     let h = samhdr::bam_hdr_read(&mut |b| bg.read(b)).ok_or(Failure::Header)?;
     let text = samhdr::sanitise(&h.text).map_err(|_| Failure::Header)?;
     wr(out.write_all(header_part(&text, o.all_headers, o.nheaders)))?;

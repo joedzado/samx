@@ -6,8 +6,7 @@ use std::io::Write;
 
 use anyhow::Result;
 use samx_core::io::Format;
-use samx_core::region::find_index;
-use samx_core::stats::{OpenError, StatReader, load_index};
+use samx_core::stats::{OpenError, StatReader, load_index_logged};
 
 use super::flagstat::getopt::{self, Ev, IDXSTATS, code};
 use super::flagstat::{errno_text, is_filter_option, parse_int_value};
@@ -38,18 +37,6 @@ fn error(msg: impl std::fmt::Display) {
     eprintln!("samtools idxstats: {msg}");
 }
 
-/// The index file to try for a BAM: the `-X` file, the part after `##idx##`, else htslib's
-/// local lookup (`X.csi`, `X-without-ext.csi`, `X.bai`, `X-without-ext.bai`).
-fn index_path(input: &str, explicit: Option<&str>) -> Option<String> {
-    if let Some(i) = explicit {
-        return Some(i.to_string());
-    }
-    if let Some((_, i)) = input.split_once("##idx##") {
-        return Some(i.to_string());
-    }
-    find_index(input, ".bai").map(|p| p.to_string_lossy().into_owned())
-}
-
 pub fn run(args: &[String]) -> Result<u8> {
     let parsed = getopt::parse(args, &IDXSTATS);
     let mut has_index_file = false;
@@ -75,12 +62,13 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             },
             Ev::Opt(code::WRITE_INDEX, _) => {}
-            Ev::Opt(code::VERBOSITY, Some(v)) => {
-                if parse_int_value(&v).is_none() {
+            Ev::Opt(code::VERBOSITY, Some(v)) => match parse_int_value(&v) {
+                Some(n) => samx_core::hts_log::set_verbosity(n),
+                None => {
                     eprintln!("Invalid verbosity value.");
                     return usage_err();
                 }
-            }
+            },
             _ => return usage_err(),
         }
     }
@@ -122,7 +110,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut out = Vec::new();
 
     if reader.format() == Format::Bam {
-        let stats = index_path(input, explicit_index).and_then(|p| load_index(&p));
+        let stats = load_index_logged(input, explicit_index);
         match stats {
             Some(stats) => {
                 for (i, (name, len)) in targets.iter().enumerate() {
@@ -164,6 +152,13 @@ pub fn run(args: &[String]) -> Result<u8> {
         true
     });
     if r.is_err() || failure.is_some() {
+        // The BGZF / BAM record lines htslib logged while reading (a text parse error has its
+        // own).
+        if let Err(m) = &r
+            && (m.starts_with("[E::bgzf") || m.starts_with("[E::bam_aux"))
+        {
+            samx_core::hts_log::error_lines(m);
+        }
         if let Some(Some(msg)) = failure {
             error(msg);
         }

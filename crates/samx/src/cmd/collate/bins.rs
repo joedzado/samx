@@ -244,6 +244,7 @@ impl<'h> Bins<'h> {
                     Ok(f) => break (name, f),
                     Err(e) if e.kind() == io::ErrorKind::AlreadyExists && !fixed => continue,
                     Err(e) => {
+                        samx_core::hts_log::open_failed_io(&name, &e);
                         return Err(format!(
                             "samtools collate: Cannot open intermediate file \"{name}\": {}",
                             errno_text(&e)
@@ -339,13 +340,20 @@ impl<'h> Bins<'h> {
                 let len = le_u32(&p.arena[e.off..]) as usize;
                 let rec = &p.arena[e.off + FRAME..e.off + FRAME + len];
                 out.write_record(header, rec).map_err(|e| {
-                    format!("samtools collate: Error writing to output: {}", errno_text(&e))
+                    format!(
+                        "samtools collate: Error writing to output: {}",
+                        errno_text(&e)
+                    )
                 })?;
             }
             // Threaded SAM formatting reports a bad record late: settle each bucket before the
             // next one is taken, so the files left behind do not depend on the threads.
-            out.sync()
-                .map_err(|e| format!("samtools collate: Error writing to output: {}", errno_text(&e)))
+            out.sync().map_err(|e| {
+                format!(
+                    "samtools collate: Error writing to output: {}",
+                    errno_text(&e)
+                )
+            })
         };
         if self.workers == 0 {
             let mut it = buckets.into_iter();

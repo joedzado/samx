@@ -185,7 +185,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, threads: usize) -> Re
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
                 let _ = io::stdout().flush();
-                eprintln!("samtools phase: {m}");
+                eprintln!("phase: {m}");
                 bad = true;
                 break;
             }

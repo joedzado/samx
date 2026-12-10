@@ -102,6 +102,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
         Some(f) => match read_alt_file(f) {
             Ok(set) => Some(set),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(f, &e);
                 print_error(format!("Cannot open {f}: {}", errno(&e)));
                 return Ok(1);
             }

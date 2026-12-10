@@ -825,13 +825,21 @@ fn get_slice_reference_sequence<'c>(
             )
             .transpose()?
             .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
+                // samx patch: htslib's `cram_decode_slice` and `cram_next_slice` messages; the
+                // error is the lookup's `errno`.
+                let mut m = b"[E::cram_decode_slice] Unable to fetch reference ".to_vec();
+                m.extend_from_slice(reference_sequence_name);
+                m.extend_from_slice(
                     format!(
-                        "reference sequence not found: {}",
-                        String::from_utf8_lossy(reference_sequence_name)
-                    ),
-                )
+                        ":{}-{}",
+                        context.stored_alignment_start(),
+                        usize::from(context.alignment_end())
+                    )
+                    .as_bytes(),
+                );
+                crate::samx_log::log(&m);
+                crate::samx_log::log(b"[E::cram_next_slice] Failure to decode slice");
+                crate::samx_log::reference_error()
             })?;
 
         let reference = match range {
@@ -897,13 +905,9 @@ fn get_record_reference_sequence_index(
         .get(reference_sequence_name)
         .transpose()?
         .ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                format!(
-                    "reference sequence not found: {}",
-                    String::from_utf8_lossy(reference_sequence_name)
-                ),
-            )
+            // samx patch: `cram_decode_slice` fails without a message of its own here.
+            crate::samx_log::log(b"[E::cram_next_slice] Failure to decode slice");
+            crate::samx_log::reference_error()
         })?;
 
     let i = reference_sequences.len();

@@ -481,8 +481,13 @@ fn write_output<O: Order>(
     let fnout = cfg.output.as_str();
     let failed_create = |e: Option<&io::Error>| -> SortError {
         match e {
-            Some(e) => SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e))),
-            None => SortError::sort(format!("failed to create \"{fnout}\"")),
+            Some(e) => {
+                crate::hts_log::open_failed_io(fnout, e);
+                SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(e)))
+            }
+            None => SortError::sort(format!(
+                "failed to create \"{fnout}\": No such file or directory"
+            )),
         }
     };
     let (path, idx_name) = output_names(fnout);
@@ -537,9 +542,11 @@ fn write_output<O: Order>(
             let _ = w.finish();
             return Err(SortError(vec![
                 Diag::Raw(format!(
-                    "[auto_index] failed to open index \"{name}\" for writing"
+                    "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
                 )),
-                Diag::Sort(format!("failed to create \"{fnout}\"")),
+                Diag::Sort(format!(
+                    "failed to create \"{fnout}\": No such file or directory"
+                )),
             ]));
         }
         index_file = Some(name);
@@ -548,9 +555,14 @@ fn write_output<O: Order>(
     let write_fail =
         |e: io::Error| match e.get_ref().and_then(|x| x.downcast_ref::<IndexPushError>()) {
             Some(IndexPushError(m)) => {
-                SortError::raw(m.clone()).then_sort(format!("failed writing to \"{fnout}\""))
+                let why = if m.contains("cannot be stored in a bai index") {
+                    "Numerical result out of range"
+                } else {
+                    "No such file or directory"
+                };
+                SortError::raw(m.clone()).then_sort(format!("failed to create \"{fnout}\": {why}"))
             }
-            None => SortError::sort(format!("failed writing to \"{fnout}\": {}", errno_text(&e))),
+            None => SortError::sort(format!("failed to create \"{fnout}\": {}", errno_text(&e))),
         };
     let written = (|| {
         if temps.files.is_empty() && bounds.len() < 2 {

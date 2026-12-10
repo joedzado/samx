@@ -5,7 +5,7 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ev {
     Opt(char, Option<String>),
-    Bad,
+    Bad(String),
 }
 
 pub struct Parsed {
@@ -30,102 +30,23 @@ const LONG: &[(&str, bool, char)] = &[
     ("min-shift", true, 'm'),
 ];
 
-const SHORT_WITH_ARG: &str = "mo@";
-const SHORT_NO_ARG: &str = "bcM";
-
-fn find_long(name: &str) -> Option<(bool, char)> {
-    if let Some(&(_, a, c)) = LONG.iter().find(|(n, _, _)| *n == name) {
-        return Some((a, c));
-    }
-    let mut found: Option<(bool, char)> = None;
-    for &(n, a, c) in LONG {
-        if n.starts_with(name) {
-            match found {
-                None => found = Some((a, c)),
-                Some(f) if f == (a, c) => {}
-                Some(_) => return None, // ambiguous
-            }
-        }
-    }
-    found
-}
-
-/// Parse `args` (without the program and subcommand names). Stops at the first error.
+/// Parse `args` (without the program and subcommand names), `getopt_long` with `"bcm:Mo:@:"`.
+/// Stops at the first error (glibc's message is printed by the caller as `index: <message>`).
 pub fn parse(args: &[String]) -> Parsed {
-    let mut events = Vec::new();
-    let mut positional = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        let a = &args[i];
-        i += 1;
-        if a == "--" {
-            positional.extend(args[i..].iter().cloned());
-            break;
-        }
-        if let Some(body) = a.strip_prefix("--") {
-            let (name, value) = match body.split_once('=') {
-                Some((n, v)) => (n, Some(v.to_string())),
-                None => (body, None),
-            };
-            let Some((takes_arg, c)) = find_long(name) else {
-                events.push(Ev::Bad);
-                break;
-            };
-            if takes_arg {
-                let v = match value {
-                    Some(v) => v,
-                    None if i < args.len() => {
-                        i += 1;
-                        args[i - 1].clone()
-                    }
-                    None => {
-                        events.push(Ev::Bad);
-                        break;
-                    }
-                };
-                events.push(Ev::Opt(c, Some(v)));
-            } else if value.is_some() {
-                events.push(Ev::Bad);
-                break;
-            } else {
-                events.push(Ev::Opt(c, None));
-            }
-        } else if a.len() > 1 && a.starts_with('-') {
-            let chars: Vec<char> = a[1..].chars().collect();
-            let mut k = 0;
-            let mut stop = false;
-            while k < chars.len() {
-                let ch = chars[k];
-                k += 1;
-                if SHORT_WITH_ARG.contains(ch) {
-                    let value = if k < chars.len() {
-                        let v: String = chars[k..].iter().collect();
-                        k = chars.len();
-                        v
-                    } else if i < args.len() {
-                        i += 1;
-                        args[i - 1].clone()
-                    } else {
-                        stop = true;
-                        break;
-                    };
-                    events.push(Ev::Opt(ch, Some(value)));
-                } else if SHORT_NO_ARG.contains(ch) {
-                    events.push(Ev::Opt(ch, None));
-                } else {
-                    stop = true;
-                    break;
-                }
-            }
-            if stop {
-                events.push(Ev::Bad);
-                break;
-            }
-        } else {
-            positional.push(a.clone());
-        }
+    let table: Vec<(&str, bool, u32)> = LONG.iter().map(|&(n, a, c)| (n, a, c as u32)).collect();
+    let p = crate::cmd::htsopts::getopt(args, "bcm:Mo:@:", &table);
+    let events = p
+        .events
+        .into_iter()
+        .map(|e| match e {
+            crate::cmd::htsopts::Ev::Opt(c, v) => Ev::Opt(char::from_u32(c).unwrap_or('?'), v),
+            crate::cmd::htsopts::Ev::Bad(m) => Ev::Bad(m),
+        })
+        .collect();
+    Parsed {
+        events,
+        positional: p.positional,
     }
-    Parsed { events, positional }
 }
 
 #[cfg(test)]
@@ -142,13 +63,18 @@ mod tests {
         // Parsing stops at the first error (samtools prints the usage and exits).
         assert_eq!(r.positional, vec!["in.bam"]);
         assert_eq!(
-            r.events,
-            vec![
+            r.events[..3],
+            [
                 Ev::Opt('c', None),
                 Ev::Opt('m', Some("20".into())),
                 Ev::Opt('@', Some("4".into())),
-                Ev::Bad,
             ]
+        );
+        assert_eq!(
+            r.events[3],
+            Ev::Bad(
+                "option '--out=x' is ambiguous; possibilities: '--output-fmt' '--output'".into()
+            )
         );
         let r = p(&["--output", "x", "--b", "--thr=2", "-M", "a"]);
         assert_eq!(
@@ -160,8 +86,8 @@ mod tests {
                 Ev::Opt('M', None),
             ]
         );
-        assert_eq!(p(&["-m"]).events, vec![Ev::Bad]);
-        assert_eq!(p(&["-x"]).events, vec![Ev::Bad]);
-        assert_eq!(p(&["--input"]).events, vec![Ev::Bad]);
+        assert!(matches!(p(&["-m"]).events[..], [Ev::Bad(_)]));
+        assert!(matches!(p(&["-x"]).events[..], [Ev::Bad(_)]));
+        assert!(matches!(p(&["--input"]).events[..], [Ev::Bad(_)]));
     }
 }

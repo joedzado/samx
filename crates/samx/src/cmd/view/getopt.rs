@@ -108,6 +108,8 @@ pub enum Ev {
     /// when that was the problem (`'?'` means the user typed `-?`).
     Bad {
         optopt: Option<char>,
+        /// The offending `--long` word (`argv[optind - 1]`) when no short option is to blame.
+        word: Option<String>,
     },
 }
 
@@ -152,12 +154,18 @@ pub fn parse(args: &[String]) -> Parsed {
             };
             match find_long(name) {
                 Err(()) => {
-                    events.push(Ev::Bad { optopt: None });
+                    events.push(Ev::Bad {
+                        optopt: None,
+                        word: Some(a.clone()),
+                    });
                     break;
                 }
                 Ok((_, takes_arg, c)) => {
                     if c == DISABLED {
-                        events.push(Ev::Bad { optopt: None });
+                        events.push(Ev::Bad {
+                            optopt: None,
+                            word: Some(a.clone()),
+                        });
                         break;
                     }
                     if takes_arg {
@@ -170,14 +178,20 @@ pub fn parse(args: &[String]) -> Parsed {
                             None => {
                                 // Missing argument: getopt reports optopt = the option's value.
                                 let ch = char::from_u32(c).filter(|ch| *ch as u32 <= 255);
-                                events.push(Ev::Bad { optopt: ch });
+                                events.push(Ev::Bad {
+                                    optopt: ch,
+                                    word: None,
+                                });
                                 break;
                             }
                         };
                         events.push(Ev::Opt(c, v));
                     } else if value.is_some() {
                         let ch = char::from_u32(c).filter(|ch| *ch as u32 <= 255);
-                        events.push(Ev::Bad { optopt: ch });
+                        events.push(Ev::Bad {
+                            optopt: ch,
+                            word: None,
+                        });
                         break;
                     } else {
                         events.push(Ev::Opt(c, None));
@@ -200,7 +214,10 @@ pub fn parse(args: &[String]) -> Parsed {
                         i += 1;
                         args[i - 1].clone()
                     } else {
-                        events.push(Ev::Bad { optopt: Some(ch) });
+                        events.push(Ev::Bad {
+                            optopt: Some(ch),
+                            word: None,
+                        });
                         stop = true;
                         break;
                     };
@@ -208,7 +225,10 @@ pub fn parse(args: &[String]) -> Parsed {
                 } else if SHORT_NO_ARG.contains(ch) {
                     events.push(Ev::Opt(ch as u32, None));
                 } else {
-                    events.push(Ev::Bad { optopt: Some(ch) });
+                    events.push(Ev::Bad {
+                        optopt: Some(ch),
+                        word: None,
+                    });
                     stop = true;
                     break;
                 }
@@ -252,6 +272,6 @@ mod tests {
         let r = p(&["--thr", "2", "--rf", "4", "--min-", "x"]);
         assert_eq!(r.events[0], Ev::Opt('@' as u32, Some("2".into())));
         assert_eq!(r.events[1], Ev::Opt(RF, Some("4".into())));
-        assert_eq!(r.events[2], Ev::Bad { optopt: None });
+        assert!(matches!(r.events[2], Ev::Bad { optopt: None, .. }));
     }
 }

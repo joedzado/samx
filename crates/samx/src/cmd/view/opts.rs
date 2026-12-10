@@ -348,43 +348,7 @@ fn parse_aux_list(set: &mut Option<HashSet<[u8; 2]>>, arg: &str) -> bool {
 
 /// htslib `hts_opt_add` validation for the options a view output can meet.
 fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
-    let (name, val) = match arg.split_once('=') {
-        Some((n, v)) => (n, v.to_string()),
-        None => (arg, "1".to_string()),
-    };
-    let lname = name.to_ascii_lowercase();
-    // htslib uses strtol; "abc" leaves a non-empty remainder and is rejected.
-    let int_range = |lo: i64, hi: i64| -> bool {
-        let (v, used, _) = util::strtol(val.as_bytes(), 10);
-        used == val.len() && v >= lo && v <= hi
-    };
-    let ok = match lname.as_str() {
-        "decode_md" | "no_ref" | "pos_delta" | "ignore_md5" | "use_bzip2" | "use_rans"
-        | "use_lzma" | "use_tok" | "use_fqz" | "use_arith" | "store_md" | "store_nm"
-        | "remove_ur" => int_range(0, 1),
-        "verbosity" => int_range(0, i32::MAX as i64),
-        "seqs_per_slice" => int_range(1, (i32::MAX / 512) as i64),
-        "bases_per_slice" => int_range(1, i32::MAX as i64),
-        "slices_per_container" => int_range(1, 512),
-        "embed_ref" => int_range(-1, 2),
-        "multi_seq_per_slice" => int_range(-1, 1),
-        "nthreads" => int_range(0, (i32::MAX / 2) as i64),
-        "level" => int_range(-1, i32::MAX as i64),
-        "lossy_names" => int_range(0, i32::MAX as i64),
-        "required_fields" => int_range(0, 1 << 20),
-        "fast" | "normal" | "small" | "archive" | "reference" | "version" | "name_prefix"
-        | "filter" | "fastq_aux" | "fastq_barcode" | "fastq_rnum" | "fastq_casava"
-        | "fastq_name2" | "fastq_umi" | "fastq_umi_regex" => true,
-        "cache_size" | "block_size" => true,
-        _ => {
-            eprintln!("[E::hts_opt_add] Unknown option '{name}'");
-            false
-        }
-    };
-    if ok {
-        opts.push((lname, val));
-    }
-    ok
+    super::super::htsopts::add_fmt_option(opts, arg)
 }
 
 /// htslib `hts_parse_format`: `fmt[,opt[=val]]...`.
@@ -431,12 +395,14 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
     for ev in &parsed.events {
         let (c, arg) = match ev {
             Ev::Opt(c, a) => (*c, a.as_deref()),
-            Ev::Bad { optopt } => {
+            Ev::Bad { optopt, word } => {
                 if *optopt == Some('?') {
                     return Err(usage_help());
                 }
                 if let Some(ch) = optopt {
                     error(format!("invalid option -- '{ch}'"));
+                } else if let Some(w) = word {
+                    error(format!("unrecognised option '{w}'"));
                 }
                 return Err(usage_error());
             }
@@ -717,6 +683,9 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
             },
             code::WRITE_INDEX => s.ga.write_index = true,
             code::VERBOSITY => {
+                if let Some(n) = util::parse_int_value(optarg) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if util::parse_int_value(optarg).is_none() {
                     eprintln!("Invalid verbosity value.");
                     return Err(usage_error());

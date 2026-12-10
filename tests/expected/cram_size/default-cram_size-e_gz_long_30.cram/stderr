@@ -1,0 +1,3 @@
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[E::zlib_mem_inflate] Inflate operation failed: 3
+samtools cram_size: Failed in decoding CRAM file

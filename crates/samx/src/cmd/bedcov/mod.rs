@@ -61,6 +61,9 @@ Options:
                Reference sequence FASTA FILE [null]
       --verbosity INT
                Set level of verbosity
+
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS
+for more details.
 ";
 
 const BED_COLS: [&str; 12] = [
@@ -119,7 +122,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools bedcov: {m}");
+                eprintln!("bedcov: {m}");
                 return usage();
             }
         };

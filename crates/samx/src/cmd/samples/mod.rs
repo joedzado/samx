@@ -6,6 +6,7 @@
 mod hdrcheck;
 mod khash;
 
+use samx_core::hts_log;
 use std::fs::File;
 use std::io::{BufWriter, IsTerminal, Read, Write};
 
@@ -76,7 +77,21 @@ fn load_dictionary(p: &mut Params, filename: &str) -> bool {
             true
         }
         Err(()) => {
-            print_error(&format!("Cannot load index from \"{filename}\""));
+            // `print_error` adds `errno`: that of `fai_build3_core` failing to open the FASTA
+            // (`bgzf_open` reads its start, so a directory fails too).
+            let errno = File::open(filename)
+                .and_then(|mut f| f.read(&mut [0u8; 1]))
+                .err()
+                .map(|e| {
+                    let s = e.to_string();
+                    let s = s
+                        .rfind(" (os error ")
+                        .map_or(&s[..], |p| &s[..p])
+                        .to_string();
+                    format!(": {s}")
+                })
+                .unwrap_or_default();
+            print_error(&format!("Cannot load index from \"{filename}\"{errno}"));
             false
         }
     }
@@ -107,6 +122,7 @@ fn load_dictionaries(p: &mut Params, filename: &str) -> bool {
     let data = match std::fs::read(filename) {
         Ok(d) => d,
         Err(e) => {
+            hts_log::open_failed_io(filename, &e);
             print_error(&format!("Cannot open \"{filename}\": {}", errno_text(&e)));
             return false;
         }
@@ -313,14 +329,33 @@ fn has_index(fname: &str, index: Option<&str>, nref: usize) -> bool {
                 Some(i) => Some(i),
                 None => find_index(file, ".bai").map(|p| p.to_string_lossy().into_owned()),
             };
-            path.is_some_and(|p| load_index(&p).is_some())
+            path.is_some_and(|p| {
+                let ok = load_index(&p).is_some();
+                if !ok {
+                    hts_log::idx_read_lines(std::path::Path::new(&p));
+                }
+                ok
+            })
         }
+        // `cram_index_load` logs even with `HTS_IDX_SILENT_FAIL`.
         IndexKind::Crai => {
             let path = match index {
-                Some(i) => Some(i),
-                None => find_index(file, ".crai").map(|p| p.to_string_lossy().into_owned()),
+                Some(i) => i,
+                None => match find_index(file, ".crai") {
+                    Some(p) => p.to_string_lossy().into_owned(),
+                    None => {
+                        eprintln!(
+                            "[E::cram_index_load] Could not retrieve index file for '{fname}'"
+                        );
+                        return false;
+                    }
+                },
             };
-            path.is_some_and(|p| crai_loads(&p, nref))
+            if File::open(&path).is_err() {
+                eprintln!("[E::cram_index_load] Could not open index file '{path}'");
+                return false;
+            }
+            crai_loads(&path, nref)
         }
     }
 }
@@ -389,6 +424,7 @@ fn print_sample(
 /// `print_samples`: `true` on success.
 fn print_samples(p: &mut Params, fname: &str, bai: Option<&str>) -> bool {
     if !readable_format(fname) {
+        hts_log::open_failed(fname, hts_log::ENOEXEC, true);
         print_error(&format!(
             "Failed to open \"{fname}\" for reading: Exec format error"
         ));
@@ -550,7 +586,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         let mut data = Vec::new();
         let _ = std::io::stdin().lock().read_to_end(&mut data);
         for line in text_lines(data) {
-            let line = String::from_utf8_lossy(&line).into_owned();
+            // a C string: the name ends at a NUL
+            let line = line.split(|&b| b == 0).next().unwrap_or_default();
+            let line = String::from_utf8_lossy(line).into_owned();
             let mut bai: Option<String> = None;
             let mut name = line.as_str();
             if has_index_file {
@@ -561,8 +599,9 @@ pub fn run(args: &[String]) -> Result<u8> {
                         bai = Some(i.to_string());
                     }
                     _ => {
+                        // `errno` left by the terminal check of standard input.
                         print_error(&format!(
-                            "Expected path-to-bam(tab)path-to-index but got \"{line}\""
+                            "Expected path-to-bam(tab)path-to-index but got \"{line}\": Inappropriate ioctl for device"
                         ));
                         status = 1;
                         break;

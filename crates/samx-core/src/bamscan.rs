@@ -9,7 +9,7 @@ use std::io::{self, Read};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
-use crate::index::bgzf::{MAX_BLOCK_SIZE, inflate_block, read_raw_block};
+use crate::index::bgzf::{BgzfError, MAX_BLOCK_SIZE, inflate_block, read_raw_block};
 use crate::index::deflate::Decompressor;
 use crate::index::records::{BamRecords, ByteSource, Rec};
 
@@ -186,6 +186,8 @@ pub struct BamScanner {
     cur: Option<Batch>,
     off: usize,
     out_pool: Arc<Pool>,
+    /// Blocks are inflated by a thread pool (`-@`): htslib logs failures differently.
+    mt: bool,
 }
 
 impl BamScanner {
@@ -204,7 +206,13 @@ impl BamScanner {
             cur: Some(Batch { buf: first, len }),
             off: 0,
             out_pool: Arc::new(Pool::default()),
+            mt: false,
         }
+    }
+
+    /// Whether htslib has a thread pool on this input: its BGZF failure messages differ.
+    pub fn set_mt(&mut self, mt: bool) {
+        self.mt = mt;
     }
 
     /// Spawn the reader and workers (or set up inline inflation).
@@ -325,7 +333,12 @@ impl BamScanner {
         let mut rec = Rec::default();
         let mut carry: Vec<u8> = Vec::new();
         loop {
-            if !self.fill().map_err(|e| e.to_string())? {
+            let mt = self.mt;
+            let filled = self.fill().map_err(|e| {
+                let (done, want) = bam_read1_call(&carry);
+                BgzfError::seal(e, mt, done, want).to_string()
+            })?;
+            if !filled {
                 return if carry.is_empty() {
                     Ok(())
                 } else {
@@ -380,11 +393,34 @@ impl BamScanner {
     }
 }
 
+/// The `bgzf_read` call of `bam_read1` that a record cut off after `carry` bytes (its 4-byte
+/// length included) was in the middle of: how many of its bytes had arrived, and how many it
+/// asked for (the length word, the 32 core bytes, the name, then the rest).
+fn bam_read1_call(carry: &[u8]) -> (usize, usize) {
+    let n = carry.len();
+    if n < 4 {
+        return (n, 4);
+    }
+    if n < 36 {
+        return (n - 4, 32);
+    }
+    let block_len = i32::from_le_bytes([carry[0], carry[1], carry[2], carry[3]]).max(0) as usize;
+    let l_qname = carry[12] as usize;
+    if n < 36 + l_qname {
+        return (n - 36, l_qname);
+    }
+    (n - 36 - l_qname, block_len.saturating_sub(32 + l_qname))
+}
+
 impl ByteSource for BamScanner {
     fn read_bytes(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let mut done = 0;
+        let (mt, want) = (self.mt, buf.len());
         while done < buf.len() {
-            if !self.fill()? {
+            if !self
+                .fill()
+                .map_err(|e| BgzfError::seal(e, mt, done, want))?
+            {
                 break;
             }
             let Some(b) = &self.cur else { break };
@@ -398,8 +434,12 @@ impl ByteSource for BamScanner {
 
     fn skip_bytes(&mut self, mut n: u64) -> io::Result<u64> {
         let mut done = 0;
+        let (mt, want) = (self.mt, n as usize);
         while n > 0 {
-            if !self.fill()? {
+            if !self
+                .fill()
+                .map_err(|e| BgzfError::seal(e, mt, done as usize, want))?
+            {
                 break;
             }
             let Some(b) = &self.cur else { break };

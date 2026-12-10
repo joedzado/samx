@@ -51,7 +51,7 @@ const LONG: &[(&str, bool, u32)] = &[
 
 const USAGE: &str = "Usage: samtools tview [options] <aln.bam> [ref.fasta]
 Options:
-   -d display      output as (H)tml or (C)urses or (T)ext
+   -d display      output as (H)tml or (C)urses or (T)ext 
    -X              include customized index file
    -p chr:pos      go directly to this position
    -s STR          display only reads from this sample or group
@@ -159,7 +159,7 @@ pub(crate) fn run_impl(args: &[String], extra: usize, print: bool) -> Result<u8>
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools tview: {m}");
+                eprintln!("tview: {m}");
                 return usage_exit();
             }
         };
@@ -241,11 +241,13 @@ pub(crate) fn run_impl(args: &[String], extra: usize, print: bool) -> Result<u8>
             return Ok(1);
         }
         Err(OpenError::Index) => {
+            samx_core::hts_log::idx_failure(&aln, None);
             eprintln!("samtools tview: cannot read index for \"{aln}\"");
             return Ok(1);
         }
     };
     if index_is_aln {
+        samx_core::hts_log::idx_load_failed(std::path::Path::new(&aln));
         eprintln!("samtools tview: cannot read index for \"{aln}\"");
         return Ok(1);
     }

@@ -22,7 +22,7 @@ use names::{CoordRegex, print_error};
 const USAGE: &str = "
 Usage:  samtools markdup <input.bam> <output.bam>
 
-Option:
+Option: 
   -r                 Remove duplicate reads
   -l INT             Max read length (default 300 bases)
   -S                 Mark supplementary alignments of duplicates as duplicates (slower).
@@ -66,6 +66,9 @@ Option:
                Automatically index the output files [off]
       --verbosity INT
                Set level of verbosity
+
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS
+for more details.
 
 The input file must be coordinate sorted and must have gone through fixmates with the mate scoring option on.
 ";
@@ -327,7 +330,11 @@ pub fn run(args: &[String]) -> Result<u8> {
     let t = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as u32 ^ d.subsec_nanos());
-    tmpprefix.push_str(&format!("samtools.{}.{}.tmp", std::process::id(), t % 10000));
+    tmpprefix.push_str(&format!(
+        "samtools.{}.{}.tmp",
+        std::process::id(),
+        t % 10000
+    ));
     p.prefix = tmpprefix;
     p.arg_list = samx_core::pg::command_line();
     if !p.no_pg {

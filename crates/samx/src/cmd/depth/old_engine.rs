@@ -236,7 +236,7 @@ impl<W: Write> OldDepth<'_, W> {
         let mut end_pos = b.endpos();
         if b.tid < self.dh.last_ref || (self.dh.last_ref == b.tid && end_pos < self.dh.last_output)
         {
-            err("Data is not position sorted");
+            err("Data is not position sorted: No such file or directory");
             return Err(Fail);
         }
 

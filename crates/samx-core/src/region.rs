@@ -121,9 +121,17 @@ pub fn parse_decimal(s: &str) -> (i64, &str) {
         n = n.wrapping_mul(10);
         e -= 1;
     }
+    let mut lost = 0u64;
     while e < 0 && n != 0 {
+        lost = lost.wrapping_add(n % 10);
         n /= 10;
         e += 1;
+    }
+    if lost > 0 {
+        crate::hts_log::warning(
+            "hts_parse_decimal",
+            format_args!("Discarding fractional part of {}", &s[..i]),
+        );
     }
     // C semantics: unsigned wrap, then reinterpret as signed.
     let v = if neg {
@@ -149,7 +157,13 @@ pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
     let known = |name: &str| refs.contains_key(name.as_bytes());
 
     let (name, coords): (&str, Option<&str>) = if let Some(rest) = s.strip_prefix('{') {
-        let close = rest.find('}').ok_or_else(invalid)?;
+        let close = rest.find('}').ok_or_else(|| {
+            crate::hts_log::error(
+                "hts_parse_region",
+                format_args!("Mismatching braces in \"{s}\""),
+            );
+            invalid()
+        })?;
         let name = &rest[..close];
         let after = &rest[close + 1..];
         match after.strip_prefix(':') {
@@ -164,7 +178,14 @@ pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
             Some(colon) => {
                 if known(s) {
                     if known(&s[..colon]) {
-                        // "Range is ambiguous. Use {..} or {..}.. instead"
+                        crate::hts_log::error(
+                            "hts_parse_region",
+                            format_args!(
+                                "Range is ambiguous. Use {{{s}}} or {{{}}}{} instead",
+                                &s[..colon],
+                                &s[colon..]
+                            ),
+                        );
                         return Err(invalid());
                     }
                     (s, None)
@@ -190,7 +211,8 @@ pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
     let mut end: i64;
     if beg < 0 {
         if beg != -1 && rest.starts_with('-') && !c.is_empty() {
-            return Err(invalid()); // "Coordinates must be > 0"
+            crate::hts_log::error("hts_parse_region", "Coordinates must be > 0");
+            return Err(invalid());
         }
         let next = rest.as_bytes().first().copied();
         if next.is_none_or(|ch| ch.is_ascii_digit() || ch == b',') {
@@ -203,6 +225,7 @@ pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
             beg = 0;
             return Ok(make(name, beg, end));
         } else if beg < -1 {
+            unexpected(rest);
             return Err(invalid());
         }
     }
@@ -211,10 +234,12 @@ pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
     } else if let Some(r) = rest.strip_prefix('-') {
         let (e, rest2) = parse_decimal(r);
         if !(rest2.is_empty() || rest2.starts_with(',')) {
+            unexpected(rest2);
             return Err(invalid());
         }
         end = e;
     } else {
+        unexpected(rest);
         return Err(invalid());
     }
     if end == 0 {
@@ -224,6 +249,13 @@ pub fn parse(s: &str, header: &Header) -> Result<Region, RegionError> {
         return Err(invalid());
     }
     Ok(make(name, beg, end))
+}
+
+fn unexpected(rest: &str) {
+    crate::hts_log::error(
+        "hts_parse_region",
+        format_args!("Unexpected string \"{rest}\" after region"),
+    );
 }
 
 fn make(name: &str, beg: i64, end: i64) -> Region {
