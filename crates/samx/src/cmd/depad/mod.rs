@@ -1188,10 +1188,18 @@ fn pad2unpad(st: &mut Depad, input: &mut Input, h_out: &Header, w: &mut Out) -> 
             }
         };
         if let Err(e) = written {
-            eprintln!(
-                "samtools depad: error writing to output: {}",
-                errno_text(&e)
-            );
+            // An index push failure logs its own lines first; `errno` is then a stale ENOENT.
+            let why = match e
+                .get_ref()
+                .and_then(|x| x.downcast_ref::<samx_core::sort::IndexPushError>())
+            {
+                Some(m) => {
+                    eprintln!("{}", m.0);
+                    "No such file or directory".to_string()
+                }
+                None => errno_text(&e),
+            };
+            eprintln!("samtools depad: error writing to output: {why}");
             return Err(-1);
         }
         Ok(())

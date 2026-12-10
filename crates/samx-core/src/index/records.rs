@@ -295,7 +295,19 @@ impl BamRecords {
         // Fast path: a record that lies wholly in the current block is parsed in place (no copy).
         // The checks and messages are those of the copying path; only reads that cannot fail
         // are skipped.
-        if r.block_rest().is_empty() && r.peek().map_err(io_msg)?.is_none() {
+        // (A failed refill is the first `bam_read1` read of 4 bytes.)
+        if r.block_rest().is_empty()
+            && r.peek()
+                .map_err(|e| {
+                    io_msg(crate::index::bgzf::BgzfError::seal(
+                        e,
+                        crate::hts_log::pool(),
+                        0,
+                        4,
+                    ))
+                })?
+                .is_none()
+        {
             return Ok(false);
         }
         let rest = r.block_rest();

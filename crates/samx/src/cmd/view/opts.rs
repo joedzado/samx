@@ -683,6 +683,9 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
             },
             code::WRITE_INDEX => s.ga.write_index = true,
             code::VERBOSITY => {
+                if let Some(n) = util::parse_int_value(optarg) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if util::parse_int_value(optarg).is_none() {
                     eprintln!("Invalid verbosity value.");
                     return Err(usage_error());

@@ -539,6 +539,9 @@ pub fn run(argv: &[String]) -> Result<u8> {
             }
             Ev::Opt(134, _) => {}
             Ev::Opt(135, Some(v)) => {
+                if let Some(n) = parse_int_value(v) {
+                    samx_core::hts_log::set_verbosity(n);
+                }
                 if parse_int_value(v).is_none() {
                     eprintln!("Invalid verbosity value.");
                     usage = true;

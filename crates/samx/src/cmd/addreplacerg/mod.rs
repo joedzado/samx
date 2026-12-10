@@ -392,6 +392,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         match File::create(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(path, &e);
                 print_error(&format!(
                     "could not create \"{}\": {}",
                     out_name.as_deref().unwrap_or("(null)"),

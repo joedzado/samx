@@ -355,3 +355,20 @@ pub fn idx_read_lines(idx: &Path) {
     let _ = idx_errno(idx);
     set_opened_eof(saved);
 }
+
+/// What htslib logs when the index of `path` cannot be loaded (`idx_find_and_load`): why none
+/// was found, or why the one found does not read. Returns whether an index file was found.
+pub fn idx_failure(path: &str, explicit: Option<&str>) -> bool {
+    let second = if path.ends_with(".cram") {
+        ".crai"
+    } else {
+        ".bai"
+    };
+    match find_index_logged(path, explicit, second) {
+        Some(idx) => {
+            idx_load_failed(&idx);
+            true
+        }
+        None => false,
+    }
+}

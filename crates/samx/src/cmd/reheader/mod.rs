@@ -444,6 +444,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         input = match open_input(in_name, inplace) {
             Ok(i) => i,
             Err(e) => {
+                samx_core::hts_log::open_failed_io(in_name, &e);
                 error(format!("fail to open file '{in_name}': {}", errno_text(&e)));
                 return Ok(1);
             }
@@ -516,6 +517,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         input = match open_input(in_name, inplace) {
             Ok(i) => i,
             Err(e) => {
+                samx_core::hts_log::open_failed_io(in_name, &e);
                 error(format!("fail to open file '{in_name}': {}", errno_text(&e)));
                 return Ok(1);
             }

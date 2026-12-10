@@ -265,7 +265,10 @@ pub fn run(args: &[String]) -> Result<u8> {
             },
             code::WRITE_INDEX => write_index = true,
             code::VERBOSITY => match parse_int_value(&optarg) {
-                Some(v) => verbosity = v,
+                Some(v) => {
+                    verbosity = v;
+                    samx_core::hts_log::set_verbosity(v);
+                }
                 None => {
                     eprintln!("Invalid verbosity value.");
                     return usage_err();

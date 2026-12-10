@@ -552,7 +552,10 @@ fn run_inner(argv: &[String], fqidx: bool) -> u8 {
             code::GZI_IDX => gzi_name = Some(arg.to_string()),
             code::WRITE_INDEX => write_idx = true,
             code::VERBOSITY => match parse_int_value(arg) {
-                Some(v) => set_verbosity(v),
+                Some(v) => {
+                    set_verbosity(v);
+                    samx_core::hts_log::set_verbosity(v);
+                }
                 None => {
                     eprintln!("Invalid verbosity value.");
                     eprintln!("[faidx] Invalid option \"{arg}\"");

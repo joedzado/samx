@@ -54,13 +54,20 @@ impl Source {
     /// `sam_open_format(fn, "r", &ga.in)`: `-` is stdin.
     pub fn open(path: &str, reference: Option<PathBuf>, threads: usize) -> io::Result<Self> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
+        let eof;
         let stream: Box<dyn Read> = if path == "-" {
+            eof = samx_core::hts_log::check_eof_path(path);
             Box::new(io::stdin())
         } else {
-            let f = File::open(path)?;
+            let mut f = File::open(path).inspect_err(|e| {
+                samx_core::hts_log::open_failed_io(path, e);
+            })?;
             if f.metadata().is_ok_and(|m| m.is_dir()) {
-                return Err(io::Error::from_raw_os_error(21));
+                let e = io::Error::from_raw_os_error(21);
+                samx_core::hts_log::open_failed_io(path, &e);
+                return Err(e);
             }
+            eof = samx_core::hts_log::check_eof(&mut f);
             Box::new(f)
         };
         let mut br = BufReader::with_capacity(1 << 16, stream);
@@ -71,7 +78,10 @@ impl Source {
             threads,
             minimal: false,
         };
-        let mut reader = AlignmentReader::from_reader(Box::new(br), &opts)?;
+        samx_core::hts_log::set_opened_eof(eof);
+        let reader = AlignmentReader::from_reader(Box::new(br), &opts);
+        samx_core::hts_log::take_opened_eof();
+        let mut reader = reader?;
         if reader.format() == Format::Cram {
             reader.disable_cram_md();
         }
