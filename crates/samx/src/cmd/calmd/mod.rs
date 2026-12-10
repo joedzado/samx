@@ -113,7 +113,7 @@ fn usage() -> Result<u8> {
 
 fn print_error(msg: &str) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx calmd: {msg}");
+    eprintln!("samtools calmd: {msg}");
 }
 
 /// What `bam_fillmd1_core` is asked to do.

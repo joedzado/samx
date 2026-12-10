@@ -10,7 +10,7 @@ pub const WARNING_MAX: i64 = 10;
 /// `print_error("markdup", …)`
 pub fn print_error(msg: &str) {
     // `vprint_error_core` ends every message with a newline, after the caller's own.
-    eprintln!("samx markdup: {msg}");
+    eprintln!("samtools markdup: {msg}");
 }
 
 /// Jenkins one-at-a-time hash (`do_hash`).

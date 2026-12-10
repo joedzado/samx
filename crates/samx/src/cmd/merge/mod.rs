@@ -13,8 +13,8 @@ use super::sort::{OutFmt, add_fmt_option, mode_from_extension, parse_int_value, 
 use super::view::bed::Bed;
 
 const USAGE: &str = "\
-Usage: samx merge [options] -o <out.bam> [options] <in1.bam> ... <inN.bam>
-   or: samx merge [options] <out.bam> <in1.bam> ... <inN.bam>
+Usage: samtools merge [options] -o <out.bam> [options] <in1.bam> ... <inN.bam>
+   or: samtools merge [options] <out.bam> <in1.bam> ... <inN.bam>
 
 Options:
   -n         Input files are sorted by read name (natural)
@@ -65,7 +65,7 @@ fn usage_err() -> Result<u8> {
 
 fn error(msg: impl std::fmt::Display) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx merge: {msg}");
+    eprintln!("samtools merge: {msg}");
 }
 
 /// samtools' `parse_long_value(optarg, &v, 10)`: all of the string is a `long`.
@@ -404,7 +404,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             let _ = std::io::stdout().flush();
             for d in &e.0 {
                 match d {
-                    Diag::Sort(m) => eprintln!("samx merge: {m}"),
+                    Diag::Sort(m) => eprintln!("samtools merge: {m}"),
                     Diag::Raw(m) => eprintln!("{m}"),
                 }
             }

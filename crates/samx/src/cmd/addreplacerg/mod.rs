@@ -56,7 +56,7 @@ const INPUT_FMT: u32 = 128;
 
 fn print_error(msg: &str) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx addreplacerg: {msg}");
+    eprintln!("samtools addreplacerg: {msg}");
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

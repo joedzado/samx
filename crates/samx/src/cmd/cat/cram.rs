@@ -374,13 +374,13 @@ fn query_ncont_to(infns: &[String], reg: Option<&str>, out: &mut dyn std::io::Wr
             Ok(r) if r.format() == Format::Cram => r,
             _ => {
                 let _ = out.flush();
-                eprintln!("samx cat: Couldn't open file {name}");
+                eprintln!("samtools cat: Couldn't open file {name}");
                 return 1;
             }
         };
         let Ok(header) = reader.read_header() else {
             let _ = out.flush();
-            eprintln!("samx cat: Unable to read header");
+            eprintln!("samtools cat: Unable to read header");
             return 1;
         };
         let nref = header.parsed().reference_sequences().len();
@@ -390,19 +390,19 @@ fn query_ncont_to(infns: &[String], reg: Option<&str>, out: &mut dyn std::io::Wr
             .and_then(|t| Index::parse(&t, nref).ok());
         let Some(index) = index else {
             let _ = out.flush();
-            eprintln!("samx cat: No index found");
+            eprintln!("samtools cat: No index found");
             return 1;
         };
         let (mut cstart, mut cend) = (0i64, 0i64);
         if let Some(reg) = reg {
             let Some((tid, beg, end)) = region_span(reg, &header) else {
                 let _ = out.flush();
-                eprintln!("samx cat: Unable to parse region");
+                eprintln!("samtools cat: Unable to parse region");
                 return 1;
             };
             let Some((s, e)) = index.extents(tid, beg, end) else {
                 let _ = out.flush();
-                eprintln!("samx cat: Failed to query index");
+                eprintln!("samtools cat: Failed to query index");
                 return 1;
             };
             (cstart, cend) = (s, e);

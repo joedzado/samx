@@ -28,7 +28,7 @@ use bins::{Bins, MEM_BUDGET};
 use fast::{FastFail, collate_fast};
 
 const USAGE_HEAD: &str = "\
-Usage: samx collate [options...] <in.bam> [<prefix>]
+Usage: samtools collate [options...] <in.bam> [<prefix>]
 
 Options:
       -O       Output to stdout
@@ -96,7 +96,7 @@ fn usage(to_stdout: bool, n_files: i32, reads_store: i32) -> u8 {
 
 fn print_error(msg: &str) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx collate: {msg}");
+    eprintln!("samtools collate: {msg}");
 }
 
 /// Everything `bamshuf` gets from the command line.

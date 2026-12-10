@@ -17,7 +17,7 @@ const SORT_DEFAULT_MEGS_PER_THREAD: usize = 768;
 const SORT_MIN_MEGS_PER_THREAD: usize = 1;
 
 const USAGE: &str = "\
-Usage: samx sort [options...] [in.bam]
+Usage: samtools sort [options...] [in.bam]
 Options:
   -l INT     Set compression level, from 0 (uncompressed) to 9 (best)
   -u         Output uncompressed data (equivalent to -l 0)
@@ -28,8 +28,8 @@ Options:
   -I FILE    Order minimisers by their position in FILE FASTA
   -w INT     Window size for minimiser indexing via -I ref.fa [100]
   -H         Squash homopolymers when computing minimiser
-  -n         Sort by read name (natural): cannot be used with samx index
-  -N         Sort by read name (ASCII): cannot be used with samx index
+  -n         Sort by read name (natural): cannot be used with samtools index
+  -N         Sort by read name (ASCII): cannot be used with samtools index
   -t TAG     Sort by value of TAG. Uses position as secondary index (or read name if -n is set)
   -o FILE    Write final output to FILE rather than standard output
   -T PREFIX  Write temporary files to PREFIX.nnnn.bam
@@ -66,7 +66,7 @@ fn usage_err() -> Result<u8> {
 
 fn error(msg: impl std::fmt::Display) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx sort: {msg}");
+    eprintln!("samtools sort: {msg}");
 }
 
 /// samtools' `parse_int_value`: `strtol(…, 10)` that must consume the whole string and fit an
@@ -488,7 +488,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             let _ = std::io::stdout().flush();
             for d in &e.0 {
                 match d {
-                    Diag::Sort(m) => eprintln!("samx sort: {m}"),
+                    Diag::Sort(m) => eprintln!("samtools sort: {m}"),
                     Diag::Raw(m) => eprintln!("{m}"),
                 }
             }

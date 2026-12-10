@@ -23,8 +23,8 @@ use samx_core::io::{AlignmentReader, ReaderOptions};
 use super::htsopts::{self, Ev, Global, hd_to_top};
 
 const USAGE: &str = "\
-Usage: samx cat [options] <in1.bam>  [... <inN.bam>]
-       samx cat [options] <in1.cram> [... <inN.cram>]
+Usage: samtools cat [options] <in1.bam>  [... <inN.bam>]
+       samtools cat [options] <in1.cram> [... <inN.cram>]
 
 Concatenate BAM or CRAM files, first those in <bamlist.fofn>, then those
 on the command line.
@@ -79,7 +79,7 @@ fn usage_err() -> Result<u8> {
 
 fn error(msg: impl std::fmt::Display) {
     let _ = io::stdout().flush();
-    eprintln!("samx cat: {msg}");
+    eprintln!("samtools cat: {msg}");
 }
 
 /// What the command line asks for, in the order samtools handles it.

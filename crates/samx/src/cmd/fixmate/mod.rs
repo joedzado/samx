@@ -21,7 +21,7 @@ use super::rawbam::{self as rb, *};
 use sanitize::{FIX_ALL, sanitize, sanitize_options};
 
 const USAGE: &str = "\
-Usage: samx fixmate <in.nameSrt.bam> <out.nameSrt.bam>
+Usage: samtools fixmate <in.nameSrt.bam> <out.nameSrt.bam>
 Options:
   -r           Remove unmapped reads and secondary alignments
   -p           Disable FR proper pair check
@@ -62,7 +62,7 @@ fn usage_err() -> Result<u8> {
 
 fn print_error(msg: &str) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx fixmate: {msg}");
+    eprintln!("samtools fixmate: {msg}");
 }
 
 /// What `bam_mating_core` was asked to do.
@@ -117,7 +117,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 Ok(f) => opts.sanitize = f,
                 Err(m) => {
                     let _ = std::io::stdout().flush();
-                    eprint!("samx sanitize: {m}");
+                    eprint!("samtools sanitize: {m}");
                     return Ok(1);
                 }
             },
@@ -237,15 +237,15 @@ fn mating_core(
             "[bam_mating_core] ERROR: Coordinate sorted, require grouped/sorted by queryname.",
         ));
     }
-    htsopts::hd_to_top(header).map_err(|_| fail("samx fixmate: failed to update the header"))?;
+    htsopts::hd_to_top(header).map_err(|_| fail("samtools fixmate: failed to update the header"))?;
     if let Some(cl) = pg {
         header
             .add_pg(cl)
-            .map_err(|_| fail("samx fixmate: failed to add PG line to the header"))?;
+            .map_err(|_| fail("samtools fixmate: failed to add PG line to the header"))?;
     }
     let write_fail = |e: std::io::Error| {
         fail(format!(
-            "samx fixmate: Couldn't write to output file: {}",
+            "samtools fixmate: Couldn't write to output file: {}",
             errno_text(&e)
         ))
     };
@@ -274,7 +274,7 @@ fn mating_core(
     let read = input.each(&hdr, |rec| -> Result<(), Fail> {
         let mut r = std::mem::take(rec);
         if sanitize(&ref_lens, &mut r, o.sanitize).is_err() {
-            return Err(fail("samx fixmate: Couldn't read from input file"));
+            return Err(fail("samtools fixmate: Couldn't read from input file"));
         }
         if let Some(first) = group.first()
             && first.qname() != r.qname()
@@ -290,7 +290,7 @@ fn mating_core(
         Err(Err(ReadError(m))) => {
             return Err(Fail::Msg(vec![
                 m,
-                "samx fixmate: Couldn't read from input file".into(),
+                "samtools fixmate: Couldn't read from input file".into(),
             ]));
         }
     }

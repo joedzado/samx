@@ -13,7 +13,7 @@ use samx_core::fastq::Kind as FastxKind;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Exit(pub u8);
 
-pub const PROGRAM: &str = "samx view";
+pub const PROGRAM: &str = "samtools view";
 
 pub fn error(msg: impl std::fmt::Display) {
     eprintln!("{PROGRAM}: {msg}");
@@ -551,7 +551,7 @@ pub fn parse(args: &[String]) -> Result<Settings, Exit> {
             _ if ch == 'z' => match crate::cmd::fixmate::sanitize::sanitize_options(optarg) {
                 Ok(f) => s.sanitize = f,
                 Err(m) => {
-                    eprint!("samx sanitize: {m}");
+                    eprint!("samtools sanitize: {m}");
                     return Err(Exit(1));
                 }
             },

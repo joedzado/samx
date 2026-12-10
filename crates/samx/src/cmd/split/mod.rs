@@ -31,7 +31,7 @@ pub fn fuzz(data: &[u8]) {
 }
 
 const USAGE_HEAD: &str = "\
-Usage: samx split [-u <unaccounted.bam>] [-h <unaccounted_header.sam>]
+Usage: samtools split [-u <unaccounted.bam>] [-h <unaccounted_header.sam>]
                       [-f <format_string>] [-v] <merged.bam>
 Options:
   -f STRING           output filename format string [\"%*_%#.%.\"]
@@ -89,7 +89,7 @@ fn print_error(msg: impl std::fmt::Display) {
         return;
     }
     let _ = io::stdout().flush();
-    eprintln!("samx split: {msg}");
+    eprintln!("samtools split: {msg}");
 }
 
 /// `print_error_errno("split", ...)`.

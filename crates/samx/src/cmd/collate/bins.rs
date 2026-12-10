@@ -103,7 +103,7 @@ fn temp_writer(file: File, header: &Header) -> io::Result<Box<RecordWriter>> {
 
 fn write_fail(name: &str, e: &io::Error) -> String {
     format!(
-        "samx collate: Couldn't write to intermediate file \"{name}\": {}",
+        "samtools collate: Couldn't write to intermediate file \"{name}\": {}",
         errno_text(e)
     )
 }
@@ -116,7 +116,7 @@ fn spill_one(b: &mut Bucket, header: &Header) -> Result<(), String> {
     if b.writer.is_none() {
         let Some(f) = b.file.take() else {
             return Err(format!(
-                "samx collate: lost intermediate file \"{}\"",
+                "samtools collate: lost intermediate file \"{}\"",
                 b.name
             ));
         };
@@ -170,7 +170,7 @@ fn prepare(mut b: Bucket, header: &Header) -> Result<Prepared, String> {
         w.finish()
             .map_err(|_| format!("Error on closing '{}'", b.name))?;
         let (mut input, _) = Input::open(&b.name, None, 1)
-            .map_err(|_| format!("samx collate: Couldn't open \"{}\"", b.name))?;
+            .map_err(|_| format!("samtools collate: Couldn't open \"{}\"", b.name))?;
         input
             .for_each(header, |rec| -> Result<(), ()> {
                 push_frame(&mut arena, hash_x31_wang(rec.qname()), rec);
@@ -245,7 +245,7 @@ impl<'h> Bins<'h> {
                     Err(e) if e.kind() == io::ErrorKind::AlreadyExists && !fixed => continue,
                     Err(e) => {
                         return Err(format!(
-                            "samx collate: Cannot open intermediate file \"{name}\": {}",
+                            "samtools collate: Cannot open intermediate file \"{name}\": {}",
                             errno_text(&e)
                         ));
                     }
@@ -271,7 +271,7 @@ impl<'h> Bins<'h> {
                 String::from_utf8_lossy(rec.qname())
             );
             return Err(format!(
-                "samx collate: Couldn't write to intermediate file \"{}\": Value too large for \
+                "samtools collate: Couldn't write to intermediate file \"{}\": Value too large for \
                  defined data type",
                 self.buckets[x].name
             ));
@@ -311,7 +311,7 @@ impl<'h> Bins<'h> {
             for j in jobs {
                 let r = j
                     .join()
-                    .unwrap_or_else(|_| Err("samx collate: spill thread failed".into()));
+                    .unwrap_or_else(|_| Err("samtools collate: spill thread failed".into()));
                 if res.is_ok() {
                     res = r;
                 }
@@ -339,13 +339,13 @@ impl<'h> Bins<'h> {
                 let len = le_u32(&p.arena[e.off..]) as usize;
                 let rec = &p.arena[e.off + FRAME..e.off + FRAME + len];
                 out.write_record(header, rec).map_err(|e| {
-                    format!("samx collate: Error writing to output: {}", errno_text(&e))
+                    format!("samtools collate: Error writing to output: {}", errno_text(&e))
                 })?;
             }
             // Threaded SAM formatting reports a bad record late: settle each bucket before the
             // next one is taken, so the files left behind do not depend on the threads.
             out.sync()
-                .map_err(|e| format!("samx collate: Error writing to output: {}", errno_text(&e)))
+                .map_err(|e| format!("samtools collate: Error writing to output: {}", errno_text(&e)))
         };
         if self.workers == 0 {
             let mut it = buckets.into_iter();
@@ -417,7 +417,7 @@ impl<'h> Bins<'h> {
                     materialize(l, header);
                 }
             } else if helper.join().is_err() {
-                res = Err("samx collate: worker thread failed".into());
+                res = Err("samtools collate: worker thread failed".into());
             }
             res
         })

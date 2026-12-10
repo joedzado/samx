@@ -43,7 +43,7 @@ const LONG: &[(&str, bool, u32)] = &[
 
 fn error(msg: impl std::fmt::Display) {
     let _ = io::stdout().flush();
-    eprintln!("samx reheader: {msg}");
+    eprintln!("samtools reheader: {msg}");
 }
 
 fn errno_text(e: &io::Error) -> String {

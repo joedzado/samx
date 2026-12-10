@@ -98,7 +98,7 @@ fn usage(command: &str) -> String {
     let fq = command.eq_ignore_ascii_case("fastq") || command.eq_ignore_ascii_case("bam2fq");
     let (kind, ext) = if fq { ("FASTQ", "fq") } else { ("FASTA", "fa") };
     let mut s = format!(
-        "Usage: samx {command} [options...] <in.bam>\n\n\
+        "Usage: samtools {command} [options...] <in.bam>\n\n\
 Description:\n\
 Converts a SAM, BAM or CRAM to {kind} format.\n\n\
 Options:\n\

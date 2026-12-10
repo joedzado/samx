@@ -20,7 +20,7 @@ use super::view::expr::posix;
 use names::{CoordRegex, print_error};
 
 const USAGE: &str = "
-Usage:  samx markdup <input.bam> <output.bam>
+Usage:  samtools markdup <input.bam> <output.bam>
 
 Option:
   -r                 Remove duplicate reads
@@ -29,7 +29,7 @@ Option:
   -s                 Report stats.
   -f NAME            Write stats to named file.  Implies -s.
   --json             Output stats in JSON.  Also implies -s
-  -T PREFIX          Write temporary files to PREFIX.samx.nnnn.nnnn.tmp.
+  -T PREFIX          Write temporary files to PREFIX.samtools.nnnn.nnnn.tmp.
   -d INT             Optical distance (if set, marks with dt tag)
   -c                 Clear previous duplicate settings and tags.
   -m --mode TYPE     Duplicate decision method for paired reads.
@@ -327,7 +327,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let t = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() as u32 ^ d.subsec_nanos());
-    tmpprefix.push_str(&format!("samx.{}.{}.tmp", std::process::id(), t % 10000));
+    tmpprefix.push_str(&format!("samtools.{}.{}.tmp", std::process::id(), t % 10000));
     p.prefix = tmpprefix;
     p.arg_list = samx_core::pg::command_line();
     if !p.no_pg {

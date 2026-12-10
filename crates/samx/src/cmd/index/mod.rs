@@ -15,8 +15,8 @@ const BAM_LIDX_SHIFT: i32 = 14;
 
 fn usage() -> String {
     format!(
-        "Usage: samx index -M [-bc] [-m INT] <in1.bam> <in2.bam>...\n\
-         \x20  or: samx index [-bc] [-m INT] <in.bam> [out.index]\n\
+        "Usage: samtools index -M [-bc] [-m INT] <in1.bam> <in2.bam>...\n\
+         \x20  or: samtools index [-bc] [-m INT] <in.bam> [out.index]\n\
          Options:\n\
          \x20 -b, --bai            Generate BAI-format index for BAM files [default]\n\
          \x20 -c, --csi            Generate CSI-format index for BAM files\n\
@@ -29,7 +29,7 @@ fn usage() -> String {
 
 fn error(msg: impl std::fmt::Display) {
     let _ = std::io::stdout().flush();
-    eprintln!("samx index: {msg}");
+    eprintln!("samtools index: {msg}");
 }
 
 fn errno_text(e: &std::io::Error) -> String {

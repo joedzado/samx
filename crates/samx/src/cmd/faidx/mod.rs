@@ -293,7 +293,7 @@ fn write_line(
             .write_all(&line[a..b])
             .and_then(|()| out.w.write_all(b"\n"))
         {
-            eprintln!("samx faidx: failed to write output: {e}");
+            eprintln!("samtools faidx: failed to write output: {e}");
             return -1;
         }
         i = i.saturating_add(length);
@@ -699,7 +699,7 @@ fn run_inner(argv: &[String], fqidx: bool) -> u8 {
             status_ok = write_output(&mut fai, &mut out, name.as_bytes(), &params);
         }
         if out.w.flush().is_err() {
-            eprintln!("samx faidx: Failed to flush output");
+            eprintln!("samtools faidx: Failed to flush output");
             status_ok = false;
         }
     }
@@ -708,11 +708,11 @@ fn run_inner(argv: &[String], fqidx: bool) -> u8 {
         && let Some(of) = &output_file
         && !write_index(&mut out, of, isbgzip)
     {
-        eprintln!("samx faidx: Failed to create index");
+        eprintln!("samtools faidx: Failed to create index");
         status_ok = false;
     }
     if out.w.close().is_err() {
-        eprintln!("samx faidx: Failed to close output");
+        eprintln!("samtools faidx: Failed to close output");
         status_ok = false;
     }
     u8::from(!status_ok)
