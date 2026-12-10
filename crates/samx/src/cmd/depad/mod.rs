@@ -224,6 +224,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         match File::create(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(cap, f)),
             Err(e) => {
+                samx_core::hts_log::open_failed_io(path, &e);
                 eprintln!(
                     "samtools depad: failed to open \"{}\" for writing: {}",
                     fn_out.as_deref().unwrap_or("standard output"),

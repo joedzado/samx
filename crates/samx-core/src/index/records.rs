@@ -113,22 +113,33 @@ fn io_msg(e: std::io::Error) -> String {
     }
 }
 
+/// A BGZF failure inside `bam_hdr_read`: the BGZF lines, then `bam_hdr_read`'s own (`Invalid BAM
+/// binary header` when the magic number could not be read, `Error reading BGZF stream` after).
+fn hdr_msg(e: std::io::Error, magic: bool) -> String {
+    let what = if magic {
+        "Invalid BAM binary header"
+    } else {
+        "Error reading BGZF stream"
+    };
+    format!("{}\n[E::bam_hdr_read] {what}", io_msg(e))
+}
+
 /// `bam_hdr_read`: the reference dictionary (the text is skipped).
 pub fn read_bam_header<S: ByteSource>(r: &mut S) -> Result<Vec<Target>, String> {
     const INVALID: &str = "[E::bam_hdr_read] Invalid BAM binary header";
     const TRUNCATED: &str = "[E::bam_hdr_read] Truncated BAM header";
     let mut b4 = [0u8; 4];
-    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 || &b4 != b"BAM\x01" {
+    if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, true))? != 4 || &b4 != b"BAM\x01" {
         return Err(INVALID.into());
     }
-    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
+    if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, false))? != 4 {
         return Err(TRUNCATED.into());
     }
     let l_text = u32::from_le_bytes(b4) as u64;
-    if r.skip_bytes(l_text).map_err(io_msg)? != l_text {
+    if r.skip_bytes(l_text).map_err(|e| hdr_msg(e, false))? != l_text {
         return Err(TRUNCATED.into());
     }
-    if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
+    if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, false))? != 4 {
         return Err(TRUNCATED.into());
     }
     let n_targets = i32::from_le_bytes(b4);
@@ -137,21 +148,21 @@ pub fn read_bam_header<S: ByteSource>(r: &mut S) -> Result<Vec<Target>, String> 
     }
     let mut targets = Vec::new();
     for _ in 0..n_targets {
-        if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
+        if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, false))? != 4 {
             return Err(TRUNCATED.into());
         }
         let name_len = i32::from_le_bytes(b4);
         if name_len <= 0 {
             return Err(INVALID.into());
         }
-        let mut name = read_vec(r, name_len as usize).map_err(io_msg)?;
+        let mut name = read_vec(r, name_len as usize).map_err(|e| hdr_msg(e, false))?;
         if name.len() != name_len as usize {
             return Err(TRUNCATED.into());
         }
         if let Some(nul) = name.iter().position(|&b| b == 0) {
             name.truncate(nul);
         }
-        if r.read_bytes(&mut b4).map_err(io_msg)? != 4 {
+        if r.read_bytes(&mut b4).map_err(|e| hdr_msg(e, false))? != 4 {
             return Err(TRUNCATED.into());
         }
         targets.push(Target {
@@ -405,7 +416,7 @@ fn parse_record(
     {
         let s = find_cg(aux).map_err(|()| {
             format!(
-                "[E::bam_aux_get] Corrupted aux data for read {} flag {flag}",
+                "[E::bam_aux_next] Corrupted aux data for read {} flag {flag}",
                 String::from_utf8_lossy(qname_of(&data[..l_qname]))
             )
         })?;

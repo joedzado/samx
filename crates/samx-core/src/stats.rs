@@ -90,8 +90,9 @@ fn sniff_bam(
 impl StatReader {
     /// See [`AlignmentReader::set_hts_thread_pool`].
     pub fn set_hts_thread_pool(&mut self, pool: bool) {
-        if let Kind::Other { reader, .. } = &mut self.kind {
-            reader.set_hts_thread_pool(pool);
+        match &mut self.kind {
+            Kind::Other { reader, .. } => reader.set_hts_thread_pool(pool),
+            Kind::Bam { scanner, .. } => scanner.set_mt(pool),
         }
     }
 
@@ -105,13 +106,29 @@ impl StatReader {
         minimal: bool,
         reference: Option<PathBuf>,
     ) -> Result<Self, OpenError> {
+        Self::open_mt(path, threads, minimal, reference, false)
+    }
+
+    /// [`StatReader::open`] for a command that gave htslib a thread pool before reading the
+    /// header (`header_pool`), which changes the BGZF failure messages.
+    pub fn open_mt(
+        path: &str,
+        threads: usize,
+        minimal: bool,
+        reference: Option<PathBuf>,
+        header_pool: bool,
+    ) -> Result<Self, OpenError> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-        Self::from_input_ref(
-            open_input_send(path).map_err(OpenError::Open)?,
-            threads,
-            minimal,
-            reference,
-        )
+        let mut input = open_input_send(path).map_err(|e| {
+            crate::hts_log::open_failed_io(path, &e);
+            OpenError::Open(e)
+        })?;
+        // A directory opens but cannot be read: `hts_hopen` is what fails.
+        if let Err(e) = input.fill_buf() {
+            crate::hts_log::open_failed_io(path, &e);
+            return Err(OpenError::Open(e));
+        }
+        Self::from_input_ref(input, threads, minimal, reference, header_pool)
     }
 
     /// Like [`StatReader::open`] on an already-open input, without a reference (also used by
@@ -121,7 +138,7 @@ impl StatReader {
         threads: usize,
         minimal: bool,
     ) -> Result<Self, OpenError> {
-        Self::from_input_ref(input, threads, minimal, None)
+        Self::from_input_ref(input, threads, minimal, None, false)
     }
 
     fn from_input_ref(
@@ -129,7 +146,9 @@ impl StatReader {
         threads: usize,
         minimal: bool,
         reference: Option<PathBuf>,
+        header_pool: bool,
     ) -> Result<Self, OpenError> {
+        let eof = crate::hts_log::take_opened_eof();
         let head = input.fill_buf().map_err(OpenError::Open)?;
         if head.is_empty() {
             // htslib: `sam_hdr_read` fails on an empty file or stream.
@@ -140,7 +159,14 @@ impl StatReader {
             match sniff_bam(&mut input, &mut raw) {
                 Ok(Some((pos, first))) => {
                     let mut scanner = Box::new(BamScanner::new(input, pos, first, threads));
-                    let targets = read_bam_header(&mut *scanner).map_err(|_| OpenError::Header)?;
+                    scanner.set_mt(header_pool);
+                    if eof == Some(false) {
+                        crate::hts_log::bam_hdr_read_eof_warning();
+                    }
+                    let targets = read_bam_header(&mut *scanner).map_err(|m| {
+                        eprintln!("{m}");
+                        OpenError::Header
+                    })?;
                     let mut records = BamRecords::new(targets.len());
                     records.skip_qname();
                     return Ok(Self {
@@ -520,6 +546,17 @@ pub fn parse_index(data: &[u8]) -> Option<IndexStats> {
 /// Load the index at `path` (see [`parse_index`]); `None` when it can't be read or parsed.
 pub fn load_index(path: &str) -> Option<IndexStats> {
     load_index_bytes(&std::fs::read(path).ok()?)
+}
+
+/// The index of the BAM `path` as `sam_index_load2(fp, path, explicit)` loads it, logging what
+/// htslib logs (`explicit`: the `-X` file; `path##idx##index` names one too).
+pub fn load_index_logged(path: &str, explicit: Option<&str>) -> Option<IndexStats> {
+    let idx = crate::hts_log::find_index_logged(path, explicit, ".bai")?;
+    let stats = load_index(&idx.to_string_lossy());
+    if stats.is_none() {
+        crate::hts_log::idx_load_failed(&idx);
+    }
+    stats
 }
 
 /// Like [`load_index`] on the file's bytes (also used by fuzzing).

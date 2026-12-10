@@ -19,9 +19,10 @@ impl Decompressor {
         Self(p)
     }
 
-    /// Raw DEFLATE decompression into `out`; returns the decompressed length, or `None` when
-    /// the data is invalid or does not fit.
-    pub fn deflate_decompress(&mut self, input: &[u8], out: &mut [u8]) -> Option<usize> {
+    /// Raw DEFLATE decompression into `out`; returns the decompressed length, or libdeflate's
+    /// result code on failure (1 bad data, 2 short output, 3 insufficient space), which htslib
+    /// logs.
+    pub fn deflate_decompress(&mut self, input: &[u8], out: &mut [u8]) -> Result<usize, i32> {
         let mut actual = 0usize;
         // SAFETY: the pointers and lengths describe live slices; libdeflate writes at most
         // `out.len()` bytes and `actual`.
@@ -35,7 +36,11 @@ impl Decompressor {
                 &mut actual,
             )
         };
-        (r == sys::libdeflate_result_LIBDEFLATE_SUCCESS).then_some(actual)
+        if r == sys::libdeflate_result_LIBDEFLATE_SUCCESS {
+            Ok(actual)
+        } else {
+            Err(r as i32)
+        }
     }
 }
 

@@ -369,7 +369,7 @@ pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError
     let cg = cg_lookup(rec).map_err(|CorruptAux| {
         // bam_aux_get fails (not just "no CG tag"): bam_read1 returns -4.
         ReadError(format!(
-            "[E::bam_aux_get] Corrupted aux data for read {} flag {flag}",
+            "[E::bam_aux_next] Corrupted aux data for read {} flag {flag}",
             String::from_utf8_lossy(rec.qname())
         ))
     })?;
