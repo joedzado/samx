@@ -47,6 +47,9 @@ Options:
       --verbosity INT
                Set level of verbosity
 
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS
+for more details.
+
 As elsewhere in samtools, use '-' as the filename for stdin/stdout. The input
 file must be grouped by read name (e.g. sorted by name). Coordinated sorted
 input is not accepted.
@@ -237,7 +240,8 @@ fn mating_core(
             "[bam_mating_core] ERROR: Coordinate sorted, require grouped/sorted by queryname.",
         ));
     }
-    htsopts::hd_to_top(header).map_err(|_| fail("samtools fixmate: failed to update the header"))?;
+    htsopts::hd_to_top(header)
+        .map_err(|_| fail("samtools fixmate: failed to update the header"))?;
     if let Some(cl) = pg {
         header
             .add_pg(cl)

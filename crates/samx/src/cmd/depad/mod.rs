@@ -66,12 +66,13 @@ Options:\n\
 \x20     --output-fmt-option OPT[=VAL]\n\
 \x20              Specify a single output file format option in the form\n\
 \x20              of OPTION or OPTION=VALUE\n\
-\x20 -T, --reference FILE\n\
-\x20              Reference sequence FASTA FILE [null]\n\
 \x20     --write-index\n\
 \x20              Automatically index the output files [off]\n\
 \x20     --verbosity INT\n\
-\x20              Set level of verbosity\n",
+\x20              Set level of verbosity\n\
+\n\
+See https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS\n\
+for more details.\n",
     );
     if is_long_help {
         s.push_str(
@@ -103,7 +104,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools depad: {m}");
+                eprintln!("depad: {m}");
                 is_long_help = true;
                 continue;
             }

@@ -39,31 +39,50 @@ pub enum Ev {
 pub struct Parsed {
     pub events: Vec<Ev>,
     pub positional: Vec<String>,
+    /// `argv[1..]` after glibc's permutation: the options with their values, then `--` if given,
+    /// then the other words (what `stringify_argv` sees after `getopt_long`).
+    pub permuted: Vec<String>,
 }
 
-enum Long {
-    Found(bool, u32),
-    Ambiguous,
-    Unknown,
-}
-
-fn find_long(table: &[(&str, bool, u32)], name: &str) -> Long {
-    if let Some(&(_, a, c)) = table.iter().find(|(n, _, _)| *n == name) {
-        return Long::Found(a, c);
+/// glibc's long-option lookup (`process_long_option`): an exact match wins; otherwise a unique
+/// prefix, where prefixes of options that differ only in name from the first match (same
+/// argument kind and value) do not make it ambiguous. `arg` is the whole word (`--out=x`), `name`
+/// the part after `--` and before `=`. The error is glibc's message without the program name.
+pub fn resolve_long<'a, C: Copy + PartialEq>(
+    table: &[(&'a str, bool, C)],
+    arg: &str,
+    name: &str,
+) -> Result<(&'a str, bool, C), String> {
+    if let Some(&e) = table.iter().find(|(n, _, _)| *n == name) {
+        return Ok(e);
     }
-    let mut found: Option<(bool, u32)> = None;
-    for &(n, a, c) in table {
+    let mut found: Option<usize> = None;
+    let mut set: Vec<usize> = Vec::new();
+    for (i, &(n, a, c)) in table.iter().enumerate() {
         if n.starts_with(name) {
             match found {
-                None => found = Some((a, c)),
-                Some(f) if f == (a, c) => {}
-                Some(_) => return Long::Ambiguous,
+                None => found = Some(i),
+                Some(f) => {
+                    if (table[f].1, table[f].2) != (a, c) {
+                        if set.is_empty() {
+                            set.push(f);
+                        }
+                        set.push(i);
+                    }
+                }
             }
         }
     }
+    if !set.is_empty() {
+        let mut m = format!("option '{arg}' is ambiguous; possibilities:");
+        for i in set {
+            m.push_str(&format!(" '--{}'", table[i].0));
+        }
+        return Err(m);
+    }
     match found {
-        Some((a, c)) => Long::Found(a, c),
-        None => Long::Unknown,
+        Some(f) => Ok(table[f]),
+        None => Err(format!("unrecognized option '{arg}'")),
     }
 }
 
@@ -90,11 +109,14 @@ fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: 
     };
     let mut events = Vec::new();
     let mut positional = Vec::new();
+    let mut nonopt_at: Vec<usize> = Vec::new();
+    let mut dashdash: Option<usize> = None;
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
         i += 1;
         if a == "--" {
+            dashdash = Some(i - 1);
             positional.extend(args[i..].iter().cloned());
             break;
         }
@@ -103,17 +125,10 @@ fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: 
                 Some((n, v)) => (n, Some(v.to_string())),
                 None => (body, None),
             };
-            let (takes_arg, c) = match find_long(table, name) {
-                Long::Found(t, c) => (t, c),
-                Long::Ambiguous => {
-                    events.push(Ev::Bad(format!("option '{a}' is ambiguous")));
-                    if stop {
-                        break;
-                    }
-                    continue;
-                }
-                Long::Unknown => {
-                    events.push(Ev::Bad(format!("unrecognized option '{a}'")));
+            let (full, takes_arg, c) = match resolve_long(table, a, name) {
+                Ok(e) => e,
+                Err(m) => {
+                    events.push(Ev::Bad(m));
                     if stop {
                         break;
                     }
@@ -128,7 +143,7 @@ fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: 
                         args[i - 1].clone()
                     }
                     None => {
-                        events.push(Ev::Bad(format!("option '--{name}' requires an argument")));
+                        events.push(Ev::Bad(format!("option '--{full}' requires an argument")));
                         if stop {
                             break;
                         }
@@ -138,7 +153,7 @@ fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: 
                 events.push(Ev::Opt(c, Some(v)));
             } else if value.is_some() {
                 events.push(Ev::Bad(format!(
-                    "option '--{name}' doesn't allow an argument"
+                    "option '--{full}' doesn't allow an argument"
                 )));
                 if stop {
                     break;
@@ -186,10 +201,24 @@ fn getopt_impl(args: &[String], short: &str, table: &[(&str, bool, u32)], stop: 
                 }
             }
         } else {
+            nonopt_at.push(i - 1);
             positional.push(a.clone());
         }
     }
-    Parsed { events, positional }
+    let end = dashdash.unwrap_or(args.len());
+    let mut permuted: Vec<String> = (0..end)
+        .filter(|j| !nonopt_at.contains(j))
+        .map(|j| args[j].clone())
+        .collect();
+    if dashdash.is_some() {
+        permuted.push("--".to_string());
+    }
+    permuted.extend(positional.iter().cloned());
+    Parsed {
+        events,
+        positional,
+        permuted,
+    }
 }
 
 /// samtools' `parse_int_value`: `strtol(…, 10)` that must consume the whole string and fit an
@@ -267,25 +296,92 @@ pub fn atoi(s: &str) -> i32 {
     l as i32
 }
 
+/// htslib `get_int_kmg`/`get_int`: `strtol` of the whole value (an empty one is 0), optionally
+/// with a k/m/g suffix, checked against `min..=max`. Logs htslib's error lines.
+fn get_int_kmg(s: &str, min: i64, max: i64, kmg: bool) -> bool {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() && matches!(b[i], b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r') {
+        i += 1;
+    }
+    let mut neg = false;
+    if i < b.len() && (b[i] == b'-' || b[i] == b'+') {
+        neg = b[i] == b'-';
+        i += 1;
+    }
+    let dstart = i;
+    let mut l: i64 = 0;
+    let mut over = false;
+    while i < b.len() && b[i].is_ascii_digit() {
+        if !over {
+            match l
+                .checked_mul(10)
+                .and_then(|x| x.checked_add((b[i] - b'0') as i64))
+            {
+                Some(x) => l = x,
+                None => over = true,
+            }
+        }
+        i += 1;
+    }
+    // No digits: strtol consumes nothing and returns 0 (the end pointer is the string start).
+    let mut end = if i == dstart { 0 } else { i };
+    if over {
+        l = if neg { i64::MIN } else { i64::MAX };
+    } else if neg {
+        l = -l;
+    }
+    let out_of_range = || {
+        eprintln!("[E::get_int_kmg] Value of out range: expected >= {min}_val and <= {max}");
+        false
+    };
+    if l < i32::MIN as i64 || l > i32::MAX as i64 {
+        return out_of_range();
+    }
+    if kmg {
+        match b.get(end) {
+            Some(b'g' | b'G') => {
+                l *= 1024 * 1024 * 1024;
+                end += 1;
+            }
+            Some(b'm' | b'M') => {
+                l *= 1024 * 1024;
+                end += 1;
+            }
+            Some(b'k' | b'K') => {
+                l *= 1024;
+                end += 1;
+            }
+            _ => {}
+        }
+    }
+    if end < b.len() {
+        eprintln!(
+            "[E::get_int_kmg] Unrecognised suffix '{}'",
+            String::from_utf8_lossy(&b[end..])
+        );
+        return false;
+    }
+    if l < min || l > max {
+        return out_of_range();
+    }
+    true
+}
+
 /// htslib `hts_opt_add` validation (values are checked, then only `level` and `reference` are
-/// used).
+/// used). Names are matched in lower or upper case only, as htslib does.
 pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
     let (name, val) = match arg.split_once('=') {
         Some((n, v)) => (n, v.to_string()),
         None => (arg, "1".to_string()),
     };
     let lname = name.to_ascii_lowercase();
-    let int_range = |lo: i64, hi: i64| -> bool {
-        let t = val.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
-        let d = t.strip_prefix(['+', '-']).unwrap_or(t);
-        if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
-            return false;
-        }
-        match t.parse::<i64>() {
-            Ok(v) => v >= lo && v <= hi,
-            Err(_) => false,
-        }
-    };
+    let int_range = |lo: i64, hi: i64| get_int_kmg(&val, lo, hi, false);
+    let known = name == lname || name == name.to_ascii_uppercase();
+    if !known {
+        eprintln!("[E::hts_opt_add] Unknown option '{name}'");
+        return false;
+    }
     let ok = match lname.as_str() {
         "decode_md" | "no_ref" | "pos_delta" | "ignore_md5" | "use_bzip2" | "use_rans"
         | "use_lzma" | "use_tok" | "use_fqz" | "use_arith" | "store_md" | "store_nm"
@@ -299,10 +395,13 @@ pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
         "nthreads" => int_range(0, (i32::MAX / 2) as i64),
         "level" => int_range(-1, i32::MAX as i64),
         "lossy_names" => int_range(0, i32::MAX as i64),
-        "required_fields" => int_range(0, 1 << 20),
+        // SAM_RGAUX * 2 - 1
+        "required_fields" => int_range(0, (1 << 21) - 1),
+        "cache_size" => get_int_kmg(&val, 0, (i32::MAX / 2) as i64, true),
+        "block_size" => get_int_kmg(&val, 0, i32::MAX as i64, true),
         "fast" | "normal" | "small" | "archive" | "reference" | "version" | "name_prefix"
         | "filter" | "fastq_aux" | "fastq_barcode" | "fastq_rnum" | "fastq_casava"
-        | "fastq_name2" | "fastq_umi" | "fastq_umi_regex" | "cache_size" | "block_size" => true,
+        | "fastq_name2" | "fastq_umi" | "fastq_umi_regex" => true,
         _ => {
             eprintln!("[E::hts_opt_add] Unknown option '{name}'");
             false
@@ -397,10 +496,7 @@ pub fn parse_out_format(
         "cram" => OutFmt::Cram,
         "fastq" | "fq" | "fastq.gz" | "fq.gz" => OutFmt::Fastx(samx_core::fastq::Kind::Fastq),
         "fasta" | "fa" | "fasta.gz" | "fa.gz" => OutFmt::Fastx(samx_core::fastq::Kind::Fasta),
-        _ => {
-            eprintln!("[E::hts_parse_format] Format '{kw}' not recognised");
-            return false;
-        }
+        _ => return false,
     });
     rest.split(',')
         .filter(|p| !p.is_empty())
@@ -632,6 +728,90 @@ pub fn hd_to_top(header: &mut Header) -> std::io::Result<()> {
             header.set_text(out)
         }
     }
+}
+
+/// The `strerror` part of an I/O error message: Rust's ` (os error N)` suffix and the
+/// `failed to open "..." for reading: ` wrapper of samx-core's open errors are dropped.
+pub fn errno_str(s: &str) -> String {
+    let mut t = s;
+    if t.starts_with("failed to open \"") {
+        for sep in ["\" for reading: ", "\" for writing: "] {
+            if let Some(i) = t.find(sep) {
+                t = &t[i + sep.len()..];
+                break;
+            }
+        }
+    }
+    if let Some(p) = t.find(" (os error") {
+        t = &t[..p];
+    }
+    t.to_string()
+}
+
+/// [`errno_str`] of an I/O error.
+pub fn errno_text(e: &std::io::Error) -> String {
+    errno_str(&e.to_string())
+}
+
+/// The errno text for a failed `hts_open` of `path`: when the file itself exists, a "No such
+/// file or directory" can only have come from the reference a CRAM needed, which htslib reports
+/// as `EINVAL`.
+pub fn open_errno_str(path: &str, text: &str) -> String {
+    let t = errno_str(text);
+    if t == "No such file or directory" && path != "-" && std::path::Path::new(path).exists() {
+        "Invalid argument".to_string()
+    } else {
+        t
+    }
+}
+
+/// `sam_global_opt_help(stderr, shortopts)`
+pub fn global_help(shortopts: &str) -> String {
+    const ITEMS: [(&str, &str); 8] = [
+        (
+            "input-fmt FORMAT[,OPT[=VAL]]...\n",
+            "               Specify input format (SAM, BAM, CRAM)\n",
+        ),
+        (
+            "input-fmt-option OPT[=VAL]\n",
+            "               Specify a single input file format option in the form\n               of OPTION or OPTION=VALUE\n",
+        ),
+        (
+            "output-fmt FORMAT[,OPT[=VAL]]...\n",
+            "               Specify output format (SAM, BAM, CRAM)\n",
+        ),
+        (
+            "output-fmt-option OPT[=VAL]\n",
+            "               Specify a single output file format option in the form\n               of OPTION or OPTION=VALUE\n",
+        ),
+        (
+            "reference FILE\n",
+            "               Reference sequence FASTA FILE [null]\n",
+        ),
+        (
+            "threads INT\n",
+            "               Number of additional threads to use [0]\n",
+        ),
+        (
+            "write-index\n",
+            "               Automatically index the output files [off]\n",
+        ),
+        ("verbosity INT\n", "               Set level of verbosity\n"),
+    ];
+    let mut s = String::new();
+    for (c, (name, help)) in shortopts.chars().zip(ITEMS) {
+        match c {
+            '-' => continue,
+            '.' => s.push_str("      --"),
+            _ => s.push_str(&format!("  -{c}, --")),
+        }
+        s.push_str(name);
+        s.push_str(help);
+    }
+    s.push_str(
+        "\nSee https://www.htslib.org/doc/samtools.html#GLOBAL_COMMAND_OPTIONS\nfor more details.\n",
+    );
+    s
 }
 
 #[cfg(test)]

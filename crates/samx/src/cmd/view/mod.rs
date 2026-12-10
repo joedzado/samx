@@ -278,7 +278,7 @@ impl Ctx<'_> {
         };
         let mut rejected = match self.filters.rejects_expr(self.header, rec) {
             Ok(r) => r,
-            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+            Err(FilterError::Expr(m)) => return Err(expr_io_error(m)),
         };
         let unb;
         let rec = if !rejected && self.s.remove_b {
@@ -331,7 +331,7 @@ impl Ctx<'_> {
         match self.filters.rejects_raw_expr(self.header, rec) {
             Ok(true) => return Ok(true),
             Ok(false) => {}
-            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+            Err(FilterError::Expr(m)) => return Err(expr_io_error(m)),
         }
         if self.s.remove_b {
             edits::remove_b(rec);
@@ -389,7 +389,7 @@ impl Ctx<'_> {
         self.processed += 1;
         let rejected = match self.filters.rejects_raw(self.header, &self.names, rec) {
             Ok(r) => r,
-            Err(FilterError::Expr(m)) => return Err(std::io::Error::other(m)),
+            Err(FilterError::Expr(m)) => return Err(expr_io_error(m)),
         };
         if !rejected {
             if !self.s.is_count {
@@ -772,11 +772,21 @@ fn run_records(
             error(format!("error reading file \"{}\"{suffix}", s.fn_in));
             return Exit(1);
         }
-        error(format!(
-            "error reading file \"{}\": {}",
-            s.fn_in,
-            errno_text(&e)
-        ));
+        // htslib's reports show `strerror(errno)` only when errno was set.
+        let msg = e.to_string();
+        let suffix = if msg.starts_with("[E::") {
+            // A parse failure that htslib logged itself (and left EINVAL behind).
+            eprintln!("{msg}");
+            ": Invalid argument".to_string()
+        } else if msg.starts_with("reference sequence not found") {
+            ": No such file or directory".to_string()
+        } else {
+            match e.raw_os_error() {
+                Some(_) => format!(": {}", errno_text(&e)),
+                None => String::new(),
+            }
+        };
+        error(format!("error reading file \"{}\"{suffix}", s.fn_in));
         Exit(1)
     };
 
@@ -921,4 +931,14 @@ fn count_needs_core_fields_only(s: &Settings) -> bool {
         && s.subsam_frac <= 0.0
         && s.sanitize == 0
         && !s.fetch_pairs
+}
+
+/// The read error for a failed `-e` expression: the message is `"ENOENT"` when htslib leaves that
+/// errno behind, else empty.
+fn expr_io_error(m: String) -> std::io::Error {
+    if m == "ENOENT" {
+        std::io::Error::from_raw_os_error(2)
+    } else {
+        std::io::Error::other(String::new())
+    }
 }

@@ -161,6 +161,8 @@ struct Opts {
 enum Failure {
     /// `sam_hdr_read` failed.
     Header,
+    /// `sam_open` failed (already reported).
+    Open,
     /// A record could not be read or formatted.
     Records,
     /// samtools dereferences a NULL header text (FASTA/FASTQ input) and is killed by SIGSEGV.
@@ -192,7 +194,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 o.ga.apply(c, v.as_deref().unwrap_or(""))
             }
             Ev::Bad(m) => {
-                eprintln!("samtools head: {m}");
+                eprintln!("head: {m}");
                 false
             }
         };
@@ -226,6 +228,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             }
             Ok(1)
         }
+        Err(Failure::Open) => Ok(1),
         Err(Failure::Records) => {
             eprintln!("samtools head: \"{fname}\" is truncated");
             Ok(1)
@@ -261,9 +264,15 @@ fn head_input<R: io::Read + 'static>(
         if fname == "-" {
             eprintln!("samtools head: failed to open standard input for reading");
         } else {
-            eprintln!("samtools head: failed to open \"{fname}\" for reading");
+            // `print_error_errno`: htslib's errno (a missing CRAM reference is EINVAL).
+            let why = match std::fs::File::open(fname) {
+                Err(e) => super::htsopts::errno_text(&e),
+                Ok(_) if std::path::Path::new(fname).is_dir() => "Is a directory".to_string(),
+                Ok(_) => "Invalid argument".to_string(),
+            };
+            eprintln!("samtools head: failed to open \"{fname}\" for reading: {why}");
         }
-        Failure::Header
+        Failure::Open
     };
     // The default threads only pay for themselves on a long read: starting them (and the
     // read-ahead/inflate batches they queue, which `Drop` then waits for) costs more than

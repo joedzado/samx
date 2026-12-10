@@ -61,7 +61,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
         let (c, v) = match ev {
             Ev::Opt(c, v) => (c, v.unwrap_or_default()),
             Ev::Bad(m) => {
-                eprintln!("samtools reference: {m}");
+                eprintln!("reference: {m}");
                 usage = true;
                 continue;
             }

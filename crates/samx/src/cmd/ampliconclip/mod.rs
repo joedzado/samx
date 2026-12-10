@@ -24,7 +24,7 @@ use super::rawbam as rb;
 const USAGE: &str = "\
 Usage: samtools ampliconclip -b BED file <input.bam> -o <output.bam>
 
-Option:
+Option: 
  -b  FILE             BED file of regions (eg amplicon primers) to be removed.
  -o  FILE             output file name (default: stdout).
  -f  FILE             write stats to file name (default: stderr)
@@ -45,16 +45,9 @@ Option:
  --keep-tag           for clipped entries keep the old NM and MD tags.
  --tolerance          match region within this number of bases, default 5.
  --no-PG              do not add an @PG line.
-      --output-fmt FORMAT[,OPT[=VAL]]...
-               Specify output format (SAM, BAM, CRAM)
-      --output-fmt-option OPT[=VAL]
-               Specify a single output file format option in the form
-               of OPTION or OPTION=VALUE
-      --reference FILE
-               Reference sequence FASTA FILE [null]
-  -@, --threads INT
-               Number of additional threads to use [0]
+";
 
+const ABOUT: &str = "
 About: Soft clips read alignments where they match BED file defined regions.
 Default clipping is only on the 5' end.
 
@@ -347,7 +340,7 @@ impl Clipper {
 
 fn usage() -> Result<u8> {
     let _ = std::io::stdout().flush();
-    eprint!("{USAGE}");
+    eprint!("{USAGE}{}{ABOUT}", htsopts::global_help("-.O..@-."));
     Ok(1)
 }
 
@@ -394,8 +387,18 @@ fn rec_out(
 }
 
 /// `stringify_argv(argc + 1, argv - 1)`: the command line from `samtools` on.
-fn arg_list() -> String {
-    samx_core::pg::command_line()
+/// `getopt_long` has permuted `argv` by then: options first, the other words after.
+fn arg_list(permuted: &[String]) -> String {
+    let mut cl = String::from("samx");
+    if let Some(sub) = std::env::args_os().nth(1) {
+        cl.push(' ');
+        cl.push_str(&sub.to_string_lossy());
+    }
+    for a in permuted {
+        cl.push(' ');
+        cl.push_str(&a.replace('\t', " "));
+    }
+    cl
 }
 
 pub fn run(args: &[String]) -> Result<u8> {
@@ -564,7 +567,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         rej = Some(r);
     }
 
-    let cl = arg_list();
+    let cl = arg_list(&parsed.permuted);
     let mut code = bam_clip(
         input.as_mut(),
         header,
