@@ -489,6 +489,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             for d in &e.0 {
                 match d {
                     Diag::Sort(m) => eprintln!("samtools sort: {m}"),
+                    Diag::Raw(m) if m.is_empty() => {}
                     Diag::Raw(m) => eprintln!("{m}"),
                 }
             }

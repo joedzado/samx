@@ -826,7 +826,9 @@ impl Split<'_> {
             Ok(()) => {}
             Err(Ok(())) => return Err(()),
             Err(Err(ReadError(m))) => {
-                warn(m);
+                if !m.is_empty() {
+                    warn(m);
+                }
                 print_error(if first {
                     "Could not read first input record"
                 } else {

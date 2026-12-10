@@ -331,6 +331,26 @@ pub fn endpos(rec: &[u8]) -> i64 {
 #[derive(Debug)]
 pub struct ReadError(pub String);
 
+impl ReadError {
+    /// A reader's error, as the line the command prints before its own: none (an empty
+    /// message) when the reader logged htslib's messages already (a CRAM reference that cannot
+    /// be loaded).
+    pub fn io(e: &std::io::Error) -> Self {
+        if noodles::cram::samx_log::is_logged(e) {
+            Self(String::new())
+        } else {
+            Self(e.to_string())
+        }
+    }
+
+    /// Print the message (if any) on its own line.
+    pub fn print(&self) {
+        if !self.0.is_empty() {
+            eprintln!("{}", self.0);
+        }
+    }
+}
+
 /// Port of `bam_read1` (+ the reference-range check in `sam_read1_bam`) on one record body
 /// (`block_size` bytes, already read). `rec` is rewritten in place into what `bam_write1` writes.
 pub fn from_bam_block(rec: &mut Vec<u8>, n_targets: i32) -> Result<(), ReadError> {

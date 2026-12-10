@@ -157,7 +157,11 @@ pub(super) fn fill(h: &mut Header) -> Result<(), String> {
             }
             Err(Fail::Crash(msg)) => return Err(msg),
             Err(Fail::NotFound) => {
-                log_bytes(&[b"[W::cram_get_ref] Failed to populate reference \"", name, b"\""]);
+                log_bytes(&[
+                    b"[W::cram_get_ref] Failed to populate reference \"",
+                    name,
+                    b"\"",
+                ]);
                 eprintln!(
                     "[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions"
                 );
@@ -296,7 +300,11 @@ fn load_fai(refs: &mut Refs, file: &[u8]) -> Result<(), ()> {
         .and_then(|mut f| f.read_to_end(&mut data).ok())
         .is_none()
     {
-        log_bytes(&[b"[E::refs_load_fai] Failed to open index file '", &fai, b"'"]);
+        log_bytes(&[
+            b"[E::refs_load_fai] Failed to open index file '",
+            &fai,
+            b"'",
+        ]);
         return Err(());
     }
     // `hgets` writes each line and a NUL over what the previous lines left in its buffer.

@@ -76,7 +76,21 @@ fn load_dictionary(p: &mut Params, filename: &str) -> bool {
             true
         }
         Err(()) => {
-            print_error(&format!("Cannot load index from \"{filename}\""));
+            // `print_error` adds `errno`: that of `fai_build3_core` failing to open the FASTA
+            // (`bgzf_open` reads its start, so a directory fails too).
+            let errno = File::open(filename)
+                .and_then(|mut f| f.read(&mut [0u8; 1]))
+                .err()
+                .map(|e| {
+                    let s = e.to_string();
+                    let s = s
+                        .rfind(" (os error ")
+                        .map_or(&s[..], |p| &s[..p])
+                        .to_string();
+                    format!(": {s}")
+                })
+                .unwrap_or_default();
+            print_error(&format!("Cannot load index from \"{filename}\"{errno}"));
             false
         }
     }
@@ -300,12 +314,25 @@ fn has_index(fname: &str, index: Option<&str>, nref: usize) -> bool {
             };
             path.is_some_and(|p| load_index(&p).is_some())
         }
+        // `cram_index_load` logs even with `HTS_IDX_SILENT_FAIL`.
         IndexKind::Crai => {
             let path = match index {
-                Some(i) => Some(i),
-                None => find_index(file, ".crai").map(|p| p.to_string_lossy().into_owned()),
+                Some(i) => i,
+                None => match find_index(file, ".crai") {
+                    Some(p) => p.to_string_lossy().into_owned(),
+                    None => {
+                        eprintln!(
+                            "[E::cram_index_load] Could not retrieve index file for '{fname}'"
+                        );
+                        return false;
+                    }
+                },
             };
-            path.is_some_and(|p| crai_loads(&p, nref))
+            if File::open(&path).is_err() {
+                eprintln!("[E::cram_index_load] Could not open index file '{path}'");
+                return false;
+            }
+            crai_loads(&path, nref)
         }
     }
 }

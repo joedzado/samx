@@ -327,7 +327,9 @@ fn checksum(ga: &Global, o: &mut Opts, ver: Version, fn_: &str, out: &mut dyn Wr
         Ok(()) | Err(Ok(Stop::Done)) => {}
         Err(Ok(Stop::Fail)) => return false,
         Err(Err(ReadError(m))) => {
-            eprintln!("{m}");
+            if !m.is_empty() {
+                eprintln!("{m}");
+            }
             return false;
         }
     }
