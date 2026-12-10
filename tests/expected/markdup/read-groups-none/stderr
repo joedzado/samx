@@ -1,0 +1,4 @@
+samtools markdup: error, no read groups found.
+
+samtools markdup: error, read groups will not be used.
+

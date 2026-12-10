@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --no-excluded --rejects-file /out/rejects-no-excluded/files/rej.bam -O sam -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.sam
+TOTAL READS: 561
+TOTAL CLIPPED: 480
+FORWARD CLIPPED: 247
+REVERSE CLIPPED: 233
+BOTH CLIPPED: 0
+NOT CLIPPED: 38
+EXCLUDED: 43
+FILTERED: 43
+FAILED: 0
+WRITTEN: 518

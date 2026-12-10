@@ -1,0 +1,2 @@
+[E::cram_index_load] Could not retrieve index file for '/data/small/cat/nocrai.cram'
+samtools cat: No index found

@@ -25,6 +25,7 @@ class CaseResult:
     ok: bool
     detail: str = ""
     cross_read: str = "not-run"  # pass | fail | not-run
+    stderr: str = ""  # first stderr difference from samtools ("" = same); reported, not gated
 
 
 @dataclass
@@ -159,11 +160,15 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                     if diff:
                         problems.append(f"{name}: {diff}")
             ok = not problems
+            exp_err = exp / "stderr"
+            e_err = exp_err.read_bytes() if exp_err.exists() else b""
+            a_err = normalize.stderr(p.stderr, str(DATA / "small"), str(out_dir), c.id)
+            stderr_diff = "" if e_err == a_err else normalize.first_diff(e_err, a_err)
             if xread_suite:
                 # Cross-read suites (samtools reads samx output and vice versa inside the case
                 # itself): the case result is the cross-read result.
                 cross = "pass" if ok else "fail"
-            return CaseResult(c.id, ok, "\n  ".join(problems), cross)
+            return CaseResult(c.id, ok, "\n  ".join(problems), cross, stderr_diff)
 
         # Cases are independent (own output dir), so they run in parallel; results keep case order.
         with ThreadPoolExecutor(max_workers=JOBS) as pool:

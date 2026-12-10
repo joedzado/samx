@@ -1,0 +1,2 @@
+[E::hts_idx_load3] Could not load local index file '/data/small/flagstat/mix.bam' : Invalid argument
+samtools idxstats: fail to load index for "/data/small/flagstat/mix.bam", reverting to slow method

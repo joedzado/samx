@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --no-PG --keep-tag --output-fmt=sam --strand --primer-counts /out/t-strand/files/pc.tsv -b /data/small/amplicon/ac_test.bed /data/small/amplicon/1_test_data.sam
+TOTAL READS: 8
+TOTAL CLIPPED: 6
+FORWARD CLIPPED: 2
+REVERSE CLIPPED: 4
+BOTH CLIPPED: 0
+NOT CLIPPED: 2
+EXCLUDED: 0
+FILTERED: 0
+FAILED: 0
+WRITTEN: 8

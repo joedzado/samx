@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip -O sam --both-ends -b /data/small/amplicon/edge/one_ref.bed /data/small/amplicon/edge/edge.sam
+TOTAL READS: 561
+TOTAL CLIPPED: 353
+FORWARD CLIPPED: 181
+REVERSE CLIPPED: 172
+BOTH CLIPPED: 32
+NOT CLIPPED: 25
+EXCLUDED: 215
+FILTERED: 0
+FAILED: 0
+WRITTEN: 561

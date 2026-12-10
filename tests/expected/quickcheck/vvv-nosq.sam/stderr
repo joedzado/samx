@@ -1,0 +1,6 @@
+verbosity set to 3
+checking /data/small/quickcheck/nosq.sam
+opened /data/small/quickcheck/nosq.sam
+/data/small/quickcheck/nosq.sam is sequence data
+/data/small/quickcheck/nosq.sam had no targets in header.
+/data/small/quickcheck/nosq.sam cannot be checked for EOF block because its filetype does not contain one.

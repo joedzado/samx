@@ -1,0 +1,3 @@
+[E::aux_parse] invalid aux tag id
+[W::sam_read1_sam] Parse error at line 5
+samtools view: error reading file "/data/small/samfmt/aux_int_hijunk.sam"

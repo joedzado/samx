@@ -1,0 +1,24 @@
+samtools markdup: warning, barcode regex match error "No match" on tie2:1:1:1:1101:100:100.
+
+samtools markdup: warning, barcode regex match error "No match" on tie2:1:1:1:1101:100:100.
+
+samtools markdup: warning, barcode regex match error "No match" on tie1:1:1:1:1101:101:101.
+
+samtools markdup: warning, barcode regex match error "No match" on tie1:1:1:1:1101:101:101.
+
+samtools markdup: warning, barcode regex match error "No match" on tie0:1:1:1:1101:102:102.
+
+samtools markdup: warning, barcode regex match error "No match" on tie0:1:1:1:1101:102:102.
+
+samtools markdup: warning, barcode regex match error "No match" on tie2:1:1:1:1101:100:100.
+
+samtools markdup: warning, barcode regex match error "No match" on tie2:1:1:1:1101:100:100.
+
+samtools markdup: warning, barcode regex match error "No match" on tie1:1:1:1:1101:101:101.
+
+samtools markdup: warning, barcode regex match error "No match" on tie1:1:1:1:1101:101:101.
+
+samtools markdup: warning, 10 barcode read warnings.  New warnings will not be reported.
+
+samtools markdup: warning, number of failed attempts to get barcodes = 23
+

@@ -1,0 +1,1 @@
+samtools merge: You must specify either a BED file or a region

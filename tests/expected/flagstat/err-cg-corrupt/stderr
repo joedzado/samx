@@ -1,0 +1,2 @@
+[E::bam_aux_next] Corrupted aux data for read b flag 0
+samtools flagstat: error reading from "/data/small/sort/cg_corrupt.bam"

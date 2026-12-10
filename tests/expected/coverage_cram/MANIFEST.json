@@ -1,10 +1,13 @@
 {
  "files": {
   "v20-fmt-reference/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v20-fmt-reference/stderr": "2a23c9016a63570fe64f5638c0f5cf02bd3cb904c7fe3dcd607b28d2e197e563",
   "v20-fmt-reference/stdout": "65f574e17b42ca2744f0ab88899f0289b5ca3830c2f7e8dc336eba0d1d148445",
   "v20-reference/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v20-reference/stderr": "2a23c9016a63570fe64f5638c0f5cf02bd3cb904c7fe3dcd607b28d2e197e563",
   "v20-reference/stdout": "65f574e17b42ca2744f0ab88899f0289b5ca3830c2f7e8dc336eba0d1d148445",
   "v31-reference-region/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "v31-reference-region/stderr": "2a23c9016a63570fe64f5638c0f5cf02bd3cb904c7fe3dcd607b28d2e197e563",
   "v31-reference-region/stdout": "da204f3cb07143d80e520fbb116384b8fa459f10a9bf231be92bcfa96629dcc7"
  },
  "reference": {

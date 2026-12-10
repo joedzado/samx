@@ -1,0 +1,1 @@
+samtools reheader: cannot reheader BAM 'in.bam' in-place

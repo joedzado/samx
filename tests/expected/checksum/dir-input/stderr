@@ -1,0 +1,4 @@
+[E::hts_hopen] Failed to open file /data/small/checksum/
+[E::hts_open_format] Failed to open file "/data/small/checksum/" : Is a directory
+samtools checksum: Cannot open input file "/data/small/checksum/": Is a directory
+[checksum] Failed to process data

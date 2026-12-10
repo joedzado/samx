@@ -1,0 +1,3 @@
+[E::fai_read] Could not understand FASTA index /data/small/faidx/badidx.fa.fai line 1
+[E::fai_load3_core] Failed to read FASTA index /data/small/faidx/badidx.fa.fai
+[faidx] Could not load fai index /data/small/faidx/badidx.fa.fai

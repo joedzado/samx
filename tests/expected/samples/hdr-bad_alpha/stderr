@@ -1,0 +1,2 @@
+[E::sam_hrecs_error] Header line does not have a two character key at line 2: "@1A	ID:r"
+samtools samples: Failed to read the header from "/data/small/samples/bad_alpha.sam"

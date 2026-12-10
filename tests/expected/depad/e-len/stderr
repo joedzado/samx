@@ -1,0 +1,2 @@
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+[depad] ERROR: (Padded) length of 'refA' is 21 in BAM header, but 20 in embedded reference

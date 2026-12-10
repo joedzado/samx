@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip -O sam --original -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/noseq.sam
+TOTAL READS: 9
+TOTAL CLIPPED: 6
+FORWARD CLIPPED: 3
+REVERSE CLIPPED: 3
+BOTH CLIPPED: 0
+NOT CLIPPED: 3
+EXCLUDED: 0
+FILTERED: 0
+FAILED: 0
+WRITTEN: 9

@@ -1,0 +1,2 @@
+[E::hts_parse_region] Unexpected string "x-y" after region
+[bam_merge_core2] Badly formatted region or unknown reference name: "chr1:x-y"

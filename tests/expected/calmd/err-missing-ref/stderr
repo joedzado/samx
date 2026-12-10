@@ -1,0 +1,2 @@
+[E::fai_build3_core] Failed to open the file missing.fa : No such file or directory
+samtools calmd: Failed to open reference file 'missing.fa': No such file or directory

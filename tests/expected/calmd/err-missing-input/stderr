@@ -1,0 +1,2 @@
+[E::hts_open_format] Failed to open file "missing.bam" : No such file or directory
+samtools calmd: Failed to open input file 'missing.bam': No such file or directory

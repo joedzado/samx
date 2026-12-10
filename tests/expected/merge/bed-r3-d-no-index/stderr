@@ -1,0 +1,3 @@
+[W::bam_merge_core2] No @HD tag found.
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/merge/d.bam'
+[bam_merge_core2] failed to load index for /data/small/merge/d.bam. Random alignment retrieval only works for indexed BAM or CRAM files.

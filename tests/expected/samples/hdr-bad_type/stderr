@@ -1,0 +1,2 @@
+[E::sam_hdr_build_from_sam_file] Invalid header line: must start with @HD/@SQ/@RG/@PG/@CO
+samtools samples: Failed to read the header from "/data/small/samples/bad_type.sam"

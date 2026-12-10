@@ -1,0 +1,2 @@
+[mpileup] 1 samples in 1 input files
+[mpileup] failed to write to /nonexistent/dir/x: No such file or directory

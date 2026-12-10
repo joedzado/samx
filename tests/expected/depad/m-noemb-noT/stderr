@@ -1,0 +1,2 @@
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+[depad] ERROR: Missing refA embedded reference sequence (and no FASTA file)

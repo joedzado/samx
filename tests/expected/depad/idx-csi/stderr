@@ -1,0 +1,6 @@
+[W::fai_get_val] Reference refC not found in FASTA file, returning empty sequence
+[depad] ERROR: FASTA sequence 'refC' length -2, expected 8
+[depad] ERROR getting unpadded length of 'refC', padded length 8
+[E::hts_idx_push] Unsorted positions on sequence #1: 7 followed by 1
+[E::bam_write_idx1] Read 'a6' with ref_name='refA', ref_length=20, flags=0, pos=1 cannot be indexed
+samtools depad: error writing to output: No such file or directory

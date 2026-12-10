@@ -1,0 +1,2 @@
+[E::sam_hrecs_update_hashes] Header includes @SQ line "a" with invalid or no LN: tag
+samtools samples: Failed to read the header from "/data/small/samples/bad_sq_ln0.sam"

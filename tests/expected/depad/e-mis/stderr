@@ -1,0 +1,4 @@
+[W::fai_get_val] Reference refC not found in FASTA file, returning empty sequence
+[depad] ERROR: FASTA sequence 'refC' length -2, expected 8
+[depad] ERROR getting unpadded length of 'refC', padded length 8
+[depad] ERROR: Embedded sequence and reference FASTA don't match for refA base 20, 'A' vs 'T'

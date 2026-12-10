@@ -1,0 +1,2 @@
+samtools amplicon: unable to open file /out/err-missing-bed/files/missing.bed.: No such file or directory
+samtools ampliconstats: Could not read file "/out/err-missing-bed/files/missing.bed": No such file or directory

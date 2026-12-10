@@ -151,10 +151,7 @@ pub(crate) fn parse_record_buf(
             match parse_reference_sequence_id(header, field) {
                 Ok(id) => Some(id),
                 Err(_) => {
-                    eprintln!(
-                        "[W::sam_parse1] urecognized reference name {}; treated as unmapped",
-                        bstr::BStr::new(field)
-                    );
+                    warn_unrecognized(b"", field);
                     record
                         .flags_mut()
                         .insert(crate::alignment::record::Flags::UNMAPPED);
@@ -248,6 +245,17 @@ fn next_field<'a>(src: &mut &'a [u8]) -> &'a [u8] {
     field
 }
 
+/// samx patch: htslib's `sam_parse1` warning for an unknown RNAME/RNEXT (`hts_strprint` of the
+/// name into a 40-byte buffer).
+fn warn_unrecognized(what: &[u8], name: &[u8]) {
+    let mut msg = b"[W::sam_parse1] unrecognized ".to_vec();
+    msg.extend_from_slice(what);
+    msg.extend_from_slice(b"reference name ");
+    msg.extend_from_slice(&crate::samx_log::strprint(40, Some(b'"'), name));
+    msg.extend_from_slice(b"; treated as unmapped");
+    crate::samx_log::log(&msg);
+}
+
 fn parse_mate_reference_sequence_id(
     header: &Header,
     reference_sequence_id: Option<usize>,
@@ -261,10 +269,7 @@ fn parse_mate_reference_sequence_id(
         _ if !header.reference_sequences().is_empty()
             && header.reference_sequences().get_index_of(src).is_none() =>
         {
-            eprintln!(
-                "[W::sam_parse1] urecognized mate reference name {}; treated as unmapped",
-                bstr::BStr::new(src)
-            );
+            warn_unrecognized(b"mate ", src);
             Ok(None)
         }
         _ => parse_reference_sequence_id(header, src)

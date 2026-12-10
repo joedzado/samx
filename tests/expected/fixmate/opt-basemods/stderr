@@ -1,0 +1,4 @@
+[E::bam_aux_next] Corrupted aux data for read m01 flag 2193
+[E::bam_aux_next] Corrupted aux data for read m01 flag 2193
+[E::sam_format1_append] Corrupted aux data for read m01 flag 2193
+samtools fixmate: Couldn't write to output file: Invalid argument

@@ -34,6 +34,7 @@ def write_platform_results(platform: str, suites: list) -> Path:
             "flags_covered": s.flags_covered,
             "flags_total": s.flags_total,
             "cross_read": _cross(s),
+            "stderr_differs": [r.id for r in s.results if r.stderr],
             "at": datetime.now(IST).isoformat(timespec="minutes"),
         }
     out.write_text(json.dumps(prev, indent=1, sort_keys=True) + "\n")

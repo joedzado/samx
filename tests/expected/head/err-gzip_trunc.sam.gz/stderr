@@ -1,0 +1,3 @@
+[E::inflate_gzip_block] Gzip file truncated
+[E::bgzf_read_block] Reading GZIP stream failed at offset 0
+samtools head: failed to read the header from "/data/small/head/gzip_trunc.sam.gz"

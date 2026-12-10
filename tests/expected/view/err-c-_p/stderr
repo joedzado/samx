@@ -1,0 +1,2 @@
+samtools view: The options -P and -c cannot be combined
+

@@ -1,0 +1,2 @@
+[E::cram_encode_aux] Unsupported SAM aux type 'd'
+samtools sort: failed to create "/out/aux-double-cram/files/o.cram": No such file or directory

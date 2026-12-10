@@ -1,0 +1,3 @@
+[E::sam_parse1] SEQ and QUAL are of different length
+[W::sam_read1_sam] Parse error at line 6
+samtools flagstat: error reading from "/data/small/flagstat/qual_bad.sam"

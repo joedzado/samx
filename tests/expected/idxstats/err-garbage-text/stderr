@@ -1,0 +1,1 @@
+samtools idxstats: failed to read header for "/data/small/sort/garbage.txt"

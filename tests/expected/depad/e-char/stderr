@@ -1,0 +1,7 @@
+[depad] ERROR: Invalid character = (ASCII 61) in FASTA sequence 'refA'
+[depad] ERROR getting unpadded length of 'refA', padded length 20
+[W::fai_get_val] Reference refC not found in FASTA file, returning empty sequence
+[depad] ERROR: FASTA sequence 'refC' length -2, expected 8
+[depad] ERROR getting unpadded length of 'refC', padded length 8
+[depad] ERROR: Invalid character = (ASCII 61) in FASTA sequence refA
+[depad] ERROR: Failed to load 'refA' from reference FASTA

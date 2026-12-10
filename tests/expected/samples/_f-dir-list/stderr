@@ -1,0 +1,3 @@
+[E::hts_hopen] Failed to open file /data/small/samples/
+[E::hts_open_format] Failed to open file "/data/small/samples/" : Is a directory
+samtools samples: Cannot open "/data/small/samples/": Is a directory

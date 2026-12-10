@@ -1,0 +1,2 @@
+[E::bam_hdr_read] Truncated BAM header
+samtools head: failed to read the header from "/data/small/head/hdrtrunc.bam"

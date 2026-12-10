@@ -1,0 +1,2 @@
+[W::sam_read1_sam] Parse error at line 7
+samtools idxstats: failed to process "/data/small/flagstat/bad_fields.sam"

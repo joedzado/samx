@@ -1,0 +1,2 @@
+[E::hts_open_format] Failed to open file "/out/out-bad-dir/files/nodir/o.sam" : No such file or directory
+/out/out-bad-dir/files/nodir/o.sam: No such file or directory

@@ -1,0 +1,2 @@
+[E::sam_parse1] no SQ lines present in the header
+samtools head: "/data/small/head/headerless_mapped.sam" is truncated

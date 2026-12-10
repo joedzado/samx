@@ -1,0 +1,5 @@
+[W::bam_hdr_read] EOF marker is absent. The input is probably truncated
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+[E::bgzf_read_block] Failed to read BGZF block data at offset 211 expected 91 bytes; hread returned 71
+[E::bgzf_read] Read block operation failed with error 4 after 65241 of 198004 bytes
+[depad] truncated file.

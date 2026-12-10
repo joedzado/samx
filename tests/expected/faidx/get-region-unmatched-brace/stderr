@@ -1,0 +1,5 @@
+[E::hts_parse_region] Mismatching braces in "{seq1"
+[W::fai_get_val] Reference {seq1 not found in FASTA file, returning empty sequence
+[E::hts_parse_region] Mismatching braces in "{seq1"
+[W::fai_get_val] Reference {seq1 not found in FASTA file, returning empty sequence
+[faidx] Failed to fetch sequence in {seq1

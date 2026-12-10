@@ -1,0 +1,2 @@
+[E::fai_build_core] Format error, unexpected "A" at line 4
+[faidx] Could not build fai index /out/idxerr-mixed/files/o.fai or compressed index /out/idxerr-mixed/files/o.gzi

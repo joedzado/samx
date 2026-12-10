@@ -1,0 +1,3 @@
+[E::hts_idx_push] Unsorted positions on sequence #1: 200 followed by 150
+[E::sam_index] Read 'r2' with ref_name='ref1', ref_length=1000, flags=83, pos=150 cannot be indexed
+samtools index: failed to create index for "/data/small/view/mix.bam": No such file or directory

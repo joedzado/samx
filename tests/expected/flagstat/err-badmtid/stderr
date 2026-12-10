@@ -1,0 +1,1 @@
+samtools flagstat: error reading from "/data/small/flagstat/badmtid.bam"

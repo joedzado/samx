@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip -O sam -b /data/small/cramr/a.bed /data/small/cramr/embed2.cram
+TOTAL READS: 26
+TOTAL CLIPPED: 3
+FORWARD CLIPPED: 2
+REVERSE CLIPPED: 1
+BOTH CLIPPED: 0
+NOT CLIPPED: 16
+EXCLUDED: 7
+FILTERED: 0
+FAILED: 0
+WRITTEN: 26

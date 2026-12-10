@@ -1,0 +1,6 @@
+[W::sanitise_SQ_lines] Header @SQ length mismatch for ref CHROMOSOME_I, 15072423 vs 1009800
+[W::sanitise_SQ_lines] Header @SQ length mismatch for ref CHROMOSOME_II, 15279345 vs 5000
+[W::sanitise_SQ_lines] Header @SQ length mismatch for ref CHROMOSOME_III, 13783700 vs 5000
+[W::sanitise_SQ_lines] Header @SQ length mismatch for ref CHROMOSOME_IV, 17493793 vs 5000
+[W::sanitise_SQ_lines] Header @SQ length mismatch for ref CHROMOSOME_V, 20924149 vs 5000
+[mpileup] 1 samples in 1 input files

@@ -1,0 +1,2 @@
+reference: invalid option -- 'x'
+/nonexistent/dir/x.fa: No such file or directory

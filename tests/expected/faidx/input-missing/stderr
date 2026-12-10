@@ -1,0 +1,2 @@
+[E::fai_build3_core] Failed to open the file /data/small/faidx/nonexistent.fa : No such file or directory
+[faidx] Could not load fai index /out/input-missing/files/o.fai

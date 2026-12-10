@@ -1,0 +1,2 @@
+[E::hts_open_format] Failed to open file "/nonexistent/nope.cram" : No such file or directory
+samtools reference: failed to open file '/nonexistent/nope.cram': No such file or directory

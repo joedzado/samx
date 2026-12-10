@@ -1,0 +1,2 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/reference/unsorted.bam'
+samtools reference: Failed to load the index: No such file or directory

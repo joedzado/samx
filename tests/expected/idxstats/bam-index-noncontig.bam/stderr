@@ -1,0 +1,4 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/index/noncontig.bam'
+samtools idxstats: fail to load index for "/data/small/index/noncontig.bam", reverting to slow method
+samtools idxstats: file is not position sorted
+samtools idxstats: failed to process "/data/small/index/noncontig.bam"

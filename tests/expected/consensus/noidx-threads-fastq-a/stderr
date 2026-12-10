@@ -1,0 +1,3 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/consensus/edge.sam'
+No index: multi-threading is limited to decompression only
+[W::sam_parse1] mapped query must have a CIGAR; treated as unmapped

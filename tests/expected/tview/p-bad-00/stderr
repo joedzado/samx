@@ -1,0 +1,2 @@
+[E::hts_parse_region] Range is ambiguous. Use {chr1:5-10} or {chr1}:5-10 instead
+Unknown reference or malformed region

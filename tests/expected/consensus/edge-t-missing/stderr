@@ -1,0 +1,1 @@
+samtools consensus: failed to load quality calibration '/nonexistent/qcal'

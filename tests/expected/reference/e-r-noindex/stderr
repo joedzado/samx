@@ -1,0 +1,2 @@
+[E::cram_index_load] Could not retrieve index file for '/data/small/reference/m1e31.cram'
+samtools reference: Failed to load the index: No such file or directory

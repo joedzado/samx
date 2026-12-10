@@ -1,0 +1,2 @@
+[E::fai_build3_core] Failed to open the file /data/small/samples/nonexistent.fa : No such file or directory
+samtools samples: Cannot load index from "/data/small/samples/nonexistent.fa": No such file or directory

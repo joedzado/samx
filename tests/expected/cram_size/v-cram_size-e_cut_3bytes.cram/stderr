@@ -1,0 +1,2 @@
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[W::hts_close] EOF marker is absent. The input is probably truncated

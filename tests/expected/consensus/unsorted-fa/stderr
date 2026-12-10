@@ -1,0 +1,2 @@
+BAM/SAM file is not sorted by position. Aborting
+samtools consensus: failed

@@ -1,0 +1,2 @@
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+samtools auto_index: failed to open index "/out/idx-sam/files/o.sam.csi" for writing: No such file or directory

@@ -1,0 +1,7 @@
+Errors in BED line 'chrX	1	10'
+Errors in BED line 'chr1	50	10'
+Errors in BED line 'chr1	10'
+Errors in BED line 'chr1'
+Errors in BED line 'chr1	abc	10'
+Errors in BED line 'chr1	10x	20'
+Errors in BED line ' chr1	10	20'

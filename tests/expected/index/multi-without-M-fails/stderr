@@ -1,0 +1,1 @@
+samtools index: use -M to enable indexing more than one alignment file

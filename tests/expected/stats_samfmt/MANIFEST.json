@@ -5,10 +5,12 @@
   "aux-junk/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "aux-junk/stdout": "a3024434540ea3fe5a7f017f26ec0cc0df88122d8d6c1329f2e00700a80c4a23",
   "empty-name/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "empty-name/stderr": "2062f5a3967731077142c27f74433c103680781663a43d8ae5e62c43e6e32ce0",
   "empty-name/stdout": "5880ff8e1c0421da2b7309087cb1ec55de3b34b57b77741a35a1074fad28a234",
   "hibyte-names/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "hibyte-names/stdout": "57cd62917b596c4402ef97f8398774276af6fff23f6771f1e390b781ae7178d2",
   "unmapped-cigar-len/exit": "935c13c9dd91be5099b33b68eb3e7bae188757853dfdff01ac9e0fda758e8552",
+  "unmapped-cigar-len/stderr": "5bc21ec8d555d68154ee5dcc6aef484a86d0e0e7dc38b1c89b0f59b2d2443e22",
   "unmapped-cigar-len/stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
  "reference": {

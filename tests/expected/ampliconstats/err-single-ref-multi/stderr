@@ -1,0 +1,2 @@
+samtools ampliconstats: Single-ref mode is not permitted for BED files
+containing more than one reference.

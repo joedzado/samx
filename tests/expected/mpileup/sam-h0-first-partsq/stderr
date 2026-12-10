@@ -1,0 +1,5 @@
+[mpileup] 2 samples in 2 input files
+[W::sam_parse1] unrecognized reference name "c"; treated as unmapped
+[W::sam_parse1] unrecognized mate reference name "c"; treated as unmapped
+[W::sam_parse1] unrecognized reference name "c"; treated as unmapped
+[W::sam_parse1] unrecognized mate reference name "c"; treated as unmapped

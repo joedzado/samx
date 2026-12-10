@@ -1,0 +1,3 @@
+[E::cram_encode_aux] Unsupported SAM aux type 'd'
+samtools view: writing to "/out/aux-double-cram/files/o.cram" failed: No such file or directory
+samtools view: error reading file "/data/small/samfmt/aux_double.sam": No such file or directory

@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --no-PG --keep-tag --output-fmt=sam --strand --both-ends -b /data/small/amplicon/ac_test.bed /data/small/amplicon/2_both_test_data.sam
+TOTAL READS: 2
+TOTAL CLIPPED: 4
+FORWARD CLIPPED: 2
+REVERSE CLIPPED: 2
+BOTH CLIPPED: 2
+NOT CLIPPED: 0
+EXCLUDED: 0
+FILTERED: 0
+FAILED: 0
+WRITTEN: 2

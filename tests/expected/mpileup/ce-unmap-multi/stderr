@@ -1,0 +1,2 @@
+[mpileup] 2 samples in 3 input files
+samtools mpileup: error reading from input file

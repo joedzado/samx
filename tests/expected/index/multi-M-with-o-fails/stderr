@@ -1,0 +1,1 @@
+samtools index: can't use -o with multiple input alignment files

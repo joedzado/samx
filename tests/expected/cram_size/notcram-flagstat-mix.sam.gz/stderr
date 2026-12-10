@@ -1,0 +1,2 @@
+samtools cram_size: Input is not a CRAM file
+samtools cram_size: Failed in decoding CRAM file

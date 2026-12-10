@@ -1,0 +1,1 @@
+samtools consensus: Could not read file "/nonexistent.bed": No such file or directory

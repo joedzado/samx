@@ -1,0 +1,5 @@
+[E::fai_build3_core] Failed to open the file /nonexistent/nope.fa : No such file or directory
+[E::fai_path] Failed to build index file for reference file '/nonexistent/nope.fa'
+[E::fai_build3_core] Failed to open the file /nonexistent/nope.fa : No such file or directory
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+[depad] ERROR: Missing refA embedded reference sequence (and no FASTA file)

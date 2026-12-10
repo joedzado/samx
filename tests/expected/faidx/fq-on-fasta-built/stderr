@@ -1,0 +1,3 @@
+[E::fai_read] Possibly this is a FASTA index, try using faidx.  Problem in /out/fq-on-fasta-built/files/o.fai line 1
+[E::fai_load3_core] Failed to read FASTQ index /out/fq-on-fasta-built/files/o.fai
+[faidx] Could not load fai index /out/fq-on-fasta-built/files/o.fai

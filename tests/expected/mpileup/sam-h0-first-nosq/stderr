@@ -1,0 +1,4 @@
+[mpileup] 2 samples in 2 input files
+[E::sam_parse1] no SQ lines present in the header
+[W::sam_read1_sam] Parse error at line 2
+samtools mpileup: error reading from input file

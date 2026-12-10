@@ -1,0 +1,4 @@
+samtools markdup: error, no MC tag. Please run samtools fixmate on file first.
+
+samtools markdup: error, unable to assign pair hash key.
+

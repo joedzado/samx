@@ -1,0 +1,3 @@
+verbosity set to 3
+checking /data/small/quickcheck/garbage.bin
+/data/small/quickcheck/garbage.bin could not be opened for reading.

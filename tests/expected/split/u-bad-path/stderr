@@ -1,0 +1,2 @@
+[E::hts_open_format] Failed to open file "nodir/un.bam" : No such file or directory
+samtools split: Could not open unaccounted output file "nodir/un.bam": No such file or directory

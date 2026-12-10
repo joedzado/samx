@@ -1,0 +1,2 @@
+[E::cram_read_container] Container header CRC32 failure
+samtools cram_size: Failed in decoding CRAM file

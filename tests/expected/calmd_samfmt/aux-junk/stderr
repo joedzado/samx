@@ -1,0 +1,3 @@
+[bam_fillmd1] different NM for read 'a1': 0 -> 10
+[bam_fillmd1] different NM for read 'a2': 12 -> 10
+[bam_fillmd1] different NM for read 'a6': 7 -> 10

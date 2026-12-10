@@ -1,0 +1,4 @@
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[W::cram_decode_compression_header] Unrecognised key: ZZ
+[E::cram_byte_array_stop_decode_init] The byte_array_stop codec only supports BYTE_ARRAYs
+samtools cram_size: Failed in decoding CRAM file

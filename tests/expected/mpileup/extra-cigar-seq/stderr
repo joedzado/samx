@@ -1,0 +1,6 @@
+[build_auxlist] tag 'CIGAR' has more than two characters or not supported
+[build_auxlist] tag 'TLEN' has more than two characters or not supported
+[build_auxlist] tag 'SEQ' has more than two characters or not supported
+[build_auxlist] tag 'QUAL' has more than two characters or not supported
+[build_auxlist] tag 'XYZ' has more than two characters or not supported
+[mpileup] 1 samples in 1 input files

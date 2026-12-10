@@ -1,0 +1,6 @@
+[E::fai_build3_core] Failed to open the file /data/small/htslib/nonexistent.fa : No such file or directory
+[E::fai_path] Failed to build index file for reference file '/data/small/htslib/nonexistent.fa'
+[E::fai_build3_core] Failed to open the file /data/small/htslib/nonexistent.fa : No such file or directory
+[E::refs_load_fai] Failed to open reference file '/data/small/htslib/nonexistent.fa'
+[E::hts_open_format] Failed to open file "/out/T-missing/files/o.cram" : Invalid argument
+samtools view: failed to open "/out/T-missing/files/o.cram" for writing: Invalid argument

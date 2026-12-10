@@ -1,0 +1,2 @@
+[E::fai_build3_core] Failed to open the file /data/small/stats/gen/nosuch.fa : No such file or directory
+Could not load faidx: /data/small/stats/gen/nosuch.fa

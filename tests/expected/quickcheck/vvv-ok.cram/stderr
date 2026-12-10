@@ -1,0 +1,6 @@
+verbosity set to 3
+checking /data/small/quickcheck/ok.cram
+opened /data/small/quickcheck/ok.cram
+/data/small/quickcheck/ok.cram is sequence data
+/data/small/quickcheck/ok.cram has 2 targets in header.
+/data/small/quickcheck/ok.cram has good EOF block.

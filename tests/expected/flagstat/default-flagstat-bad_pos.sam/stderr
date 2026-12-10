@@ -1,0 +1,2 @@
+[W::sam_read1_sam] Parse error at line 7
+samtools flagstat: error reading from "/data/small/flagstat/bad_pos.sam"

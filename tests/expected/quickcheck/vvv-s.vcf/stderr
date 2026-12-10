@@ -1,0 +1,5 @@
+verbosity set to 3
+checking /data/small/quickcheck/s.vcf
+opened /data/small/quickcheck/s.vcf
+/data/small/quickcheck/s.vcf was not identified as sequence data.
+/data/small/quickcheck/s.vcf cannot be checked for EOF block because its filetype does not contain one.

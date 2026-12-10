@@ -1,0 +1,2 @@
+[E::sam_hrecs_update_hashes] Header includes @SQ line "a" with multiple LN: tag with different values.
+samtools samples: Failed to read the header from "/data/small/samples/bad_sq_ln2.sam"

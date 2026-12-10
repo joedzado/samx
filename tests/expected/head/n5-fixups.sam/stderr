@@ -1,0 +1,5 @@
+[W::sam_parse1] unrecognized reference name "cX"; treated as unmapped
+[W::sam_parse1] unrecognized mate reference name "cY"; treated as unmapped
+[W::sam_parse1] mapped query cannot have zero coordinate; treated as unmapped
+[W::sam_parse1] mapped query must have a CIGAR; treated as unmapped
+[W::sam_parse1] mapped mate cannot have zero coordinate; treated as unmapped

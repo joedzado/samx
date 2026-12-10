@@ -1,0 +1,4 @@
+[E::fai_build3_core] Failed to open the file /data/small/cramr/missing.fa : No such file or directory
+[E::refs_load_fai] Failed to open reference file '/data/small/cramr/missing.fa'
+[E::hts_open_format] Failed to open file "/data/small/cramr/sqlen.cram" : Invalid argument
+samtools idxstats: failed to open "/data/small/cramr/sqlen.cram": Invalid argument

@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --no-PG --keep-tag --primer-counts /out/t-soft-counts/files/pc.tsv --output-fmt=sam -b /data/small/amplicon/ac_test.bed /data/small/amplicon/1_test_data.sam
+TOTAL READS: 8
+TOTAL CLIPPED: 7
+FORWARD CLIPPED: 3
+REVERSE CLIPPED: 4
+BOTH CLIPPED: 0
+NOT CLIPPED: 1
+EXCLUDED: 0
+FILTERED: 0
+FAILED: 0
+WRITTEN: 8

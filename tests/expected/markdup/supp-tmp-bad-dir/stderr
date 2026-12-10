@@ -1,0 +1,3 @@
+[tmp_file] Error: unable to create tmp file /out/supp-tmp-bad-dir/files/nodir/xsamtools.119.4927.tmp.1.
+samtools markdup: error, unable to open tmp file /out/supp-tmp-bad-dir/files/nodir/xsamtools.119.4927.tmp.
+

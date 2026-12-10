@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --no-PG --output-fmt=sam --hard-clip -b /data/small/amplicon/ac_test2.bed /data/small/amplicon/4_total_hc_data.sam
+TOTAL READS: 2
+TOTAL CLIPPED: 2
+FORWARD CLIPPED: 2
+REVERSE CLIPPED: 0
+BOTH CLIPPED: 0
+NOT CLIPPED: 0
+EXCLUDED: 0
+FILTERED: 0
+FAILED: 0
+WRITTEN: 2

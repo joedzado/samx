@@ -1,0 +1,9 @@
+[bam_merge_core] Order of targets in file /data/small/merge/c.bam caused coordinate sort to be lost
+[bam_translate] RG tag "ghost" on read "e_008" encountered with no corresponding entry in header, tag lost. Unknown tags are only reported once per input file for each tag ID.
+[W::cram_get_ref] Failed to populate reference "chr1"
+[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions
+[W::cram_write_SAM_hdr] No M5 tags present and could not find reference
+[W::cram_write_SAM_hdr] Enabling embed_ref=2 option
+[W::cram_write_SAM_hdr] NOTE: the CRAM file will be bigger than using an external reference
+[bam_translate] RG tag "ghost2" on read "e_002" encountered with no corresponding entry in header, tag lost. Unknown tags are only reported once per input file for each tag ID.
+[bam_translate] PG tag "nopg" on read "e_002" encountered with no corresponding entry in header, tag lost. Unknown tags are only reported once per input file for each tag ID.

@@ -1,0 +1,2 @@
+samtools idxstats: file is not position sorted
+samtools idxstats: failed to process "/data/small/sort/mixed.sam"

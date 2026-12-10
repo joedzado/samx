@@ -1,0 +1,1 @@
+samtools targetcut: alignments in "/data/small/phase/beyond.sam" extend beyond reference length in header

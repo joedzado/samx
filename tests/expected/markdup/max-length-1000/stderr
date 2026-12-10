@@ -1,0 +1,16 @@
+samtools markdup: warning, cannot decipher read name stie0 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name stie0 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name oddname1 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name oddname1 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name stie0 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name oddname1 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name oddname1 for optical duplicate marking.
+
+samtools markdup: warning, number of failed attempts to get coordinates from read names = 7
+

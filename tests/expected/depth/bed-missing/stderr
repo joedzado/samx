@@ -1,0 +1,1 @@
+samtools depth: Could not read file "/data/small/depth/nope.bed": No such file or directory

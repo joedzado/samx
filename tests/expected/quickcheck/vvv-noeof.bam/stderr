@@ -1,0 +1,6 @@
+verbosity set to 3
+checking /data/small/quickcheck/noeof.bam
+opened /data/small/quickcheck/noeof.bam
+/data/small/quickcheck/noeof.bam is sequence data
+/data/small/quickcheck/noeof.bam has 2 targets in header.
+/data/small/quickcheck/noeof.bam was missing EOF block when one should be present.

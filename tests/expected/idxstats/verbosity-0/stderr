@@ -1,0 +1,1 @@
+samtools idxstats: fail to load index for "/data/small/flagstat/noidx.bam", reverting to slow method

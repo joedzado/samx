@@ -1,0 +1,1 @@
+samtools index: failed to create or write index "/out/out-dir-missing/files/nodir/o.bai"

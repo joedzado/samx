@@ -1,0 +1,3 @@
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+[depad] WARNING: CIGAR op N treated as op D in read refA
+[depad] WARNING: CIGAR op N treated as op D in read o1

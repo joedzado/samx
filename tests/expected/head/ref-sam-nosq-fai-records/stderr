@@ -1,0 +1,2 @@
+[E::sam_hrecs_update_hashes] Header includes @SQ line "c3" with invalid or no LN: tag
+samtools head: failed to read the header from "/data/small/head/nosq.sam"

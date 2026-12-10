@@ -1,0 +1,1 @@
+samtools reheader: input file '/data/small/reheader/in.sam.gz' must be BAM or CRAM

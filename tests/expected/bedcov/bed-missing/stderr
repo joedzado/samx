@@ -1,0 +1,1 @@
+samtools bedcov: can't open BED file '/data/small/bedcov/nosuch.bed': No such file or directory

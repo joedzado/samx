@@ -1,0 +1,6 @@
+[mpileup] 1 samples in 1 input files
+[W::cram_get_ref] Failed to populate reference "CHROMOSOME_I"
+[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions
+[E::cram_decode_slice] Unable to fetch reference CHROMOSOME_I:2-102
+[E::cram_next_slice] Failure to decode slice
+samtools mpileup: error reading from input file

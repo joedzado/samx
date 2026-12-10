@@ -1,0 +1,2 @@
+[E::faidx_adjust_position] The sequence "chr0" was not found
+Could not read the reference sequence. Is it seekable (plain text or compressed + .gzi indexed with bgzip)?

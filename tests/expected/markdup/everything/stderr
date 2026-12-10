@@ -1,0 +1,44 @@
+samtools markdup: warning, barcode regex match error "No match" on M1:7:FC1:1:1102:1000:2000.
+
+samtools markdup: warning, barcode regex match error "No match" on M1:7:FC1:1:1102:1000:2000.
+
+samtools markdup: warning, barcode regex match error "No match" on M1:7:FC1:1:1102:1037:2041.
+
+samtools markdup: warning, barcode regex match error "No match" on M1:7:FC1:1:1102:1037:2041.
+
+samtools markdup: warning, barcode regex match error "No match" on M2:7:FC0:2:1103:1000:2000.
+
+samtools markdup: warning, barcode regex match error "No match" on M2:7:FC0:2:1103:1000:2000.
+
+samtools markdup: warning, barcode regex match error "No match" on M2:7:FC0:2:1103:4000:2041.
+
+samtools markdup: warning, barcode regex match error "No match" on M2:7:FC0:2:1103:4000:2041.
+
+samtools markdup: warning, barcode regex match error "No match" on M2:7:FC0:2:1103:7000:2082.
+
+samtools markdup: warning, barcode regex match error "No match" on M2:7:FC0:2:1103:7000:2082.
+
+samtools markdup: warning, 10 barcode read warnings.  New warnings will not be reported.
+
+samtools markdup: warning, cannot decipher read name stie0 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name stie0 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name stie0 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name oddname1 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name oddname1 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name oddname1 for optical duplicate marking.
+
+samtools markdup: warning, cannot decipher read name oddname1 for optical duplicate marking.
+
+samtools markdup: warning, number of failed attempts to get coordinates from read names = 7
+
+samtools markdup: warning, number of failed attempts to get barcodes = 398
+
+samtools markdup: warning, unable to calculate estimated library size. Read pairs 25 should be greater than duplicate pairs 0, which should both be non zero.
+
+samtools markdup: warning, unable to calculate estimated library size. Read pairs 27 should be greater than duplicate pairs 0, which should both be non zero.
+

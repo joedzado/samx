@@ -1,0 +1,7 @@
+[W::cram_get_ref] Failed to populate reference "chr1"
+[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions
+[W::cram_write_SAM_hdr] No M5 tags present and could not find reference
+[W::cram_write_SAM_hdr] Enabling embed_ref=2 option
+[W::cram_write_SAM_hdr] NOTE: the CRAM file will be bigger than using an external reference
+[W::cram_encode_aux] Missing @RG header for RG "other"
+[W::cram_encode_aux] Missing @RG header for RG "other"

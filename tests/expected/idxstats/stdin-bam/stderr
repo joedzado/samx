@@ -1,0 +1,2 @@
+[E::idx_find_and_load] Could not retrieve index file for '-'
+samtools idxstats: fail to load index for "-", reverting to slow method

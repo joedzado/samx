@@ -4,6 +4,7 @@ Expected outputs are produced only here, never edited by hand. Layout:
     tests/expected/<sub>/<case-id>/stdout        raw stdout (or decoded SAM if stdout kind is bam)
     tests/expected/<sub>/<case-id>/<file>        raw output file (decoded SAM for bam files)
     tests/expected/<sub>/<case-id>/exit          exit code
+    tests/expected/<sub>/<case-id>/stderr        stderr, when samtools wrote any
     tests/expected/<sub>/MANIFEST.json            reference identity + sha256 of every file
 """
 
@@ -87,7 +88,7 @@ def generate(name: str, only: set[str] | None = None, check: bool = False) -> in
             if only and c.id not in only:
                 continue
             src = tmp_p / c.id
-            produced = {"exit": src / "exit"}
+            produced = {"exit": src / "exit", "stderr": src / "stderr"}
             if c.stdout != "none":
                 produced["stdout"] = src / "stdout"
             for f in c.files:
@@ -96,6 +97,8 @@ def generate(name: str, only: set[str] | None = None, check: bool = False) -> in
             for fname, p in produced.items():
                 key = f"{c.id}/{fname}"
                 data = p.read_bytes() if p.exists() else None
+                if fname == "stderr" and not data:
+                    data = None  # no stderr: no file
                 if check:
                     target = dest / fname
                     have = target.read_bytes() if target.exists() else None

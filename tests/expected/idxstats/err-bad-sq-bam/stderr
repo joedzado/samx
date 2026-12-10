@@ -1,0 +1,2 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/view_review/bad_sq.bam'
+samtools idxstats: fail to load index for "/data/small/view_review/bad_sq.bam", reverting to slow method
