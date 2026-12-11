@@ -613,8 +613,11 @@ fn tid2len(h: &Header, tid: i32) -> i64 {
         .map_or(0, |(_, r)| r.length().get() as i64)
 }
 
-/// Records read per input before their BAQ runs on the worker threads.
+/// Records read ahead, over all inputs, before their BAQ runs on the worker threads (each
+/// input reads `BAQ_BATCH / n`, at least `BAQ_BATCH_MIN`, so many inputs don't hold many
+/// batches).
 const BAQ_BATCH: usize = 2048;
+const BAQ_BATCH_MIN: usize = 256;
 
 /// What `mplp_func` hands out or prints, in input order, for records read ahead (`Reader::fill`).
 enum Item {
@@ -737,9 +740,10 @@ impl Reader<'_> {
         let mut ps: Vec<P> = Vec::new();
         let mut cands: Vec<(Bam, bool)> = Vec::new();
         let mut rf: Option<Rc<Vec<u8>>> = None;
-        let mut tid = -1;
         let mut last: Option<(i32, Option<Rc<Vec<u8>>>)> = None;
-        while cands.len() < BAQ_BATCH {
+        let batch = (BAQ_BATCH / self.inputs.len().max(1)).max(BAQ_BATCH_MIN);
+        // Skipped records queue messages too: bound the items, not only the records.
+        while cands.len() < batch && ps.len() < 2 * batch {
             let b = match self.queues[i].carry.take() {
                 Some(b) => b,
                 None => {
@@ -773,14 +777,16 @@ impl Reader<'_> {
                     }
                 }
             };
-            if !cands.is_empty() && b.tid() != tid {
+            // A reference fetch (`refs.get`) may log: with anything queued, end the batch first,
+            // so the fetch comes after what `mplp_func` printed before it.
+            let fetch = last.as_ref().is_none_or(|(t, _)| *t != b.tid());
+            if fetch && !ps.is_empty() {
                 self.queues[i].carry = Some(b);
                 break;
             }
             match self.ref_step(refs, &b, &mut last) {
                 Ok(r) => {
                     rf = r;
-                    tid = b.tid();
                     cands.push((b, false));
                     ps.push(P::Cand);
                 }

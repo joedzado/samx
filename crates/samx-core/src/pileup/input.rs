@@ -119,9 +119,9 @@ pub struct Input {
     /// The batch's log lines ([`Logs`]) and the next one to print.
     logs: Logs,
     log_at: usize,
-    /// The current stream has ended (until the next query).
     /// Log lines kept instead of written (`hold_logs`), for a caller that reads ahead.
     held: Option<Vec<u8>>,
+    /// The current stream has ended (until the next query).
     done: bool,
 }
 

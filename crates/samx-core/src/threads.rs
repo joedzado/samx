@@ -19,16 +19,20 @@ pub fn default_extra() -> usize {
 
 /// Run `f` over `items` in contiguous chunks, one chunk per entry of `states` (each thread's own
 /// scratch state), on scoped threads; the first chunk runs on the calling thread. `items` keep
-/// their order, so per-item results can be read back in file order afterwards. With one state
-/// (or a single item) everything runs on the calling thread.
+/// their order, so per-item results can be read back in file order afterwards. Chunks hold at
+/// least `CHUNK_MIN` items, so a small batch runs on fewer threads (one: the calling thread)
+/// instead of paying a thread start per few items.
 pub fn chunked<T: Send, S: Send>(
     items: &mut [T],
     states: &mut [S],
     f: impl Fn(&mut [T], &mut S) + Sync,
 ) {
+    const CHUNK_MIN: usize = 64;
     if items.is_empty() || states.is_empty() {
         return;
     }
+    let use_states = states.len().min(items.len().div_ceil(CHUNK_MIN));
+    let states = &mut states[..use_states];
     let per = items.len().div_ceil(states.len()).max(1);
     let mut jobs = items.chunks_mut(per).zip(states.iter_mut());
     let Some((first, s0)) = jobs.next() else {
