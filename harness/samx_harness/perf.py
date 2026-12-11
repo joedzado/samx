@@ -22,7 +22,6 @@ Placeholders: {in:REL} = tests/data/small/REL, {large:REL} = /data/shared/samx-d
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import os
 import shlex
@@ -51,6 +50,8 @@ def _bench_lock():
     if not LOCK or not Path(LOCK).parent.is_dir():
         yield
         return
+    import fcntl  # Unix only; perf runs on helium (largecheck imports this module on Windows)
+
     with open(LOCK, "a") as f:
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -99,6 +100,18 @@ def _render(a: str) -> str:
     return a.replace("{in:", "/data/small/").replace("{large:", "/large/").replace("}", "")
 
 
+def bench_args(sub: str, b: dict) -> tuple[list[str], list[str]]:
+    """The bench's arguments for samtools and for the gated samx run (`-@ 0` added where samx
+    would otherwise run extra threads). The same list object when they are equal."""
+    args = [_render(a) for a in b["args"]]
+    sx_args = args
+    if b.get("threads", 1) > 1:
+        args = sx_args = ["-@", str(b["threads"]), *args]
+    elif sub in DEFAULT_THREADED:
+        sx_args = [*args] if sub in NO_THREAD_OPTION else ["-@", "0", *args]
+    return args, sx_args
+
+
 def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str | None = None) -> int:
     benches = tomllib.loads((ROOT / "tests" / "bench" / f"{sub}.toml").read_text()).get("bench", [])
     if match:
@@ -122,12 +135,7 @@ def run(sub: str, bin_: Path, runs: int = 5, refresh: bool = False, match: str |
         frozen = Path(tmp) / "samx-under-test"
         shutil.copy2(bin_, frozen)
         for b in benches:
-            args = [_render(a) for a in b["args"]]
-            sx_args = args
-            if b.get("threads", 1) > 1:
-                args = sx_args = ["-@", str(b["threads"]), *args]
-            elif sub in DEFAULT_THREADED:
-                sx_args = [*args] if sub in NO_THREAD_OPTION else ["-@", "0", *args]
+            args, sx_args = bench_args(sub, b)
             pin = ["taskset", "-c", first_cpu] if sub in NO_THREAD_OPTION and sx_args is not args else []
             st_cmd = " ".join(shlex.quote(x) for x in ["samtools", cmd, *args])
             sx_cmds = [" ".join(shlex.quote(x) for x in [*pin, "/samx/samx", cmd, *sx_args])]

@@ -1,0 +1,923 @@
+{
+ "at": "2026-12-11T13:59",
+ "benches": {
+  "addreplacerg/large-bam": {
+   "ok": true,
+   "samx_s": 16.89
+  },
+  "addreplacerg/large-bam-4t": {
+   "ok": true,
+   "samx_s": 3.93
+  },
+  "addreplacerg/large-orphan-only": {
+   "ok": true,
+   "samx_s": 16.82
+  },
+  "addreplacerg/large-sam": {
+   "ok": true,
+   "samx_s": 3.72
+  },
+  "addreplacerg/large-uncompressed": {
+   "ok": true,
+   "samx_s": 3.58
+  },
+  "addreplacerg/small-reads": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "ampliconclip/large-bam": {
+   "ok": true,
+   "samx_s": 16.85
+  },
+  "ampliconclip/large-bam-4t": {
+   "ok": true,
+   "samx_s": 3.87
+  },
+  "ampliconclip/large-cram-in": {
+   "ok": true,
+   "samx_s": 6.54
+  },
+  "ampliconclip/large-filters-uncompressed": {
+   "ok": true,
+   "samx_s": 1.74
+  },
+  "ampliconclip/large-hard-both-strand-oa": {
+   "ok": true,
+   "samx_s": 4.67
+  },
+  "ampliconclip/large-sam": {
+   "ok": true,
+   "samx_s": 3.84
+  },
+  "ampliconclip/small-edge": {
+   "ok": true,
+   "samx_s": 0.04
+  },
+  "ampliconstats/large": {
+   "ok": true,
+   "samx_s": 2.25
+  },
+  "ampliconstats/large-4t": {
+   "ok": true,
+   "samx_s": 1.28
+  },
+  "ampliconstats/large-cram-in": {
+   "ok": true,
+   "samx_s": 4.64
+  },
+  "ampliconstats/large-four-samples": {
+   "ok": true,
+   "samx_s": 2.66
+  },
+  "ampliconstats/large-tcoord-all": {
+   "ok": true,
+   "samx_s": 2.41
+  },
+  "ampliconstats/small-edge": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "bedcov/2m-big-c-d-j": {
+   "ok": true,
+   "samx_s": 1.31
+  },
+  "bedcov/2m-win100-two-files": {
+   "ok": true,
+   "samx_s": 1.95
+  },
+  "bedcov/2m-win1k": {
+   "ok": true,
+   "samx_s": 3.17
+  },
+  "bedcov/hg002-win100-Q20": {
+   "ok": true,
+   "samx_s": 5.99
+  },
+  "bedcov/hg002-win1k": {
+   "ok": true,
+   "samx_s": 3.72
+  },
+  "bedcov/na12878-cram-big": {
+   "ok": true,
+   "samx_s": 0.36
+  },
+  "bedcov/na12878-cram-win1k-c": {
+   "ok": true,
+   "samx_s": 12.86
+  },
+  "bedcov/small": {
+   "ok": true,
+   "samx_s": 0.04
+  },
+  "calmd/large-bam": {
+   "ok": true,
+   "samx_s": 17.43
+  },
+  "calmd/large-bam-4t": {
+   "ok": true,
+   "samx_s": 3.9
+  },
+  "calmd/large-cap-mapq": {
+   "ok": true,
+   "samx_s": 1.32
+  },
+  "calmd/large-extended-baq": {
+   "ok": true,
+   "samx_s": 11.48
+  },
+  "calmd/large-sam": {
+   "ok": true,
+   "samx_s": 4.29
+  },
+  "calmd/large-uncompressed-equal": {
+   "ok": true,
+   "samx_s": 3.59
+  },
+  "calmd/small-reads": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "cat/large-chunks-4way": {
+   "ok": true,
+   "samx_s": 0.44
+  },
+  "cat/large-parts-4way": {
+   "ok": true,
+   "samx_s": 0.71
+  },
+  "cat/large-single": {
+   "ok": true,
+   "samx_s": 0.37
+  },
+  "cat/small-big-header-blocks": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "cat/small-two-way": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "checksum/2m-bam": {
+   "ok": true,
+   "samx_s": 2.16
+  },
+  "checksum/2m-bam-all": {
+   "ok": true,
+   "samx_s": 2.66
+  },
+  "checksum/2m-bam-in-order-tabs": {
+   "ok": true,
+   "samx_s": 2.27
+  },
+  "checksum/2m-cram": {
+   "ok": true,
+   "samx_s": 4.53
+  },
+  "checksum/2m-sam-v1": {
+   "ok": true,
+   "samx_s": 1.93
+  },
+  "collate/large-default-sam": {
+   "ok": true,
+   "samx_s": 4.81
+  },
+  "collate/large-default-sam-4t": {
+   "ok": true,
+   "samx_s": 2.67
+  },
+  "collate/large-fast-sam": {
+   "ok": true,
+   "samx_s": 3.91
+  },
+  "consensus/2m-bam": {
+   "ok": true,
+   "samx_s": 13.9
+  },
+  "consensus/2m-bam-a-fastq-ins-del": {
+   "ok": true,
+   "samx_s": 14.41
+  },
+  "consensus/2m-bam-hifi-homopoly": {
+   "ok": true,
+   "samx_s": 15.59
+  },
+  "consensus/2m-bam-pileup": {
+   "ok": true,
+   "samx_s": 16.66
+  },
+  "consensus/2m-bam-simple": {
+   "ok": true,
+   "samx_s": 5.86
+  },
+  "consensus/2m-cram": {
+   "ok": true,
+   "samx_s": 14.07
+  },
+  "consensus/2m-sam": {
+   "ok": true,
+   "samx_s": 13.95
+  },
+  "consensus/region-bam": {
+   "ok": true,
+   "samx_s": 14.11
+  },
+  "consensus/region-bam-threads4": {
+   "ok": true,
+   "samx_s": 7.94
+  },
+  "consensus/small-bam": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "coverage/2m-bam-histogram": {
+   "ok": true,
+   "samx_s": 0.52
+  },
+  "coverage/2m-bam-q-Q": {
+   "ok": true,
+   "samx_s": 0.59
+  },
+  "coverage/2m-bam-whole": {
+   "ok": true,
+   "samx_s": 0.53
+  },
+  "coverage/2m-cram-whole": {
+   "ok": true,
+   "samx_s": 1.5
+  },
+  "coverage/2m-sam-whole": {
+   "ok": true,
+   "samx_s": 0.84
+  },
+  "coverage/hg002-region": {
+   "ok": true,
+   "samx_s": 0.49
+  },
+  "coverage/na12878-cram-region": {
+   "ok": true,
+   "samx_s": 0.23
+  },
+  "coverage/small-bam": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "cram_size/2m-cram": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "cram_size/2m-cram-encodings": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "cram_size/2m-cram-verbose": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "cram_size/na12878-cram": {
+   "ok": true,
+   "samx_s": 28.32
+  },
+  "cram_size/small-mpileup": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "depad/2m-bam": {
+   "ok": true,
+   "samx_s": 5.27
+  },
+  "depad/2m-bam-s": {
+   "ok": true,
+   "samx_s": 3.8
+  },
+  "depad/2m-bam-u": {
+   "ok": true,
+   "samx_s": 2.13
+  },
+  "depad/small-sam": {
+   "ok": true,
+   "samx_s": 0.08
+  },
+  "depth/2m-bam-s-q-Q": {
+   "ok": true,
+   "samx_s": 2.14
+  },
+  "depth/2m-bam-two-files": {
+   "ok": true,
+   "samx_s": 2.09
+  },
+  "depth/2m-bam-whole": {
+   "ok": true,
+   "samx_s": 1.18
+  },
+  "depth/2m-bam-whole-4t": {
+   "ok": true,
+   "samx_s": 0.31
+  },
+  "depth/2m-cram-whole": {
+   "ok": true,
+   "samx_s": 1.0
+  },
+  "depth/2m-sam-whole": {
+   "ok": true,
+   "samx_s": 1.0
+  },
+  "depth/hg002-region": {
+   "ok": true,
+   "samx_s": 1.21
+  },
+  "depth/hg002-region-a-4t": {
+   "ok": true,
+   "samx_s": 0.33
+  },
+  "depth/na12878-cram-region": {
+   "ok": true,
+   "samx_s": 0.24
+  },
+  "depth/small-bam": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "dict/chr20-fa": {
+   "ok": true,
+   "samx_s": 0.43
+  },
+  "dict/chr20-fa-gz": {
+   "ok": true,
+   "samx_s": 0.46
+  },
+  "dict/grch38-full": {
+   "ok": true,
+   "samx_s": 16.44
+  },
+  "faidx/grch38-fetch-1mb": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "faidx/grch38-fetch-many": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "faidx/grch38-fetch-revcomp": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "fasta/large-byname": {
+   "ok": true,
+   "samx_s": 2.87
+  },
+  "fasta/large-byname-4t": {
+   "ok": true,
+   "samx_s": 1.55
+  },
+  "fasta/large-byname-gz-4t": {
+   "ok": true,
+   "samx_s": 0.9
+  },
+  "fasta/large-coord": {
+   "ok": true,
+   "samx_s": 2.49
+  },
+  "fasta/large-cram": {
+   "ok": true,
+   "samx_s": 4.25
+  },
+  "fasta/small-pairs": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "fastq/large-byname": {
+   "ok": true,
+   "samx_s": 3.48
+  },
+  "fastq/large-byname-4t": {
+   "ok": true,
+   "samx_s": 2.11
+  },
+  "fastq/large-byname-all-tags": {
+   "ok": true,
+   "samx_s": 4.18
+  },
+  "fastq/large-byname-gz": {
+   "ok": true,
+   "samx_s": 6.04
+  },
+  "fastq/large-byname-gz-4t": {
+   "ok": true,
+   "samx_s": 1.13
+  },
+  "fastq/large-byname-no-sc": {
+   "ok": true,
+   "samx_s": 4.03
+  },
+  "fastq/large-coord": {
+   "ok": true,
+   "samx_s": 3.18
+  },
+  "fastq/large-coord-4t": {
+   "ok": true,
+   "samx_s": 2.02
+  },
+  "fastq/large-cram": {
+   "ok": true,
+   "samx_s": 4.84
+  },
+  "fastq/large-cram-4t": {
+   "ok": true,
+   "samx_s": 2.07
+  },
+  "fastq/small-pairs": {
+   "ok": true,
+   "samx_s": 0.01
+  },
+  "fixmate/large-all-options": {
+   "ok": true,
+   "samx_s": 21.81
+  },
+  "fixmate/large-mate-score": {
+   "ok": true,
+   "samx_s": 20.49
+  },
+  "fixmate/large-mate-score-4t": {
+   "ok": true,
+   "samx_s": 4.3
+  },
+  "fixmate/large-sam-mate-score": {
+   "ok": true,
+   "samx_s": 19.7
+  },
+  "fixmate/large-sanitize-off": {
+   "ok": true,
+   "samx_s": 19.92
+  },
+  "fixmate/small-pairs": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "flags/500-values": {
+   "ok": true,
+   "samx_s": 0.01
+  },
+  "flags/one-value": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "flags/usage": {
+   "ok": true,
+   "samx_s": 0.01
+  },
+  "flagstat/2m-bam": {
+   "ok": true,
+   "samx_s": 1.05
+  },
+  "flagstat/2m-bam-4t": {
+   "ok": true,
+   "samx_s": 0.29
+  },
+  "flagstat/2m-bam-json": {
+   "ok": true,
+   "samx_s": 1.06
+  },
+  "flagstat/2m-cram": {
+   "ok": true,
+   "samx_s": 0.5
+  },
+  "flagstat/2m-sam": {
+   "ok": true,
+   "samx_s": 0.75
+  },
+  "flagstat/large-bam-8t": {
+   "ok": true,
+   "samx_s": 12.08
+  },
+  "flagstat/small-bam": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "fqidx/1m-fetch-reads": {
+   "ok": true,
+   "samx_s": 1.02
+  },
+  "fqidx/1m-fetch-region-revcomp": {
+   "ok": true,
+   "samx_s": 0.95
+  },
+  "head/2m-bam-header": {
+   "ok": true,
+   "samx_s": 0.01
+  },
+  "head/2m-bam-n100k": {
+   "ok": true,
+   "samx_s": 0.19
+  },
+  "head/2m-bam-n100k-4t": {
+   "ok": true,
+   "samx_s": 0.15
+  },
+  "head/2m-bam-n1m-noheader": {
+   "ok": true,
+   "samx_s": 1.66
+  },
+  "head/2m-cram-header": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "head/2m-cram-n100k": {
+   "ok": true,
+   "samx_s": 0.33
+  },
+  "head/2m-sam-header": {
+   "ok": true,
+   "samx_s": 0.01
+  },
+  "head/2m-sam-n100k": {
+   "ok": true,
+   "samx_s": 0.17
+  },
+  "head/small-bam-header": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "head/small-sam-all": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "idxstats/2m-bam-count": {
+   "ok": true,
+   "samx_s": 1.08
+  },
+  "idxstats/2m-bam-count-4t": {
+   "ok": true,
+   "samx_s": 0.31
+  },
+  "idxstats/2m-cram-count": {
+   "ok": true,
+   "samx_s": 0.45
+  },
+  "idxstats/2m-sam-count": {
+   "ok": true,
+   "samx_s": 0.75
+  },
+  "idxstats/large-bam-explicit-index": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "idxstats/large-bam-index": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "idxstats/small-bam-index": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "import/1m-bgzf-single-to-sam": {
+   "ok": true,
+   "samx_s": 1.72
+  },
+  "import/2m-pair-order-rg-to-sam": {
+   "ok": true,
+   "samx_s": 2.85
+  },
+  "import/2m-pair-to-sam": {
+   "ok": true,
+   "samx_s": 2.6
+  },
+  "markdup/large-default": {
+   "ok": true,
+   "samx_s": 18.19
+  },
+  "markdup/large-default-4t": {
+   "ok": true,
+   "samx_s": 3.98
+  },
+  "markdup/large-optical-tags": {
+   "ok": true,
+   "samx_s": 18.58
+  },
+  "markdup/large-remove-stats": {
+   "ok": true,
+   "samx_s": 18.03
+  },
+  "markdup/large-sam-default": {
+   "ok": true,
+   "samx_s": 18.58
+  },
+  "markdup/large-supplementary": {
+   "ok": true,
+   "samx_s": 18.86
+  },
+  "markdup/small-dups": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "mpileup/2m-bam": {
+   "ok": true,
+   "samx_s": 6.84
+  },
+  "mpileup/2m-bam-baq": {
+   "ok": true,
+   "samx_s": 47.94
+  },
+  "mpileup/2m-bam-d50-a": {
+   "ok": true,
+   "samx_s": 7.06
+  },
+  "mpileup/2m-bam-f-B": {
+   "ok": true,
+   "samx_s": 7.07
+  },
+  "mpileup/2m-bam-s-O-extra": {
+   "ok": true,
+   "samx_s": 55.62
+  },
+  "mpileup/2m-bam-two-files": {
+   "ok": true,
+   "samx_s": 14.52
+  },
+  "mpileup/2m-cram": {
+   "ok": true,
+   "samx_s": 6.71
+  },
+  "mpileup/2m-sam": {
+   "ok": true,
+   "samx_s": 6.53
+  },
+  "mpileup/hg002-region-baq": {
+   "ok": true,
+   "samx_s": 0.18
+  },
+  "mpileup/hg002-region-f-B": {
+   "ok": true,
+   "samx_s": 2.95
+  },
+  "mpileup/na12878-cram-region": {
+   "ok": true,
+   "samx_s": 1.04
+  },
+  "mpileup/na12878-cram-region-baq": {
+   "ok": true,
+   "samx_s": 1.64
+  },
+  "mpileup/small-bam": {
+   "ok": true,
+   "samx_s": 0.04
+  },
+  "phase/2m-bam": {
+   "ok": true,
+   "samx_s": 3.41
+  },
+  "phase/2m-bam-D1000": {
+   "ok": true,
+   "samx_s": 9.83
+  },
+  "phase/2m-bam-b": {
+   "ok": true,
+   "samx_s": 6.83
+  },
+  "phase/2m-bam-b-sam": {
+   "ok": true,
+   "samx_s": 5.49
+  },
+  "phase/2m-bam-k5-F-A": {
+   "ok": true,
+   "samx_s": 3.4
+  },
+  "phase/2m-cram": {
+   "ok": true,
+   "samx_s": 3.56
+  },
+  "phase/2m-sam": {
+   "ok": true,
+   "samx_s": 3.31
+  },
+  "phase/small-bam": {
+   "ok": true,
+   "samx_s": 0.07
+  },
+  "phase/small-l-e": {
+   "ok": true,
+   "samx_s": 0.05
+  },
+  "quickcheck/2m-all": {
+   "ok": true,
+   "samx_s": 0.04
+  },
+  "quickcheck/2m-bam": {
+   "ok": true,
+   "samx_s": 0.01
+  },
+  "quickcheck/2m-cram": {
+   "ok": true,
+   "samx_s": 0.02
+  },
+  "quickcheck/2m-sam": {
+   "ok": true,
+   "samx_s": 0.01
+  },
+  "quickcheck/small-bam": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "quickcheck/small-many": {
+   "ok": true,
+   "samx_s": 0.04
+  },
+  "reference/2m-embedded-cram": {
+   "ok": true,
+   "samx_s": 0.41
+  },
+  "reference/2m-embedded-cram-region": {
+   "ok": true,
+   "samx_s": 0.05
+  },
+  "reference/2m-md-bam": {
+   "ok": true,
+   "samx_s": 1.57
+  },
+  "reference/2m-md-sam": {
+   "ok": true,
+   "samx_s": 1.7
+  },
+  "reference/region-md-bam": {
+   "ok": true,
+   "samx_s": 1.58
+  },
+  "reference/small-md-bam": {
+   "ok": true,
+   "samx_s": 0.03
+  },
+  "reheader/large-cram-m5": {
+   "ok": true,
+   "samx_s": 0.75
+  },
+  "reset/2m-bam-keep-tags-to-sam": {
+   "ok": true,
+   "samx_s": 3.33
+  },
+  "reset/2m-bam-to-sam": {
+   "ok": true,
+   "samx_s": 3.69
+  },
+  "reset/2m-sam-to-fastq": {
+   "ok": true,
+   "samx_s": 3.06
+  },
+  "samples/large-headers-indexed": {
+   "ok": true,
+   "samx_s": 0.06
+  },
+  "samples/large-headers-reference": {
+   "ok": true,
+   "samx_s": 0.04
+  },
+  "stats/2m-bam": {
+   "ok": true,
+   "samx_s": 2.09
+  },
+  "stats/2m-bam-4t": {
+   "ok": true,
+   "samx_s": 1.2
+  },
+  "stats/2m-bam-dup-overlap": {
+   "ok": true,
+   "samx_s": 2.17
+  },
+  "stats/2m-bam-ref": {
+   "ok": true,
+   "samx_s": 2.65
+  },
+  "stats/2m-cram": {
+   "ok": true,
+   "samx_s": 4.82
+  },
+  "stats/2m-sam": {
+   "ok": true,
+   "samx_s": 1.89
+  },
+  "stats/hg002-region-8t": {
+   "ok": true,
+   "samx_s": 1.53
+  },
+  "stats/small-bam": {
+   "ok": true,
+   "samx_s": 0.06
+  },
+  "targetcut/2m-bam": {
+   "ok": true,
+   "samx_s": 8.67
+  },
+  "targetcut/2m-bam-Q-i-0-1-2": {
+   "ok": true,
+   "samx_s": 8.62
+  },
+  "targetcut/2m-bam-baq": {
+   "ok": true,
+   "samx_s": 17.58
+  },
+  "targetcut/2m-cram": {
+   "ok": true,
+   "samx_s": 8.98
+  },
+  "targetcut/2m-sam": {
+   "ok": true,
+   "samx_s": 9.24
+  },
+  "targetcut/small-bam": {
+   "ok": true,
+   "samx_s": 0.07
+  },
+  "tview/300x-w1000": {
+   "ok": true,
+   "samx_s": 0.05
+  },
+  "tview/300x-w20000": {
+   "ok": true,
+   "samx_s": 0.23
+  },
+  "tview/300x-w20000-noref": {
+   "ok": true,
+   "samx_s": 0.23
+  },
+  "tview/300x-w5000-html": {
+   "ok": true,
+   "samx_s": 0.08
+  },
+  "tview/cram-w50000-i-s": {
+   "ok": true,
+   "samx_s": 0.34
+  },
+  "tview/small": {
+   "ok": true,
+   "samx_s": 0.04
+  },
+  "view/1m-fastq-to-sam": {
+   "ok": true,
+   "samx_s": 1.28
+  },
+  "view/2m-bam-filter-count": {
+   "ok": true,
+   "samx_s": 1.9
+  },
+  "view/2m-bam-to-fasta-tags": {
+   "ok": true,
+   "samx_s": 2.61
+  },
+  "view/2m-bam-to-fastq": {
+   "ok": true,
+   "samx_s": 2.89
+  },
+  "view/2m-bam-to-sam": {
+   "ok": true,
+   "samx_s": 3.74
+  },
+  "view/2m-cram-to-sam": {
+   "ok": true,
+   "samx_s": 6.54
+  },
+  "view/2m-remove-b-to-sam": {
+   "ok": true,
+   "samx_s": 3.83
+  },
+  "view/2m-sam-to-sam": {
+   "ok": true,
+   "samx_s": 3.58
+  },
+  "view/2m-sanitize-sam-to-sam": {
+   "ok": true,
+   "samx_s": 3.72
+  },
+  "view/2m-sanitize-to-sam": {
+   "ok": true,
+   "samx_s": 3.87
+  },
+  "view/large-bam-region-count": {
+   "ok": true,
+   "samx_s": 1.2
+  },
+  "view/large-bam-region-to-sam": {
+   "ok": true,
+   "samx_s": 0.81
+  },
+  "view/large-bam-whole-count": {
+   "ok": true,
+   "samx_s": 66.13
+  },
+  "view/large-fetch-pairs-to-sam": {
+   "ok": true,
+   "samx_s": 0.29
+  },
+  "view/na12878-cram-region-count": {
+   "ok": true,
+   "samx_s": 0.17
+  },
+  "view/na12878-cram-region-to-sam": {
+   "ok": true,
+   "samx_s": 1.07
+  },
+  "view/small-sam-to-sam": {
+   "ok": true,
+   "samx_s": 0.03
+  }
+ },
+ "pass": 229,
+ "total": 229
+}

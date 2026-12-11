@@ -101,6 +101,13 @@ iterations stay cheap in tokens.
   `scripts/hx`. Files on `/data/shared` inherit ACLs that rootless Docker cannot map: the VM's
   `storage/` has none, dnsmasq gets its upstream from `DNSMASQ_OPTS`, and the SSH key is mode 600
   without ACL.
+- **Windows beyond the suites**: `uv run verify remote win large-check` (the large tier's
+  `check = "stdout"` benches vs samtools' md5 in `metrics/perf-baseline.json`) and `uv run verify
+  remote win win-extra` (pipes, >4 GB BAM, long paths; expectations from `verify win-extra --expect`
+  on helium). Both need the large tier in `C:\large` on the VM (copy `/data/shared/samx-data/large`
+  without `*.done` files: `tar -cf - --exclude='*.done' . | ssh ... 'tar -xf - -C C:/large'`, ~3 min).
+  Run them from a helium checkout with `.git` and copy `metrics/results/windows-*.json` back before the
+  next sync (the sync deletes files the Mac doesn't have).
 - **No GitHub Actions workflow files** until the release pipeline exists: pushes must not use Actions
   minutes. GitHub only hosts the code and PRs.
 - macOS is not tested until the release pipeline (the Mac runs nothing heavy).

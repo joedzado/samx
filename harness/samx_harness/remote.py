@@ -86,6 +86,8 @@ def main(name: str, verify_args: list[str]) -> int:
     host = hosts[name]
     sync_up(host)
     build = "cargo build --workspace --quiet"
+    if verify_args and verify_args[0] in ("large-check", "win-extra"):
+        build += " --release"
     verify = "uv run --quiet verify " + " ".join(verify_args)
     if verify_args and verify_args[0] == "run" and "--platform" not in verify_args:
         verify += f" --platform {host['platform']}"
@@ -96,6 +98,9 @@ def main(name: str, verify_args: list[str]) -> int:
         back.append(f"tests/expected/{sub}")
     if verify_args and verify_args[0] == "run":
         back.append(f"metrics/results/{host['platform']}.json")
+    if verify_args and verify_args[0] in ("large-check", "win-extra"):
+        kind = "large" if verify_args[0] == "large-check" else "extra"
+        back.append(f"metrics/results/{host['platform']}-{kind}.json")
     if back:
         fetch(host, back)
     if verify_args and verify_args[0] == "run":

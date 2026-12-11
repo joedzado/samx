@@ -1639,3 +1639,16 @@ id = "capq-wrap-q51"
 args = ["-q", "51", "-B", "-C", "50", "-f", "{in:mpileup/capwrap.fa}", "--output-extra", "QNAME,MAPQ", "{in:mpileup/capwrap.sam}"]
 stdout = "text"
 flags = ["-q", "-B", "-C", "-f", "--output-extra"]
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-l"
+args = ["-l", "{in:mpileup/regions_crlf}", "{in:mpileup/ce#5b.sam}"]
+stdout = "text"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-b"
+args = ["-b", "{in:mpileup/list_stdin_crlf.txt}"]
+stdout = "text"
+stdin = "mpileup/small.bam"

@@ -335,3 +335,8 @@ stdout = "none"
 id = "P-no-index"
 args = ["-P", "{in:view_bzp/pairs.sam}", "chr1:1000-2000"]
 stdout = "none"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-L"
+args = ["-P", "-L", "{in:view_bzp/regions_crlf.bed}", "{in:view_bzp/pairs.bam}"]

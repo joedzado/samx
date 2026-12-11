@@ -1405,3 +1405,9 @@ id = "input-bgzf-corrupt"
 args = ["--fai-idx", "{out:o.fai}", "--gzi-idx", "{out:o.gzi}", "{in:faidx/big_corrupt.fa.gz}", "big1:1-10"]
 stdout = "text"
 flags = ["--fai-idx", "--gzi-idx"]
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-r"
+args = ["-r", "{in:faidx/regions_crlf.txt}", "{in:faidx/multi.fa}"]
+stdout = "text"

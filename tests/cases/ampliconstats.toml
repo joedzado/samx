@@ -478,3 +478,9 @@ stdout = "samstats"
 id = "noseq"
 args = ["{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/noseq.sam}"]
 stdout = "samstats"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-bed"
+args = ["-S", "-t", "50", "-d", "1,20,100", "{in:amplicon/ac_test_crlf.bed}", "{in:amplicon/1_hard_clipped.expected.sam}", "{in:amplicon/1_soft_clipped.expected.sam}"]
+stdout = "samstats"
