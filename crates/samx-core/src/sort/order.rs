@@ -47,14 +47,48 @@ impl Order for Coordinate {
     }
 }
 
+/// The number of leading bytes `a` and `b` share.
+#[inline]
+fn common_prefix(a: &[u8], b: &[u8]) -> usize {
+    let n = a.len().min(b.len());
+    let mut i = 0;
+    while i + 8 <= n {
+        let x = u64::from_le_bytes(a[i..i + 8].try_into().expect("8 bytes"))
+            ^ u64::from_le_bytes(b[i..i + 8].try_into().expect("8 bytes"));
+        if x != 0 {
+            return i + (x.trailing_zeros() / 8) as usize;
+        }
+        i += 8;
+    }
+    while i < n && a[i] == b[i] {
+        i += 1;
+    }
+    i
+}
+
 /// `strnum_cmp` (natural) or `strcmp` (ASCII) on C strings.
 pub fn strnum_cmp(a: &[u8], b: &[u8], natural: bool) -> Ordering {
     if !natural {
         return a.cmp(b);
     }
+    // Identical leading tokens compare equal (both strings take the same steps through them),
+    // so start at the token holding the first difference: back to the start of a digit run,
+    // where the leading zeros are skipped. A NUL inside the shared bytes ends both C strings.
+    let mut m = common_prefix(a, b);
+    if a[..m].contains(&0) {
+        return Ordering::Equal;
+    }
+    while m > 0 && a[m - 1].is_ascii_digit() {
+        m -= 1;
+    }
+    strnum_cmp_from(a, b, m)
+}
+
+/// htslib's `strnum_cmp` from offset `from` in both strings.
+fn strnum_cmp_from(a: &[u8], b: &[u8], from: usize) -> Ordering {
     let at = |s: &[u8], i: usize| -> i32 { s.get(i).copied().unwrap_or(0) as i32 };
     let dig = |c: i32| (b'0' as i32..=b'9' as i32).contains(&c);
-    let (mut pa, mut pb) = (0usize, 0usize);
+    let (mut pa, mut pb) = (from, from);
     while at(a, pa) != 0 && at(b, pb) != 0 {
         let (ca, cb) = (at(a, pa), at(b, pb));
         if !dig(ca) || !dig(cb) {
@@ -497,6 +531,44 @@ impl Order for TemplateCoordinate {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn strnum_prefix_skip_matches_full_walk() {
+        let alpha = b"a0012:_9x\0";
+        let mut state = 0x9e37_79b9_7f4a_7c15u64;
+        let mut rnd = |n: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % n as u64) as usize
+        };
+        for _ in 0..200_000 {
+            let base: Vec<u8> = (0..rnd(12)).map(|_| alpha[rnd(alpha.len())]).collect();
+            let mut mk = || {
+                let mut s = base.clone();
+                for _ in 0..rnd(3) {
+                    let at = rnd(s.len() + 1);
+                    match rnd(3) {
+                        0 if at < s.len() => s[at] = alpha[rnd(alpha.len())],
+                        1 => s.insert(at, alpha[rnd(alpha.len())]),
+                        _ if at < s.len() => {
+                            s.remove(at);
+                        }
+                        _ => {}
+                    }
+                }
+                s
+            };
+            let (a, b) = (mk(), mk());
+            assert_eq!(
+                super::strnum_cmp(&a, &b, true),
+                super::strnum_cmp_from(&a, &b, 0),
+                "{:?} vs {:?}",
+                String::from_utf8_lossy(&a),
+                String::from_utf8_lossy(&b)
+            );
+        }
+    }
+
     use super::*;
 
     #[test]
