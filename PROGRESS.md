@@ -55,7 +55,7 @@ default threads): byte identity needs htslib's compression level (libdeflate 7 f
 noodles used 6). Before, only view differed: every other command's BGZF output already matched.
 
 PR #2 (scope 2-6) merged into main on 2026-12-06 and PR #3 (`view`: waves A-C, the parity-gap round,
-perf) on 2026-12-10. Since then `view` has the stderr round (below). Linux: **8497/8497 cases pass
+perf) on 2026-12-10. Since then `view` has the stderr round (below). Linux: **8510/8510 cases pass
 across 81 suites** (BGZF byte identity round, 2026-12-11), every in-scope flag covered, cross-read passes on every suite that writes
 SAM/BAM/CRAM. fmt, clippy and cargo test clean.
 
