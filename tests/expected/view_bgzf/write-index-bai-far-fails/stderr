@@ -1,0 +1,4 @@
+[E::hts_idx_push] Unsorted positions on sequence #1: 600 followed by 100
+[E::bam_write_idx1] Read 'r1' with ref_name='huge', ref_length=600000000, flags=0, pos=100 cannot be indexed
+samtools view: writing to "/out/write-index-bai-far-fails/files/o.bam##idx##/out/write-index-bai-far-fails/files/o.bai" failed
+samtools view: error reading file "/data/small/sort/bai_far.sam"

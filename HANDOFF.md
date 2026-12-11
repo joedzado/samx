@@ -51,7 +51,9 @@ any samtools subcommand not listed.
    - *large* (fetched by script, sha256-checked, cached, never committed): slices of GIAB HG002 (short +
      long reads), 1000 Genomes CRAM, one >4 GB file. Used before merge.
 3. **Checks per case**:
-   - Records: compare decoded records as SAM text (not raw bytes — compression legitimately differs).
+   - Records: compare decoded records as SAM text. Since 2026-12-11 BGZF outputs are also compared
+     byte for byte whenever their decoded content is identical (samx writes htslib's block layout and
+     compressor; CRAM is still compared decoded).
    - Text outputs (flagstat, idxstats, depth…): byte-identical.
    - Indexes: query many random regions, compare reads returned.
    - Cross-reading: real samtools reads samx output; samx reads samtools output.

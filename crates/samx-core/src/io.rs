@@ -4,11 +4,10 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-use std::num::NonZero;
-
 use noodles::sam::alignment::RecordBuf;
-use noodles::{bam, bgzf, cram, sam};
+use noodles::{bam, cram, sam};
 
+use crate::bgzf_out::BgzfWriter;
 use crate::header::Header;
 use crate::index::bgzf::Reader as BgzfReader;
 
@@ -925,10 +924,12 @@ pub enum OutFormat {
 #[derive(Clone, Copy, Debug)]
 pub struct WriterOptions {
     pub format: OutFormat,
-    /// BGZF compression level 0-9 (BAM). `None` = default (htslib uses 6... noodles' default).
+    /// BGZF compression level 0-9. `None` = htslib's default.
     pub level: Option<u8>,
     /// Extra compression threads (`-@`). 0 = single-threaded.
     pub threads: usize,
+    /// BGZF-compress SAM, FASTQ or FASTA text (`sam.gz`, `fastq.gz`); BAM is always BGZF.
+    pub bgzf: bool,
 }
 
 impl Default for WriterOptions {
@@ -937,85 +938,138 @@ impl Default for WriterOptions {
             format: OutFormat::Sam,
             level: None,
             threads: 0,
+            bgzf: false,
+        }
+    }
+}
+
+/// Where SAM, FASTQ or FASTA lines go: plain, or BGZF where each line starts a new block when it
+/// would not fit in the current one (`sam_write1`: `bgzf_flush_try` then `bgzf_write`).
+enum TextOut {
+    Plain(Output),
+    Bgzf(Box<BgzfWriter>),
+}
+
+impl TextOut {
+    fn put_line(&mut self, line: &[u8]) -> io::Result<()> {
+        match self {
+            Self::Plain(w) => w.write_all(line),
+            Self::Bgzf(w) => {
+                w.flush_try(line.len())?;
+                w.write(line)
+            }
+        }
+    }
+
+    fn finish(self) -> io::Result<()> {
+        match self {
+            Self::Plain(mut w) => w.flush(),
+            Self::Bgzf(w) => w.finish().map(|_| ()),
         }
     }
 }
 
 enum Sink {
-    Sam(Output),
-    Bam(bam::io::Writer<bgzf::io::Writer<Output>>),
-    BamMt(bam::io::Writer<bgzf::io::MultithreadedWriter<Output>>),
+    Sam(TextOut),
+    Bam(Box<BgzfWriter>),
     Fastx(Box<Fastx>),
     Cram {
         w: Box<crate::cram_write::CramWriter>,
-        /// Encodes `RecordBuf`s to raw BAM records.
-        enc: Box<bam::io::Writer<Vec<u8>>>,
         crai: Option<PathBuf>,
     },
 }
 
 struct Fastx {
-    out: Output,
+    out: TextOut,
     kind: crate::fastq::Kind,
     opts: crate::fastq::Opts,
-    line: Vec<u8>,
-    enc: bam::io::Writer<Vec<u8>>,
 }
 
-impl Fastx {
-    fn write_raw(&mut self, rec: &[u8]) -> io::Result<()> {
-        self.line.clear();
-        crate::fastq::format_record(&self.opts, self.kind, rec, &mut self.line)
-            .map_err(|()| io::Error::other("failed to format a FASTQ/FASTA record"))?;
-        self.out.write_all(&self.line)
-    }
-}
-
-/// Writes SAM or BAM. The header is written from its raw text, so tag order and unknown
-/// lines survive exactly as samtools keeps them.
+/// Writes SAM, BAM, FASTQ/FASTA or CRAM. The header is written from its raw text, so tag order
+/// and unknown lines survive exactly as samtools keeps them. BGZF output goes through
+/// [`BgzfWriter`], so its bytes are samtools'.
 pub struct AlignmentWriter {
     sink: Sink,
+    /// Encodes `RecordBuf`s to raw BAM records (4-byte length first).
+    enc: bam::io::Writer<Vec<u8>>,
+    line: Vec<u8>,
+    /// `--write-index` of BAM or SAM.gz output.
+    index: Option<crate::sort::OtfIndex>,
 }
 
 impl AlignmentWriter {
     pub fn new(out: Output, opts: WriterOptions) -> io::Result<Self> {
-        let level = match opts.level {
-            Some(n) => Some(
-                bgzf::io::writer::CompressionLevel::try_from(n.min(9)).map_err(|e| {
-                    io::Error::new(
-                        io::ErrorKind::InvalidInput,
-                        format!("invalid compression level: {e}"),
-                    )
-                })?,
-            ),
-            None => None,
+        let level = opts.level.map_or(-1, |n| i32::from(n.min(9)));
+        // `-@ N` gives htslib's BGZF writer a pool of N threads; samx's writer needs two or more
+        // to compress on workers (same bytes either way).
+        let threads = if opts.threads > 0 {
+            opts.threads.max(2)
+        } else {
+            1
+        };
+        let bgzf = |out| Box::new(BgzfWriter::new(out, level, threads));
+        let text = |out| {
+            if opts.bgzf {
+                TextOut::Bgzf(bgzf(out))
+            } else {
+                TextOut::Plain(out)
+            }
         };
         let sink = match opts.format {
-            OutFormat::Sam => Sink::Sam(out),
+            OutFormat::Sam => Sink::Sam(text(out)),
             OutFormat::Fastx(kind) => Sink::Fastx(Box::new(Fastx {
-                out,
+                out: text(out),
                 kind,
                 opts: crate::fastq::Opts::default(),
-                line: Vec::new(),
-                enc: bam::io::Writer::from(Vec::new()),
             })),
-            OutFormat::Bam if opts.threads > 0 => {
-                let mut b = bgzf::io::multithreaded_writer::Builder::default()
-                    .set_worker_count(NonZero::new(opts.threads).unwrap_or(NonZero::<usize>::MIN));
-                if let Some(l) = level {
-                    b = b.set_compression_level(l);
-                }
-                Sink::BamMt(bam::io::Writer::from(b.build_from_writer(out)))
-            }
-            OutFormat::Bam => {
-                let mut b = bgzf::io::writer::Builder::default();
-                if let Some(l) = level {
-                    b = b.set_compression_level(l);
-                }
-                Sink::Bam(bam::io::Writer::from(b.build_from_writer(out)))
-            }
+            OutFormat::Bam => Sink::Bam(bgzf(out)),
         };
-        Ok(Self { sink })
+        Ok(Self::with_sink(sink))
+    }
+
+    fn with_sink(sink: Sink) -> Self {
+        Self {
+            sink,
+            enc: bam::io::Writer::from(Vec::new()),
+            line: Vec::new(),
+            index: None,
+        }
+    }
+
+    /// `sam_idx_init` after the header (`auto_index`): `min_shift` 0 means BAI, otherwise CSI.
+    /// `pool`: samtools' thread pool is on (`-@` > 0), which changes SAM.gz index offsets. Fails
+    /// for output htslib cannot index this way (plain SAM, FASTQ/FASTA; CRAM's `.crai` is set up
+    /// by [`Self::cram`]).
+    #[allow(clippy::result_unit_err)]
+    pub fn start_index(&mut self, header: &Header, min_shift: i32, pool: bool) -> Result<(), ()> {
+        let (w, bam) = match &mut self.sink {
+            Sink::Bam(w) => (w, true),
+            Sink::Sam(TextOut::Bgzf(w)) => (w, false),
+            _ => return Err(()),
+        };
+        // htslib amends the last entry of a block for BAM (`hts_idx_amend_last`) and for any
+        // format with a thread pool (`bgzf_idx_flush`).
+        self.index = Some(crate::sort::OtfIndex::start(
+            w,
+            header,
+            min_shift,
+            bam,
+            bam || pool,
+            pool,
+        ));
+        Ok(())
+    }
+
+    /// The index push for a record just written (raw form).
+    fn push_index(&mut self, header: &Header, rec: &[u8]) -> io::Result<()> {
+        let w = match &mut self.sink {
+            Sink::Bam(w) | Sink::Sam(TextOut::Bgzf(w)) => w,
+            _ => return Ok(()),
+        };
+        match self.index.as_mut() {
+            Some(ix) => ix.push(w, header, rec),
+            None => Ok(()),
+        }
     }
 
     /// `hts_opt_apply` of `--output-fmt-option` settings: the `fastq_*` ones configure FASTQ or
@@ -1043,103 +1097,141 @@ impl AlignmentWriter {
         if crai.is_some() {
             w.enable_index();
         }
-        Self {
-            sink: Sink::Cram {
-                w: Box::new(w),
-                enc: Box::new(bam::io::Writer::from(Vec::new())),
-                crai,
-            },
-        }
+        Self::with_sink(Sink::Cram {
+            w: Box::new(w),
+            crai,
+        })
     }
 
-    /// Write the header. For SAM this is the raw text; for BAM the binary header block;
-    /// FASTQ and FASTA have none.
+    /// Write the header (`sam_hdr_write`). For SAM this is the raw text; for BAM the binary
+    /// header, after which `bam_hdr_write` flushes the block; FASTQ and FASTA have none.
     pub fn write_header(&mut self, header: &Header) -> io::Result<()> {
         match &mut self.sink {
             Sink::Fastx(_) => Ok(()),
-            Sink::Sam(w) => w.write_all(&header.sam_text()),
-            Sink::Bam(w) => w.get_mut().write_all(&header.to_bam_bytes()),
-            Sink::BamMt(w) => w.get_mut().write_all(&header.to_bam_bytes()),
+            Sink::Sam(TextOut::Plain(w)) => w.write_all(&header.sam_text()),
+            Sink::Sam(TextOut::Bgzf(w)) => {
+                w.write(&header.sam_text())?;
+                w.flush()
+            }
+            Sink::Bam(w) => {
+                w.write(&header.to_bam_bytes())?;
+                w.flush()
+            }
             Sink::Cram { w, .. } => w.write_header(header),
         }
     }
 
     pub fn write_record(&mut self, header: &Header, record: &RecordBuf) -> io::Result<()> {
         use noodles::sam::alignment::io::Write as _;
-        match &mut self.sink {
-            Sink::Sam(w) => crate::format::write_record(w, header, record),
-            Sink::Bam(w) => w.write_alignment_record(header.parsed(), record),
-            Sink::BamMt(w) => w.write_alignment_record(header.parsed(), record),
-            Sink::Fastx(f) => {
-                f.enc.get_mut().clear();
-                f.enc.write_alignment_record(header.parsed(), record)?;
-                let raw = std::mem::take(f.enc.get_mut());
-                let r = f.write_raw(&raw[4..]);
-                *f.enc.get_mut() = raw;
-                r
-            }
-            Sink::Cram { w, enc, .. } => {
-                enc.get_mut().clear();
-                enc.write_alignment_record(header.parsed(), record)?;
-                w.write_record(&enc.get_ref()[4..])
-            }
+        if let Sink::Sam(out) = &mut self.sink
+            && self.index.is_none()
+        {
+            self.line.clear();
+            crate::format::format_record(header, record, &mut self.line)?;
+            return out.put_line(&self.line);
         }
+        let mut enc = std::mem::replace(&mut self.enc, bam::io::Writer::from(Vec::new()));
+        enc.get_mut().clear();
+        let r = enc
+            .write_alignment_record(header.parsed(), record)
+            .and_then(|()| match &mut self.sink {
+                Sink::Bam(w) => {
+                    let framed = enc.get_ref();
+                    w.flush_try(framed.len())?;
+                    w.write(framed)
+                }
+                Sink::Fastx(f) => {
+                    self.line.clear();
+                    crate::fastq::format_record(
+                        &f.opts,
+                        f.kind,
+                        &enc.get_ref()[4..],
+                        &mut self.line,
+                    )
+                    .map_err(|()| io::Error::other("failed to format a FASTQ/FASTA record"))?;
+                    f.out.put_line(&self.line)
+                }
+                Sink::Cram { w, .. } => w.write_record(&enc.get_ref()[4..]),
+                Sink::Sam(out) => {
+                    self.line.clear();
+                    crate::format::format_record(header, record, &mut self.line)?;
+                    out.put_line(&self.line)
+                }
+            })
+            .and_then(|()| self.push_index(header, &enc.get_ref()[4..]));
+        self.enc = enc;
+        r
     }
 
     /// Write a raw record (see [`crate::raw`]): BAM copies the bytes (`bam_write1`), SAM formats
     /// them (`sam_format1`). `names` are the reference names by id.
-    pub fn write_raw(&mut self, names: &[&[u8]], rec: &[u8]) -> io::Result<()> {
+    pub fn write_raw(&mut self, header: &Header, names: &[&[u8]], rec: &[u8]) -> io::Result<()> {
+        self.write_raw_unindexed(names, rec)?;
+        if self.index.is_some() {
+            self.push_index(header, rec)?;
+        }
+        Ok(())
+    }
+
+    fn write_raw_unindexed(&mut self, names: &[&[u8]], rec: &[u8]) -> io::Result<()> {
         use crate::raw::RawRecord;
-        let bam = |w: &mut dyn Write| -> io::Result<()> {
-            if rec.l_read_name() > 255 {
-                eprintln!(
-                    "[E::bam_write1] QNAME \"{}\" is longer than 254 characters",
-                    String::from_utf8_lossy(rec.qname())
-                );
-                return Err(io::Error::other("Value too large for defined data type"));
-            }
-            w.write_all(&(rec.len() as u32).to_le_bytes())?;
-            w.write_all(rec)
-        };
         match &mut self.sink {
-            Sink::Sam(w) => {
-                thread_local! {
-                    static LINE: std::cell::RefCell<Vec<u8>> =
-                        const { std::cell::RefCell::new(Vec::new()) };
-                }
-                LINE.with(|l| {
-                    let mut l = l.borrow_mut();
-                    l.clear();
-                    crate::raw::sam::format_record(names, rec, &mut l)?;
-                    w.write_all(&l)
-                })
+            Sink::Sam(out) => {
+                self.line.clear();
+                crate::raw::sam::format_record(names, rec, &mut self.line)?;
+                out.put_line(&self.line)
             }
-            Sink::Bam(w) => bam(w.get_mut()),
-            Sink::BamMt(w) => bam(w.get_mut()),
-            Sink::Fastx(f) => f.write_raw(rec),
+            Sink::Bam(w) => {
+                if rec.l_read_name() > 255 {
+                    eprintln!(
+                        "[E::bam_write1] QNAME \"{}\" is longer than 254 characters",
+                        String::from_utf8_lossy(rec.qname())
+                    );
+                    return Err(io::Error::other("Value too large for defined data type"));
+                }
+                w.flush_try(4 + rec.len())?;
+                w.write(&(rec.len() as u32).to_le_bytes())?;
+                w.write(rec)
+            }
+            Sink::Fastx(f) => {
+                self.line.clear();
+                crate::fastq::format_record(&f.opts, f.kind, rec, &mut self.line)
+                    .map_err(|()| io::Error::other("failed to format a FASTQ/FASTA record"))?;
+                f.out.put_line(&self.line)
+            }
             Sink::Cram { w, .. } => w.write_record(rec),
         }
     }
 
-    /// Flush and, for BAM, write the BGZF EOF block.
+    /// Flush and, for BGZF output, write the EOF block.
     pub fn finish(self) -> io::Result<()> {
+        self.finish_with_index().map(|_| ())
+    }
+
+    /// [`Self::finish`], returning the index [`Self::start_index`] built (`Err` holds the
+    /// `hts_idx_push` error).
+    /// A deferred index push failure (threaded writer, already logged) gives `Err("")`.
+    pub fn finish_with_index(self) -> io::Result<Option<Result<crate::index::HtsIdx, String>>> {
+        let failed = self.index.as_ref().is_some_and(|ix| ix.failed());
+        let bgzf = |w: Box<BgzfWriter>| {
+            w.finish().map(|f| {
+                if failed {
+                    Some(Err(String::new()))
+                } else {
+                    f.index
+                }
+            })
+        };
         match self.sink {
-            Sink::Sam(mut w) => w.flush(),
-            Sink::Fastx(mut f) => f.out.flush(),
-            Sink::Bam(w) => {
-                let mut inner = w.into_inner().finish()?;
-                inner.flush()
-            }
-            Sink::BamMt(w) => {
-                let mut inner = w.into_inner().finish()?;
-                inner.flush()
-            }
-            Sink::Cram { w, crai, .. } => {
+            Sink::Sam(TextOut::Bgzf(w)) | Sink::Bam(w) => bgzf(w),
+            Sink::Sam(out) => out.finish().map(|()| None),
+            Sink::Fastx(f) => f.out.finish().map(|()| None),
+            Sink::Cram { w, crai } => {
                 let (r, entries) = w.finish_with_index();
                 if let (Some(p), Some(e)) = (crai, entries) {
                     crate::cram_write::write_crai(&p, &e)?;
                 }
-                r
+                r.map(|()| None)
             }
         }
     }

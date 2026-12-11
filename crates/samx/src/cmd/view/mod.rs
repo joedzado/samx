@@ -14,14 +14,13 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use anyhow::Result;
-use noodles::bgzf;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
 use samx_core::cram_write::{self, CramOptions};
 use samx_core::header::{Header, line_tag};
 use samx_core::io::{
-    AlignmentReader, AlignmentWriter, Format, OutFormat, Output, ReaderOptions, SamRecord,
-    WriterOptions, open_output,
+    AlignmentReader, AlignmentWriter, Format, OutFormat, ReaderOptions, SamRecord, WriterOptions,
+    open_output,
 };
 use samx_core::region::{self, IndexedReader, Region};
 
@@ -30,18 +29,6 @@ use opts::{Exit, OutKind, OutSpec, Settings, errno_text, error, error_io};
 
 const NO_INDEX_MSG: &str =
     "Random alignment retrieval only works for indexed SAM.gz, BAM or CRAM files.";
-
-/// BGZF-compressed SAM text output (`sam.gz`).
-struct BgzfOut(bgzf::io::Writer<Output>);
-
-impl Write for BgzfOut {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.write(buf)
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.0.flush()
-    }
-}
 
 /// htslib's CRAM settings for a view output: the mode's level digit, `--output-fmt-option`s
 /// (with `-T`'s `reference=`), then `hts_set_fai_filename` and `--remove-UR`. An option
@@ -134,6 +121,49 @@ fn crai_path(path: Option<&str>) -> Option<PathBuf> {
     })
 }
 
+/// `auto_index` for BAM or SAM.gz output, after its header: starts the index and returns its
+/// name. `None`: no index (standard output, or FASTQ/FASTA output without an `##idx##` name, fail
+/// quietly; `sam_idx_init` refusing the format prints why).
+fn auto_index(
+    w: &mut AlignmentWriter,
+    path: Option<&str>,
+    kind: OutKind,
+    header: &Header,
+    s: &Settings,
+) -> Option<String> {
+    let f = path.filter(|p| !p.is_empty() && *p != "-")?;
+    let (name, min_shift) = match f.split_once("##idx##") {
+        Some((_, i)) => (i.to_string(), if i.ends_with(".bai") { 0 } else { 14 }),
+        // `idx_suffix`: CSI for SAM and BAM, none for FASTQ and FASTA.
+        None if matches!(kind, OutKind::Fastx(..)) => return None,
+        None => (format!("{f}.csi"), 14),
+    };
+    let pool = s.ga.threads_given && s.ga.nthreads > 0;
+    if w.start_index(header, min_shift, pool).is_err() {
+        // `print_error_errno` with the errno left from opening the output (`ENOENT`).
+        eprintln!(
+            "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
+        );
+        return None;
+    }
+    Some(name)
+}
+
+/// `sam_idx_save` of a finished output's index to `name` (`Err`: the error printed). An index
+/// whose deferred push failed (threaded writer) fails without errno.
+fn save_index(name: &str, index: Result<samx_core::index::HtsIdx, String>) -> Result<(), ()> {
+    use samx_core::index::IdxFormat;
+    let idx = index.map_err(|_| error("writing index failed"))?;
+    let raw = idx.serialize();
+    let bytes = match idx.format() {
+        IdxFormat::Bai => Ok(raw),
+        IdxFormat::Csi => samx_core::index::bgzf_compress(&raw),
+    };
+    bytes
+        .and_then(|b| samx_core::io::create_file(name).and_then(|mut f| f.write_all(&b)))
+        .map_err(|e| error_io("writing index failed", &e))
+}
+
 fn make_writer(
     path: Option<&str>,
     spec: OutSpec,
@@ -170,31 +200,11 @@ fn make_writer(
         missing_out_reference(file_name, path, s)?;
     }
     let level = spec.level;
-    let (out, format): (Output, OutFormat) = match spec.kind {
-        OutKind::Sam => (out, OutFormat::Sam),
-        OutKind::Bam => (out, OutFormat::Bam),
-        OutKind::SamGz => {
-            let mut b = bgzf::io::writer::Builder::default();
-            if let Some(l) = level
-                && let Ok(l) = bgzf::io::writer::CompressionLevel::try_from(l)
-            {
-                b = b.set_compression_level(l);
-            }
-            (Box::new(BgzfOut(b.build_from_writer(out))), OutFormat::Sam)
-        }
-        OutKind::Fastx(kind, false) => (out, OutFormat::Fastx(kind)),
-        OutKind::Fastx(kind, true) => {
-            let mut b = bgzf::io::writer::Builder::default();
-            if let Some(l) = level
-                && let Ok(l) = bgzf::io::writer::CompressionLevel::try_from(l)
-            {
-                b = b.set_compression_level(l);
-            }
-            (
-                Box::new(BgzfOut(b.build_from_writer(out))),
-                OutFormat::Fastx(kind),
-            )
-        }
+    let (format, bgzf) = match spec.kind {
+        OutKind::Sam => (OutFormat::Sam, false),
+        OutKind::SamGz => (OutFormat::Sam, true),
+        OutKind::Bam => (OutFormat::Bam, true),
+        OutKind::Fastx(kind, gz) => (OutFormat::Fastx(kind), gz),
         OutKind::Cram => {
             let opts = cram.expect("set for CRAM");
             // Encoding worker threads: `-@ N` (0: encode on the main thread).
@@ -213,6 +223,7 @@ fn make_writer(
             format,
             level,
             threads: threads.max(0) as usize,
+            bgzf,
         },
     )
     .map_err(|e| {
@@ -433,11 +444,11 @@ impl Ctx<'_> {
                 self.out
                     .as_mut()
                     .expect("output open when not counting")
-                    .write_raw(&self.names, b)?;
+                    .write_raw(self.header, &self.names, b)?;
             }
             self.count += 1;
         } else if let Some(w) = self.un_out.as_mut() {
-            w.write_raw(&self.names, b)?;
+            w.write_raw(self.header, &self.names, b)?;
         }
         Ok(())
     }
@@ -468,12 +479,13 @@ impl Ctx<'_> {
                 self.out
                     .as_mut()
                     .expect("output open when not counting")
-                    .write_raw(&self.names, rec)
+                    .write_raw(self.header, &self.names, rec)
                     .map_err(write_failed(false))?;
             }
             self.count += 1;
         } else if let Some(w) = self.un_out.as_mut() {
-            w.write_raw(&self.names, rec).map_err(write_failed(true))?;
+            w.write_raw(self.header, &self.names, rec)
+                .map_err(write_failed(true))?;
         }
         Ok(())
     }
@@ -646,6 +658,9 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
 
     let mut out = None;
     let mut un_out = None;
+    // `--write-index` names of the BAM / SAM.gz outputs' indexes (`auto_index`).
+    let mut out_idx: Option<String> = None;
+    let mut un_idx: Option<String> = None;
     let mut count_file: Option<std::fs::File> = None;
     let mut unmap = s.unmap;
     if !s.is_count {
@@ -679,6 +694,15 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
             let _ = w.finish();
             return Err(Exit(1));
         }
+        if spec.kind != OutKind::Cram && s.ga.write_index {
+            match auto_index(&mut w, s.fn_out.as_deref(), spec.kind, &header, &s) {
+                Some(name) => out_idx = Some(name),
+                None => {
+                    let _ = w.finish();
+                    return Err(Exit(1));
+                }
+            }
+        }
         out = Some(w);
         if let Some(un) = s.fn_un_out.clone() {
             let uspec = s.out_spec(Some(&un));
@@ -686,6 +710,18 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
             fastq_out_opts(&mut w, &s, Some(&un))?;
             if uspec.header {
                 w.write_header(&header).map_err(|_| Exit(1))?;
+            }
+            if uspec.kind != OutKind::Cram && s.ga.write_index {
+                match auto_index(&mut w, Some(&un), uspec.kind, &header, &s) {
+                    Some(name) => un_idx = Some(name),
+                    None => {
+                        let _ = w.finish();
+                        if let Some(o) = out.take() {
+                            let _ = o.finish();
+                        }
+                        return Err(Exit(1));
+                    }
+                }
             }
             un_out = Some(w);
         }
@@ -765,9 +801,36 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
             .as_deref()
             .map_or("file".to_string(), |f| format!("\"{f}\"")),
     ];
-    for (w, name) in [out, un_out].into_iter().zip(names) {
-        let Some(w) = w else { continue };
-        match w.finish() {
+    // `sam_idx_save` of both outputs, then `sam_close` of both. samx's writer builds the index
+    // as it closes the file, so both are closed first and their close errors reported after.
+    let closed: Vec<_> = [(out, out_idx), (un_out, un_idx)]
+        .into_iter()
+        .map(|(w, idx)| {
+            let w = w?;
+            let r = w.finish_with_index();
+            Some(match r {
+                Ok(Some(index)) => {
+                    // A failed deferred push also fails the close (the writer thread's error).
+                    let deferred = index.as_ref().is_err_and(String::is_empty);
+                    if let Some(name) = idx
+                        && save_index(&name, index).is_err()
+                    {
+                        ret = 1;
+                    }
+                    if deferred {
+                        Err(std::io::Error::other("index push failed"))
+                    } else {
+                        Ok(())
+                    }
+                }
+                Ok(None) => Ok(()),
+                Err(e) => Err(e),
+            })
+        })
+        .collect();
+    for (r, name) in closed.into_iter().zip(names) {
+        let Some(r) = r else { continue };
+        match r {
             Ok(()) => {}
             // A CRAM container that htslib encodes in the `sam_write1` of a later record: the
             // write fails (`check_sam_write1`), `stream_view` stops reading and the close
@@ -856,7 +919,22 @@ fn run_records(
     let fail = |e: std::io::Error| -> Exit {
         // `check_sam_write1`, then `stream_view`'s read error, both with htslib's errno.
         if let Some(w) = e.get_ref().and_then(|x| x.downcast_ref::<WriteFailed>()) {
-            let suffix = if samx_core::hts_log::is_os_error(&w.err) {
+            // `--write-index`: `hts_idx_push` refused the record (htslib logged why).
+            let push = w
+                .err
+                .get_ref()
+                .and_then(|x| x.downcast_ref::<samx_core::sort::IndexPushError>());
+            if let Some(p) = push {
+                eprintln!("{p}");
+            }
+            let suffix = if let Some(p) = push {
+                // A position past the BAI limit sets `ERANGE`; an unsorted one leaves errno 0.
+                if p.0.contains("cannot be stored in a bai index") {
+                    ": Numerical result out of range".to_string()
+                } else {
+                    String::new()
+                }
+            } else if samx_core::hts_log::is_os_error(&w.err) {
                 format!(": {}", errno_text(&w.err))
             } else if cram_write::encode_failed_at_write(&w.err) {
                 format!(": {}", cram_write::ENCODE_FAILURE_ERRNO)

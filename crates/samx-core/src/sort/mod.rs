@@ -7,7 +7,6 @@
 //! sort is stable and every merge breaks ties by source order (files first, then in-memory
 //! chunks), so the output is the same whatever `-m` and `-@` are, as with samtools.
 
-mod bgzf_out;
 mod engine;
 #[doc(hidden)]
 pub mod fuzzing;
@@ -23,12 +22,12 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-pub use bgzf_out::BgzfWriter;
+pub use crate::bgzf_out::BgzfWriter;
 pub use header::update_hd;
 pub use input::{Input, OpenError, normalize_sam_record};
 pub use merge::{MergeConfig, merge};
 pub use order::strnum_cmp;
-pub use output::{IndexPushError, OutKind, RecordWriter};
+pub use output::{IndexPushError, OtfIndex, OutKind, RecordWriter};
 
 use crate::header::Header;
 use crate::index::IdxFormat;

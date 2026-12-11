@@ -1,0 +1,4 @@
+[E::hts_idx_push] Unsorted positions on sequence #2: 14001 followed by 201
+[E::bam_write_idx1] Read 'q132' with ref_name='c2', ref_length=100000, flags=4, pos=201 cannot be indexed
+samtools view: writing to "/out/write-index-bam-u/files/o.bam##idx##/out/write-index-bam-u/files/o.bai" failed
+samtools view: error reading file "/data/small/sort/long.bam"

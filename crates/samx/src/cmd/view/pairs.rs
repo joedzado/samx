@@ -347,7 +347,7 @@ pub(super) fn run(
                 return Err(io::Error::other(""));
             }
             if let Some(w) = w.as_mut()
-                && let Err(e) = w.write_raw(&c.names, &scratch)
+                && let Err(e) = w.write_raw(c.header, &c.names, &scratch)
             {
                 out_err = Some(e);
                 return Err(io::Error::other(""));

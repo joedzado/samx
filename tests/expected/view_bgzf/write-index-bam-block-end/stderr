@@ -1,0 +1,4 @@
+[E::hts_idx_push] Unsorted positions on sequence #1: 17996 followed by 17992
+[E::bam_write_idx1] Read 'r01998' with ref_name='chrA', ref_length=20000, flags=0, pos=17992 cannot be indexed
+samtools view: writing to "/out/write-index-bam-block-end/files/o.bam" failed
+samtools view: error reading file "/data/small/sort/samgz_block_end.bam"

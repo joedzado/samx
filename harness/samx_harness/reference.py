@@ -3,6 +3,8 @@
 Expected outputs are produced only here, never edited by hand. Layout:
     tests/expected/<sub>/<case-id>/stdout        raw stdout (or decoded SAM if stdout kind is bam)
     tests/expected/<sub>/<case-id>/<file>        raw output file (decoded SAM for bam files)
+    tests/expected/<sub>/<case-id>/<file>.rawmd5 md5 of samtools' raw bytes, for bam files and
+                                                  stdout (raw-bytes check, runner._raw_check)
     tests/expected/<sub>/<case-id>/exit          exit code
     tests/expected/<sub>/<case-id>/stderr        stderr, when samtools wrote any
     tests/expected/<sub>/MANIFEST.json            reference identity + sha256 of every file
@@ -54,10 +56,13 @@ def _script(suite: casemod.Suite, only: set[str] | None) -> str:
             lines.append(f"cp {shlex.quote('/data/small/' + src)} {shlex.quote(d + '/files/' + dst)}")
         lines.append(f"( cd {d}/files && {cmd}{stdin} > {d}/stdout 2> {d}/stderr ); echo $? > {d}/exit")
         if c.stdout == "bam":
+            # The raw bytes' md5 first (raw-bytes check, runner._raw_check), then the decoded SAM.
+            lines.append(f"md5sum < {d}/stdout | cut -c1-32 > {d}/stdout.rawmd5")
             lines.append(f"samtools view -h --no-PG {d}/stdout > {d}/stdout.sam 2>/dev/null && mv {d}/stdout.sam {d}/stdout")
         for f in c.files:
             p = f"{d}/files/{f.name}"
             if f.compare == "bam":
+                lines.append(f"[ -f {p} ] && md5sum < {p} | cut -c1-32 > {p}.rawmd5")
                 lines.append(f"[ -f {p} ] && samtools view -h --no-PG {p} > {p}.sam && mv {p}.sam {p}")
     return "\n".join(lines) + "\n"
 
@@ -91,8 +96,12 @@ def generate(name: str, only: set[str] | None = None, check: bool = False) -> in
             produced = {"exit": src / "exit", "stderr": src / "stderr"}
             if c.stdout != "none":
                 produced["stdout"] = src / "stdout"
+            if c.stdout == "bam":
+                produced["stdout.rawmd5"] = src / "stdout.rawmd5"
             for f in c.files:
                 produced[f.name] = src / "files" / f.name
+                if f.compare == "bam":
+                    produced[f"{f.name}.rawmd5"] = src / "files" / f"{f.name}.rawmd5"
             dest = dest_root / c.id
             for fname, p in produced.items():
                 key = f"{c.id}/{fname}"
