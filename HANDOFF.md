@@ -60,6 +60,7 @@ any samtools subcommand not listed.
 4. **Fuzz/property**: cargo-fuzz on parsers; proptest round-trips. Every crash/mismatch found → permanent test.
 5. **Windows specifics**: paths with spaces/backslashes, binary-mode stdout in pipes, CRLF, long paths, >4 GB files.
 6. **End-to-end**: a small pipeline (sort → markdup → index → depth) with samx swapped in; results must match.
+   Done as `verify win-extra` checks `e2e-markdup-pipe` and `e2e-markdup-files` (Linux and Windows).
 7. **Perf**: hyperfine vs samtools on the benchmark set.
 
 ### Gates — a subcommand is done only when
@@ -108,8 +109,10 @@ iterations stay cheap in tokens.
   without `*.done` files: `tar -cf - --exclude='*.done' . | ssh ... 'tar -xf - -C C:/large'`, ~3 min).
   Run them from a helium checkout with `.git` and copy `metrics/results/windows-*.json` back before the
   next sync (the sync deletes files the Mac doesn't have).
-- **No GitHub Actions workflow files** until the release pipeline exists: pushes must not use Actions
-  minutes. GitHub only hosts the code and PRs.
+- **GitHub Actions: manual dispatch only.** `windows-smoke.yml` (one-off, 2026-12-05) and `release.yml`
+  (cargo-dist, from `dist-workspace.toml`; regenerate with `dist generate` on helium) have no push,
+  tag or pull-request triggers, so pushes use no Actions minutes. Running either bills minutes and
+  needs Ravi's OK; a real release tag (not `dry-run`) also creates a GitHub Release.
 - macOS is not tested until the release pipeline (the Mac runs nothing heavy).
 
 ## Tooling

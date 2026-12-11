@@ -13,6 +13,10 @@ rust-version = "1.90"
 lto = "thin"
 codegen-units = 1
 
+# Release binaries (cargo-dist): the same settings as release.
+[profile.dist]
+inherits = "release"
+
 [workspace.dependencies]
 noodles = { version = "0.121.0", features = ["sam", "bam", "cram", "bgzf", "core", "csi", "fasta"] }
 

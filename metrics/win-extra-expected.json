@@ -7,6 +7,28 @@
    "ea63caf53d53fe836b3fd854cb7c4f56"
   ]
  },
+ "e2e-markdup-files": {
+  "files": {
+   "fm.bam": "5aa78ee444627014b0b870eb812c60bc",
+   "md.bam": "feb96a18b07903f0acd99fc93e46b9fc",
+   "md.bam.bai": "a825a1f1169dd7bf8894cfa392683b72",
+   "sorted.bam": "c8bc729146d772ad0d97497171774606"
+  },
+  "stdout": [
+   "9994c6aef48e4ce7e0ac459c1c79da3c",
+   "4e65d5a66b5f29e66003cd267834c26e",
+   "da37f7f193607fc1ae0032b1553eff16",
+   "d46d050f2f3682f1fa1c93c75fe13175",
+   "8804e9d0bba44d0697ad9d171fb71b62",
+   "a2b6104d1543d33900e1bef162ee79e6"
+  ]
+ },
+ "e2e-markdup-pipe": {
+  "files": {},
+  "stdout": [
+   "82e220f2d88802044a81c5e42e36e85e"
+  ]
+ },
  "long-path": {
   "files": {
    "byname.bam": "b21593c8dfe56bb3bd728dd22ff6bbe5",
