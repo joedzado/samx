@@ -3,11 +3,13 @@
 //! Without `-@` (or without an index) the whole input is one pileup (`pileup_loop_serial`).
 //! With `-@ N` and an index, each reference or region is cut into `-Z` sized blocks that are
 //! piled up on their own and joined in order (`pileup_loop_parallel`), as samtools does; the
-//! two can differ at block edges, so both are kept. samx's default extra threads only decode
-//! the input; they never switch to the block algorithm.
+//! two can differ at block edges, so both are kept. samx's default extra threads never switch to
+//! the block algorithm: they decode the input and call the consensus of the serial pileup's
+//! columns ([`pipe`]) while the main thread walks on.
 
 pub mod fuzzing;
 pub mod model;
+mod pipe;
 pub mod plp;
 mod tab;
 
@@ -21,7 +23,8 @@ use super::mpileup::util::bam_str2flag;
 use super::view::bed::Bed;
 use super::view::util::{fnv1a_hash, strtod};
 use model::{MODE_BAYES_116, MODE_MIXED, MODE_PRECISE, MODE_RECALL, MODE_SIMPLE, Model, Params};
-use plp::{Client, Entry, Fetch, Plp};
+use pipe::{Batch, Col, Pipe};
+use plp::{Client, Fetch, I_REV, Item, Out, Plp, Read};
 use samx_core::faidx::Faidx;
 use samx_core::faidx::index::Format as FaFormat;
 use samx_core::header::Header;
@@ -56,6 +59,9 @@ struct Opts {
     ref_qual: i32,
     span: i32,
     nthreads: i32,
+    /// Threads that call the consensus of a serial pileup ahead of the main thread (samx's
+    /// default threads; 0 with `-@`).
+    workers: usize,
     model: Model,
 }
 
@@ -226,11 +232,13 @@ fn usage_exit(to_stdout: bool) -> Result<u8> {
 }
 
 pub fn run(args: &[String]) -> Result<u8> {
-    run_threads(args, samx_core::threads::default_extra())
+    let extra = samx_core::threads::default_extra();
+    run_threads(args, extra, extra)
 }
 
-/// [`run`] with `extra` decode threads when `-@` is not given (the fuzz target uses none).
-pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
+/// [`run`] with `extra` decode threads and `workers` consensus threads when `-@` is not given
+/// (the fuzz target uses no decode threads).
+pub(crate) fn run_threads(args: &[String], extra: usize, workers: usize) -> Result<u8> {
     let mut p = Params {
         mode: MODE_RECALL,
         use_qual: false,
@@ -524,6 +532,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
         ref_qual,
         span,
         nthreads: ga.nthreads,
+        workers: if ga.threads_given { 0 } else { workers },
         model: Model {
             p,
             recall,
@@ -870,16 +879,18 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// `basic_pileup`
-    fn basic_pileup(&mut self, plp: &Plp, head: u32, depth: i32, pos: i64, nth: i32) -> i32 {
+    /// Whether the column callbacks go past their first tests (and call the consensus): both
+    /// return at once for an insertion column without `--show-ins` or a column outside the
+    /// iterator.
+    fn wants(&self, pos: i64, nth: i32) -> bool {
+        (self.o.show_ins || nth == 0) && self.in_iter(pos)
+    }
+
+    /// `basic_pileup` after [`Self::wants`], given the consensus base `cb` and the column's
+    /// output line (empty when it is not printed).
+    fn basic_pileup(&mut self, col: &Col, cb: i32, line: &[u8]) -> i32 {
         let o = self.o;
-        let tid = plp.e[head as usize].b.tid();
-        if !o.show_ins && nth != 0 {
-            return 0;
-        }
-        if !self.in_iter(pos) {
-            return 0;
-        }
+        let (tid, pos) = (col.tid, col.pos);
         if o.all_bases != 0 {
             if tid != self.last_tid && self.last_tid >= -1 {
                 if self.last_tid >= 0 {
@@ -917,47 +928,10 @@ impl<'a> Ctx<'a> {
             }
         }
 
-        let (cb, cq) = o.model.consensus_base(plp, head, depth);
         if !o.show_del && cb == i32::from(b'*') {
             return 0;
         }
-
-        let ks = &mut self.ks_pileup;
-        ks.extend_from_slice(name_or_null(tid2name(self.h, tid)));
-        ks.push(b'\t');
-        kputw(pos, ks);
-        ks.push(b'\t');
-        kputw(i64::from(nth), ks);
-        ks.push(b'\t');
-        kputw(i64::from(depth), ks);
-        ks.push(b'\t');
-        ks.push(cb as u8);
-        ks.push(b'\t');
-        kputw(i64::from(cq), ks);
-        ks.push(b'\t');
-        let at = ks.len();
-        let d = depth.max(0) as usize;
-        ks.resize(at + 2 * d + 2, 0);
-        let (mut cp, mut qp) = (at, at + d + 1);
-        for p in plp.iter(head) {
-            if cp >= at + d {
-                break;
-            }
-            ks[cp] = if p.b_is_rev {
-                if p.base == b'*' {
-                    b'#'
-                } else {
-                    p.base.to_ascii_lowercase()
-                }
-            } else {
-                p.base
-            };
-            ks[qp] = (p.qual.min(93) + 33) as u8;
-            cp += 1;
-            qp += 1;
-        }
-        ks[at + d] = b'\t';
-        ks[at + 2 * d + 1] = b'\n';
+        self.ks_pileup.extend_from_slice(line);
 
         if !self.threaded {
             self.direct.extend_from_slice(&self.ks_pileup);
@@ -970,16 +944,10 @@ impl<'a> Ctx<'a> {
         0
     }
 
-    /// `basic_fasta`
-    fn basic_fasta(&mut self, plp: &Plp, head: u32, depth: i32, pos: i64, nth: i32) -> i32 {
+    /// `basic_fasta` after [`Self::wants`], given the consensus base and quality.
+    fn basic_fasta(&mut self, col: &Col, cb: i32, cq: i32) -> i32 {
         let o = self.o;
-        let tid = plp.e[head as usize].b.tid();
-        if !o.show_ins && nth != 0 {
-            return 0;
-        }
-        if !self.in_iter(pos) {
-            return 0;
-        }
+        let (tid, pos, nth) = (col.tid, col.pos, col.nth);
         if self.first_pos > pos {
             self.first_pos = pos;
         }
@@ -1053,7 +1021,6 @@ impl<'a> Ctx<'a> {
             };
         }
 
-        let (cb, cq) = o.model.consensus_base(plp, head, depth);
         if !o.show_del && cb == i32::from(b'*') {
             self.last_pos = pos;
             self.last_tid = tid;
@@ -1101,8 +1068,79 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// `basic_pileup`'s output line for a column with consensus `cb`, `cq` and `items` (its reads in
+/// list order).
+fn pileup_line(h: &Header, col: &Col, (cb, cq): (i32, i32), items: &[Item], ks: &mut Vec<u8>) {
+    ks.extend_from_slice(name_or_null(tid2name(h, col.tid)));
+    ks.push(b'\t');
+    kputw(col.pos, ks);
+    ks.push(b'\t');
+    kputw(i64::from(col.nth), ks);
+    ks.push(b'\t');
+    kputw(i64::from(col.depth), ks);
+    ks.push(b'\t');
+    ks.push(cb as u8);
+    ks.push(b'\t');
+    kputw(i64::from(cq), ks);
+    ks.push(b'\t');
+    let at = ks.len();
+    let d = col.depth.max(0) as usize;
+    ks.resize(at + 2 * d + 2, 0);
+    let (mut cp, mut qp) = (at, at + d + 1);
+    for p in items {
+        if cp >= at + d {
+            break;
+        }
+        ks[cp] = if p.flags & I_REV != 0 {
+            if p.base == b'*' {
+                b'#'
+            } else {
+                p.base.to_ascii_lowercase()
+            }
+        } else {
+            p.base
+        };
+        ks[qp] = p.qual.min(93) + 33;
+        cp += 1;
+        qp += 1;
+    }
+    ks[at + d] = b'\t';
+    ks[at + 2 * d + 1] = b'\n';
+}
+
+/// The consensus of every column of `b`, and with `-f pileup` its output lines (what a worker
+/// thread does for a [`Pipe`]).
+fn call_batch(o: &Opts, h: &Header, b: &mut Batch) {
+    let mut at = 0usize;
+    for col in &b.cols {
+        let d = col.depth as usize;
+        let items = &b.items[at..at + d];
+        at += d;
+        let r = o.model.consensus_base(items, col.depth);
+        b.res.push(r);
+        if o.fmt == Fmt::Pileup {
+            if o.show_del || r.0 != i32::from(b'*') {
+                pileup_line(h, col, r, items, &mut b.text);
+            }
+            b.ends.push(b.text.len());
+        }
+    }
+}
+
+/// Per-pileup scratch space kept across regions.
+#[derive(Default)]
+struct Scratch {
+    plp: Plp,
+    items: Vec<Item>,
+    line: Vec<u8>,
+    /// `nm_init`'s decoded bases.
+    codes: Vec<u8>,
+}
+
 /// The `pileup_loop` callbacks of one context: `readaln2`, `nm_init`, `basic_pileup` /
-/// `basic_fasta`, `nm_free`.
+/// `basic_fasta`. With a [`Pipe`], columns go to its workers for the consensus and the
+/// callbacks run here, in order, as their results come back; this needs callbacks that never
+/// fail or print (no `-T`), as the walk runs ahead of them.
 struct Job<'c, 'a> {
     c: &'c mut Ctx<'a>,
     inp: &'c mut Input,
@@ -1111,6 +1149,67 @@ struct Job<'c, 'a> {
     n_targets: i32,
     sink: Option<&'c mut dyn Write>,
     werr: bool,
+    items: &'c mut Vec<Item>,
+    line: &'c mut Vec<u8>,
+    codes: &'c mut Vec<u8>,
+    pipe: Option<&'c mut Pipe>,
+}
+
+impl Job<'_, '_> {
+    /// Write the output out once it has grown.
+    fn flush_sink(&mut self) {
+        if let Some(s) = self.sink.as_mut()
+            && self.c.direct.len() >= 1 << 16
+        {
+            self.werr |= s.write_all(&self.c.direct).is_err();
+            self.c.direct.clear();
+        }
+    }
+
+    /// Run the callbacks of a batch of columns back from the workers.
+    fn emit(&mut self, b: &Batch) {
+        let pileup = self.c.o.fmt == Fmt::Pileup;
+        let mut from = 0usize;
+        for (i, (col, &(cb, cq))) in b.cols.iter().zip(&b.res).enumerate() {
+            let r = if pileup {
+                let to = b.ends[i];
+                let r = self.c.basic_pileup(col, cb, &b.text[from..to]);
+                from = to;
+                r
+            } else {
+                self.c.basic_fasta(col, cb, cq)
+            };
+            // Without `-T` the callbacks cannot fail.
+            debug_assert!(r >= 0);
+            self.flush_sink();
+        }
+    }
+
+    /// Emit what the workers have finished, in order, waiting while too much is in flight;
+    /// with `all`, everything sent.
+    fn drain(&mut self, all: bool) {
+        loop {
+            let Some(pipe) = self.pipe.as_mut() else {
+                return;
+            };
+            let wait = all || pipe.over_limit();
+            let Some(b) = pipe.next_done(wait) else {
+                return;
+            };
+            self.emit(&b);
+            if let Some(pipe) = self.pipe.as_mut() {
+                pipe.recycle(b);
+            }
+        }
+    }
+
+    /// After `pileup_loop`: the callbacks of every column it walked have run.
+    fn finish(&mut self) {
+        if let Some(pipe) = self.pipe.as_mut() {
+            pipe.submit();
+        }
+        self.drain(true);
+    }
 }
 
 impl Client for Job<'_, '_> {
@@ -1139,39 +1238,54 @@ impl Client for Job<'_, '_> {
         }
     }
 
-    fn init(&mut self, p: &mut Entry) -> Option<i32> {
+    fn init(&mut self, r: &mut Read) -> Option<i32> {
         let m = &self.c.o.model;
         if m.p.mode == MODE_SIMPLE {
             return None;
         }
-        Some(model::nm_init(&m.p, p, &m.ph2err))
+        Some(model::nm_init(&m.p, r, &m.ph2err, self.codes))
     }
 
-    fn column(
-        &mut self,
-        plp: &Plp,
-        head: u32,
-        depth: i32,
-        pos: i64,
-        nth: i32,
-        _is_insert: i32,
-    ) -> i32 {
-        let r = if self.c.o.fmt == Fmt::Pileup {
-            self.c.basic_pileup(plp, head, depth, pos, nth)
-        } else {
-            self.c.basic_fasta(plp, head, depth, pos, nth)
-        };
-        if let Some(s) = self.sink.as_mut()
-            && self.c.direct.len() >= 1 << 16
-        {
-            self.werr |= s.write_all(&self.c.direct).is_err();
-            self.c.direct.clear();
+    fn out(&mut self, pos: i64, nth: i32) -> Out<'_> {
+        if !self.c.wants(pos, nth) {
+            return Out::None;
         }
-        if r < 0 { -1 } else { 0 }
+        if let Some(pipe) = self.pipe.as_mut() {
+            return Out::Items(pipe.items());
+        }
+        self.items.clear();
+        Out::Items(&mut *self.items)
     }
 
-    fn free(&mut self, p: &mut Entry) {
-        p.cd = None;
+    fn column(&mut self, plp: &Plp, depth: i32, pos: i64, nth: i32, _is_insert: i32) -> i32 {
+        // The walk has put the column's items where `items` said.
+        if !self.c.wants(pos, nth) {
+            return 0;
+        }
+        let col = Col {
+            tid: plp.head_tid(),
+            pos,
+            nth,
+            depth,
+        };
+        if let Some(pipe) = self.pipe.as_mut() {
+            pipe.push(col);
+            self.drain(false);
+            return 0;
+        }
+        let o = self.c.o;
+        let (cb, cq) = o.model.consensus_base(self.items, depth);
+        let r = if o.fmt == Fmt::Pileup {
+            self.line.clear();
+            if o.show_del || cb != i32::from(b'*') {
+                pileup_line(self.c.h, &col, (cb, cq), self.items, self.line);
+            }
+            self.c.basic_pileup(&col, cb, self.line)
+        } else {
+            self.c.basic_fasta(&col, cb, cq)
+        };
+        self.flush_sink();
+        if r < 0 { -1 } else { 0 }
     }
 }
 
@@ -1325,10 +1439,33 @@ fn serial(
 ) -> std::result::Result<(), Fail> {
     let h = inp.header.clone();
     let h = &h;
+    // Consensus workers need callbacks that cannot fail or print (see `Job`), and only run
+    // for samx's default threads. The simple model costs less than handing its columns over.
+    let piped = o.workers > 0
+        && o.ref_fn.is_none()
+        && o.nthreads == 0
+        && (o.model.p.mode != MODE_SIMPLE || o.fmt == Fmt::Pileup);
+    let call = |b: &mut Batch| call_batch(o, h, b);
+    std::thread::scope(|s| {
+        let mut pipe = piped.then(|| Pipe::start(s, o.workers, &call));
+        serial_loop(o, h, &mut inp, &mut rc, indexed, out, pipe.as_mut())
+    })
+}
+
+/// The body of [`serial`].
+fn serial_loop(
+    o: &Opts,
+    h: &Header,
+    inp: &mut Input,
+    rc: &mut RefCache,
+    indexed: bool,
+    out: &mut dyn Write,
+    mut pipe: Option<&mut Pipe>,
+) -> std::result::Result<(), Fail> {
     let nt = n_targets(h);
-    let mut plp = Plp { e: Vec::new() };
+    let mut sc = Scratch::default();
     let mut regs = reglist(o, h)?;
-    let mut c = Ctx::new(o, h, &mut rc);
+    let mut c = Ctx::new(o, h, rc);
     c.discard_ks = c.threaded;
     let mut werr = false;
 
@@ -1389,15 +1526,26 @@ fn serial(
 
         if !skip {
             let r = {
+                let Scratch {
+                    plp,
+                    items,
+                    line,
+                    codes,
+                } = &mut sc;
                 let mut job = Job {
                     c: &mut c,
-                    inp: &mut inp,
+                    inp: &mut *inp,
                     seq_read: !indexed,
                     n_targets: nt,
                     sink: Some(&mut *out),
                     werr: false,
+                    items,
+                    line,
+                    codes,
+                    pipe: pipe.as_deref_mut(),
                 };
-                let r = plp::pileup_loop(&mut job, &mut plp);
+                let r = plp::pileup_loop(&mut job, plp);
+                job.finish();
                 werr |= job.werr;
                 r
             };
@@ -1531,7 +1679,7 @@ fn pileup_job(
     h: &Header,
     inp: &mut Input,
     rc: &mut RefCache,
-    plp: &mut Plp,
+    sc: &mut Scratch,
     (tid, start, end): (i32, i64, i64),
 ) -> BlockRes {
     let mut c = Ctx::new(o, h, rc);
@@ -1542,6 +1690,12 @@ fn pileup_job(
     c.iter = inp.query_region(&ref_region(h, tid, start, end));
     let mut stuck = false;
     if c.iter.is_some() {
+        let Scratch {
+            plp,
+            items,
+            line,
+            codes,
+        } = sc;
         let mut job = Job {
             c: &mut c,
             inp: &mut *inp,
@@ -1549,6 +1703,10 @@ fn pileup_job(
             n_targets: n_targets(h),
             sink: None,
             werr: false,
+            items,
+            line,
+            codes,
+            pipe: None,
         };
         // samtools ignores the result here; a stuck read is samx's own stop.
         stuck = plp::pileup_loop(&mut job, plp) == plp::PILEUP_STUCK;
@@ -1827,7 +1985,7 @@ fn parallel(
         for (mut inp, mut rc) in workers.drain(..) {
             let (shared, cv) = (&shared, &cv);
             s.spawn(move || {
-                let mut plp = Plp { e: Vec::new() };
+                let mut sc = Scratch::default();
                 loop {
                     let k = {
                         let mut g = shared.lock().expect("lock");
@@ -1843,7 +2001,7 @@ fn parallel(
                         g.next += 1;
                         g.next - 1
                     };
-                    let r = pileup_job(o, h, &mut inp, &mut rc, &mut plp, jobs[k]);
+                    let r = pileup_job(o, h, &mut inp, &mut rc, &mut sc, jobs[k]);
                     let mut g = shared.lock().expect("lock");
                     g.results[k] = Some(r);
                     cv.notify_all();
