@@ -192,6 +192,12 @@ impl Input {
         }
     }
 
+    /// The input is BAM, whose records are read without log lines (failures come back as
+    /// errors), so reading ahead of processing does not move any message.
+    pub fn is_bam(&self) -> bool {
+        matches!(self.inner, Inner::Bam(_))
+    }
+
     /// The input is SAM text (plain or BGZF): htslib's SAM parser repairs a few inconsistencies.
     pub(super) fn is_sam_text(&self) -> bool {
         matches!(self.inner, Inner::Other { sam: true, .. })

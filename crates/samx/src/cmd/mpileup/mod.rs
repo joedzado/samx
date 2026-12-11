@@ -12,7 +12,7 @@
 pub mod fuzzing;
 pub(crate) mod util;
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::io::{self, BufWriter, Write};
 use std::rc::Rc;
 
@@ -613,12 +613,41 @@ fn tid2len(h: &Header, tid: i32) -> i64 {
         .map_or(0, |(_, r)| r.length().get() as i64)
 }
 
+/// Records read per input before their BAQ runs on the worker threads.
+const BAQ_BATCH: usize = 2048;
+
+/// What `mplp_func` hands out or prints, in input order, for records read ahead (`Reader::fill`).
+enum Item {
+    /// Log lines the input writes as it hands out the next record (`Input::hold_logs`).
+    Log(Vec<u8>),
+    /// A message `mplp_func` prints while skipping a record.
+    Msg(String),
+    /// A record after BAQ; `false` when a filter after the reference step drops it.
+    Rec(Bam, bool),
+    End,
+    Err(io::Error),
+}
+
+/// One input's records read ahead for parallel BAQ.
+#[derive(Default)]
+struct Queue {
+    items: VecDeque<Item>,
+    /// A record past the filters before the reference step whose reference differs from its
+    /// batch's: it starts the next batch, so each reference is fetched when `mplp_func` would.
+    carry: Option<Bam>,
+    /// Records to read into.
+    spare: Vec<Bam>,
+}
+
 /// Inputs, filters and BAQ state for `mplp_func`.
 struct Reader<'a> {
     conf: &'a Conf,
     inputs: Vec<Input>,
     h0: &'a Header,
-    baq: Baq,
+    /// One BAQ state per thread; with more than one, BAQ runs on worker threads over batches of
+    /// each input's records (`fill`), handed out in input order with the same messages.
+    baqs: Vec<Baq>,
+    queues: Vec<Queue>,
     realn_flag: i32,
     /// Inputs are read through region iterators (`-r`), which skip `sam_read1`'s checks.
     indexed: bool,
@@ -629,101 +658,264 @@ struct Reader<'a> {
 impl Reader<'_> {
     /// `mplp_func`: the next record of input `i` that passes the filters.
     fn read(&mut self, refs: &mut Refs, i: usize, b: &mut Bam) -> io::Result<bool> {
-        let conf = self.conf;
+        if self.baqs.len() < 2 {
+            self.read_one(refs, i, b)
+        } else {
+            self.read_queued(refs, i, b)
+        }
+    }
+
+    /// [`Self::read`] from the records `fill` read ahead (kept out of line: inlined, it slows the
+    /// pileup loop that calls `read`).
+    #[inline(never)]
+    fn read_queued(&mut self, refs: &mut Refs, i: usize, b: &mut Bam) -> io::Result<bool> {
+        loop {
+            let q = &mut self.queues[i];
+            match q.items.pop_front() {
+                Some(Item::Log(l)) => {
+                    use std::io::Write as _;
+                    let _ = io::stderr().lock().write_all(&l);
+                }
+                Some(Item::Msg(m)) => eprintln!("{m}"),
+                Some(Item::Rec(mut x, keep)) => {
+                    if keep {
+                        std::mem::swap(b, &mut x);
+                    }
+                    q.spare.push(x);
+                    if keep {
+                        return Ok(true);
+                    }
+                }
+                Some(Item::End) => {
+                    q.items.push_front(Item::End);
+                    return Ok(false);
+                }
+                Some(Item::Err(e)) => return Err(e),
+                None => self.fill(refs, i),
+            }
+        }
+    }
+
+    /// `mplp_func` one record at a time, BAQ on this thread.
+    #[inline(always)]
+    fn read_one(&mut self, refs: &mut Refs, i: usize, b: &mut Bam) -> io::Result<bool> {
         let mut last: Option<(i32, Option<Rc<Vec<u8>>>)> = None;
         loop {
             if !self.inputs[i].next(b)? {
                 return Ok(false);
             }
-            // `sam_read1(fp, h0, b)`: every input is read with the first input's header (SAM
-            // names are looked up in it as they are parsed, see `stream_all_as`).
-            if !self.indexed {
-                self.inputs[i].check_range(b, self.n0)?;
-            }
-            let flag = i32::from(b.flag());
-            if b.tid() < 0 || flag & i32::from(BAM_FUNMAP) != 0 {
+            if !self.pre_ref(i, b)? {
                 continue;
             }
-            if conf.rflag_require != 0 && conf.rflag_require & flag == 0 {
-                continue;
-            }
-            if conf.rflag_filter != 0 && conf.rflag_filter & flag != 0 {
-                continue;
-            }
-            if let Some(bed) = &conf.bed
-                && conf.all == 0
-            {
-                let hit = tid2name(self.h0, b.tid())
-                    .is_some_and(|n| bed.overlaps(n, b.pos(), b.endpos()));
-                if !hit {
+            let rf = match self.ref_step(refs, b, &mut last) {
+                Ok(rf) => rf,
+                Err(m) => {
+                    eprintln!("{m}");
                     continue;
                 }
+            };
+            let rf = rf.as_deref().map(Vec::as_slice);
+            if finish(self.conf, self.realn_flag, &mut self.baqs[0], b, rf) {
+                return Ok(true);
             }
-            if let Some(rg) = &conf.rg
-                && let Some(v) = b.aux_get(b"RG")
-                && v[0] == b'Z'
-            {
-                let s = &v[1..];
-                let s = &s[..s.iter().position(|&c| c == 0).unwrap_or(s.len())];
-                if rg.contains(s) {
-                    continue;
-                }
-            }
-            if conf.flag & ILLUMINA13 != 0 {
-                for q in b.qual_mut() {
-                    *q = q.saturating_sub(31);
-                }
-            }
-            let mut rf: Option<Rc<Vec<u8>>> = None;
-            if refs.fai.is_some() {
-                let tid = b.tid();
-                let seq = match &last {
-                    Some((t, s)) if *t == tid => s.clone(),
-                    _ => {
-                        let s = refs.get(tid2name(self.h0, tid));
-                        last = Some((tid, s.clone()));
-                        s
-                    }
-                };
-                if let Some(s) = &seq
-                    && (s.len() as i64) <= b.pos()
-                {
-                    eprintln!(
-                        "[mplp_func] Skipping because {} is outside of {} [ref:{}]",
-                        b.pos(),
-                        s.len(),
-                        tid
-                    );
-                    continue;
-                }
-                rf = seq;
-            }
-            if let Some(r) = &rf {
-                if conf.flag & REALN != 0 {
-                    self.baq.realn(b, r, self.realn_flag);
-                }
-                if conf.cap_q > 10 {
-                    let q = baq::cap_mapq(b, r, conf.cap_q);
-                    if q < 0 {
-                        continue;
-                    }
-                    if i32::from(b.mapq()) > q {
-                        b.set_mapq(q as u8);
-                    }
-                }
-            }
-            if i32::from(b.mapq()) < conf.min_mq {
-                continue;
-            }
-            if conf.flag & NO_ORPHAN != 0
-                && b.flag() & BAM_FPAIRED != 0
-                && b.flag() & BAM_FPROPER_PAIR == 0
-            {
-                continue;
-            }
-            return Ok(true);
         }
     }
+
+    /// Read up to `BAQ_BATCH` records of input `i` on one reference through the filters before
+    /// BAQ (in order, on this thread, so references are fetched and messages queued as
+    /// `mplp_func` does), run BAQ and the filters after it on the worker threads, and queue the
+    /// results in input order.
+    #[inline(never)]
+    fn fill(&mut self, refs: &mut Refs, i: usize) {
+        enum P {
+            Log(Vec<u8>),
+            Msg(String),
+            Cand,
+            End,
+            Err(io::Error),
+        }
+        let mut ps: Vec<P> = Vec::new();
+        let mut cands: Vec<(Bam, bool)> = Vec::new();
+        let mut rf: Option<Rc<Vec<u8>>> = None;
+        let mut tid = -1;
+        let mut last: Option<(i32, Option<Rc<Vec<u8>>>)> = None;
+        while cands.len() < BAQ_BATCH {
+            let b = match self.queues[i].carry.take() {
+                Some(b) => b,
+                None => {
+                    let mut b = self.queues[i].spare.pop().unwrap_or_default();
+                    let got = self.inputs[i].next(&mut b);
+                    let logs = self.inputs[i].take_logs();
+                    if !logs.is_empty() {
+                        ps.push(P::Log(logs));
+                    }
+                    match got {
+                        Ok(true) => {}
+                        Ok(false) => {
+                            ps.push(P::End);
+                            break;
+                        }
+                        Err(e) => {
+                            ps.push(P::Err(e));
+                            break;
+                        }
+                    }
+                    match self.pre_ref(i, &mut b) {
+                        Ok(true) => b,
+                        Ok(false) => {
+                            self.queues[i].spare.push(b);
+                            continue;
+                        }
+                        Err(e) => {
+                            ps.push(P::Err(e));
+                            break;
+                        }
+                    }
+                }
+            };
+            if !cands.is_empty() && b.tid() != tid {
+                self.queues[i].carry = Some(b);
+                break;
+            }
+            match self.ref_step(refs, &b, &mut last) {
+                Ok(r) => {
+                    rf = r;
+                    tid = b.tid();
+                    cands.push((b, false));
+                    ps.push(P::Cand);
+                }
+                Err(m) => {
+                    ps.push(P::Msg(m));
+                    self.queues[i].spare.push(b);
+                }
+            }
+        }
+        let r = rf.as_deref().map(Vec::as_slice);
+        let (conf, flag) = (self.conf, self.realn_flag);
+        samx_core::threads::chunked(&mut cands, &mut self.baqs, |chunk, baq| {
+            for (b, keep) in chunk {
+                *keep = finish(conf, flag, baq, b, r);
+            }
+        });
+        let mut cands = cands.into_iter();
+        let q = &mut self.queues[i];
+        for p in ps {
+            q.items.push_back(match p {
+                P::Log(l) => Item::Log(l),
+                P::Msg(m) => Item::Msg(m),
+                P::Cand => {
+                    let (b, keep) = cands.next().expect("one record per candidate");
+                    Item::Rec(b, keep)
+                }
+                P::End => Item::End,
+                P::Err(e) => Item::Err(e),
+            });
+        }
+    }
+
+    /// `mplp_func`'s checks and filters before the reference: `Ok(false)` skips the record.
+    #[inline(always)]
+    fn pre_ref(&mut self, i: usize, b: &mut Bam) -> io::Result<bool> {
+        let conf = self.conf;
+        // `sam_read1(fp, h0, b)`: every input is read with the first input's header (SAM
+        // names are looked up in it as they are parsed, see `stream_all_as`).
+        if !self.indexed {
+            self.inputs[i].check_range(b, self.n0)?;
+        }
+        let flag = i32::from(b.flag());
+        if b.tid() < 0 || flag & i32::from(BAM_FUNMAP) != 0 {
+            return Ok(false);
+        }
+        if conf.rflag_require != 0 && conf.rflag_require & flag == 0 {
+            return Ok(false);
+        }
+        if conf.rflag_filter != 0 && conf.rflag_filter & flag != 0 {
+            return Ok(false);
+        }
+        if let Some(bed) = &conf.bed
+            && conf.all == 0
+        {
+            let hit =
+                tid2name(self.h0, b.tid()).is_some_and(|n| bed.overlaps(n, b.pos(), b.endpos()));
+            if !hit {
+                return Ok(false);
+            }
+        }
+        if let Some(rg) = &conf.rg
+            && let Some(v) = b.aux_get(b"RG")
+            && v[0] == b'Z'
+        {
+            let s = &v[1..];
+            let s = &s[..s.iter().position(|&c| c == 0).unwrap_or(s.len())];
+            if rg.contains(s) {
+                return Ok(false);
+            }
+        }
+        if conf.flag & ILLUMINA13 != 0 {
+            for q in b.qual_mut() {
+                *q = q.saturating_sub(31);
+            }
+        }
+        Ok(true)
+    }
+
+    /// The reference sequence for `b` (`last` caches it over one `mplp_func` call), or the
+    /// message printed when `b` starts past its end and is skipped.
+    #[inline(always)]
+    fn ref_step(
+        &self,
+        refs: &mut Refs,
+        b: &Bam,
+        last: &mut Option<(i32, Option<Rc<Vec<u8>>>)>,
+    ) -> Result<Option<Rc<Vec<u8>>>, String> {
+        if refs.fai.is_none() {
+            return Ok(None);
+        }
+        let tid = b.tid();
+        let seq = match &*last {
+            Some((t, s)) if *t == tid => s.clone(),
+            _ => {
+                let s = refs.get(tid2name(self.h0, tid));
+                *last = Some((tid, s.clone()));
+                s
+            }
+        };
+        if let Some(s) = &seq
+            && (s.len() as i64) <= b.pos()
+        {
+            return Err(format!(
+                "[mplp_func] Skipping because {} is outside of {} [ref:{}]",
+                b.pos(),
+                s.len(),
+                tid
+            ));
+        }
+        Ok(seq)
+    }
+}
+
+/// `mplp_func` after the reference: BAQ, `-C` and the MAPQ and orphan filters; `false` skips
+/// the record. Depends only on the record and the reference, so it can run on any thread.
+#[inline(always)]
+fn finish(conf: &Conf, realn_flag: i32, baq: &mut Baq, b: &mut Bam, rf: Option<&[u8]>) -> bool {
+    if let Some(r) = rf {
+        if conf.flag & REALN != 0 {
+            baq.realn(b, r, realn_flag);
+        }
+        if conf.cap_q > 10 {
+            let q = baq::cap_mapq(b, r, conf.cap_q);
+            if q < 0 {
+                return false;
+            }
+            if i32::from(b.mapq()) > q {
+                b.set_mapq(q as u8);
+            }
+        }
+    }
+    if i32::from(b.mapq()) < conf.min_mq {
+        return false;
+    }
+    !(conf.flag & NO_ORPHAN != 0 && b.flag() & BAM_FPAIRED != 0 && b.flag() & BAM_FPROPER_PAIR == 0)
 }
 
 /// Output buffer and the formatting of one pileup line.
@@ -968,6 +1160,72 @@ fn put_aux(v: &[u8], out: &mut Vec<u8>) {
     }
 }
 
+/// One sample's column: the bases (`pileup_seq`) and qualities that pass `-Q`, and their count;
+/// `Err` when `pileup_seq` fails. The hot loop, kept out of line so its code generation does
+/// not depend on the rest of `mpileup`.
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn column_bases(
+    out: &mut Out,
+    plp: &mut Plp<Cd>,
+    n_plp: usize,
+    conf: &Conf,
+    plain: bool,
+    rb: u8,
+    pos: i64,
+    rf: Option<&[u8]>,
+) -> Result<i64, ()> {
+    let mut cnt = 0i64;
+    out.seq.reserve(2 * n_plp);
+    out.qual.reserve(n_plp);
+    for j in 0..n_plp {
+        let e = plp.entries()[j];
+        let b = plp.bam(e.node);
+        let c = base_qual(&e, b);
+        if c < conf.min_baseq {
+            continue;
+        }
+        if plain && !e.is_del && e.indel == 0 && !e.is_head && !e.is_tail {
+            // pileup_seq for a plain base: no markup around it.
+            let mut x = if (e.qpos as usize) < b.l_qseq() {
+                b.seqi(e.qpos as usize)
+            } else {
+                15
+            };
+            if x == rb {
+                x = 0;
+            }
+            out.seq.push(if b.is_rev() {
+                LC[x as usize]
+            } else {
+                UC[x as usize]
+            });
+        } else {
+            let (b, cd) = plp.bam_data_mut(e.node);
+            if pileup_seq(
+                &mut out.seq,
+                &e,
+                b,
+                cd,
+                pos,
+                rf,
+                &mut out.ins,
+                &mut out.mods,
+                conf,
+            )
+            .is_err()
+            {
+                return Err(());
+            }
+        }
+        out.qual
+            .push(if c + 33 < 126 { (c + 33) as u8 } else { 126 });
+        out.keep.push(j as u32);
+        cnt += 1;
+    }
+    Ok(cnt)
+}
+
 fn mpileup(
     conf: Conf,
     fai: Option<Faidx>,
@@ -980,7 +1238,18 @@ fn mpileup(
         return Ok(1);
     }
     let n = files.len();
-    let threads = conf.extra_threads.saturating_sub(n.saturating_sub(1)) / n;
+    // With BAQ (or `-C`) against a reference, the extra threads run BAQ (`Reader::fill`) and
+    // each input inflates on its own reader thread; otherwise they inflate.
+    let baq_workers = if fai.is_some() && (conf.flag & REALN != 0 || conf.cap_q > 10) {
+        conf.extra_threads
+    } else {
+        0
+    };
+    let threads = if baq_workers > 0 {
+        0
+    } else {
+        conf.extra_threads.saturating_sub(n.saturating_sub(1)) / n
+    };
     let mut opts = InputOpts {
         reference,
         threads,
@@ -1076,11 +1345,17 @@ fn mpileup(
         conf.max_depth
     };
     iter.set_maxcnt(max_depth);
+    if baq_workers > 0 {
+        for inp in &mut inputs {
+            inp.hold_logs();
+        }
+    }
     let mut reader = Reader {
         conf: &conf,
         inputs,
         h0: &h0,
-        baq: Baq::default(),
+        baqs: (0..=baq_workers).map(|_| Baq::default()).collect(),
+        queues: (0..n).map(|_| Queue::default()).collect(),
         realn_flag: if conf.flag & REDO_BAQ != 0 { 7 } else { 3 },
         indexed: conf.reg.is_some(),
         n0: h0.parsed().reference_sequences().len() as i32,
@@ -1229,58 +1504,16 @@ fn mpileup(
             let active = iter.active(i);
             let plp = &mut iter.iters[i];
             let n_plp = if active { plp.entries().len() } else { 0 };
-            let mut cnt = 0i64;
-            out.seq.reserve(2 * n_plp);
-            out.qual.reserve(n_plp);
-            for j in 0..n_plp {
-                let e = plp.entries()[j];
-                let b = plp.bam(e.node);
-                let c = base_qual(&e, b);
-                if c < conf.min_baseq {
-                    continue;
-                }
-                if plain && !e.is_del && e.indel == 0 && !e.is_head && !e.is_tail {
-                    // pileup_seq for a plain base: no markup around it.
-                    let mut x = if (e.qpos as usize) < b.l_qseq() {
-                        b.seqi(e.qpos as usize)
-                    } else {
-                        15
-                    };
-                    if x == rb {
-                        x = 0;
+            let cnt = match column_bases(&mut out, plp, n_plp, &conf, plain, rb, pos, rf) {
+                Ok(c) => c,
+                Err(()) => {
+                    if !flush(&mut out) {
+                        return write_fail();
                     }
-                    out.seq.push(if b.is_rev() {
-                        LC[x as usize]
-                    } else {
-                        UC[x as usize]
-                    });
-                } else {
-                    let (b, cd) = plp.bam_data_mut(e.node);
-                    if pileup_seq(
-                        &mut out.seq,
-                        &e,
-                        b,
-                        cd,
-                        pos,
-                        rf,
-                        &mut out.ins,
-                        &mut out.mods,
-                        &conf,
-                    )
-                    .is_err()
-                    {
-                        if !flush(&mut out) {
-                            return write_fail();
-                        }
-                        let _ = out.w.flush();
-                        return Ok(1);
-                    }
+                    let _ = out.w.flush();
+                    return Ok(1);
                 }
-                out.qual
-                    .push(if c + 33 < 126 { (c + 33) as u8 } else { 126 });
-                out.keep.push(j as u32);
-                cnt += 1;
-            }
+            };
             let buf = &mut out.buf;
             buf.push(b'\t');
             kputw(cnt, buf);

@@ -16,3 +16,29 @@ pub fn default_extra() -> usize {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     cores.min(DEFAULT_MAX_THREADS).saturating_sub(1)
 }
+
+/// Run `f` over `items` in contiguous chunks, one chunk per entry of `states` (each thread's own
+/// scratch state), on scoped threads; the first chunk runs on the calling thread. `items` keep
+/// their order, so per-item results can be read back in file order afterwards. With one state
+/// (or a single item) everything runs on the calling thread.
+pub fn chunked<T: Send, S: Send>(
+    items: &mut [T],
+    states: &mut [S],
+    f: impl Fn(&mut [T], &mut S) + Sync,
+) {
+    if items.is_empty() || states.is_empty() {
+        return;
+    }
+    let per = items.len().div_ceil(states.len()).max(1);
+    let mut jobs = items.chunks_mut(per).zip(states.iter_mut());
+    let Some((first, s0)) = jobs.next() else {
+        return;
+    };
+    std::thread::scope(|sc| {
+        let f = &f;
+        for (chunk, s) in jobs {
+            sc.spawn(move || f(chunk, s));
+        }
+        f(first, s0);
+    });
+}
