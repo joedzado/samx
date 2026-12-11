@@ -1862,10 +1862,11 @@
   "samtools_s": 0.1146
  },
  "view/1m-bgzf-fastq-to-bam": {
-  "at": "2026-12-06T03:37",
+  "at": "2026-12-11T19:39",
   "cmd": "samtools view --no-PG -b /large/chr20_2M_1.fq.gz",
   "cpus": "40-47",
-  "samtools_s": 8.0532
+  "md5": "f64b4203c4548b0b6467491d7523122e",
+  "samtools_s": 8.0522
  },
  "view/1m-fastq-to-sam": {
   "at": "2026-12-06T03:36",
@@ -2027,10 +2028,11 @@
   "samtools_s": 64.0668
  },
  "view/large-fetch-pairs-bed-to-bam": {
-  "at": "2026-12-06T04:03",
+  "at": "2026-12-11T19:45",
   "cmd": "samtools view --no-PG -P -b -L /data/small/view_bzp/chr20.bed /large/HG002.GRCh38.300x_chr20.bam",
   "cpus": "40-47",
-  "samtools_s": 1.5615
+  "md5": "4eb8800c05b1a6e1ad2e69057678be17",
+  "samtools_s": 1.5357
  },
  "view/large-fetch-pairs-to-sam": {
   "at": "2026-12-06T08:06",

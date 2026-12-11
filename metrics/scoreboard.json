@@ -1393,6 +1393,25 @@
     "windows": "green"
    }
   },
+  "view_bgzf": {
+   "cases": {
+    "pass": 41,
+    "total": 41
+   },
+   "ci": {},
+   "cross_read": "pass",
+   "flags": {
+    "covered": 0,
+    "missing": [],
+    "total": 0
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
+   "platforms": {
+    "linux": "green",
+    "windows": "pass"
+   }
+  },
   "view_bzp": {
    "cases": {
     "pass": 75,

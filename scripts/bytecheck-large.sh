@@ -49,7 +49,7 @@ CHECKS=(
   "reset|reset --no-PG -o out.bam $L/chr20_2M.bam"
   "import|import --no-PG -O bam -o out.bam -1 $L/chr20_2M_1.fq -2 $L/chr20_2M_2.fq"
   "fastq-gz|fastq -1 r1.fq.gz -2 r2.fq.gz -0 r0.fq.gz -s s.fq.gz $L/chr20_2M.byname.bam"
-  "split|split --no-PG -f out_%#.%. $L/chr20_2M.bam"
+  "split|split --no-PG -d NM -M 8 -u un.bam -f out_%!.%. $L/chr20_2M.bam"
   "depad|depad --no-PG -T $L/chr20_pad.fa -o out.bam $L/chr20_2M.padded.bam"
   "ampliconclip|ampliconclip --no-PG -O bam -b $L/chr20_amplicons.bed -o out.bam $L/chr20_2M.bam"
 )

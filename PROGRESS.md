@@ -33,11 +33,15 @@ deferred ones of a threaded writer (`sort::OtfIndex`, shared with sort's `Record
 the harness now compares raw bytes of every BGZF output whose decoded content matches samtools'
 exactly (`runner._raw_check`; samtools' raw md5 is stored as `<file>.rawmd5`), 23 new `view_bgzf`
 cases, and `scripts/bytecheck-large.sh` compares the md5 of every output file of 30 large-tier
-commands with samtools'.
+commands with samtools' (all identical; HG002 300x chr20 `view -1 -@ 0` and its `.bai`, from `index`
+or `view --write-index`, match samtools' md5s too). The `--no-PG` BAM view benches now check stdout
+md5. Perf: BAM-writing view benches went from ~0.69x to ~0.81x samtools single-threaded (~0.25x with
+default threads): byte identity needs htslib's compression level (libdeflate 7 for the default;
+noodles used 6). Before, only view differed: every other command's BGZF output already matched.
 
 PR #2 (scope 2-6) merged into main on 2026-12-06 and PR #3 (`view`: waves A-C, the parity-gap round,
-perf) on 2026-12-10. Since then `view` has the stderr round (below). Linux: **8456/8456 cases pass
-across 80 suites**, every in-scope flag covered, cross-read passes on every suite that writes
+perf) on 2026-12-10. Since then `view` has the stderr round (below). Linux: **8497/8497 cases pass
+across 81 suites** (BGZF byte identity round, 2026-12-11), every in-scope flag covered, cross-read passes on every suite that writes
 SAM/BAM/CRAM. fmt, clippy and cargo test clean.
 
 Stderr round (2026-12-10, Ravi "Fix stderr gaps"): the harness now stores samtools' stderr for every
