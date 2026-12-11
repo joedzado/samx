@@ -12,6 +12,48 @@ use noodles::{bam, bgzf, cram, sam};
 use crate::header::Header;
 use crate::index::bgzf::Reader as BgzfReader;
 
+/// `File::open`. On Windows a directory cannot be opened at all (access denied, or for a name
+/// ending in a separator an invalid name); there it fails as reading one fails on Linux, with
+/// EISDIR, so htslib's messages for a directory input follow.
+pub fn open_file<P: AsRef<Path>>(path: P) -> io::Result<File> {
+    File::open(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
+}
+
+/// `File::create`, failing with EISDIR for a directory on Windows as `open(O_WRONLY)` does on
+/// Linux (see [`open_file`]).
+pub fn create_file<P: AsRef<Path>>(path: P) -> io::Result<File> {
+    File::create(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
+}
+
+/// `std::fs::read`, failing with EISDIR for a directory on Windows (see [`open_file`]).
+pub fn read_file<P: AsRef<Path>>(path: P) -> io::Result<Vec<u8>> {
+    std::fs::read(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
+}
+
+/// What reading a directory opened on Linux gives: every read fails with EISDIR. For a code
+/// path that opens its input and only then reads, when [`open_file`] failed with EISDIR.
+pub struct DirReader;
+
+impl Read for DirReader {
+    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        Err(crate::hts_log::os_error(crate::hts_log::EISDIR))
+    }
+}
+
+fn dir_error(path: &Path, e: io::Error) -> io::Error {
+    if cfg!(windows) && e.raw_os_error().is_some() && path.is_dir() {
+        crate::hts_log::os_error(crate::hts_log::EISDIR)
+    } else {
+        e
+    }
+}
+
+/// A directory separator in a path: `/`, and on Windows also `\`. Where htslib and samtools
+/// take a file's base name after the last `/`, a Windows path is split at either.
+pub fn is_path_sep(b: u8) -> bool {
+    b == b'/' || (cfg!(windows) && b == b'\\')
+}
+
 /// Path value samtools uses for stdin/stdout.
 pub const STDIO: &str = "-";
 
@@ -117,7 +159,7 @@ pub(crate) fn open_input_send(path: &str) -> io::Result<Box<dyn BufRead + Send>>
     }
     // The error keeps its errno but displays as `strerror` alone, as the commands print it
     // after their own `: `.
-    let mut file = File::open(Path::new(path)).map_err(crate::hts_log::from_os)?;
+    let mut file = open_file(path).map_err(crate::hts_log::from_os)?;
     // `bgzf_check_EOF`, for the BAM header reader of whatever reads this input (the error of
     // a directory only shows on the first read).
     crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut file));
@@ -682,7 +724,7 @@ impl AlignmentReader {
 fn sam_header(mut text: Vec<u8>, fai_list: Option<&Path>) -> io::Result<Header> {
     let has_sq = text.starts_with(b"@SQ\t") || text.windows(5).any(|w| w == b"\n@SQ\t");
     if let (false, Some(list)) = (has_sq, fai_list)
-        && let Ok(data) = std::fs::read(list)
+        && let Ok(data) = crate::io::read_file(list)
     {
         if !text.is_empty() && !text.ends_with(b"\n") {
             text.push(b'\n');
@@ -770,10 +812,10 @@ pub fn open_output(path: &str) -> io::Result<Output> {
     if path == STDIO {
         Ok(Box::new(BufWriter::with_capacity(1 << 16, io::stdout())))
     } else {
-        let file = File::create(Path::new(path)).map_err(|e| {
+        let file = create_file(path).map_err(|e| {
             let msg = format!("failed to open \"{path}\" for writing: {e}");
             // The errno stays with the error (`hts_log::errno_of`).
-            match e.raw_os_error() {
+            match crate::hts_log::errno_of(&e) {
                 Some(code) => io::Error::new(e.kind(), crate::hts_log::Errno::with_text(code, msg)),
                 None => io::Error::new(e.kind(), msg),
             }

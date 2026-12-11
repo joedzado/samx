@@ -76,7 +76,7 @@ pub(crate) fn hopen(name: &str) -> io::Result<File> {
     if path == "-" {
         stdin_file()
     } else {
-        File::open(path)
+        samx_core::io::open_file(path)
     }
 }
 

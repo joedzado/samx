@@ -89,7 +89,7 @@ fn missing_out_reference(file_name: &str, path: Option<&str>, s: &Settings) -> R
             .chain(s.ga.reference.iter());
     use samx_core::hts_log;
     for r in refs {
-        let e = match std::fs::File::open(r) {
+        let e = match samx_core::io::open_file(r) {
             Ok(_) => continue,
             Err(e) => hts_log::errno_text(&e),
         };
@@ -691,7 +691,7 @@ fn run_inner(argv: &[String]) -> Result<u8, Exit> {
         }
     } else {
         if let Some(f) = &s.fn_out {
-            match std::fs::File::create(f) {
+            match samx_core::io::create_file(f) {
                 Ok(h) => count_file = Some(h),
                 Err(e) => {
                     error_io(format!("can't create \"{f}\""), &e);
@@ -856,12 +856,12 @@ fn run_records(
     let fail = |e: std::io::Error| -> Exit {
         // `check_sam_write1`, then `stream_view`'s read error, both with htslib's errno.
         if let Some(w) = e.get_ref().and_then(|x| x.downcast_ref::<WriteFailed>()) {
-            let suffix = match w.err.raw_os_error() {
-                Some(_) => format!(": {}", errno_text(&w.err)),
-                None if cram_write::encode_failed_at_write(&w.err) => {
-                    format!(": {}", cram_write::ENCODE_FAILURE_ERRNO)
-                }
-                None => String::new(),
+            let suffix = if samx_core::hts_log::is_os_error(&w.err) {
+                format!(": {}", errno_text(&w.err))
+            } else if cram_write::encode_failed_at_write(&w.err) {
+                format!(": {}", cram_write::ENCODE_FAILURE_ERRNO)
+            } else {
+                String::new()
             };
             let name = if w.un {
                 s.fn_un_out.as_deref()
@@ -896,9 +896,10 @@ fn run_records(
             // A CRAM reference that could not be loaded: the lookup's errno.
             format!(": {msg}")
         } else {
-            match e.raw_os_error() {
-                Some(_) => format!(": {}", errno_text(&e)),
-                None => String::new(),
+            if samx_core::hts_log::is_os_error(&e) {
+                format!(": {}", errno_text(&e))
+            } else {
+                String::new()
             }
         };
         error(format!("error reading file \"{}\"{suffix}", s.fn_in));
@@ -1056,7 +1057,7 @@ fn count_needs_core_fields_only(s: &Settings) -> bool {
 /// errno behind, else empty.
 fn expr_io_error(m: String) -> std::io::Error {
     if m == "ENOENT" {
-        std::io::Error::from_raw_os_error(2)
+        samx_core::hts_log::os_error(2)
     } else {
         std::io::Error::other(String::new())
     }

@@ -11,7 +11,6 @@ pub mod model;
 pub mod plp;
 mod tab;
 
-use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::sync::{Condvar, Mutex};
 
@@ -383,7 +382,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
                     }
                 }
             }
-            _ if ch == 'o' => match File::create(&v) {
+            _ if ch == 'o' => match samx_core::io::create_file(&v) {
                 Ok(_) => out_path = Some(v),
                 Err(e) => {
                     eprintln!("{v}: {}", samx_core::sort::errno_text(&e));
@@ -535,7 +534,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
     };
 
     let sink: Box<dyn Write> = match &out_path {
-        Some(path) => match File::create(path) {
+        Some(path) => match samx_core::io::create_file(path) {
             Ok(f) => Box::new(f),
             Err(e) => {
                 eprintln!("{path}: {}", samx_core::sort::errno_text(&e));

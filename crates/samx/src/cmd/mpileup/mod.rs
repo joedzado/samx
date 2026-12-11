@@ -13,7 +13,6 @@ pub mod fuzzing;
 pub(crate) mod util;
 
 use std::collections::HashSet;
-use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::rc::Rc;
 
@@ -251,7 +250,7 @@ fn build_auxlist(conf: &mut Conf, s: &str) {
 
 /// `read_file_list` (lines read with `fgets` into 1024 bytes).
 fn read_file_list(path: &str) -> Option<Vec<String>> {
-    let data = match std::fs::read(path) {
+    let data = match samx_core::io::read_file(path) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("{path}: {}", samx_core::sort::errno_text(&e));
@@ -312,7 +311,7 @@ fn read_file_list(path: &str) -> Option<Vec<String>> {
 
 /// `-G`: whitespace-separated read group names (`fscanf("%1023s")`).
 fn read_rg_file(path: &str) -> Option<HashSet<Vec<u8>>> {
-    let data = std::fs::read(path).ok()?;
+    let data = samx_core::io::read_file(path).ok()?;
     let mut set = HashSet::new();
     for tok in data
         .split(|b| matches!(b, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r'))
@@ -1037,7 +1036,7 @@ fn mpileup(
     );
     let h0 = inputs[0].header.clone();
     let w: Box<dyn Write> = match &conf.output {
-        Some(p) => match File::create(p) {
+        Some(p) => match samx_core::io::create_file(p) {
             Ok(f) => Box::new(f),
             Err(e) => {
                 eprintln!(

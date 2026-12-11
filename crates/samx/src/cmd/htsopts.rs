@@ -443,7 +443,6 @@ pub fn add_fmt_option(opts: &mut Vec<(String, String)>, arg: &str) -> bool {
 /// `read` of up to the file's block size (128 KiB at most), taken here as that much of the file.
 /// For a pipe that amount is not known and no warning is given.
 pub fn apply_block_size(in_opts: &[(String, String)], path: &str, has_hfile: bool) {
-    use std::os::unix::fs::MetadataExt;
     for (_, val) in in_opts.iter().filter(|(n, _)| n == "block_size") {
         if !has_hfile {
             samx_core::hts_log::warning("hts_set_opt", "Cannot change block size for this format");
@@ -456,7 +455,13 @@ pub fn apply_block_size(in_opts: &[(String, String)], path: &str, has_hfile: boo
         else {
             continue;
         };
-        let cap = match m.blksize() {
+        // Windows has no st_blksize; use what Linux filesystems report, where the expected
+        // outputs come from.
+        #[cfg(unix)]
+        let blksize = std::os::unix::fs::MetadataExt::blksize(&m);
+        #[cfg(not(unix))]
+        let blksize = 4096;
+        let cap = match blksize {
             0 => 128 * 1024,
             b => b.min(128 * 1024),
         };
@@ -815,7 +820,7 @@ pub fn hopen_exec_format_error(path: &str) -> bool {
     if path == "-" {
         return false;
     }
-    let Ok(f) = std::fs::File::open(path) else {
+    let Ok(f) = samx_core::io::open_file(path) else {
         return false;
     };
     let mut head = Vec::with_capacity(2048);
@@ -857,7 +862,7 @@ pub fn garbage_text_input(path: &str) -> bool {
     if path == "-" {
         return false;
     }
-    let Ok(f) = std::fs::File::open(path) else {
+    let Ok(f) = samx_core::io::open_file(path) else {
         return false;
     };
     let mut raw = Vec::new();
@@ -902,10 +907,7 @@ pub fn errno_str(s: &str) -> String {
             }
         }
     }
-    if let Some(p) = t.find(" (os error") {
-        t = &t[..p];
-    }
-    t.to_string()
+    samx_core::hts_log::strip_os_error(t)
 }
 
 /// [`errno_str`] of an I/O error.

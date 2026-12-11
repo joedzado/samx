@@ -243,7 +243,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
             }
             't' => args.tlen_adj = htsopts::atoi(&optarg),
             's' => use_sample_name = true,
-            'o' => match std::fs::File::create(&optarg) {
+            'o' => match samx_core::io::create_file(&optarg) {
                 Ok(f) => out = Some(f),
                 Err(e) => {
                     eprintln!("{optarg}: {}", samx_core::sort::errno_text(&e));
@@ -353,7 +353,10 @@ fn sample_name(header: &Header) -> Option<Vec<u8>> {
 /// The file name without its directory and a `.bam` / `.sam` / `.cram` suffix.
 fn name_from_path(path: &str) -> Vec<u8> {
     let b = path.as_bytes();
-    let start = b.iter().rposition(|&c| c == b'/').map_or(0, |p| p + 1);
+    let start = b
+        .iter()
+        .rposition(|&c| samx_core::io::is_path_sep(c))
+        .map_or(0, |p| p + 1);
     let rest = &b[start..];
     let mut end = rest.len();
     if let Some(dot) = rest.iter().rposition(|&c| c == b'.') {

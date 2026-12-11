@@ -3,7 +3,6 @@
 
 mod getopt;
 
-use std::fs::File;
 use std::io::Write;
 
 use anyhow::Result;
@@ -33,11 +32,7 @@ fn error(msg: impl std::fmt::Display) {
 }
 
 fn errno_text(e: &std::io::Error) -> String {
-    let s = e.to_string();
-    match s.find(" (os error") {
-        Some(p) => s[..p].to_string(),
-        None => s,
-    }
+    samx_core::hts_log::errno_text(e)
 }
 
 /// samtools' `parse_int_value`: `strtol(…, 10)` that must consume the whole string and fit an
@@ -67,7 +62,7 @@ fn write_index(path: &str, bytes: &[u8]) -> std::io::Result<()> {
         out.write_all(bytes)?;
         out.flush()
     } else {
-        let mut f = File::create(path)?;
+        let mut f = samx_core::io::create_file(path)?;
         f.write_all(bytes)?;
         f.sync_all().or(Ok(()))
     }
@@ -86,7 +81,7 @@ fn index_cram(input: &str, fn_idx: Option<&str>) -> bool {
     let file: Box<dyn Write> = match if out == "-" {
         Ok(Box::new(std::io::stdout().lock()) as Box<dyn Write>)
     } else {
-        File::create(&out).map(|f| Box::new(f) as Box<dyn Write>)
+        samx_core::io::create_file(&out).map(|f| Box::new(f) as Box<dyn Write>)
     } {
         Ok(f) => f,
         Err(e) => {
@@ -98,7 +93,7 @@ fn index_cram(input: &str, fn_idx: Option<&str>) -> bool {
     let built = if input == "-" {
         build_crai(std::io::BufReader::new(std::io::stdin().lock()))
     } else {
-        match File::open(input) {
+        match samx_core::io::open_file(input) {
             Ok(f) => build_crai(std::io::BufReader::with_capacity(1 << 16, f)),
             Err(e) => {
                 error(format!("failed to open \"{input}\": {}", errno_text(&e)));
@@ -308,17 +303,17 @@ mod tests {
         let s = |p: &std::path::Path| p.to_str().unwrap().to_string();
         assert_eq!(run(&[s(&a), s(&b)]).unwrap(), 1, "two inputs need -M");
         assert_eq!(run(&["-M".into(), s(&a), s(&b)]).unwrap(), 0);
-        let bai_a = std::fs::read(d.join("a.bam.bai")).unwrap();
+        let bai_a = samx_core::io::read_file(d.join("a.bam.bai")).unwrap();
         assert!(bai_a.starts_with(b"BAI\x01"));
         assert!(d.join("b b.bam.bai").exists());
         assert_eq!(run(&["-c".into(), s(&a)]).unwrap(), 0);
-        let csi = std::fs::read(d.join("a.bam.csi")).unwrap();
+        let csi = samx_core::io::read_file(d.join("a.bam.csi")).unwrap();
         assert!(csi.starts_with(b"\x1f\x8b\x08\x04"));
         // An existing index as the second argument is overwritten (legacy synopsis).
         let other = d.join("x.bai");
         std::fs::write(&other, b"BAI\x01junk").unwrap();
         assert_eq!(run(&[s(&a), s(&other)]).unwrap(), 0);
-        assert_eq!(std::fs::read(&other).unwrap(), bai_a);
+        assert_eq!(samx_core::io::read_file(&other).unwrap(), bai_a);
         // -M with -o and two inputs is an error.
         assert_eq!(
             run(&["-M".into(), "-o".into(), s(&other), s(&a), s(&b)]).unwrap(),

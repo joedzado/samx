@@ -92,8 +92,12 @@ iterations stay cheap in tokens.
   auth.docker.io and there is no IPv6 route).
 - **Windows VM**: dockur/windows (Windows 11 Enterprise evaluation, downloaded from Microsoft — Ravi
   approved), 8 cores, 16 GB RAM, 96 GB disk, under `/data/shared/samx-win`. OpenSSH on helium's
-  `localhost:2223`, Rust MSVC + uv installed by `oem/setup.ps1`. Driven from helium with
-  `uv run verify remote win run`; from the Mac via `scripts/hx`.
+  `localhost:2223` (SSH shell cmd.exe), Rust MSVC + uv installed by `oem/setup.ps1`, which also sets
+  the UTF-8 code page and UTC (an 8 h clock skew made cargo skip rebuilding synced files). Driven
+  from helium with `uv run verify remote win run` in a checkout that has `.git`; from the Mac via
+  `scripts/hx`. Files on `/data/shared` inherit ACLs that rootless Docker cannot map: the VM's
+  `storage/` has none, dnsmasq gets its upstream from `DNSMASQ_OPTS`, and the SSH key is mode 600
+  without ACL.
 - **No GitHub Actions workflow files** until the release pipeline exists: pushes must not use Actions
   minutes. GitHub only hosts the code and PRs.
 - macOS is not tested until the release pipeline (the Mac runs nothing heavy).

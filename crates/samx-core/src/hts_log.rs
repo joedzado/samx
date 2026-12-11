@@ -8,13 +8,99 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 
-/// C `strerror` text of an I/O error (Rust's ` (os error N)` suffix dropped).
+/// C `strerror` text of an I/O error (Rust's ` (os error N)` suffix dropped). On Windows an OS
+/// error is a Win32 code: it shows as glibc's text for the errno Linux would have set, since the
+/// expected outputs come from Linux samtools.
 pub fn errno_text(e: &io::Error) -> String {
-    let s = e.to_string();
-    match s.find(" (os error") {
-        Some(p) => s[..p].to_string(),
-        None => s,
+    #[cfg(windows)]
+    if let Some(errno) = e.raw_os_error().and_then(win32_errno) {
+        return strerror(errno);
     }
+    strip_os_error(&e.to_string())
+}
+
+/// `s` (an I/O error's text, perhaps after a prefix such as `path: `) without Rust's
+/// ` (os error N)` suffix; on Windows the message of a known Win32 code becomes glibc's text for
+/// its errno, as in [`errno_text`].
+pub fn strip_os_error(s: &str) -> String {
+    match s.find(" (os error ") {
+        Some(p) => {
+            #[cfg(windows)]
+            if let Some(code) = s[p + 11..]
+                .strip_suffix(')')
+                .and_then(|n| n.parse::<i32>().ok())
+                && let Some(errno) = win32_errno(code)
+            {
+                // Rust's message for `code` ends the text; what comes before it is a prefix.
+                let os = io::Error::from_raw_os_error(code).to_string();
+                let os = os.find(" (os error ").map_or(&os[..], |q| &os[..q]);
+                let prefix = s[..p].strip_suffix(os).unwrap_or("");
+                return format!("{prefix}{}", strerror(errno));
+            }
+            s[..p].to_string()
+        }
+        None => s.to_string(),
+    }
+}
+
+/// An I/O error with (Linux) errno `code`, as `io::Error::from_raw_os_error(code)` makes it on
+/// Unix. On Windows a raw OS error is a Win32 code, so this is an [`Errno`] carrying the errno and
+/// glibc's text instead ([`errno_of`] and [`is_os_error`] still see it).
+pub fn os_error(code: i32) -> io::Error {
+    #[cfg(unix)]
+    {
+        io::Error::from_raw_os_error(code)
+    }
+    #[cfg(not(unix))]
+    {
+        let kind = match code {
+            ENOENT => io::ErrorKind::NotFound,
+            13 => io::ErrorKind::PermissionDenied,
+            EINVAL => io::ErrorKind::InvalidInput,
+            32 => io::ErrorKind::BrokenPipe,
+            _ => io::ErrorKind::Other,
+        };
+        io::Error::new(
+            kind,
+            Errno {
+                code,
+                text: strerror(code),
+                os: true,
+            },
+        )
+    }
+}
+
+/// Whether `e` is an OS error (it carries an errno that htslib's messages would show): a raw OS
+/// error, or one made by [`os_error`] on Windows.
+pub fn is_os_error(e: &io::Error) -> bool {
+    e.raw_os_error().is_some()
+        || e.get_ref()
+            .and_then(|i| i.downcast_ref::<Errno>())
+            .is_some_and(|x| x.os)
+}
+
+/// The errno Linux sets where Windows reports Win32 error `code` (the CRT's `_dosmaperr`
+/// mapping, with Linux's choices where they differ); `None` for codes without one.
+#[cfg(windows)]
+pub fn win32_errno(code: i32) -> Option<i32> {
+    Some(match code {
+        // FILE_NOT_FOUND, PATH_NOT_FOUND, INVALID_DRIVE, NO_MORE_FILES, BAD_NETPATH,
+        // BAD_NET_NAME, INVALID_NAME, BAD_PATHNAME, FILENAME_EXCED_RANGE
+        2 | 3 | 15 | 18 | 53 | 67 | 123 | 161 | 206 => ENOENT,
+        4 => 24,                     // TOO_MANY_OPEN_FILES: EMFILE
+        5 | 16 | 19 | 32 | 33 => 13, // ACCESS_DENIED, CURRENT_DIRECTORY, WRITE_PROTECT, SHARING/LOCK_VIOLATION: EACCES
+        6 => 9,                      // INVALID_HANDLE: EBADF
+        8 | 14 => 12,                // NOT_ENOUGH_MEMORY, OUTOFMEMORY: ENOMEM
+        17 => 18,                    // NOT_SAME_DEVICE: EXDEV
+        80 | 183 => 17,              // FILE_EXISTS, ALREADY_EXISTS: EEXIST
+        87 | 131 => EINVAL,          // INVALID_PARAMETER, NEGATIVE_SEEK
+        109 | 232 => 32,             // BROKEN_PIPE, NO_DATA: EPIPE
+        112 => 28,                   // DISK_FULL: ENOSPC
+        145 => 39,                   // DIR_NOT_EMPTY: ENOTEMPTY
+        267 => 20,                   // DIRECTORY (a file where a directory was named): ENOTDIR
+        _ => return None,
+    })
 }
 
 /// An OS error that keeps its `errno` but displays as `strerror` alone, so a command that prints
@@ -23,12 +109,18 @@ pub fn errno_text(e: &io::Error) -> String {
 pub struct Errno {
     pub code: i32,
     text: String,
+    /// Made by [`os_error`] (stands for a raw OS error on Windows).
+    os: bool,
 }
 
 impl Errno {
     /// An error with errno `code` that displays as `text`.
     pub fn with_text(code: i32, text: String) -> Self {
-        Self { code, text }
+        Self {
+            code,
+            text,
+            os: false,
+        }
     }
 }
 
@@ -42,21 +134,31 @@ impl std::error::Error for Errno {}
 
 /// `e` as an [`Errno`]-carrying error when it is an OS error (else unchanged).
 pub fn from_os(e: io::Error) -> io::Error {
-    match e.raw_os_error() {
+    match raw_errno(&e) {
         Some(code) => io::Error::new(
             e.kind(),
             Errno {
                 code,
                 text: errno_text(&e),
+                os: false,
             },
         ),
         None => e,
     }
 }
 
+/// The errno of a raw OS error (on Windows, of its Win32 code; codes [`win32_errno`] does not
+/// know count as EINVAL, as in the CRT).
+pub fn raw_errno(e: &io::Error) -> Option<i32> {
+    let code = e.raw_os_error()?;
+    #[cfg(windows)]
+    let code = win32_errno(code).unwrap_or(EINVAL);
+    Some(code)
+}
+
 /// The `errno` of an error made by [`from_os`] (or a plain OS error).
 pub fn errno_of(e: &io::Error) -> Option<i32> {
-    e.raw_os_error().or_else(|| {
+    raw_errno(e).or_else(|| {
         let inner = e.get_ref()?;
         if inner.is::<ReferenceLoadFailed>() {
             return Some(EINVAL);
@@ -96,9 +198,72 @@ pub const EISDIR: i32 = 21;
 pub const EINVAL: i32 = 22;
 pub const ENOEXEC: i32 = 8;
 
-/// `strerror` of a few errno values the diagnostics name.
+/// `strerror(code)` for a (Linux) errno.
 pub fn strerror(code: i32) -> String {
-    errno_text(&io::Error::from_raw_os_error(code))
+    #[cfg(unix)]
+    {
+        strip_os_error(&io::Error::from_raw_os_error(code).to_string())
+    }
+    #[cfg(not(unix))]
+    {
+        glibc_strerror(code)
+    }
+}
+
+/// glibc's `strerror` text, for platforms whose own differs.
+#[cfg(not(unix))]
+fn glibc_strerror(code: i32) -> String {
+    const TEXT: [&str; 41] = [
+        "Success",
+        "Operation not permitted",
+        "No such file or directory",
+        "No such process",
+        "Interrupted system call",
+        "Input/output error",
+        "No such device or address",
+        "Argument list too long",
+        "Exec format error",
+        "Bad file descriptor",
+        "No child processes",
+        "Resource temporarily unavailable",
+        "Cannot allocate memory",
+        "Permission denied",
+        "Bad address",
+        "Block device required",
+        "Device or resource busy",
+        "File exists",
+        "Invalid cross-device link",
+        "No such device",
+        "Not a directory",
+        "Is a directory",
+        "Invalid argument",
+        "Too many open files in system",
+        "Too many open files",
+        "Inappropriate ioctl for device",
+        "Text file busy",
+        "File too large",
+        "No space left on device",
+        "Illegal seek",
+        "Read-only file system",
+        "Too many links",
+        "Broken pipe",
+        "Numerical argument out of domain",
+        "Numerical result out of range",
+        "Resource deadlock avoided",
+        "File name too long",
+        "No locks available",
+        "Function not implemented",
+        "Directory not empty",
+        "Too many levels of symbolic links",
+    ];
+    match code {
+        0..=40 => TEXT[code as usize].to_string(),
+        74 => "Bad message".to_string(),
+        75 => "Value too large for defined data type".to_string(),
+        84 => "Invalid or incomplete multibyte or wide character".to_string(),
+        95 => "Operation not supported".to_string(),
+        _ => format!("Unknown error {code}"),
+    }
 }
 
 /// `hts_log_error` / `hts_log_warning`: the message goes to stderr as `[E::func] msg`.
@@ -202,7 +367,9 @@ pub fn check_eof<F: Read + Seek>(f: &mut F) -> Option<bool> {
         match f.seek(SeekFrom::End(-28)) {
             Ok(_) => {}
             // htslib: a file shorter than 28 bytes (EINVAL) simply has no EOF block.
-            Err(e) if e.kind() == io::ErrorKind::InvalidInput => return Some(false),
+            Err(e) if e.kind() == io::ErrorKind::InvalidInput || raw_errno(&e) == Some(EINVAL) => {
+                return Some(false);
+            }
             Err(_) => return None,
         }
         let mut buf = [0u8; 28];
@@ -226,7 +393,7 @@ pub fn check_eof_path(path: &str) -> Option<bool> {
     if path == "-" {
         return check_eof_stdin();
     }
-    check_eof(&mut File::open(Path::new(path)).ok()?)
+    check_eof(&mut crate::io::open_file(Path::new(path)).ok()?)
 }
 
 #[cfg(unix)]
@@ -238,7 +405,19 @@ fn check_eof_stdin() -> Option<bool> {
     check_eof(&mut *f)
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn check_eof_stdin() -> Option<bool> {
+    use std::os::windows::io::AsHandle;
+    // A duplicate of standard input's handle shares its file position (restored by
+    // `check_eof`). Only a regular file is sought; a pipe or console counts as not seekable.
+    let mut f = File::from(io::stdin().as_handle().try_clone_to_owned().ok()?);
+    if !f.metadata().ok()?.is_file() {
+        return None;
+    }
+    check_eof(&mut f)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn check_eof_stdin() -> Option<bool> {
     None
 }
@@ -348,7 +527,7 @@ pub fn idx_load_failed(idx: &Path) {
 }
 
 fn idx_errno(idx: &Path) -> i32 {
-    let mut f = match File::open(idx) {
+    let mut f = match crate::io::open_file(idx) {
         Ok(f) => f,
         Err(e) => return errno_of(&e).unwrap_or(ENOENT),
     };
@@ -359,7 +538,7 @@ fn idx_errno(idx: &Path) -> i32 {
     };
     let mut magic = [0u8; 4];
     let got = if n == 2 && head == [0x1f, 0x8b] {
-        let Ok(f) = File::open(idx) else {
+        let Ok(f) = crate::io::open_file(idx) else {
             return ENOENT;
         };
         let mut r = crate::index::bgzf::Reader::new(std::io::BufReader::new(f));
@@ -371,7 +550,7 @@ fn idx_errno(idx: &Path) -> i32 {
             }
         }
     } else {
-        let Ok(mut f) = File::open(idx) else {
+        let Ok(mut f) = crate::io::open_file(idx) else {
             return ENOENT;
         };
         match crate::index::bgzf::read_full(&mut f, &mut magic) {

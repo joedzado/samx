@@ -2,7 +2,23 @@
 
 Times are IST.
 
-## Current step (2026-12-10)
+## Current step (2026-12-11)
+Windows round (2026-12-11, Ravi "Done, try the Windows gate"): the helium VM runs (Ravi gave `ravi` an
+ACL on /dev/kvm). Full verify on Windows 11: **8424/8456**; Linux stays 8456/8456 with cross-read.
+The 32 left need `/dev/stdin` or `/dev/null` (bedcov `-H`, coverage/depth/mpileup file lists naming
+them), `sh` (reheader `-c` running grep/sed/awk/cat), or ~60 GB of RAM (mpileup `large-seq-E`: htslib
+and samx both allocate two banded BAQ matrices for its 1 Mb read; the VM has 16 GB). How to gate them
+is Ravi's call (open question below).
+Fixed for Windows: errno text (Win32 codes map to the errno Linux sets and glibc's `strerror`,
+`hts_log::{errno_text, strip_os_error, os_error}`; samx's own errno-built errors no longer read as
+Win32 codes); a directory input fails like Linux's (EISDIR, `samx_core::io::{open_file, create_file,
+read_file}`); base names split at `\` too (`io::is_path_sep`: split, merge `-r`, CRAM read-name
+prefixes, ampliconstats, `.crai` lookup); dict's `UR:` without the `\\?\` prefix; a seekable stdin's
+EOF check; reheader's temp dir; `blksize` (Unix only). Harness: Windows paths samx prints are compared
+with `/` (`normalize.win_paths`), the sync tar is PAX, the VM's SSH shell is cmd.exe. VM fixes (in
+`oem/setup.ps1`): DNS (dnsmasq could not read resolv.conf: `DNSMASQ_OPTS` in compose.yml), UTF-8 code
+page (tar rejected `出力`), UTC clock (read as US Pacific it ran 8 h ahead, so cargo skipped rebuilds).
+
 PR #2 (scope 2-6) merged into main on 2026-12-06 and PR #3 (`view`: waves A-C, the parity-gap round,
 perf) on 2026-12-10. Since then `view` has the stderr round (below). Linux: **8456/8456 cases pass
 across 80 suites**, every in-scope flag covered, cross-read passes on every suite that writes
@@ -25,9 +41,8 @@ stats CRAM threads x2), reheader in-place sizes that include samx's `@PG` (x2, K
 names with a pid/time/temp path (reheader command-fails, markdup supp-tmp-bad-dir).
 
 Gate status:
-- Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
-  which waits on helium's admin. The one Actions smoke run (925/925, run 47414358632) predates
-  scope 5-6 and does not count.
+- Conformance (Linux): green. **Windows: red**, 8424/8456 on the helium VM (2026-12-11); the 32
+  left need Unix-only features or 60 GB of RAM (see above).
 - Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): refuzzed after the stderr round,
   35 targets on the final code; 32 clean, 3 SAM targets crashed on the FLAG bug (fixed, regressions
   in `fuzz/regressions/{sam_fast,sam_records,stats_records}`) and ran 30 min clean on the fix (with read_alignment).
@@ -80,8 +95,8 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-A PR `view` -> main when Ravi approves. Windows stays deferred (its strerror texts may need a look
-under the stderr gate).
+Ravi's decision on the 32 Windows cases, then the Windows gate, then a PR `view` -> main when he
+approves.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -93,7 +108,9 @@ under the stderr gate).
 - Windows VM: `/data/shared/samx-win` (`compose.yml`, `oem/setup.ps1`, password in `.env`, mode 600).
   Start with `cd /data/shared/samx-win && docker compose up -d` (with env.sh sourced). First boot
   downloads the Windows 11 Enterprise evaluation ISO and installs OpenSSH, VS Build Tools, Rust, uv.
-  SSH from helium: `ssh -p 2223 -i /data/shared/samx-env/ssh/id_ed25519 samx@localhost`.
+  SSH from helium: `ssh -p 2223 -i /data/shared/samx-env/ssh/id_ed25519 samx@localhost` (cmd.exe).
+  The verify needs a helium copy with `.git` (it lists files with git); the VM must be on UTC or
+  cargo misses edits. Web console: `ssh -L 18006:127.0.0.1:8006 helium`, then http://localhost:18006.
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions
@@ -138,3 +155,5 @@ under the stderr gate).
 
 ## Open questions for Ravi
 - May samx offer the noodles patches upstream (each `vendor/*/SAMX_PATCH.md` entry)?
+- Windows gate: how to count the 32 cases that need `/dev/stdin`, `/dev/null`, `sh` or ~60 GB of RAM
+  (mark them Linux-only, emulate `/dev/stdin`/`/dev/null` in samx on Windows, or give the VM more RAM).

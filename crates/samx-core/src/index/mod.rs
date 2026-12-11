@@ -18,7 +18,6 @@ mod hts_idx;
 mod khash;
 pub(crate) mod records;
 
-use std::fs::File;
 use std::io::{self, BufReader, Read};
 
 /// libdeflate's CRC-32 (zlib polynomial).
@@ -83,9 +82,9 @@ pub fn build_from_path(path: &str, opts: BuildOptions) -> Result<Vec<u8>, BuildE
     if path == "-" {
         return build(io::stdin().lock(), opts);
     }
-    let mut f = File::open(path).map_err(BuildError::Open)?;
+    let mut f = crate::io::open_file(path).map_err(BuildError::Open)?;
     if f.metadata().is_ok_and(|m| m.is_dir()) {
-        return Err(BuildError::Open(io::Error::from_raw_os_error(21)));
+        return Err(BuildError::Open(crate::hts_log::os_error(21)));
     }
     crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut f));
     // A file can be handed to a read-ahead thread (htslib's multithreaded BGZF reader), which
@@ -335,7 +334,7 @@ pub fn nonexistent_or_index(path: &str) -> bool {
             return false;
         }
     } else {
-        let Ok(f) = File::open(path) else {
+        let Ok(f) = crate::io::open_file(path) else {
             return true;
         };
         if f.take(1 << 16).read_to_end(&mut buf).is_err() {
@@ -415,7 +414,7 @@ mod tests {
         let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tests/data/small")
             .join(name);
-        std::fs::read(p).unwrap()
+        crate::io::read_file(p).unwrap()
     }
 
     fn opts(min_shift: i32, threads: i32) -> BuildOptions {

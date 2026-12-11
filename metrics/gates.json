@@ -1,6 +1,6 @@
 {
  "windows": {
-  "status": "deferred",
-  "reason": "full gate waits on the helium VM (kvm access needs the admin). One manual Actions smoke run on 2026-12-05 passed 925/925 cases on windows-latest (run 47414358632); a smoke run does not count as the gate"
+  "status": "red",
+  "reason": "full run on the helium VM (Windows 11, 2026-12-11) passes 8424/8456; the 32 left need /dev/stdin, /dev/null or sh (reheader -c), or 60 GB of RAM (mpileup/large-seq-E); how to gate those is Ravi's decision"
  }
 }

@@ -55,9 +55,9 @@ fn open_stream(path: &str) -> io::Result<(Box<dyn Read + Send>, Option<bool>)> {
         let eof = crate::hts_log::check_eof_path(path);
         return Ok((Box::new(io::stdin()), eof));
     }
-    let mut f = File::open(path).map_err(crate::hts_log::from_os)?;
+    let mut f = crate::io::open_file(path).map_err(crate::hts_log::from_os)?;
     if f.metadata().is_ok_and(|m| m.is_dir()) {
-        return Err(crate::hts_log::from_os(io::Error::from_raw_os_error(21)));
+        return Err(crate::hts_log::from_os(crate::hts_log::os_error(21)));
     }
     let eof = crate::hts_log::check_eof(&mut f);
     Ok((Box::new(f), eof))
@@ -441,7 +441,7 @@ pub struct TempReader {
 impl TempReader {
     /// Open and skip the header. `threads` > 0 inflates on that many worker threads.
     pub fn open(path: &std::path::Path, n_targets: i32, threads: i32) -> io::Result<Self> {
-        let f = File::open(path)?;
+        let f = crate::io::open_file(path)?;
         let mut r = BgzfReader::with_threads(BufReader::with_capacity(1 << 16, f), threads);
         read_bam_header(&mut r).map_err(|(e, _)| e)?;
         Ok(Self { r, n_targets })

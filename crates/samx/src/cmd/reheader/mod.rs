@@ -216,9 +216,9 @@ fn open_raw(path: &str) -> io::Result<Box<dyn Read>> {
     if path == "-" {
         return Ok(Box::new(io::stdin()));
     }
-    let f = File::open(path)?;
+    let f = samx_core::io::open_file(path)?;
     if f.metadata().is_ok_and(|m| m.is_dir()) {
-        return Err(io::Error::from_raw_os_error(21));
+        return Err(samx_core::hts_log::os_error(21));
     }
     Ok(Box::new(f))
 }
@@ -297,7 +297,13 @@ fn looks_like_sam(s: &[u8]) -> bool {
 /// `external_reheader`: write `ih` as SAM to a temporary file, run `( CMD ) < tmp` and read the
 /// header it prints. `None` after printing the reason.
 fn external_reheader(ih: &Header, cmd: &str) -> Option<Header> {
-    let dir = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".to_string());
+    // Windows has no /tmp: its temporary directory instead.
+    let default = if cfg!(windows) {
+        std::env::temp_dir().display().to_string()
+    } else {
+        "/tmp".to_string()
+    };
+    let dir = std::env::var("TMPDIR").unwrap_or(default);
     let (path, mut f) = match make_temp(&dir) {
         Ok(x) => x,
         Err(e) => {
@@ -495,7 +501,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         // Plain text that htslib does not detect as SAM has no header to read.
         let not_sam = r.format() == samx_core::io::Format::Sam
             && hdr_name != "-"
-            && std::fs::File::open(hdr_name)
+            && samx_core::io::open_file(hdr_name)
                 .and_then(|f| {
                     let mut head = Vec::with_capacity(1024);
                     f.take(1024).read_to_end(&mut head).map(|_| head)

@@ -122,7 +122,10 @@ impl CramIn {
         } else if name == "-" {
             Stream::Pipe(BufReader::with_capacity(1 << 16, Box::new(io::stdin())))
         } else {
-            Stream::File(BufReader::with_capacity(1 << 16, File::open(name)?))
+            Stream::File(BufReader::with_capacity(
+                1 << 16,
+                samx_core::io::open_file(name)?,
+            ))
         };
         let mut r = CramIn {
             name: name.to_string(),
@@ -850,7 +853,7 @@ pub fn run(infns: &[String], o: Options, mut first_stdin: Option<BufReader<Box<d
 
 fn is_cram(path: &str) -> bool {
     let mut head = [0u8; 4];
-    File::open(path)
+    samx_core::io::open_file(path)
         .and_then(|mut f| f.read_exact(&mut head))
         .is_ok()
         && &head == b"CRAM"

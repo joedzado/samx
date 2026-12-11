@@ -586,7 +586,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
 
     let out_file = match &output_file {
-        Some(p) if p != "-" => match std::fs::File::create(p) {
+        Some(p) if p != "-" => match samx_core::io::create_file(p) {
             Ok(f) => Some(f),
             Err(e) => {
                 err(format!(

@@ -8,7 +8,6 @@
 
 pub mod fuzzing;
 
-use std::fs::File;
 use std::io::{BufWriter, Write};
 
 use anyhow::Result;
@@ -222,7 +221,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
     let out: samx_core::io::Output = if path == "-" {
         Box::new(BufWriter::with_capacity(cap, std::io::stdout()))
     } else {
-        match File::create(path) {
+        match samx_core::io::create_file(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(cap, f)),
             Err(e) => {
                 samx_core::hts_log::open_failed_io(path, &e);
@@ -309,7 +308,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
                             samx_core::index::bgzf_compress(&raw).map_err(|e| e.to_string())?
                         }
                     };
-                    File::create(&name)
+                    samx_core::io::create_file(&name)
                         .and_then(|mut f| f.write_all(&bytes))
                         .map_err(|e| errno_text(&e))
                 });

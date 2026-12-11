@@ -87,7 +87,7 @@ pub fn load(infile: &str, get_strand: bool, sort_by_pos: bool) -> Result<Bed, Lo
     let res = if infile == "-" {
         std::io::stdin().lock().read_to_end(&mut data)
     } else {
-        match std::fs::File::open(infile) {
+        match samx_core::io::open_file(infile) {
             Ok(mut f) => f.read_to_end(&mut data),
             Err(e) => return Err(LoadError::Open(e)),
         }

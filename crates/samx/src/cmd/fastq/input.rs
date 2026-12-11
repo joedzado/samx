@@ -7,7 +7,6 @@
 //! record has no aux data at all (only `RG` with `SAM_RGAUX`), and `MD`/`NM` appear only when
 //! the file stores them.
 
-use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::PathBuf;
 
@@ -59,11 +58,11 @@ impl Source {
             eof = samx_core::hts_log::check_eof_path(path);
             Box::new(io::stdin())
         } else {
-            let mut f = File::open(path).inspect_err(|e| {
+            let mut f = samx_core::io::open_file(path).inspect_err(|e| {
                 samx_core::hts_log::open_failed_io(path, e);
             })?;
             if f.metadata().is_ok_and(|m| m.is_dir()) {
-                let e = io::Error::from_raw_os_error(21);
+                let e = samx_core::hts_log::os_error(21);
                 samx_core::hts_log::open_failed_io(path, &e);
                 return Err(e);
             }
@@ -112,7 +111,7 @@ impl Source {
     /// `sam_hdr_read`
     pub fn read_header(&mut self) -> io::Result<Header> {
         if self.empty {
-            return Err(io::Error::from_raw_os_error(32));
+            return Err(samx_core::hts_log::os_error(32));
         }
         self.reader.read_header()
     }

@@ -33,7 +33,9 @@ def _tree_files() -> list[str]:
 
 def _tar(files: list[str]) -> bytes:
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w") as tf:
+    # PAX stores non-ASCII names (tests/expected/view_review/u-unicode-out/出力) as tagged UTF-8; in a GNU
+    # header they are raw bytes, which Windows tar decodes with the local code page and rejects.
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tf:
         for f in files:
             tf.add(ROOT / f, arcname=f, recursive=False)
     return buf.getvalue()
@@ -48,7 +50,8 @@ def _ssh(host: dict, command: str, stdin: bytes | None = None, capture: bool = F
 def _wrap(host: dict, cmd: str) -> str:
     if host["shell"] == "posix":
         return f"{host.get('prelude', 'true')} && cd {host['dir']} && {cmd}"
-    # Windows OpenSSH default shell is cmd.exe; run through PowerShell.
+    # The VM's OpenSSH default shell must be cmd.exe (sync_up and fetch use cmd syntax and binary
+    # stdin/stdout); run the build and verify through PowerShell.
     ps = f"{host.get('prelude', '')}; Set-Location '{host['dir']}'; {cmd}; exit $LASTEXITCODE"
     return f'powershell -NoProfile -Command "{ps}"'
 

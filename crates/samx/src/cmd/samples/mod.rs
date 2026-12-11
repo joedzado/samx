@@ -80,17 +80,10 @@ fn load_dictionary(p: &mut Params, filename: &str) -> bool {
             // `print_error` adds `errno`: that of `fai_build3_core` failing to open the FASTA
             // (`bgzf_open` reads its start, so a directory fails too), or else the ENOENT of
             // `fai_load3` not finding the `.fai`, which a failed build leaves in place.
-            let errno = File::open(filename)
+            let errno = samx_core::io::open_file(filename)
                 .and_then(|mut f| f.read(&mut [0u8; 1]))
                 .err()
-                .map(|e| {
-                    let s = e.to_string();
-                    let s = s
-                        .rfind(" (os error ")
-                        .map_or(&s[..], |p| &s[..p])
-                        .to_string();
-                    format!(": {s}")
-                })
+                .map(|e| format!(": {}", samx_core::hts_log::errno_text(&e)))
                 .or_else(|| {
                     (!std::path::Path::new(&format!("{filename}.fai")).exists())
                         .then(|| ": No such file or directory".to_string())
@@ -124,7 +117,7 @@ fn text_lines(mut data: Vec<u8>) -> Vec<Vec<u8>> {
 
 /// `load_dictionaries`: one fasta path per line of `filename`.
 fn load_dictionaries(p: &mut Params, filename: &str) -> bool {
-    let data = match std::fs::read(filename) {
+    let data = match samx_core::io::read_file(filename) {
         Ok(d) => d,
         Err(e) => {
             hts_log::open_failed_io(filename, &e);
@@ -151,7 +144,7 @@ enum IndexKind {
 }
 
 fn index_kind(path: &str) -> IndexKind {
-    let Ok(mut f) = File::open(path) else {
+    let Ok(mut f) = samx_core::io::open_file(path) else {
         return IndexKind::Bai;
     };
     let mut head = vec![0u8; 1 << 16];
@@ -190,7 +183,7 @@ fn index_kind(path: &str) -> IndexKind {
 /// Whether htslib recognises the file as something `sam_open` reads. Unreadable and empty files
 /// are left to the open itself.
 fn readable_format(path: &str) -> bool {
-    let Ok(mut f) = File::open(path) else {
+    let Ok(mut f) = samx_core::io::open_file(path) else {
         return true;
     };
     let mut head = Vec::new();
@@ -223,7 +216,7 @@ fn is_bam(path: &str) -> bool {
 
 /// The first four (decompressed) bytes of the file.
 fn binary_magic(path: &str) -> Option<&'static [u8; 4]> {
-    let Ok(mut f) = File::open(path) else {
+    let Ok(mut f) = samx_core::io::open_file(path) else {
         return None;
     };
     let mut head = Vec::new();
@@ -269,7 +262,7 @@ fn crai_int(s: &[u8], pos: &mut usize) -> Option<i64> {
 
 /// `cram_index_load`: whether the `.crai` at `path` loads for a file with `nref` references.
 fn crai_loads(path: &str, nref: usize) -> bool {
-    let Ok(raw) = std::fs::read(path) else {
+    let Ok(raw) = samx_core::io::read_file(path) else {
         return false;
     };
     let text = if raw.starts_with(&[0x1f, 0x8b]) {
@@ -356,7 +349,7 @@ fn has_index(fname: &str, index: Option<&str>, nref: usize) -> bool {
                     }
                 },
             };
-            if File::open(&path).is_err() {
+            if samx_core::io::open_file(&path).is_err() {
                 eprintln!("[E::cram_index_load] Could not open index file '{path}'");
                 return false;
             }
@@ -430,12 +423,12 @@ fn print_sample(
 #[cfg(unix)]
 fn open_raw(raw: &[u8]) -> std::io::Result<File> {
     use std::os::unix::ffi::OsStrExt;
-    File::open(std::ffi::OsStr::from_bytes(raw))
+    samx_core::io::open_file(std::ffi::OsStr::from_bytes(raw))
 }
 
 #[cfg(not(unix))]
 fn open_raw(raw: &[u8]) -> std::io::Result<File> {
-    File::open(String::from_utf8_lossy(raw).as_ref())
+    samx_core::io::open_file(String::from_utf8_lossy(raw).as_ref())
 }
 
 /// `print_samples`: `true` on success.
@@ -572,7 +565,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
 
     p.out = match &out_filename {
-        Some(name) => match File::create(name) {
+        Some(name) => match samx_core::io::create_file(name) {
             Ok(f) => Box::new(BufWriter::new(f)),
             Err(e) => {
                 print_error(&format!(

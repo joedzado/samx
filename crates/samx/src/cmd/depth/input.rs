@@ -159,7 +159,7 @@ type RawOpen = (RawBamReader<RawStream>, Vec<u8>, Vec<RefSeq>);
 
 /// Open a BAM file and read its header (`threads` inflate threads).
 fn open_raw(path: &str, threads: usize) -> io::Result<RawOpen> {
-    let file = std::fs::File::open(path)?;
+    let file = samx_core::io::open_file(path)?;
     let input: RawStream = Box::new(BufReader::with_capacity(1 << 16, file));
     let mut r = RawBamReader::new(input, threads);
     let (text, refs) = r.read_header()?;
@@ -800,7 +800,7 @@ fn feed(
 /// samtools `read_file_list`: one name per line, trailing whitespace dropped, blank lines
 /// skipped; every name must exist (or be a URL).
 pub fn read_file_list(list: &str) -> Result<Vec<String>, String> {
-    let data = std::fs::read(list).map_err(|e| format!("{list}: {e}"))?;
+    let data = samx_core::io::read_file(list).map_err(|e| format!("{list}: {e}"))?;
     let mut out = Vec::new();
     // fgets with a 1024-byte buffer splits longer lines; names that long are not supported.
     for line in data.split_inclusive(|&b| b == b'\n') {

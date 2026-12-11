@@ -216,7 +216,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
 
 /// `gzopen(fn, "rb")`: plain, gzip or BGZF.
 fn open_bed(path: &str) -> io::Result<Box<dyn BufRead>> {
-    let mut f = BufReader::with_capacity(1 << 16, std::fs::File::open(path)?);
+    let mut f = BufReader::with_capacity(1 << 16, samx_core::io::open_file(path)?);
     let gz = f.fill_buf()?.starts_with(&[0x1f, 0x8b]);
     Ok(if gz {
         Box::new(BufReader::with_capacity(

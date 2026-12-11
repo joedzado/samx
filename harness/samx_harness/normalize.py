@@ -13,10 +13,12 @@ Rules (keep this list in sync with KNOWN_DIFFERENCES.md):
   "# The command line was:" / "SS<tab>Command line:" line,
   the directories of input data files (`.../small/` -> `<in>/`) and of per-case output files
   (`.../files/` -> `<out>/`), which differ between the reference container and a local run.
-- stderr (reported by `verify run`, not gated): samx's input and output directories are written
-  as the reference container's (`/data/small`, `/out/<case>/files`), and a `COMMAND: samx ...`
-  line (the tool's own command line, as in `stats`) reads `COMMAND: samtools ...`; otherwise
-  byte-identical.
+- stderr (gated since 2026-12-11, except tests/stderr_known.txt): samx's input and output
+  directories are written as the reference container's (`/data/small`, `/out/<case>/files`), and
+  a `COMMAND: samx ...` line (the tool's own command line, as in `stats`) reads
+  `COMMAND: samtools ...`; otherwise byte-identical.
+- Windows: the native paths samx prints there (the data and output directories it was given,
+  and the rest of each such path) are first written with `/`, so the rules above apply.
 """
 
 from __future__ import annotations
@@ -57,6 +59,19 @@ def paths(data: bytes, root: bytes) -> bytes:
     return data.replace(root.rstrip(b"/") + b"/", b"<data>/")
 
 
+# The rest of a path; a `##idx##` (`file##idx##index`) starts another one.
+_PATH_TAIL = rb"(?:(?!##idx##)[^\s\"'`,;:|<>()])*"
+
+
+def win_paths(data: bytes, roots: list[str]) -> bytes:
+    """Each native Windows path under one of `roots` (the root and the rest of the path) with `/`
+    for `\\`, as the reference's Linux paths are written."""
+    for root in roots:
+        pat = re.compile(re.escape(root.encode()) + _PATH_TAIL)
+        data = pat.sub(lambda m: m.group(0).replace(b"\\", b"/"), data)
+    return data
+
+
 _STATS_COMMAND = re.compile(rb'^(COMMAND: |    "COMMAND": ").*?("?,?)$', re.M)
 
 
@@ -65,8 +80,9 @@ def stats(data: bytes) -> bytes:
 
 
 _SAMSTATS_CMD = re.compile(rb"^(?:# The command line was:|SS\tCommand line:).*$", re.M)
-_SAMSTATS_IN = re.compile(rb"/[^\s=]*?/small/")
-_SAMSTATS_OUT = re.compile(rb"/[^\s=]*?/files/")
+# An optional drive letter: Windows paths (after `win_paths`).
+_SAMSTATS_IN = re.compile(rb"(?:[A-Za-z]:)?/[^\s=]*?/small/")
+_SAMSTATS_OUT = re.compile(rb"(?:[A-Za-z]:)?/[^\s=]*?/files/")
 
 
 def samstats(data: bytes) -> bytes:

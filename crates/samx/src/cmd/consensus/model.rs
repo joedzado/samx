@@ -272,7 +272,7 @@ pub fn load_qcal(q: &mut Qcal, name: &str) -> Option<()> {
         std::io::Read::read_to_end(&mut std::io::stdin(), &mut v).ok()?;
         v
     } else {
-        std::fs::read(name).ok()?
+        samx_core::io::read_file(name).ok()?
     };
     let mut max: i64 = 0;
     let mut last_qual: i64 = 0;

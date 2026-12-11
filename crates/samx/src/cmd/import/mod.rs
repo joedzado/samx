@@ -151,7 +151,7 @@ fn print_error(msg: &str) {
 /// An error that carries no `errno` (samx's own wording) as the ENOENT htslib leaves behind.
 fn norm_errno(e: io::Error) -> io::Error {
     let t = htsopts::errno_text(&e);
-    let code = if e.raw_os_error().is_some() {
+    let code = if samx_core::hts_log::is_os_error(&e) {
         return e;
     } else if t.contains("Permission denied") {
         13
@@ -160,7 +160,7 @@ fn norm_errno(e: io::Error) -> io::Error {
     } else {
         2
     };
-    io::Error::from_raw_os_error(code)
+    samx_core::hts_log::os_error(code)
 }
 
 /// C `perror(name)`.

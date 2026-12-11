@@ -67,7 +67,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
             }
         };
         match char::from_u32(c).unwrap_or('\0') {
-            'o' => match File::create(&v) {
+            'o' => match samx_core::io::create_file(&v) {
                 Ok(f) => out_file = Some(f),
                 Err(e) => {
                     eprintln!("{v}: {}", samx_core::sort::errno_text(&e));

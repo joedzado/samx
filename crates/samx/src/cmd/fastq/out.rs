@@ -175,7 +175,7 @@ impl Out {
                 .truncate(true)
                 .open(name)?;
             if f.metadata().is_ok_and(|m| m.is_dir()) {
-                return Err(io::Error::from_raw_os_error(21));
+                return Err(samx_core::hts_log::os_error(21));
             }
             let cap = blksize(&f);
             (Box::new(f), cap, false)

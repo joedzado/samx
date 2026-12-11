@@ -52,7 +52,7 @@ fn read_maybe_gz(path: &str) -> std::io::Result<Vec<u8>> {
         std::io::stdin().lock().read_to_end(&mut v)?;
         v
     } else {
-        std::fs::read(path)?
+        samx_core::io::read_file(path)?
     };
     if raw.starts_with(&[0x1f, 0x8b]) {
         let mut out = Vec::new();

@@ -230,7 +230,7 @@ impl RecordWriter {
     ) -> Result<(), ()> {
         match &mut self.sink {
             Sink::Cram { w, crai } => {
-                *crai = Some(std::fs::File::create(name).map_err(|_| ())?);
+                *crai = Some(crate::io::create_file(name).map_err(|_| ())?);
                 w.enable_index();
                 Ok(())
             }

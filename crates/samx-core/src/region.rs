@@ -344,7 +344,7 @@ fn read_crai(path: &Path) -> io::Result<cram::crai::Index> {
 fn is_cram(path: &str) -> io::Result<bool> {
     use std::io::Read;
     let mut magic = [0u8; 4];
-    let Ok(mut f) = File::open(path) else {
+    let Ok(mut f) = crate::io::open_file(path) else {
         return Ok(false);
     };
     let mut got = 0;
@@ -359,7 +359,7 @@ fn is_cram(path: &str) -> io::Result<bool> {
 
 fn read_crai_fast(path: &Path) -> Option<cram::crai::Index> {
     use std::io::Read;
-    let raw = std::fs::read(path).ok()?;
+    let raw = crate::io::read_file(path).ok()?;
     // One gzip member covering the whole file (as htslib writes it) inflates with libdeflate;
     // anything else goes through flate2 as before.
     let text = match crate::index::deflate::gunzip_whole(&raw) {
@@ -499,7 +499,7 @@ fn eight_digits(b: [u8; 8]) -> (u64, usize) {
 /// The BGZF reader for region queries: inflating on `opts.threads` workers when threads are on
 /// (each seek restarts the read-ahead at the new offset, so records and errors are unchanged).
 fn bgzf_reader(path: &str, opts: &ReaderOptions) -> io::Result<BgzfReader<BufReader<File>>> {
-    let f = BufReader::new(File::open(path)?);
+    let f = BufReader::new(crate::io::open_file(path)?);
     Ok(BgzfReader::with_threads(f, opts.threads.min(64) as i32))
 }
 
@@ -1414,7 +1414,7 @@ pub(crate) fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn B
 fn read_bam_index(path: &std::path::Path) -> io::Result<BamIndex> {
     use std::io::Read;
     let mut magic = [0u8; 2];
-    let n = File::open(path)?.read(&mut magic)?;
+    let n = crate::io::open_file(path)?.read(&mut magic)?;
     if n == 2 && magic == [0x1f, 0x8b] {
         Ok(BamIndex::Csi(csi::fs::read(path)?))
     } else {

@@ -86,7 +86,7 @@ pub(super) fn open(fname: &str) -> Result<Cram, OpenFail> {
         Src::Stdin(BufReader::with_capacity(1 << 16, io::stdin()))
     } else {
         let path = fname.strip_prefix("file://").unwrap_or(fname);
-        match File::open(path) {
+        match samx_core::io::open_file(path) {
             Ok(f) => {
                 let len = f.metadata().ok().filter(|m| m.is_file()).map(|m| m.len());
                 Src::File(BufReader::with_capacity(1 << 16, f), len)
@@ -505,7 +505,9 @@ fn crai_path(fname: &str) -> Option<String> {
     if Path::new(&a).exists() {
         return Some(a);
     }
-    let base = fname.rfind('/').map_or(0, |i| i + 1);
+    let base = fname
+        .rfind(|c: char| c.is_ascii() && samx_core::io::is_path_sep(c as u8))
+        .map_or(0, |i| i + 1);
     let dot = fname[base..].rfind('.').map(|i| base + i)?;
     let b = format!("{}.crai", &fname[..dot]);
     Path::new(&b).exists().then_some(b)

@@ -113,11 +113,7 @@ impl Stat {
 
 /// The OS error text without Rust's ` (os error N)` suffix, like `strerror`.
 pub(crate) fn errno_text(e: &std::io::Error) -> String {
-    let s = e.to_string();
-    match s.find(" (os error") {
-        Some(p) => s[..p].to_string(),
-        None => s,
-    }
+    samx_core::hts_log::errno_text(e)
 }
 
 /// `percent`: `%.2f%%` of `(float)n / total * 100.0`, or `N/A`.

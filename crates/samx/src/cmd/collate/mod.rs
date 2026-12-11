@@ -11,7 +11,6 @@ mod fast;
 pub(crate) mod ksort;
 mod out;
 
-use std::fs::File;
 use std::io::{BufWriter, IsTerminal, Write};
 use std::path::PathBuf;
 
@@ -338,7 +337,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let out: samx_core::io::Output = if cfg.out_path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, std::io::stdout()))
     } else {
-        match File::create(&cfg.out_path) {
+        match samx_core::io::create_file(&cfg.out_path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
                 samx_core::hts_log::open_failed_io(&cfg.out_path, &e);

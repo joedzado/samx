@@ -7,4 +7,5 @@ ssh = ["-p", "2223", "-i", "/data/shared/samx-env/ssh/id_ed25519",
 shell = "powershell"
 platform = "windows"
 dir = "C:\\samx\\work"
-prelude = "$env:PATH = \"$env:USERPROFILE\\.cargo\\bin;$env:USERPROFILE\\.local\\bin;$env:PATH\""
+# No double quotes: remote.py wraps the whole command in powershell -Command "…".
+prelude = "$env:PATH = $env:USERPROFILE + '\\.cargo\\bin;' + $env:USERPROFILE + '\\.local\\bin;' + $env:PATH"

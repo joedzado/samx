@@ -2,7 +2,6 @@
 
 mod getopt;
 
-use std::fs::File;
 use std::io::{self, BufWriter, Read, Write};
 
 use anyhow::Result;
@@ -435,7 +434,7 @@ fn write_index(out: &mut Out, output_file: &str, bgzf: bool) -> bool {
         }
     }
     let mut ok = true;
-    if File::create(&fainame)
+    if samx_core::io::create_file(&fainame)
         .and_then(|mut f| f.write_all(&text))
         .is_err()
     {
@@ -635,13 +634,12 @@ fn run_inner(argv: &[String], fqidx: bool) -> u8 {
         let file = if of == "-" {
             Ok(Box::new(BufWriter::new(io::stdout())) as Box<dyn Write>)
         } else {
-            File::create(of)
+            samx_core::io::create_file(of)
                 .map(|f| Box::new(BufWriter::with_capacity(1 << 16, f)) as Box<dyn Write>)
         };
         match file {
             Err(e) => {
-                let msg = e.to_string();
-                let msg = msg.split(" (os error").next().unwrap_or("").to_string();
+                let msg = samx_core::hts_log::errno_text(&e);
                 eprintln!("[faidx] Cannot open \"{of}\" for writing :{msg}.");
                 return 1;
             }
@@ -685,7 +683,7 @@ fn run_inner(argv: &[String], fqidx: bool) -> u8 {
             let mut v = Vec::new();
             io::stdin().lock().read_to_end(&mut v).map(|_| v)
         } else {
-            std::fs::read(rf)
+            samx_core::io::read_file(rf)
         };
         match data {
             Ok(d) => {
