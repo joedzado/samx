@@ -1,0 +1,4 @@
+[E::hts_idx_check_range] Region 536879999..536880003 cannot be stored in a bai index. Try using a csi index
+[E::bam_write_idx1] Read 'r3' with ref_name='huge', ref_length=600000000, flags=0, pos=536880000 cannot be indexed
+samtools view: writing to "/out/write-index-bai-range-fails/files/o.bam##idx##/out/write-index-bai-range-fails/files/o.bai" failed: Numerical result out of range
+samtools view: error reading file "/data/small/view_bgzf/bai_far_sorted.sam": Numerical result out of range

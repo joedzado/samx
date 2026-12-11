@@ -5,8 +5,8 @@ use std::io::{self, Write};
 use noodles::bam;
 use noodles::sam::alignment::RecordBuf;
 
-use super::bgzf_out::{BgzfWriter, IdxParams};
 use super::record::{BAM_FUNMAP, RawRecord, endpos};
+use crate::bgzf_out::{BgzfWriter, IdxParams};
 use crate::cram_write::{CramOptions, CramWriter};
 use crate::header::Header;
 use crate::index::{HtsIdx, IdxFormat, adjust_csi_settings};
@@ -50,10 +50,7 @@ pub struct RecordWriter {
     sink: Sink,
     /// samtools' thread pool is on (`-@` > 1): changes the index offsets of SAM.gz output.
     pool: bool,
-    indexing: bool,
-    /// `hts_idx_push` run as each record is written, so an index error stops the output at that
-    /// record as in `sam_write1` (the real index gets the entries once their block is placed).
-    check: Option<HtsIdx>,
+    index: Option<OtfIndex>,
     line: Vec<u8>,
     framed: Vec<u8>,
     rb: RecordBuf,
@@ -80,8 +77,7 @@ impl RecordWriter {
             kind,
             sink,
             pool: threads > 1,
-            indexing: false,
-            check: None,
+            index: None,
             line: Vec::new(),
             framed: Vec::new(),
             rb: RecordBuf::default(),
@@ -116,8 +112,7 @@ impl RecordWriter {
                 crai: None,
             },
             pool: threads > 1,
-            indexing: false,
-            check: None,
+            index: None,
             line: Vec::new(),
             framed: Vec::new(),
             rb: RecordBuf::default(),
@@ -186,36 +181,16 @@ impl RecordWriter {
         if matches!(self.kind, OutKind::Fastx(..)) {
             return Err(());
         }
-        let n_refs = header.parsed().reference_sequences().len();
-        let (fmt, min_shift, n_lvls) = if min_shift > 0 {
-            // htslib reads `h->target_len`, which holds at most UINT32_MAX (longer `LN`s live
-            // only in the header text), so an `LN` near 2^63 cannot overflow the level search.
-            let max_len = header
-                .parsed()
-                .reference_sequences()
-                .values()
-                .map(|r| (usize::from(r.length()) as i64).min(i64::from(u32::MAX)))
-                .max()
-                .unwrap_or(0);
-            let mut ms = min_shift;
-            let mut n_lvls = 0;
-            if let Some(warn) = adjust_csi_settings(max_len, &mut ms, &mut n_lvls) {
-                eprintln!("[W::hts_adjust_csi_settings] {warn}");
-            }
-            (IdxFormat::Csi, ms, n_lvls)
-        } else {
-            (IdxFormat::Bai, 14, 5)
-        };
-        self.check = Some(HtsIdx::new(n_refs, fmt, 0, min_shift, n_lvls));
-        w.start_index(IdxParams {
-            fmt,
-            n_refs,
+        // htslib's threaded BGZF writer amends for any format (`bgzf_idx_flush`).
+        let amend = self.kind == OutKind::Bam || self.pool;
+        self.index = Some(OtfIndex::start(
+            w,
+            header,
             min_shift,
-            n_lvls,
-            // htslib's threaded BGZF writer amends for any format (`bgzf_idx_flush`).
-            amend: self.kind == OutKind::Bam || self.pool,
-        });
-        self.indexing = true;
+            self.kind == OutKind::Bam,
+            amend,
+            false,
+        ));
         Ok(())
     }
 
@@ -312,36 +287,8 @@ impl RecordWriter {
                 }
             }
         }
-        if self.indexing
-            && let Sink::Bgzf(w) = &mut self.sink
-        {
-            let (tid, beg, end) = (rec.tid(), rec.pos() as i64, endpos(rec));
-            let mapped = rec.flag() & BAM_FUNMAP == 0;
-            let func = if self.kind == OutKind::Bam {
-                "bam_write_idx1"
-            } else {
-                "sam_write1"
-            };
-            if let Some(c) = self.check.as_mut() {
-                c.push(tid, beg, end, 0, mapped).map_err(|m| {
-                    // `bam_write_idx1` (`sam_write1` for SAM) names the read that cannot be
-                    // indexed.
-                    let refs = header.parsed().reference_sequences();
-                    let (name, len) = usize::try_from(tid)
-                        .ok()
-                        .and_then(|t| refs.get_index(t))
-                        .map_or((String::new(), 0), |(n, r)| {
-                            (n.to_string(), usize::from(r.length()))
-                        });
-                    io::Error::other(IndexPushError(format!(
-                        "{m}\n[E::{func}] Read '{}' with ref_name='{name}', ref_length={len}, flags={}, pos={} cannot be indexed",
-                        String::from_utf8_lossy(rec.qname()),
-                        rec.flag(),
-                        i64::from(rec.pos()) + 1
-                    )))
-                })?;
-            }
-            w.push_index(tid, beg, end, mapped);
+        if let (Some(ix), Sink::Bgzf(w)) = (self.index.as_mut(), &mut self.sink) {
+            ix.push(w, header, rec)?;
         }
         Ok(())
     }
@@ -363,6 +310,117 @@ impl RecordWriter {
                 r.map(|()| None)
             }
         }
+    }
+}
+
+/// The on-the-fly index of a BGZF output: `sam_idx_init` after the header, then the
+/// `hts_idx_push` of each `sam_write1` (`bam_write_idx1` for BAM).
+pub struct OtfIndex {
+    /// `hts_idx_push` run as each record is written, so an index error stops the output at that
+    /// record as in `sam_write1` (the real index gets the entries once their block is placed).
+    check: HtsIdx,
+    bam: bool,
+    /// htslib's threaded writer pushes index entries as blocks are written (`bgzf_idx_flush`):
+    /// a push error does not fail the record's write; it is logged and fails `sam_idx_save`.
+    deferred: bool,
+    failed: bool,
+}
+
+impl OtfIndex {
+    /// `sam_idx_init(fp, header, min_shift, ...)` on `w`, whose header has been written and
+    /// flushed: `min_shift` 0 means BAI, otherwise CSI. `amend`: see [`IdxParams::amend`].
+    /// `deferred`: index push errors surface as htslib's threaded writer reports them (see
+    /// [`Self::failed`]).
+    pub fn start(
+        w: &mut BgzfWriter,
+        header: &Header,
+        min_shift: i32,
+        bam: bool,
+        amend: bool,
+        deferred: bool,
+    ) -> Self {
+        let n_refs = header.parsed().reference_sequences().len();
+        let (fmt, min_shift, n_lvls) = if min_shift > 0 {
+            // htslib reads `h->target_len`, which holds at most UINT32_MAX (longer `LN`s live
+            // only in the header text), so an `LN` near 2^63 cannot overflow the level search.
+            let max_len = header
+                .parsed()
+                .reference_sequences()
+                .values()
+                .map(|r| (usize::from(r.length()) as i64).min(i64::from(u32::MAX)))
+                .max()
+                .unwrap_or(0);
+            let mut ms = min_shift;
+            let mut n_lvls = 0;
+            if let Some(warn) = adjust_csi_settings(max_len, &mut ms, &mut n_lvls) {
+                eprintln!("[W::hts_adjust_csi_settings] {warn}");
+            }
+            (IdxFormat::Csi, ms, n_lvls)
+        } else {
+            (IdxFormat::Bai, 14, 5)
+        };
+        w.start_index(IdxParams {
+            fmt,
+            n_refs,
+            min_shift,
+            n_lvls,
+            amend,
+        });
+        Self {
+            check: HtsIdx::new(n_refs, fmt, 0, min_shift, n_lvls),
+            bam,
+            deferred,
+            failed: false,
+        }
+    }
+
+    /// A deferred push failed (logged when it happened): `sam_idx_save` fails.
+    pub fn failed(&self) -> bool {
+        self.failed
+    }
+
+    /// `hts_idx_push` of `rec` (written form), just written to `w`. A failure is an
+    /// [`IndexPushError`] with htslib's messages.
+    pub fn push(&mut self, w: &mut BgzfWriter, header: &Header, rec: &[u8]) -> io::Result<()> {
+        if self.failed {
+            return Ok(());
+        }
+        let (tid, beg, end) = (rec.tid(), rec.pos() as i64, endpos(rec));
+        let mapped = rec.flag() & BAM_FUNMAP == 0;
+        // `bgzf_idx_push` still checks the range at once (`hts_idx_check_range`); only the rest
+        // of `hts_idx_push` waits for the block to be written.
+        if self.deferred && !self.check.out_of_range(tid, beg, end) {
+            if let Err(m) = self.check.push(tid, beg, end, 0, mapped) {
+                eprintln!("{m}");
+                self.failed = true;
+            } else {
+                w.push_index(tid, beg, end, mapped);
+            }
+            return Ok(());
+        }
+        let func = if self.bam {
+            "bam_write_idx1"
+        } else {
+            "sam_write1"
+        };
+        self.check.push(tid, beg, end, 0, mapped).map_err(|m| {
+            // `bam_write_idx1` (`sam_write1` for SAM) names the read that cannot be indexed.
+            let refs = header.parsed().reference_sequences();
+            let (name, len) = usize::try_from(tid)
+                .ok()
+                .and_then(|t| refs.get_index(t))
+                .map_or((String::new(), 0), |(n, r)| {
+                    (n.to_string(), usize::from(r.length()))
+                });
+            io::Error::other(IndexPushError(format!(
+                "{m}\n[E::{func}] Read '{}' with ref_name='{name}', ref_length={len}, flags={}, pos={} cannot be indexed",
+                String::from_utf8_lossy(rec.qname()),
+                rec.flag(),
+                i64::from(rec.pos()) + 1
+            )))
+        })?;
+        w.push_index(tid, beg, end, mapped);
+        Ok(())
     }
 }
 

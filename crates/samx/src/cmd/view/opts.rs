@@ -781,7 +781,9 @@ impl Settings {
             })
             .filter(|l| *l >= 0)
             .map(|l| l.min(9) as u8);
+        // `--write-index` writes the header too (`sam_hdr_write` before `auto_index`).
         let header = self.is_header
+            || self.ga.write_index
             || matches!(m1, Some('b') | Some('c'))
             || matches!(self.ga.out_format, Some(f) if !matches!(f, OutFmt::Sam { .. }));
         OutSpec {

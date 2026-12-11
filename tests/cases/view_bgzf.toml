@@ -1,0 +1,247 @@
+subcommand = "view"
+# BGZF output of `samx view` byte for byte: BAM at every compression level, SAM.gz and
+# FASTQ/FASTA.gz, with and without threads, and `--write-index` (BAM and SAM.gz: `.csi` by
+# default, `.bai` or any name after `##idx##`, the unselected-reads output too, and its failures).
+# The runner compares every BGZF file's raw bytes with samtools' (runner._raw_check): samx writes
+# htslib's block layout (`bgzf_flush_try` before each record, a flush after the header) and
+# compressor. Index files are compared byte for byte.
+in_scope_flags = []
+
+[[case]]
+id = "bam-u"
+args = ["--no-PG", "-u", "-o", "{out:o.bam}", "{in:htslib/ce#large_seq.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bam-1"
+args = ["--no-PG", "-1", "-@", "0", "-o", "{out:o.bam}", "{in:htslib/ce#large_seq.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bam-default"
+args = ["--no-PG", "-b", "-o", "{out:o.bam}", "{in:htslib/ce#large_seq.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bam-l5"
+args = ["--no-PG", "-b", "-l", "5", "-o", "{out:o.bam}", "{in:sort/long.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bam-l9"
+args = ["--no-PG", "-b", "-l", "9", "-o", "{out:o.bam}", "{in:sort/long.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bam-threads"
+args = ["--no-PG", "-b", "-@", "3", "-o", "{out:o.bam}", "{in:htslib/ce#large_seq.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "bam-stdout"
+args = ["--no-PG", "-b", "{in:htslib/xx#large_aux.sam}"]
+stdout = "bam"
+
+[[case]]
+id = "bam-unselected"
+args = ["--no-PG", "-b", "-q", "30", "-U", "{out:u.bam}", "-o", "{out:o.bam}", "{in:htslib/ce#1000.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "u.bam", compare = "bam" }]
+
+[[case]]
+id = "bam-region"
+args = ["--no-PG", "-b", "-o", "{out:o.bam}", "{in:sort/mixed.samtools.bam}", "chrA:100-15000"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "samgz"
+args = ["--no-PG", "-h", "-O", "sam.gz", "-o", "{out:o.sam.gz}", "{in:htslib/ce#large_seq.sam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "samgz-noheader"
+args = ["--no-PG", "-O", "sam.gz", "-o", "{out:o.sam.gz}", "{in:sort/long.bam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "samgz-level0"
+args = ["--no-PG", "-h", "--output-fmt", "sam.gz,level=0", "-o", "{out:o.sam.gz}", "{in:sort/long.bam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }]
+
+[[case]]
+id = "fastqgz"
+args = ["-O", "fastq.gz", "-o", "{out:o.fq.gz}", "{in:sort/long.bam}"]
+stdout = "none"
+files = [{ name = "o.fq.gz", compare = "gz" }]
+
+[[case]]
+id = "fastagz"
+args = ["-O", "fasta.gz", "-o", "{out:o.fa.gz}", "{in:htslib/ce#large_seq.sam}"]
+stdout = "none"
+files = [{ name = "o.fa.gz", compare = "gz" }]
+
+[[case]]
+id = "write-index-bam"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-bam-bai"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}##idx##{out:o.bam.bai}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.bai", compare = "text" }]
+
+[[case]]
+id = "write-index-bam-named-csi"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}##idx##{out:o.idx}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.idx", compare = "text" }]
+
+[[case]]
+id = "write-index-bam-threads"
+args = ["--no-PG", "-b", "-@", "2", "--write-index", "-o", "{out:o.bam}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-bam-u"
+args = ["--no-PG", "-u", "--write-index", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:sort/long.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "write-index-bam-block-end"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}", "{in:sort/samgz_block_end.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-bam-bins"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}", "{in:sort/samgz_bins.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-with-pg"
+args = ["-b", "--write-index", "-o", "{out:o.bam}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+[[case]]
+id = "write-index-samgz"
+args = ["--no-PG", "-O", "sam.gz", "--write-index", "-o", "{out:o.sam.gz}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }, { name = "o.sam.gz.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-samgz-threads"
+args = ["--no-PG", "-O", "sam.gz", "-@", "2", "--write-index", "-o", "{out:o.sam.gz}", "{in:sort/samgz_block_end.bam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }, { name = "o.sam.gz.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-samgz-block-end"
+args = ["--no-PG", "-O", "sam.gz", "--write-index", "-o", "{out:o.sam.gz}", "{in:sort/samgz_block_end.bam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }, { name = "o.sam.gz.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-samgz-bai"
+args = ["--no-PG", "-O", "sam.gz", "--write-index", "-o", "{out:o.sam.gz}##idx##{out:o.bai}", "{in:sort/samgz_bins.bam}"]
+stdout = "none"
+files = [{ name = "o.sam.gz", compare = "gz" }, { name = "o.bai", compare = "text" }]
+
+[[case]]
+id = "write-index-unselected"
+args = ["--no-PG", "-b", "-q", "30", "--write-index", "-U", "{out:u.bam}", "-o", "{out:o.bam}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "text" }, { name = "u.bam", compare = "bam" }, { name = "u.bam.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-unsorted-fails"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-samgz-unsorted-fails"
+args = ["--no-PG", "-O", "sam.gz", "--write-index", "-o", "{out:o.sam.gz}", "{in:sort/mixed.bam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-bai-far-fails"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:sort/bai_far.sam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-bai-far-csi"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}", "{in:sort/bai_far.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-stdout-fails"
+args = ["--no-PG", "-b", "--write-index", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-stdout-named"
+args = ["--no-PG", "-b", "--write-index", "-o", "-##idx##{out:o.csi}", "{in:sort/mixed.samtools.bam}"]
+stdout = "bam"
+files = [{ name = "o.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-sam-fails"
+args = ["--no-PG", "--write-index", "-o", "{out:o.sam}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.sam", compare = "sam" }]
+
+[[case]]
+id = "write-index-fastq-fails"
+args = ["--write-index", "-o", "{out:o.fq}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.fq", compare = "text" }]
+
+[[case]]
+id = "write-index-fastq-named-fails"
+args = ["--write-index", "-o", "{out:o.fq.gz}##idx##{out:o.csi}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-bad-dir-fails"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}##idx##{out:nodir/o.csi}", "{in:sort/mixed.samtools.bam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }]
+
+# Sorted, with a read past the BAI limit (2^29): the range check fails at the record, also with
+# threads, where htslib defers only the rest of the index push.
+[[case]]
+id = "write-index-bai-range-fails"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:view_bgzf/bai_far_sorted.sam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-bai-range-threads-fails"
+args = ["--no-PG", "-b", "-@", "2", "--write-index", "-o", "{out:o.bam}##idx##{out:o.bai}", "{in:view_bgzf/bai_far_sorted.sam}"]
+stdout = "none"
+
+[[case]]
+id = "write-index-bai-range-csi"
+args = ["--no-PG", "-b", "--write-index", "-o", "{out:o.bam}", "{in:view_bgzf/bai_far_sorted.sam}"]
+stdout = "none"
+files = [{ name = "o.bam", compare = "bam" }, { name = "o.bam.csi", compare = "text" }]
+
+[[case]]
+id = "write-index-bam-unsorted-threads-fails"
+args = ["--no-PG", "-b", "-@", "2", "--write-index", "-o", "{out:o.bam}", "{in:sort/mixed.bam}"]
+stdout = "none"

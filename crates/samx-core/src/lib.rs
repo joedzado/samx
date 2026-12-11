@@ -2,6 +2,7 @@
 //! samtools-compatible conventions. Subcommand logic lives in the `samx` crate.
 
 pub mod bamscan;
+pub mod bgzf_out;
 pub mod cram_md;
 mod cram_ref;
 pub mod cram_write;

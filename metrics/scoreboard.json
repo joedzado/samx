@@ -1,7 +1,7 @@
 {
  "gates": {
   "windows": {
-   "reason": "helium VM (Windows 11, 2026-12-11): verify 8469/8469 like Linux (mpileup/large-seq-E needs RAM_SIZE 72G, as samtools peaks at 62.7 GB; reheader -c needs Git for Windows' sh); large tier 229/229 and pipes, >4 GB BAM, long paths 4/4 vs samtools (verify large-check, win-extra)",
+   "reason": "helium VM (Windows 11, 2026-12-11): verify 8510/8510 like Linux (mpileup/large-seq-E needs RAM_SIZE 72G, as samtools peaks at 62.7 GB; reheader -c needs Git for Windows' sh); large tier 233/233 and pipes, >4 GB BAM, long paths 4/4 vs samtools (verify large-check, win-extra)",
    "status": "pass"
   }
  },
@@ -1388,6 +1388,25 @@
    },
    "fuzz_minutes": 1106.8,
    "perf_ratio": 0.963,
+   "platforms": {
+    "linux": "green",
+    "windows": "green"
+   }
+  },
+  "view_bgzf": {
+   "cases": {
+    "pass": 41,
+    "total": 41
+   },
+   "ci": {},
+   "cross_read": "pass",
+   "flags": {
+    "covered": 0,
+    "missing": [],
+    "total": 0
+   },
+   "fuzz_minutes": 0,
+   "perf_ratio": null,
    "platforms": {
     "linux": "green",
     "windows": "green"

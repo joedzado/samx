@@ -1,0 +1,4 @@
+[E::hts_idx_push] Unsorted positions on sequence #1: 741 followed by 556
+[E::bam_write_idx1] Read 'r173/1' with ref_name='chrA', ref_length=20000, flags=163, pos=556 cannot be indexed
+samtools view: writing to "/out/write-index-unsorted-fails/files/o.bam" failed
+samtools view: error reading file "/data/small/sort/mixed.bam"

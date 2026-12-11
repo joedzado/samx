@@ -2249,21 +2249,22 @@
   "ratio": 0.68
  },
  "view": {
-  "at": "2026-12-10T23:37",
+  "at": "2026-12-11T19:45",
   "benches": {
    "1m-bgzf-fastq-to-bam": {
-    "default_threads_ratio": 0.228,
-    "ratio": 0.768,
-    "samtools_s": 8.0532,
-    "samx_default_threads_s": 1.8334,
-    "samx_s": 6.1859
+    "default_threads_ratio": 0.243,
+    "ratio": 0.817,
+    "samtools_s": 8.0522,
+    "samx_default_threads_s": 1.958,
+    "samx_s": 6.5796,
+    "stdout_match": true
    },
    "1m-fastq-to-sam": {
-    "default_threads_ratio": 0.742,
-    "ratio": 0.738,
+    "default_threads_ratio": 0.722,
+    "ratio": 0.723,
     "samtools_s": 0.5081,
-    "samx_default_threads_s": 0.3772,
-    "samx_s": 0.3752,
+    "samx_default_threads_s": 0.3668,
+    "samx_s": 0.3673,
     "stdout_match": true
    },
    "2m-bam-filter-count": {
@@ -2275,16 +2276,16 @@
     "stdout_match": true
    },
    "2m-bam-to-bam": {
-    "default_threads_ratio": 0.213,
-    "ratio": 0.693,
+    "default_threads_ratio": 0.253,
+    "ratio": 0.81,
     "samtools_s": 18.151,
-    "samx_default_threads_s": 3.8745,
-    "samx_s": 12.583
+    "samx_default_threads_s": 4.585,
+    "samx_s": 14.6986
    },
    "2m-bam-to-bam-4t": {
-    "ratio": 0.747,
+    "ratio": 0.756,
     "samtools_s": 4.558,
-    "samx_s": 3.4051
+    "samx_s": 3.4442
    },
    "2m-bam-to-cram": {
     "default_threads_ratio": 0.286,
@@ -2315,11 +2316,11 @@
     "stdout_match": true
    },
    "2m-bam-to-sam": {
-    "default_threads_ratio": 0.375,
-    "ratio": 0.88,
+    "default_threads_ratio": 0.371,
+    "ratio": 0.893,
     "samtools_s": 1.6053,
-    "samx_default_threads_s": 0.6024,
-    "samx_s": 1.4125,
+    "samx_default_threads_s": 0.596,
+    "samx_s": 1.4338,
     "stdout_match": true
    },
    "2m-cram-to-sam": {
@@ -2331,11 +2332,12 @@
     "stdout_match": true
    },
    "2m-remove-b-to-bam": {
-    "default_threads_ratio": 0.216,
-    "ratio": 0.702,
+    "default_threads_ratio": 0.254,
+    "ratio": 0.818,
     "samtools_s": 18.093,
-    "samx_default_threads_s": 3.9009,
-    "samx_s": 12.7086
+    "samx_default_threads_s": 4.5867,
+    "samx_s": 14.7996,
+    "stdout_match": true
    },
    "2m-remove-b-to-sam": {
     "default_threads_ratio": 0.405,
@@ -2346,11 +2348,11 @@
     "stdout_match": true
    },
    "2m-sam-to-bam": {
-    "default_threads_ratio": 0.215,
-    "ratio": 0.688,
+    "default_threads_ratio": 0.255,
+    "ratio": 0.805,
     "samtools_s": 18.0017,
-    "samx_default_threads_s": 3.8725,
-    "samx_s": 12.3828
+    "samx_default_threads_s": 4.5824,
+    "samx_s": 14.4893
    },
    "2m-sam-to-sam": {
     "default_threads_ratio": 0.812,
@@ -2369,11 +2371,12 @@
     "stdout_match": true
    },
    "2m-sanitize-to-bam": {
-    "default_threads_ratio": 0.216,
-    "ratio": 0.702,
+    "default_threads_ratio": 0.253,
+    "ratio": 0.819,
     "samtools_s": 18.0865,
-    "samx_default_threads_s": 3.908,
-    "samx_s": 12.6943
+    "samx_default_threads_s": 4.5765,
+    "samx_s": 14.811,
+    "stdout_match": true
    },
    "2m-sanitize-to-sam": {
     "default_threads_ratio": 0.438,
@@ -2392,16 +2395,16 @@
     "stdout_match": true
    },
    "large-bam-region-to-bam": {
-    "default_threads_ratio": 0.219,
-    "ratio": 0.695,
+    "default_threads_ratio": 0.259,
+    "ratio": 0.812,
     "samtools_s": 3.7168,
-    "samx_default_threads_s": 0.8151,
-    "samx_s": 2.583
+    "samx_default_threads_s": 0.9616,
+    "samx_s": 3.0188
    },
    "large-bam-region-to-bam-4t": {
-    "ratio": 0.659,
+    "ratio": 0.777,
     "samtools_s": 0.9462,
-    "samx_s": 0.6234
+    "samx_s": 0.7352
    },
    "large-bam-region-to-cram": {
     "default_threads_ratio": 0.265,
@@ -2432,11 +2435,12 @@
     "stdout_match": true
    },
    "large-fetch-pairs-bed-to-bam": {
-    "default_threads_ratio": 0.292,
-    "ratio": 0.767,
-    "samtools_s": 1.5615,
-    "samx_default_threads_s": 0.4556,
-    "samx_s": 1.1971
+    "default_threads_ratio": 0.322,
+    "ratio": 0.862,
+    "samtools_s": 1.5357,
+    "samx_default_threads_s": 0.4953,
+    "samx_s": 1.3233,
+    "stdout_match": true
    },
    "large-fetch-pairs-to-sam": {
     "default_threads_ratio": 0.553,

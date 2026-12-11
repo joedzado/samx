@@ -235,6 +235,12 @@ impl HtsIdx {
         h.val_mut(k).list.push((beg, end));
     }
 
+    /// `hts_idx_check_range` fails: [`Self::push`] would refuse the record for its position.
+    pub fn out_of_range(&self, tid: i32, beg: i64, end: i64) -> bool {
+        let maxpos = bin_maxpos(self.min_shift, self.n_lvls);
+        tid >= 0 && (beg > maxpos || end > maxpos)
+    }
+
     /// `hts_idx_push`. `offset` is the virtual offset just past the record; the record's start is
     /// the previous push's `offset` (or `offset0`). Errors carry htslib's message.
     pub fn push(

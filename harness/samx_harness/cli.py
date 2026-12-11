@@ -26,6 +26,14 @@ from .paths import METRICS, default_bin, platform_name
 MAX_SHOWN = 5
 
 
+def _raw_summary(res: runner.SuiteResult) -> str:
+    """Cases whose BGZF outputs were compared byte for byte with samtools' (runner._raw_check)."""
+    checked = [r for r in res.results if r.raw != "not-run"]
+    if not checked:
+        return ""
+    return f", raw bytes {sum(r.raw == 'pass' for r in checked)}/{len(checked)}"
+
+
 def _run(ns: argparse.Namespace) -> int:
     subs = ns.subcommands or casemod.all_subcommands()
     only = set(ns.case) if ns.case else None
@@ -53,7 +61,8 @@ def _run(ns: argparse.Namespace) -> int:
         failed |= bool(bad)
         print(f"{s}: {res.passed}/{len(res.results)} cases pass, "
               f"flags {len(res.flags_covered)}/{len(res.flags_total)}"
-              + (f", cross-read {scoreboard._cross(res)}" if cross else ""))
+              + (f", cross-read {scoreboard._cross(res)}" if cross else "")
+              + _raw_summary(res))
         for r in bad[:ns.show]:
             print(f"  FAIL {r.id}: {r.detail}")
         if len(bad) > ns.show:

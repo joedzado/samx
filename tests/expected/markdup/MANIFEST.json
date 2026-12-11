@@ -2,8 +2,10 @@
  "files": {
   "bam-file/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "bam-file/o.bam": "6caf291fc235c24125b3edd43c208db00899a49b27cc16b133cd85accc14ea2a",
+  "bam-file/o.bam.rawmd5": "d696012ea9f26c4d0137f9ca013911b0b8fe9d2b60b2d55585f006ae08ac94e7",
   "bam-stdout/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "bam-stdout/stdout": "ac2e1bd8699451318ec84ed97fcdba15f7096c5c4312d85b6fbdffa593d74512",
+  "bam-stdout/stdout.rawmd5": "d0da13986379831fd812e053a6f7090f752d8fd0481e7c5c11eaed42c6492b7b",
   "barcode-name/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "barcode-name/stats.txt": "90771128f885271d1e2d051c58f775efe3bfabdc09dbffd0737aa7a725437e73",
   "barcode-name/stderr": "46fba7d604a4a6d7fd9e198843853a2b8c658219cf99572d1d8c51baf62c909e",

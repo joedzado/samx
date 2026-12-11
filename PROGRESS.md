@@ -36,9 +36,27 @@ with `/` (`normalize.win_paths`), the sync tar is PAX, the VM's SSH shell is cmd
 `oem/setup.ps1`): DNS (dnsmasq could not read resolv.conf: `DNSMASQ_OPTS` in compose.yml), UTF-8 code
 page (tar rejected `出力`), UTC clock (read as US Pacific it ran 8 h ahead, so cargo skipped rebuilds).
 
+BGZF byte identity (2026-12-11, branch `claude/bgzf-layout`): `samx view` wrote BAM, SAM.gz and
+FASTQ.gz through noodles' BGZF writer (blocks filled to 65495 bytes, records split across blocks),
+so its files differed from samtools' from byte 17 on, though they decoded the same. view's writer
+(`io::AlignmentWriter`) now uses the one htslib-layout writer the other commands already used
+(`samx_core::bgzf_out::BgzfWriter`, moved out of `sort/`): `0xff00`-byte blocks, `bgzf_flush_try`
+before each record, a flush after the header, libdeflate with htslib's level map. `samx view
+--write-index` wrote no index for BAM or SAM.gz (CRAM only); it now writes `.csi` (or the
+`##idx##` name, `.bai` by suffix) like `auto_index`, with htslib's push errors, including the
+deferred ones of a threaded writer (`sort::OtfIndex`, shared with sort's `RecordWriter`). Checks:
+the harness now compares raw bytes of every BGZF output whose decoded content matches samtools'
+exactly (`runner._raw_check`; samtools' raw md5 is stored as `<file>.rawmd5`), 23 new `view_bgzf`
+cases, and `scripts/bytecheck-large.sh` compares the md5 of every output file of 30 large-tier
+commands with samtools' (all identical; HG002 300x chr20 `view -1 -@ 0` and its `.bai`, from `index`
+or `view --write-index`, match samtools' md5s too). The `--no-PG` BAM view benches now check stdout
+md5. Perf: BAM-writing view benches went from ~0.69x to ~0.81x samtools single-threaded (~0.25x with
+default threads): byte identity needs htslib's compression level (libdeflate 7 for the default;
+noodles used 6). Before, only view differed: every other command's BGZF output already matched.
+
 PR #2 (scope 2-6) merged into main on 2026-12-06 and PR #3 (`view`: waves A-C, the parity-gap round,
-perf) on 2026-12-10. Since then `view` has the stderr round (below). Linux: **8456/8456 cases pass
-across 80 suites**, every in-scope flag covered, cross-read passes on every suite that writes
+perf) on 2026-12-10. Since then `view` has the stderr round (below). Linux: **8510/8510 cases pass
+across 81 suites** (BGZF byte identity round, 2026-12-11), every in-scope flag covered, cross-read passes on every suite that writes
 SAM/BAM/CRAM. fmt, clippy and cargo test clean.
 
 Stderr round (2026-12-10, Ravi "Fix stderr gaps"): the harness now stores samtools' stderr for every
@@ -98,9 +116,10 @@ default on the large files):
   current block in one step.
 - index parses BAM records in place; sort reads its input with read-ahead.
 - Default threads: without `-@`, every command uses `min(4, cores)` threads in total.
-- BGZF output bytes differ from samtools' block layout (found 2026-12-11: even single-threaded, `view`
-  fills 65495-byte blocks and splits records; `sort` follows htslib's `bgzf_flush_try`); decoded
-  content is always identical. Matching htslib everywhere is a proposed follow-up.
+- BGZF output (BAM, SAM.gz, FASTQ/FASTA.gz) is byte-identical to samtools', with or without
+  threads (2026-12-11, below): every writer uses htslib's block layout and compressor, and
+  samtools' own `-@` output has the same bytes as its single-threaded output. Only the on-the-fly
+  index of SAM.gz differs with `-@` (block-end offsets amended, `bgzf_idx_flush`), as in samtools.
 
 Found by the large tier (2026-12-05): samx added `MD:Z:0 NM:i:0` to unmapped reads placed at
 their mate when decoding CRAM; htslib generates MD/NM only for mapped reads. Fixed, with a small

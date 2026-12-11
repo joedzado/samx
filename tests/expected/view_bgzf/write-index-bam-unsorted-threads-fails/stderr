@@ -1,0 +1,3 @@
+[E::hts_idx_push] Unsorted positions on sequence #1: 741 followed by 556
+samtools view: writing index failed
+samtools view: error closing "/out/write-index-bam-unsorted-threads-fails/files/o.bam": -1

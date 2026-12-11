@@ -1,21 +1,21 @@
 {
- "at": "2026-12-11T13:42",
+ "at": "2026-12-11T15:02",
  "checks": {
   "big-bam-write": {
    "ok": true,
-   "samx_s": 381.9
+   "samx_s": 413.4
   },
   "long-path": {
    "ok": true,
-   "samx_s": 26.6
+   "samx_s": 25.5
   },
   "pipe-cram-bam-flagstat": {
    "ok": true,
-   "samx_s": 16.2
+   "samx_s": 19.6
   },
   "pipe-view-sort-view": {
    "ok": true,
-   "samx_s": 7.3
+   "samx_s": 7.5
   }
  },
  "pass": 4,

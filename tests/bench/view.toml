@@ -86,6 +86,8 @@ check = "stdout"
 [[bench]]
 id = "1m-bgzf-fastq-to-bam"
 args = ["--no-PG", "-b", "{large:chr20_2M_1.fq.gz}"]
+# BAM bytes must equal samtools' (htslib block layout).
+check = "stdout"
 
 [[bench]]
 id = "2m-bam-to-fastq"
@@ -126,10 +128,14 @@ check = "stdout"
 [[bench]]
 id = "2m-remove-b-to-bam"
 args = ["--no-PG", "-B", "-b", "{large:chr20_2M.bam}"]
+# BAM bytes must equal samtools' (htslib block layout).
+check = "stdout"
 
 [[bench]]
 id = "2m-sanitize-to-bam"
 args = ["--no-PG", "-z", "all", "-b", "{large:chr20_2M.bam}"]
+# BAM bytes must equal samtools' (htslib block layout).
+check = "stdout"
 
 [[bench]]
 id = "2m-sanitize-to-sam"
@@ -156,3 +162,5 @@ check = "stdout"
 [[bench]]
 id = "large-fetch-pairs-bed-to-bam"
 args = ["--no-PG", "-P", "-b", "-L", "{in:view_bzp/chr20.bed}", "{large:HG002.GRCh38.300x_chr20.bam}"]
+# BAM bytes must equal samtools' (htslib block layout).
+check = "stdout"

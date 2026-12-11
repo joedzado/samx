@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:huge	LN:600000000
+r1	0	huge	100	30	4M	*	0	0	ACGT	*
+r0	0	huge	600	30	4M	*	0	0	ACGT	*
+r2	0	huge	536870000	30	4M	*	0	0	ACGT	*
+r3	0	huge	536880000	30	4M	*	0	0	ACGT	*

@@ -2,8 +2,10 @@
  "files": {
   "bam-file/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "bam-file/o.bam": "e664fa108a12c224862f267657f75be3852400015932297c58913ccb5c531432",
+  "bam-file/o.bam.rawmd5": "e084f58795e4c51d10548c8eed9e1e202cf14c78f40be86f2ae1bee1a33edadf",
   "bam-stdout/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "bam-stdout/stdout": "ac459e85a737618d164535dec2626751972a9695d7d180cec1d528a7d7ce4714",
+  "bam-stdout/stdout.rawmd5": "ac965707a07da8290b53d8562a74f9842a4369847df375787922f88462f78912",
   "basemods-bytes-mn-quirk/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "basemods-bytes-mn-quirk/o.bam": "dfc37198171c6fe65bdae00ef960af33bb6f1440a6408a9c1af5f7741105396f",
   "basemods-bytes-mn-quirk/stderr": "820155f04217703ebbf2f0b4fc3bcf5054d9a8f00d87ab4310953dde0b76dc71",

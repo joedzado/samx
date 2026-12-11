@@ -1,0 +1,3 @@
+[E::hts_idx_push] Unsorted positions on sequence #1: 17996 followed by 17992
+samtools view: writing index failed
+samtools view: error closing "/out/write-index-samgz-threads/files/o.sam.gz": -1

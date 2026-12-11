@@ -41,6 +41,7 @@ class CaseResult:
     cross_read: str = "not-run"  # pass | fail | not-run
     stderr: str = ""  # first stderr difference from samtools ("" = same)
     stderr_known: bool = False  # listed in tests/stderr_known.txt (KNOWN_DIFFERENCES #6): not gated
+    raw: str = "not-run"  # raw-bytes check of BGZF outputs (_raw_check): pass | fail | not-run
 
 
 @dataclass
@@ -90,6 +91,28 @@ def _compare(kind: str, expected: bytes, actual: bytes) -> str | None:
     return normalize.first_diff(e, a)
 
 
+def _is_bgzf(data: bytes) -> bool:
+    return data[:4] == b"\x1f\x8b\x08\x04" and data[12:14] == b"BC"
+
+
+def _raw_check(kind: str, exp_dir: Path, name: str, raw: bytes, decoded_equal: bool) -> bool | None:
+    """Raw-bytes check of a BGZF output (BAM, SAM.gz, FASTQ.gz...): samx writes htslib's block
+    layout and compressor, so the file must be byte-identical to samtools' whenever what it decodes
+    to is (a `bam` output whose header differs only by the tool's own @PG line cannot be).
+    None: not applicable (not BGZF, contents differ, or no reference md5 recorded)."""
+    if not decoded_equal or not _is_bgzf(raw):
+        return None
+    if kind == "gz":
+        exp = (exp_dir / name).read_bytes()
+        return exp == raw if _is_bgzf(exp) else None
+    md5 = exp_dir / f"{name}.rawmd5"
+    if kind != "bam" or not md5.exists():
+        return None
+    import hashlib
+
+    return hashlib.md5(raw).hexdigest() == md5.read_text().strip()
+
+
 def run_suite(name: str, bin_: Path, only: set[str] | None = None,
               cross_read: bool = False) -> SuiteResult:
     from . import reference
@@ -136,6 +159,7 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                 err = p.stderr.decode("utf-8", "replace").strip().splitlines()[:2]
                 problems.append(f"exit {p.returncode} (expected {exp_exit}) {' | '.join(err)}")
             cross = "not-run"
+            raw_state = "not-run"
             if (c.stdout_on_error and exp_exit != 0 and p.returncode == exp_exit
                     and c.stdout != "none"):
                 # What a failing command printed before it failed (e.g. `quickcheck -v`, or the
@@ -168,6 +192,7 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                         continue
                     if kind == "none":
                         continue
+                    raw = data
                     if kind == "bam":
                         decoded = _decode_with_samx(bin_, path)
                         if decoded is None:
@@ -180,9 +205,17 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                             cross = "pass" if ok and cross != "fail" else "fail"
                             if not ok:
                                 problems.append(f"{name}: samtools reads samx output differently")
-                    diff = _compare(kind, exp_file.read_bytes(), data)
+                    exp_data = exp_file.read_bytes()
+                    diff = _compare(kind, exp_data, data)
                     if diff:
                         problems.append(f"{name}: {diff}")
+                    same = not diff and (kind != "bam" or exp_data == data)
+                    rc = _raw_check(kind, exp, name, raw, same)
+                    if rc is not None:
+                        if not rc:
+                            problems.append(f"{name}: raw bytes differ from samtools' (BGZF block "
+                                            "layout or compression)")
+                        raw_state = "pass" if rc and raw_state != "fail" else "fail"
             ok = not problems
             exp_err = exp / "stderr"
             e_err = normalize.mask_pid(exp_err.read_bytes()) if exp_err.exists() else b""
@@ -197,7 +230,8 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
             if stderr_diff and not is_known:
                 problems.append(f"stderr: {stderr_diff}")
                 ok = False
-            return CaseResult(c.id, ok, "\n  ".join(problems), cross, stderr_diff, is_known)
+            return CaseResult(c.id, ok, "\n  ".join(problems), cross, stderr_diff, is_known,
+                              raw_state)
 
         # Cases are independent (own output dir), so they run in parallel; results keep case order.
         with ThreadPoolExecutor(max_workers=JOBS) as pool:
