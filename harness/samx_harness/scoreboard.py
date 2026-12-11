@@ -51,7 +51,10 @@ def _cross(s) -> str:
 
 
 def build() -> dict:
-    platforms = {p.stem: _load(p) for p in sorted((METRICS / "results").glob("*.json"))}
+    # <platform>.json are the case results; <platform>-large.json / -extra.json (verify
+    # large-check / win-extra) have their own shape and are not per-subcommand.
+    platforms = {p.stem: _load(p) for p in sorted((METRICS / "results").glob("*.json"))
+                 if "-" not in p.stem}
     fuzz, perf, ci = _load(METRICS / "fuzz.json"), _load(METRICS / "perf.json"), _load(METRICS / "ci.json")
     subs = sorted({s for r in platforms.values() for s in r})
     # metrics/gates.json: {"<platform>": {"status": "deferred", "reason": "..."}} for a required
