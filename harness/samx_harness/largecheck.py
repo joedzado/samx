@@ -168,6 +168,33 @@ EXTRA = [
         "files": ["byname.bam", "in.bam.bai", "ref.fa.fai"],
     },
 ]
+# End to end (HANDOFF "Verification" 6): a typical duplicate-marking pipeline with samx in place of
+# samtools, intermediate BAMs included (byte-identical since samx follows htslib's BGZF layout).
+EXTRA += [
+    {   # Streamed, as the samtools markdup docs suggest: collate | fixmate -m | sort | markdup.
+        "id": "e2e-markdup-pipe",
+        "pipe": [["collate", "-O", "-u", "-@", "0", "--no-PG", "/large/chr20_2M.bam"],
+                 ["fixmate", "-m", "-u", "-@", "0", "--no-PG", "-", "-"],
+                 ["sort", "-u", "-@", "0", "--no-PG", "-"],
+                 ["markdup", "-@", "0", "--no-PG", "-", "-"]],
+    },
+    {   # Through files: fixmate, sort, markdup, index, then the usual summaries.
+        "id": "e2e-markdup-files",
+        "steps": [["@copy", "/large/chr20.fa", "{t}/ref.fa"],  # mpileup builds ref.fa.fai
+                  ["fixmate", "-m", "-@", "0", "--no-PG", "/large/chr20_2M.byname.bam", "{t}/fm.bam"],
+                  ["sort", "-@", "0", "-m", "100M", "-T", "{t}/srt", "--no-PG", "-o", "{t}/sorted.bam",
+                   "{t}/fm.bam"],
+                  ["markdup", "-@", "0", "--no-PG", "{t}/sorted.bam", "{t}/md.bam"],
+                  ["index", "-@", "0", "{t}/md.bam"]],
+        "stdout": [["flagstat", "-@", "0", "{t}/md.bam"],
+                   ["idxstats", "{t}/md.bam"],
+                   ["depth", "-@", "0", "-a", "-r", "chr20:30000000-30100000", "{t}/md.bam"],
+                   ["coverage", "{t}/md.bam"],
+                   ["view", "-@", "0", "-c", "-F", "1024", "{t}/md.bam"],
+                   ["mpileup", "-f", "{t}/ref.fa", "-r", "chr20:30500000-30501000", "{t}/md.bam"]],
+        "files": ["fm.bam", "sorted.bam", "md.bam", "md.bam.bai"],
+    },
+]
 LONG_TOP = "/out/a dir with spaces ü 出力"
 LONG = LONG_TOP + "/" + "/".join(["d" * 60] * 5)
 
@@ -243,29 +270,42 @@ def _extra_native(bin_: Path, c: dict) -> dict:
     return got
 
 
-def _extra_expected(c: dict) -> dict:
-    """The same commands with samtools in the reference image (helium)."""
+def _extra_container(c: dict, bin_: Path | None = None) -> dict:
+    """The check's commands in the reference image (helium): samtools, or the samx binary `bin_`
+    (mounted at /samx/samx) for the Linux run."""
     t = "/out/x"
     q = shlex.quote
+    tool = "/samx/samx" if bin_ else "samtools"
     lines = ["set -eo pipefail", f"mkdir -p {t}"]
     if "pipe" in c:
-        lines.append(" | ".join(" ".join(q(a) for a in ["samtools", *argv]) for argv in c["pipe"])
+        lines.append(" | ".join(" ".join(q(a) for a in [tool, *argv]) for argv in c["pipe"])
                      + " | md5sum | sed 's/^/S /'")
     for argv in c.get("steps", []):
         argv = _sub(argv, t)
         if argv[0] == "@copy":
             lines.append(f"cp {q(argv[1])} {q(argv[2])}")
         else:
-            lines.append(" ".join(q(a) for a in ["samtools", *argv]) + " > /dev/null")
+            lines.append(" ".join(q(a) for a in [tool, *argv]) + " > /dev/null")
     for argv in c.get("stdout", []):
-        lines.append(" ".join(q(a) for a in ["samtools", *_sub(argv, t)]) + " | md5sum | sed 's/^/S /'")
+        lines.append(" ".join(q(a) for a in [tool, *_sub(argv, t)]) + " | md5sum | sed 's/^/S /'")
     for name in c.get("files", []):
         lines.append(f"md5sum {q(t + '/' + name)} | sed 's|^|F {name} |'")
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="winx-", dir=scratch()) as tmp:
+        mount = []
+        if bin_:
+            # A private copy: a concurrent cargo build must not replace the binary mid-run.
+            frozen = Path(tmp) / "samx-under-test"
+            import shutil
+
+            shutil.copy2(bin_, frozen)
+            mount = ["-v", f"{frozen}:/samx/samx:ro"]
+        out = Path(tmp) / "out"
+        out.mkdir()
         r = subprocess.run(["docker", "run", "--rm", "--network=none", "-v", f"{perf.LARGE}:/large:ro",
-                            "-v", f"{tmp}:/out", perf.REFERENCE_IMAGE, "bash", "-c", "\n".join(lines)],
+                            "-v", f"{out}:/out", *mount, perf.REFERENCE_IMAGE, "bash", "-c",
+                            "\n".join(lines)],
                            capture_output=True, text=True)
     if r.returncode:
         return {"error": r.stderr.strip()[:300]}
@@ -286,26 +326,32 @@ def extra(bin_: Path, expect: bool, only: str | None) -> int:
         d = json.loads(exp_path.read_text()) if exp_path.exists() else {}
         for c in checks:
             t = time.monotonic()
-            d[c["id"]] = _extra_expected(c)
+            d[c["id"]] = _extra_container(c)
             print(f"{c['id']}: {d[c['id']]} ({time.monotonic() - t:.0f}s)", flush=True)
         exp_path.write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
         return 0 if all("error" not in d[c["id"]] for c in checks) else 1
-    problem = _prepare()
-    if problem:
-        print(f"win-extra: {problem}")
-        return 2
+    native = os.name == "nt"
+    if native:
+        problem = _prepare()
+        if problem:
+            print(f"win-extra: {problem}")
+            return 2
     want = json.loads(exp_path.read_text())
     results = {}
     for c in checks:
         t = time.monotonic()
-        got = _extra_native(bin_, c)
+        got = _extra_native(bin_, c) if native else _extra_container(c, bin_)
         ok = "error" not in got and got == want.get(c["id"])
         results[c["id"]] = {"ok": ok, "samx_s": round(time.monotonic() - t, 1)}
         print(f"{'ok  ' if ok else 'FAIL'} {c['id']} {time.monotonic() - t:.0f}s"
               + ("" if ok else f"\n  got  {got}\n  want {want.get(c['id'])}"), flush=True)
     n = sum(r["ok"] for r in results.values())
     print(f"win-extra: {n}/{len(results)} match samtools")
+    # A --match run updates its checks in the record and keeps the others.
     out = METRICS / "results" / f"{platform_name()}-extra.json"
-    out.write_text(json.dumps({"at": datetime.now().isoformat(timespec="minutes"), "pass": n,
-                               "total": len(results), "checks": results}, indent=1, sort_keys=True) + "\n")
+    old = json.loads(out.read_text()).get("checks", {}) if only and out.exists() else {}
+    merged = {k: v for k, v in {**old, **results}.items() if k in {c["id"] for c in EXTRA}}
+    out.write_text(json.dumps({"at": datetime.now().isoformat(timespec="minutes"),
+                               "pass": sum(r["ok"] for r in merged.values()), "total": len(merged),
+                               "checks": merged}, indent=1, sort_keys=True) + "\n")
     return 0 if n == len(results) else 1

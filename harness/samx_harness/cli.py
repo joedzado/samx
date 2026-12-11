@@ -6,7 +6,7 @@
     verify fuzz-record SUB MINUTES [--crashes N] [--target T ...]
     verify perf SUB [--runs N]                 (release build vs samtools, hyperfine in the reference image)
     verify large-check [SUB...] [--bin PATH]   (large tier vs samtools' cached md5, natively; for Windows)
-    verify win-extra [--expect] [--match RE]   (pipes, >4 GB BAM, long paths vs samtools; for Windows)
+    verify win-extra [--expect] [--match RE]   (pipes, >4 GB BAM, long paths, end-to-end pipelines vs samtools)
     verify remote HOST VERIFY-ARGS...          (helium = Linux reference runner, win = Windows VM)
 
 Output is deliberately compact: one line per subcommand plus the first few mismatches.
@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     lc.add_argument("subcommands", nargs="*")
     lc.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
     lc.add_argument("--match", help="only the benches whose id matches this regex")
-    wx = sp.add_parser("win-extra", help="pipes, >4 GB output, long paths vs samtools (largecheck.EXTRA)")
+    wx = sp.add_parser("win-extra", help="pipes, >4 GB output, long paths, end-to-end pipelines vs samtools (largecheck.EXTRA)")
     wx.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
     wx.add_argument("--match", help="only the checks whose id matches this regex")
     wx.add_argument("--expect", action="store_true",

@@ -1,9 +1,17 @@
 {
- "at": "2026-12-11T15:02",
+ "at": "2026-12-11T16:01",
  "checks": {
   "big-bam-write": {
    "ok": true,
    "samx_s": 413.4
+  },
+  "e2e-markdup-files": {
+   "ok": true,
+   "samx_s": 66.9
+  },
+  "e2e-markdup-pipe": {
+   "ok": true,
+   "samx_s": 31.7
   },
   "long-path": {
    "ok": true,
@@ -18,6 +26,6 @@
    "samx_s": 7.5
   }
  },
- "pass": 4,
- "total": 4
+ "pass": 6,
+ "total": 6
 }

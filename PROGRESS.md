@@ -3,6 +3,22 @@
 Times are IST.
 
 ## Current step (2026-12-11)
+Release prep, private (Ravi 2026-12-11: "We are not releasing it yet ... do the release prep just keep
+it all private in the repo"; one optimization of his comes first):
+- End-to-end (HANDOFF "Verification" 6): `verify win-extra` gained two duplicate-marking pipelines
+  on chr20_2M, streamed (collate | fixmate -m | sort | markdup) and through files (fixmate, sort,
+  markdup, index, then flagstat, idxstats, depth, coverage, `view -c -F 1024`, mpileup). Stdouts and
+  every intermediate BAM and `.bai` are byte-identical to samtools'. The extra checks now also run
+  on Linux (samx inside the reference image).
+- cargo-dist 0.34 (`dist-workspace.toml`, `.github/workflows/release.yml`, `[profile.dist]`):
+  Windows x64, macOS arm64/x64, Linux x64 archives plus shell/PowerShell installers. Manual
+  dispatch only (default tag `dry-run`: builds, no release); no push/tag/PR triggers. Never run yet
+  (it would bill Actions minutes, macOS at 10x).
+- README rewritten for users: what compatible means, speed, install from source, Windows notes.
+- Not done: macOS has never been built or tested (the Mac runs nothing heavy; an Actions dry run or
+  a run on the Mac needs Ravi's OK). The 7 "Proposed (awaiting Ravi)" entries in
+  KNOWN_DIFFERENCES.md are still open.
+
 Windows hardening (2026-12-11, Ravi "Windows hardening"), beyond the suites, all against samtools:
 - 13 new cases feed Windows line endings (CRLF) to every text input samtools reads (view `-L`/`-R`/
   `-N`, depth `-b`/`-f`, coverage and mpileup file lists, mpileup `-l`, faidx/fqidx `-r`, bedcov,
@@ -131,7 +147,7 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-A PR `view` -> main when Ravi approves.
+Ravi's optimization, then a decision on macOS testing and a release dry run. Nothing is published.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
