@@ -25,11 +25,7 @@ pub fn error_io(msg: impl std::fmt::Display, e: &std::io::Error) {
 
 /// C `strerror` style text for an I/O error (Rust appends " (os error N)").
 pub fn errno_text(e: &std::io::Error) -> String {
-    let s = e.to_string();
-    match s.find(" (os error") {
-        Some(p) => s[..p].to_string(),
-        None => s,
-    }
+    samx_core::hts_log::errno_text(e)
 }
 
 /// Global (`sam_global_args`) options.
@@ -311,7 +307,7 @@ fn usage_help() -> Exit {
 
 /// Read whitespace-separated tokens (`fscanf("%1023s")`).
 fn read_tokens(path: &str, set: &mut HashSet<Vec<u8>>) -> Result<(), std::io::Error> {
-    let data = std::fs::read(path)?;
+    let data = samx_core::io::read_file(path)?;
     for tok in data
         .split(|b| matches!(b, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r'))
         .filter(|t| !t.is_empty())

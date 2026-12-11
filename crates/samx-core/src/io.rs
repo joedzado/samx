@@ -12,6 +12,136 @@ use noodles::{bam, bgzf, cram, sam};
 use crate::header::Header;
 use crate::index::bgzf::Reader as BgzfReader;
 
+/// `File::open`. On Windows a directory cannot be opened at all (access denied, or for a name
+/// ending in a separator an invalid name); there it fails as reading one fails on Linux, with
+/// EISDIR, so htslib's messages for a directory input follow. On Windows the Unix device
+/// paths open the standard streams (see [`unix_dev`]).
+pub fn open_file<P: AsRef<Path>>(path: P) -> io::Result<File> {
+    if let Some(d) = unix_dev(path.as_ref()) {
+        return dev_file(d, false);
+    }
+    File::open(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
+}
+
+/// `File::create`, failing with EISDIR for a directory on Windows as `open(O_WRONLY)` does on
+/// Linux (see [`open_file`]).
+pub fn create_file<P: AsRef<Path>>(path: P) -> io::Result<File> {
+    if let Some(d) = unix_dev(path.as_ref()) {
+        return dev_file(d, true);
+    }
+    File::create(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
+}
+
+/// `std::fs::read`, failing with EISDIR for a directory on Windows (see [`open_file`]).
+pub fn read_file<P: AsRef<Path>>(path: P) -> io::Result<Vec<u8>> {
+    if unix_dev(path.as_ref()).is_some() {
+        let mut data = Vec::new();
+        open_file(path)?.read_to_end(&mut data)?;
+        return Ok(data);
+    }
+    std::fs::read(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
+}
+
+/// Whether `path` names something that exists (`stat` succeeds), counting the Unix device paths
+/// on Windows.
+pub fn path_exists<P: AsRef<Path>>(path: P) -> bool {
+    unix_dev(path.as_ref()).is_some() || std::fs::metadata(path.as_ref()).is_ok()
+}
+
+/// A Unix device path that samtools users pass for the standard streams.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnixDev {
+    Stdin,
+    Stdout,
+    Stderr,
+    Null,
+}
+
+/// On Windows, `/dev/stdin`, `/dev/stdout`, `/dev/stderr` and `/dev/null` (exactly these
+/// spellings) name the standard streams and the null device, as on Linux and as MSYS2 and
+/// Cygwin map them, so command lines and file lists written for samtools work unchanged.
+/// Elsewhere the operating system resolves them itself, so this is always `None`.
+pub fn unix_dev(path: &Path) -> Option<UnixDev> {
+    if !cfg!(windows) {
+        return None;
+    }
+    match path.to_str()? {
+        "/dev/stdin" => Some(UnixDev::Stdin),
+        "/dev/stdout" => Some(UnixDev::Stdout),
+        "/dev/stderr" => Some(UnixDev::Stderr),
+        "/dev/null" => Some(UnixDev::Null),
+        _ => None,
+    }
+}
+
+/// A new handle on a standard stream, as opening `/proc/self/fd/N` gives on Linux: for a
+/// regular file a new open of that file, with its own position from the start (and for
+/// writing, truncated); for a pipe or console the same stream. Or the null device.
+#[cfg(windows)]
+fn dev_file(d: UnixDev, write: bool) -> io::Result<File> {
+    use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, RawHandle};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn ReOpenFile(h: RawHandle, access: u32, share: u32, flags: u32) -> RawHandle;
+    }
+    const GENERIC_READ: u32 = 0x8000_0000;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const SHARE_ALL: u32 = 0x7; // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE
+    let handle = match d {
+        UnixDev::Null if write => return File::create("NUL"),
+        UnixDev::Null => return File::open("NUL"),
+        UnixDev::Stdin => io::stdin().as_handle().try_clone_to_owned()?,
+        UnixDev::Stdout => io::stdout().as_handle().try_clone_to_owned()?,
+        UnixDev::Stderr => io::stderr().as_handle().try_clone_to_owned()?,
+    };
+    let dup = File::from(handle);
+    if !dup.metadata().is_ok_and(|m| m.is_file()) {
+        return Ok(dup);
+    }
+    let access = if write { GENERIC_WRITE } else { GENERIC_READ };
+    // SAFETY: `dup` is a valid open file handle for the duration of the call; the returned
+    // handle, when valid, is new and owned by the `File` built from it.
+    let h = unsafe { ReOpenFile(dup.as_raw_handle(), access, SHARE_ALL, 0) };
+    if h.is_null() || h as isize == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `h` is a valid handle that nothing else owns.
+    let f = unsafe { File::from_raw_handle(h) };
+    if write {
+        f.set_len(0)?;
+    }
+    Ok(f)
+}
+
+#[cfg(not(windows))]
+fn dev_file(_: UnixDev, _: bool) -> io::Result<File> {
+    unreachable!("unix_dev is None off Windows")
+}
+
+/// What reading a directory opened on Linux gives: every read fails with EISDIR. For a code
+/// path that opens its input and only then reads, when [`open_file`] failed with EISDIR.
+pub struct DirReader;
+
+impl Read for DirReader {
+    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        Err(crate::hts_log::os_error(crate::hts_log::EISDIR))
+    }
+}
+
+fn dir_error(path: &Path, e: io::Error) -> io::Error {
+    if cfg!(windows) && e.raw_os_error().is_some() && path.is_dir() {
+        crate::hts_log::os_error(crate::hts_log::EISDIR)
+    } else {
+        e
+    }
+}
+
+/// A directory separator in a path: `/`, and on Windows also `\`. Where htslib and samtools
+/// take a file's base name after the last `/`, a Windows path is split at either.
+pub fn is_path_sep(b: u8) -> bool {
+    b == b'/' || (cfg!(windows) && b == b'\\')
+}
+
 /// Path value samtools uses for stdin/stdout.
 pub const STDIO: &str = "-";
 
@@ -117,7 +247,7 @@ pub(crate) fn open_input_send(path: &str) -> io::Result<Box<dyn BufRead + Send>>
     }
     // The error keeps its errno but displays as `strerror` alone, as the commands print it
     // after their own `: `.
-    let mut file = File::open(Path::new(path)).map_err(crate::hts_log::from_os)?;
+    let mut file = open_file(path).map_err(crate::hts_log::from_os)?;
     // `bgzf_check_EOF`, for the BAM header reader of whatever reads this input (the error of
     // a directory only shows on the first read).
     crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut file));
@@ -682,7 +812,7 @@ impl AlignmentReader {
 fn sam_header(mut text: Vec<u8>, fai_list: Option<&Path>) -> io::Result<Header> {
     let has_sq = text.starts_with(b"@SQ\t") || text.windows(5).any(|w| w == b"\n@SQ\t");
     if let (false, Some(list)) = (has_sq, fai_list)
-        && let Ok(data) = std::fs::read(list)
+        && let Ok(data) = crate::io::read_file(list)
     {
         if !text.is_empty() && !text.ends_with(b"\n") {
             text.push(b'\n');
@@ -770,10 +900,10 @@ pub fn open_output(path: &str) -> io::Result<Output> {
     if path == STDIO {
         Ok(Box::new(BufWriter::with_capacity(1 << 16, io::stdout())))
     } else {
-        let file = File::create(Path::new(path)).map_err(|e| {
+        let file = create_file(path).map_err(|e| {
             let msg = format!("failed to open \"{path}\" for writing: {e}");
             // The errno stays with the error (`hts_log::errno_of`).
-            match e.raw_os_error() {
+            match crate::hts_log::errno_of(&e) {
                 Some(code) => io::Error::new(e.kind(), crate::hts_log::Errno::with_text(code, msg)),
                 None => io::Error::new(e.kind(), msg),
             }

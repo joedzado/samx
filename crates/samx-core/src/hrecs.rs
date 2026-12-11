@@ -504,7 +504,7 @@ impl SamFileHeader {
 
     /// [`Self::add_fai`] on the file itself.
     pub fn add_fai_path(&mut self, path: &Path) -> Result<(), ()> {
-        let data = std::fs::read(path).map_err(|_| ())?;
+        let data = crate::io::read_file(path).map_err(|_| ())?;
         let mut rest = &data[..];
         while !rest.is_empty() {
             // `khgetline`: the `\r` of a `\r\n` goes with the `\n`.

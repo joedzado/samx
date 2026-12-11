@@ -153,7 +153,11 @@ fn repository(
         return Ok(fallback);
     };
     let plain = !matches!(p.extension().and_then(|e| e.to_str()), Some("gz" | "bgz"));
-    let file = if plain { File::open(p).ok() } else { None };
+    let file = if plain {
+        samx_core::io::open_file(p).ok()
+    } else {
+        None
+    };
     Ok(fasta::Repository::new(FastRef {
         reader,
         file,
@@ -478,7 +482,7 @@ pub(crate) fn run(p: Params<'_>, sink: &mut dyn Sink) -> io::Result<()> {
         qual_ff: p.qual_ff,
         span,
     });
-    let file = BufReader::with_capacity(1 << 16, File::open(p.path)?);
+    let file = BufReader::with_capacity(1 << 16, samx_core::io::open_file(p.path)?);
     let mut reader = cram::io::Reader::new(file);
     // Past the file definition and the header container, as `AlignmentReader::read_header`.
     {
@@ -661,7 +665,7 @@ mod tests {
             let p = dir.join("w.fa");
             std::fs::write(&p, &text).unwrap();
             let off = 4 + sep.len() as u64;
-            let mut f = File::open(&p).unwrap();
+            let mut f = samx_core::io::open_file(&p).unwrap();
             let whole = read_regular(&mut f, off, 23, 5, lw).unwrap();
             assert_eq!(whole, bases);
             for (beg, end) in [(0, 23), (0, 1), (3, 12), (5, 10), (9, 11), (20, 40), (7, 7)] {
@@ -681,7 +685,7 @@ mod tests {
         }
         // A short line inside the window: not the .fai layout.
         std::fs::write(dir.join("s.fa"), ">a\nACGTA\nACG\nACGTA\nAC\n").unwrap();
-        let mut f = File::open(dir.join("s.fa")).unwrap();
+        let mut f = samx_core::io::open_file(dir.join("s.fa")).unwrap();
         assert!(read_window(&mut f, 3, 17, 5, 6, (4, 9)).is_none());
         assert!(read_window(&mut f, 3, 17, 5, 6, (0, 3)).is_some());
         // More bases than the file holds.
@@ -750,7 +754,7 @@ mod tests {
             };
             let mut fast = FastRef {
                 reader: open(),
-                file: Some(File::open(&p).unwrap()),
+                file: Some(samx_core::io::open_file(&p).unwrap()),
                 served: Default::default(),
                 fallback: fasta::Repository::default(),
                 windows: HashMap::new(),

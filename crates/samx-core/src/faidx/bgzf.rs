@@ -130,7 +130,7 @@ pub struct ByteReader {
 
 impl ByteReader {
     pub fn open(path: impl AsRef<std::path::Path>) -> io::Result<Self> {
-        let mut f = File::open(path)?;
+        let mut f = crate::io::open_file(path)?;
         if f.metadata()?.is_dir() {
             return Err(io::Error::other("Is a directory"));
         }

@@ -1388,13 +1388,16 @@ fn do_stats(p: &Params, rg_names: &[Vec<u8>], stats: &[Stats]) {
         }
         out.extend_from_slice(b"}\n");
     }
-    let to_file = p.stats_file.as_ref().and_then(|f| match File::create(f) {
-        Ok(fh) => Some(fh),
-        Err(_) => {
-            print_error(&format!("warning, cannot write stats to {f}.\n"));
-            None
-        }
-    });
+    let to_file = p
+        .stats_file
+        .as_ref()
+        .and_then(|f| match samx_core::io::create_file(f) {
+            Ok(fh) => Some(fh),
+            Err(_) => {
+                print_error(&format!("warning, cannot write stats to {f}.\n"));
+                None
+            }
+        });
     match to_file {
         Some(mut fh) => {
             let _ = fh.write_all(&out);
@@ -1556,7 +1559,7 @@ pub fn mark_duplicates(
             .map_err(|_| fail("samtools markdup: error, unable to end tmp writing."))?;
         let name = temp_name.0.clone().unwrap_or_default();
         drop(f);
-        let f = File::open(&name)
+        let f = samx_core::io::open_file(&name)
             .map_err(|_| fail("samtools markdup: error, failed to read tmp file."))?;
         supplementary_pass(p, &hdr, f, w, &dup_hash, &mut stats)?;
     }

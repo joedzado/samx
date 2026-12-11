@@ -82,7 +82,7 @@ fn parse_long_value(s: &str) -> Option<i64> {
 /// leading `:` when no such file can be opened. Empty lines are skipped.
 fn read_lines(name: &str) -> Option<Vec<String>> {
     use std::io::Read;
-    if let Ok(raw) = std::fs::read(name) {
+    if let Ok(raw) = samx_core::io::read_file(name) {
         let data = if raw.starts_with(&[0x1f, 0x8b]) {
             let mut out = Vec::new();
             flate2::read::MultiGzDecoder::new(&raw[..])

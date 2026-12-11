@@ -481,9 +481,9 @@ fn open_input(path: &str) -> io::Result<Box<dyn io::BufRead>> {
     if path == "-" {
         return Ok(Box::new(io::BufReader::with_capacity(1 << 16, io::stdin())));
     }
-    let f = std::fs::File::open(path)?;
+    let f = samx_core::io::open_file(path)?;
     if f.metadata().is_ok_and(|m| m.is_dir()) {
-        return Err(io::Error::from_raw_os_error(21));
+        return Err(samx_core::hts_log::os_error(21));
     }
     Ok(Box::new(io::BufReader::with_capacity(1 << 16, f)))
 }
@@ -844,7 +844,7 @@ fn name2tid(info: &Info, name: &[u8]) -> i32 {
 
 /// `init_regions`: the `-t` target file.
 fn init_regions(s: &mut Stats, file: &str, info: &Info) -> Result<(), Fatal> {
-    let data = match std::fs::read(file) {
+    let data = match samx_core::io::read_file(file) {
         Ok(d) => d,
         Err(e) => acc::fatal!("{file}: {}\n", crate::cmd::flagstat::errno_text(&e)),
     };

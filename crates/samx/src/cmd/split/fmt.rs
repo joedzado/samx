@@ -81,7 +81,7 @@ pub fn expand_format_string(
 /// The basename `prep_sam_file` and `init` use for `%*`: the input name after the last `/`,
 /// without its last `.` extension.
 pub fn input_basename(name: &[u8]) -> Vec<u8> {
-    let base = match name.iter().rposition(|&b| b == b'/') {
+    let base = match name.iter().rposition(|&b| samx_core::io::is_path_sep(b)) {
         Some(p) => &name[p + 1..],
         None => name,
     };

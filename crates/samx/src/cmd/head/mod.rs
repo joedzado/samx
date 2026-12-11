@@ -251,7 +251,7 @@ fn head(fname: &str, o: &Opts, out: &mut impl Write) -> Result<(), Failure> {
     let opened = quickcheck::hopen(fname).and_then(|f| {
         // A directory opens; reading it fails (EISDIR) inside `hts_hopen`.
         if f.metadata().is_ok_and(|m| m.is_dir()) {
-            Err(samx_core::hts_log::from_os(io::Error::from_raw_os_error(
+            Err(samx_core::hts_log::from_os(samx_core::hts_log::os_error(
                 samx_core::hts_log::EISDIR,
             )))
         } else {
@@ -289,7 +289,7 @@ fn head_input<R: io::Read + 'static>(
             eprintln!("samtools head: failed to open standard input for reading");
         } else {
             // `print_error_errno`: htslib's errno (a missing CRAM reference is EINVAL).
-            let why = match std::fs::File::open(fname) {
+            let why = match samx_core::io::open_file(fname) {
                 Err(e) => super::htsopts::errno_text(&e),
                 Ok(_) if std::path::Path::new(fname).is_dir() => "Is a directory".to_string(),
                 Ok(_) => "Invalid argument".to_string(),

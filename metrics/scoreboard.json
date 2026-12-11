@@ -1,8 +1,8 @@
 {
  "gates": {
   "windows": {
-   "reason": "full gate waits on the helium VM (kvm access needs the admin). One manual Actions smoke run on 2026-12-05 passed 925/925 cases on windows-latest (run 47414358632); a smoke run does not count as the gate",
-   "status": "deferred"
+   "reason": "full run on the helium VM (Windows 11, 2026-12-11) passes 8456/8456 like Linux; mpileup/large-seq-E needs RAM_SIZE 72G for the run (samtools itself peaks at 62.7 GB on it), reheader -c needs Git for Windows' sh",
+   "status": "pass"
   }
  },
  "subcommands": {
@@ -22,7 +22,7 @@
    "perf_ratio": 0.956,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "addreplacerg_xread": {
@@ -41,7 +41,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "ampliconclip": {
@@ -60,7 +60,7 @@
    "perf_ratio": 0.958,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "ampliconstats": {
@@ -79,7 +79,7 @@
    "perf_ratio": 0.782,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "bedcov": {
@@ -98,7 +98,7 @@
    "perf_ratio": 0.63,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "calmd": {
@@ -117,7 +117,7 @@
    "perf_ratio": 0.993,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "calmd_samfmt": {
@@ -136,7 +136,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "calmd_xread": {
@@ -155,7 +155,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "cat": {
@@ -174,7 +174,7 @@
    "perf_ratio": 0.889,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "cat_xread": {
@@ -193,7 +193,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "checksum": {
@@ -212,7 +212,7 @@
    "perf_ratio": 0.963,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "collate": {
@@ -231,7 +231,7 @@
    "perf_ratio": 0.752,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "collate_xread": {
@@ -250,7 +250,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "consensus": {
@@ -269,7 +269,7 @@
    "perf_ratio": 0.99,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "coverage": {
@@ -288,7 +288,7 @@
    "perf_ratio": 0.903,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "coverage_cram": {
@@ -307,7 +307,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "coverage_samfmt": {
@@ -326,7 +326,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "cram_read": {
@@ -345,7 +345,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "cram_size": {
@@ -364,7 +364,7 @@
    "perf_ratio": 0.394,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "cram_xread": {
@@ -383,7 +383,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "depad": {
@@ -402,7 +402,7 @@
    "perf_ratio": 0.815,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "depad_xread": {
@@ -421,7 +421,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "depth": {
@@ -440,7 +440,7 @@
    "perf_ratio": 0.926,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "depth_cram": {
@@ -459,7 +459,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "depth_samfmt": {
@@ -478,7 +478,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "dict": {
@@ -497,7 +497,7 @@
    "perf_ratio": 0.812,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "faidx": {
@@ -516,7 +516,7 @@
    "perf_ratio": 0.492,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "fasta": {
@@ -535,7 +535,7 @@
    "perf_ratio": 0.77,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "fastq": {
@@ -554,7 +554,7 @@
    "perf_ratio": 0.804,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "fixmate": {
@@ -573,7 +573,7 @@
    "perf_ratio": 0.875,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "fixmate_cram": {
@@ -592,7 +592,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "fixmate_samfmt": {
@@ -611,7 +611,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "fixmate_xread": {
@@ -630,7 +630,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "flags": {
@@ -649,7 +649,7 @@
    "perf_ratio": 0.379,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "flagstat": {
@@ -668,7 +668,7 @@
    "perf_ratio": 0.856,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "flagstat_samfmt": {
@@ -687,7 +687,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "fqidx": {
@@ -706,7 +706,7 @@
    "perf_ratio": 0.867,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "head": {
@@ -725,7 +725,7 @@
    "perf_ratio": 0.887,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "idxstats": {
@@ -744,7 +744,7 @@
    "perf_ratio": 0.856,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "idxstats_samfmt": {
@@ -763,7 +763,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "import": {
@@ -782,7 +782,7 @@
    "perf_ratio": 0.89,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "import_xread": {
@@ -801,7 +801,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "index": {
@@ -820,7 +820,7 @@
    "perf_ratio": 0.892,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "index_cram": {
@@ -839,7 +839,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "index_xread": {
@@ -858,7 +858,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "markdup": {
@@ -877,7 +877,7 @@
    "perf_ratio": 0.824,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "markdup_cram": {
@@ -896,7 +896,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "markdup_samfmt": {
@@ -915,7 +915,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "markdup_xread": {
@@ -934,7 +934,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "merge": {
@@ -953,7 +953,7 @@
    "perf_ratio": 0.815,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "merge_cram": {
@@ -972,7 +972,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "merge_xread": {
@@ -991,7 +991,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "mpileup": {
@@ -1010,7 +1010,7 @@
    "perf_ratio": 0.855,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "mpileup_cram": {
@@ -1029,7 +1029,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "phase": {
@@ -1048,7 +1048,7 @@
    "perf_ratio": 0.76,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "quickcheck": {
@@ -1067,7 +1067,7 @@
    "perf_ratio": 0.73,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "reference": {
@@ -1086,7 +1086,7 @@
    "perf_ratio": 0.854,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "reheader": {
@@ -1105,7 +1105,7 @@
    "perf_ratio": 0.856,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "reheader_xread": {
@@ -1124,7 +1124,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "reset": {
@@ -1143,7 +1143,7 @@
    "perf_ratio": 0.788,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "reset_xread": {
@@ -1162,7 +1162,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "samples": {
@@ -1181,7 +1181,7 @@
    "perf_ratio": 0.911,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "sort": {
@@ -1200,7 +1200,7 @@
    "perf_ratio": 0.987,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "sort_cram": {
@@ -1219,7 +1219,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "sort_samfmt": {
@@ -1238,7 +1238,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "sort_xread": {
@@ -1257,7 +1257,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "split": {
@@ -1276,7 +1276,7 @@
    "perf_ratio": 0.976,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "split_xread": {
@@ -1295,7 +1295,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "stats": {
@@ -1314,7 +1314,7 @@
    "perf_ratio": 0.684,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "stats_samfmt": {
@@ -1333,7 +1333,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "targetcut": {
@@ -1352,7 +1352,7 @@
    "perf_ratio": 0.855,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "tview": {
@@ -1371,7 +1371,7 @@
    "perf_ratio": 0.68,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "view": {
@@ -1390,7 +1390,7 @@
    "perf_ratio": 0.963,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "view_bzp": {
@@ -1409,7 +1409,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "view_core": {
@@ -1428,7 +1428,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "view_cram": {
@@ -1447,7 +1447,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "view_expr": {
@@ -1466,7 +1466,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "view_fastq": {
@@ -1485,7 +1485,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "view_review": {
@@ -1504,7 +1504,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   },
   "view_samfmt": {
@@ -1523,7 +1523,7 @@
    "perf_ratio": null,
    "platforms": {
     "linux": "green",
-    "windows": "deferred"
+    "windows": "green"
    }
   }
  }

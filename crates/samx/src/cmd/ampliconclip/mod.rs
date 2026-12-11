@@ -9,7 +9,6 @@ pub mod bed;
 pub mod clip;
 pub mod fuzzing;
 
-use std::fs::File;
 use std::io::{BufWriter, Write};
 
 use anyhow::Result;
@@ -363,7 +362,10 @@ fn open_out(name: &str) -> std::io::Result<samx_core::io::Output> {
     Ok(if path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, std::io::stdout()))
     } else {
-        Box::new(BufWriter::with_capacity(1 << 16, File::create(path)?))
+        Box::new(BufWriter::with_capacity(
+            1 << 16,
+            samx_core::io::create_file(path)?,
+        ))
     })
 }
 
@@ -618,7 +620,7 @@ struct BamClipFiles<'a> {
 /// error instead (KNOWN_DIFFERENCES #2).
 fn write_report(file: Option<&str>, text: &[u8], what: &str) -> bool {
     if let Some(name) = file {
-        return match File::create(name) {
+        return match samx_core::io::create_file(name) {
             Ok(mut f) => {
                 let _ = f.write_all(text);
                 true

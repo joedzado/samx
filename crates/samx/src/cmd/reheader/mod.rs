@@ -216,9 +216,9 @@ fn open_raw(path: &str) -> io::Result<Box<dyn Read>> {
     if path == "-" {
         return Ok(Box::new(io::stdin()));
     }
-    let f = File::open(path)?;
+    let f = samx_core::io::open_file(path)?;
     if f.metadata().is_ok_and(|m| m.is_dir()) {
-        return Err(io::Error::from_raw_os_error(21));
+        return Err(samx_core::hts_log::os_error(21));
     }
     Ok(Box::new(f))
 }
@@ -294,10 +294,64 @@ fn looks_like_sam(s: &[u8]) -> bool {
     cols.len() >= 9 && num(cols[1]) && num(cols[3]) && num(cols[4])
 }
 
+/// The POSIX shell `system()` runs: `/bin/sh`. Windows has none of its own; there it is `sh`
+/// on PATH (MSYS2, Cygwin, Git for Windows with its Unix tools on PATH), else the one Git for
+/// Windows installs next to the `git` on PATH or under Program Files, which puts Git's `grep`,
+/// `sed`, `awk` and the rest on its PATH. Without any, the spawn fails and samx reports it as
+/// samtools reports a `system()` that cannot run.
+fn shell() -> std::path::PathBuf {
+    if !cfg!(windows) {
+        return "/bin/sh".into();
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let dirs: Vec<std::path::PathBuf> = std::env::split_paths(&path).collect();
+    if let Some(sh) = dirs.iter().map(|d| d.join("sh.exe")).find(|p| p.is_file()) {
+        return sh;
+    }
+    // Git for Windows: `<root>\cmd\git.exe` on PATH, the shell in `<root>\bin\sh.exe`.
+    let git_roots = dirs
+        .iter()
+        .filter(|d| d.join("git.exe").is_file())
+        .filter_map(|d| d.parent().map(std::path::Path::to_path_buf));
+    let program_files = ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(|p| std::path::PathBuf::from(p).join("Git"));
+    git_roots
+        .chain(program_files)
+        .map(|r| r.join("bin").join("sh.exe"))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| "sh".into())
+}
+
+/// The temp file's path as the shell command names it. On Windows the separators become `/`
+/// (a POSIX shell reads `\` as an escape) and a path with characters the shell would split or
+/// expand (a space in the user name) is single-quoted.
+fn shell_path(path: &std::path::Path) -> String {
+    let p = path.display().to_string();
+    if !cfg!(windows) {
+        return p;
+    }
+    let p = p.replace('\\', "/");
+    if p.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"/:._-+~".contains(&b))
+    {
+        p
+    } else {
+        format!("'{}'", p.replace('\'', r"'\''"))
+    }
+}
+
 /// `external_reheader`: write `ih` as SAM to a temporary file, run `( CMD ) < tmp` and read the
 /// header it prints. `None` after printing the reason.
 fn external_reheader(ih: &Header, cmd: &str) -> Option<Header> {
-    let dir = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".to_string());
+    // Windows has no /tmp: its temporary directory instead.
+    let default = if cfg!(windows) {
+        std::env::temp_dir().display().to_string()
+    } else {
+        "/tmp".to_string()
+    };
+    let dir = std::env::var("TMPDIR").unwrap_or(default);
     let (path, mut f) = match make_temp(&dir) {
         Ok(x) => x,
         Err(e) => {
@@ -323,8 +377,8 @@ fn external_reheader(ih: &Header, cmd: &str) -> Option<Header> {
         return None;
     }
     drop(f);
-    let command = format!("( {cmd} ) < {}", path.display());
-    let out = std::process::Command::new("/bin/sh")
+    let command = format!("( {cmd} ) < {}", shell_path(&path));
+    let out = std::process::Command::new(shell())
         .arg("-c")
         .arg(&command)
         .stdin(std::process::Stdio::inherit())
@@ -495,7 +549,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         // Plain text that htslib does not detect as SAM has no header to read.
         let not_sam = r.format() == samx_core::io::Format::Sam
             && hdr_name != "-"
-            && std::fs::File::open(hdr_name)
+            && samx_core::io::open_file(hdr_name)
                 .and_then(|f| {
                     let mut head = Vec::with_capacity(1024);
                     f.take(1024).read_to_end(&mut head).map(|_| head)

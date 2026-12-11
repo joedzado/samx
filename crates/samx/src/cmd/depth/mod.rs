@@ -1089,7 +1089,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             x if x == 'b' as i32 => match Bed::read(&arg) {
                 Ok(b) => opt.bed = Some(b),
                 Err(e) => {
-                    let suffix = if e.raw_os_error().is_some() {
+                    let suffix = if samx_core::hts_log::is_os_error(&e) {
                         format!(": {}", htsopts::errno_text(&e))
                     } else {
                         String::new()
@@ -1123,7 +1123,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             x if x == 'J' as i32 => opt.skip_del = false,
             x if x == 'o' as i32 => {
                 if out_file.is_none() {
-                    match std::fs::File::create(&arg) {
+                    match samx_core::io::create_file(&arg) {
                         Ok(f) => out_file = Some((arg, f)),
                         Err(e) => {
                             err(format!(

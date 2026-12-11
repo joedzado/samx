@@ -104,7 +104,7 @@ fn bad_aux(rec: &[u8]) -> io::Error {
         String::from_utf8_lossy(rec.qname()),
         rec.flag()
     );
-    io::Error::from_raw_os_error(22)
+    crate::hts_log::os_error(22)
 }
 
 /// Append one SAM line (with `\n`) for the raw record `rec` (the bytes after `block_size`, as

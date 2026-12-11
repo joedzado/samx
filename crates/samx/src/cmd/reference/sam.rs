@@ -3,7 +3,6 @@
 //! from the text, without building a noodles record and a BAM record for every line. A line the
 //! parser does not take is read by noodles exactly as the general path reads it.
 
-use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
 
 use noodles::sam::alignment::RecordBuf;
@@ -41,7 +40,7 @@ fn seq_and_md(line: &[u8]) -> (&[u8], Option<&[u8]>) {
 
 /// `MD2ref` for the plain SAM file `path` (its header already read into `h`): 0 or -1.
 pub(super) fn md2ref(path: &str, h: &Header, out: &mut dyn Write, verbose: bool) -> i32 {
-    let Ok(f) = File::open(path) else {
+    let Ok(f) = samx_core::io::open_file(path) else {
         return -1;
     };
     let mut rd = BufReader::with_capacity(1 << 16, f);

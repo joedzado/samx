@@ -462,11 +462,7 @@ fn scan<S: Source>(
 
 /// C's `strerror` text for an OS error (Rust appends " (os error N)").
 fn strerror(e: &io::Error) -> String {
-    let s = e.to_string();
-    match s.rfind(" (os error ") {
-        Some(i) => s[..i].to_string(),
-        None => s,
-    }
+    samx_core::hts_log::errno_text(e)
 }
 
 /// `hts_hopen` and `sam_hdr_read` on the opened input `fname`, then `cram_size` and `sam_close`;
@@ -588,7 +584,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
     let mut verbosity = 3;
     for ev in &p.events {
         match ev {
-            Ev::Opt(c, Some(path)) if *c == 'o' as u32 => match File::create(path) {
+            Ev::Opt(c, Some(path)) if *c == 'o' as u32 => match samx_core::io::create_file(path) {
                 Ok(f) => outfile = Some(f),
                 Err(e) => {
                     eprintln!("{path}: {}", strerror(&e));
@@ -640,8 +636,21 @@ pub fn run(argv: &[String]) -> Result<u8> {
             p.positional.is_empty(),
         )
     } else {
-        let f = match File::open(fname) {
+        let f = match samx_core::io::open_file(fname) {
             Ok(f) => f,
+            // Windows: a directory does not open; on Linux it does and its first read fails.
+            Err(e) if samx_core::hts_log::errno_of(&e) == Some(samx_core::hts_log::EISDIR) => {
+                let ok = cram_size(
+                    Reader::new(StreamSrc(samx_core::io::DirReader)).with_verbosity(verbosity),
+                    &mut sink,
+                    verbose,
+                    encodings,
+                    fname,
+                    false,
+                );
+                let _ = sink.flush();
+                return Ok(u8::from(!ok));
+            }
             Err(e) => {
                 eprintln!(
                     "samtools cram_size: failed to open file '{fname}': {}",

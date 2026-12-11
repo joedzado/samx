@@ -149,7 +149,7 @@ fn materialize(l: Leftover, header: &Header) {
             }
         }
         Leftover::Loaded { name, arena } => {
-            if let Ok(f) = File::create(&name)
+            if let Ok(f) = samx_core::io::create_file(&name)
                 && let Ok(mut w) = temp_writer(f, header)
             {
                 for (_, _, rec) in frames(&arena) {

@@ -439,7 +439,7 @@ impl RawBamQuery {
         beg: i64,
         end: i64,
     ) -> io::Result<Self> {
-        let reader = RawBamReader::new(BufReader::new(File::open(path)?), threads);
+        let reader = RawBamReader::new(BufReader::new(crate::io::open_file(path)?), threads);
         Ok(Self {
             reader,
             chunks,

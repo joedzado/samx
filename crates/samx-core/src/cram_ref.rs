@@ -131,11 +131,7 @@ pub(crate) fn open_fasta(path: &Path) -> io::Result<Fasta> {
 
 /// C's `strerror` text for an OS error (Rust appends " (os error N)").
 fn strerror(e: &io::Error) -> String {
-    let s = e.to_string();
-    match s.rfind(" (os error ") {
-        Some(p) => s[..p].to_string(),
-        None => s,
-    }
+    crate::hts_log::errno_text(e)
 }
 
 /// htslib's messages when `refs_load_fai(file, is_err)` cannot open the FASTA or its index
@@ -155,11 +151,11 @@ fn log_load_failure(file: &str, is_err: bool) {
     let probe = |p: &str| -> io::Result<()> {
         use std::io::Read;
         let mut b = [0u8; 1];
-        File::open(p)?.read(&mut b).map(|_| ())
+        crate::io::open_file(p)?.read(&mut b).map(|_| ())
     };
-    let errno = |e: &io::Error| e.raw_os_error().unwrap_or(0);
+    let errno = |e: &io::Error| crate::hts_log::errno_of(e).unwrap_or(0);
     let open_fn = r_fn.strip_prefix("file://").unwrap_or(r_fn);
-    let opened = if File::open(format!("{open_fn}.fai")).is_err() {
+    let opened = if crate::io::open_file(format!("{open_fn}.fai")).is_err() {
         // `fai_build` of the FASTA (whose index samx keeps in memory).
         probe(open_fn).inspect_err(|e| {
             log(format!(
@@ -178,7 +174,7 @@ fn log_load_failure(file: &str, is_err: bool) {
         set_errno(errno(&e));
         return;
     }
-    if let Err(e) = File::open(&fai_fn) {
+    if let Err(e) = crate::io::open_file(&fai_fn) {
         log(format!("[E::refs_load_fai] Failed to open index file '{fai_fn}'").as_bytes());
         if is_err {
             log(format!("{fai_fn}: {}", strerror(&e)).as_bytes());
@@ -447,7 +443,7 @@ fn read_seq(path: &Path) -> Option<Vec<u8>> {
     if !path.is_file() {
         return None;
     }
-    let mut seq = std::fs::read(path).ok()?;
+    let mut seq = crate::io::read_file(path).ok()?;
     seq.retain(|b| !b.is_ascii_whitespace());
     seq.make_ascii_uppercase();
     Some(seq)

@@ -1,7 +1,6 @@
 //! `samtools dict`: a sequence dictionary (`@HD` + one `@SQ` per sequence with its length and
 //! MD5) from a FASTA or FASTQ file, plain or gzip-compressed (`dict.c`).
 
-use std::fs::File;
 use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 
 use anyhow::Result;
@@ -63,11 +62,7 @@ fn print_error(msg: impl std::fmt::Display) {
 
 /// C `strerror` text for an I/O error.
 fn errno(e: &io::Error) -> String {
-    let s = e.to_string();
-    match s.find(" (os error") {
-        Some(p) => s[..p].to_string(),
-        None => s,
-    }
+    samx_core::hts_log::errno_text(e)
 }
 
 pub fn run(argv: &[String]) -> Result<u8> {
@@ -150,7 +145,7 @@ fn open_maybe_gz(path: &str) -> io::Result<(Box<dyn BufRead>, bool)> {
     let raw: Box<dyn Read> = if path == "-" {
         Box::new(io::stdin())
     } else {
-        Box::new(File::open(path)?)
+        Box::new(samx_core::io::open_file(path)?)
     };
     let mut br = BufReader::with_capacity(1 << 16, raw);
     let head = br.fill_buf()?;
@@ -180,7 +175,7 @@ fn write_dict(fname: &str, a: &Args, alt: Option<&std::collections::HashSet<Vec<
         }
     };
     let mut out: Box<dyn Write> = match &a.output {
-        Some(o) => match File::create(o) {
+        Some(o) => match samx_core::io::create_file(o) {
             Ok(f) => Box::new(io::BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
                 print_error(format!("Cannot open {o} for writing: {}", errno(&e)));
@@ -193,7 +188,7 @@ fn write_dict(fname: &str, a: &Args, alt: Option<&std::collections::HashSet<Vec<
         Some(u) => Some(u.clone()),
         None if fname != "-" => std::fs::canonicalize(fname)
             .ok()
-            .map(|p| format!("file://{}", p.display())),
+            .map(|p| format!("file://{}", plain_path(&p.display().to_string()))),
         None => None,
     };
     let mut seq = Kseq::new(input);
@@ -274,4 +269,14 @@ fn write_dict(fname: &str, a: &Args, alt: Option<&std::collections::HashSet<Vec<
         return 1;
     }
     0
+}
+
+/// `realpath`'s form of a canonical path: Windows' `canonicalize` gives extended-length paths
+/// (`\\?\C:\…`, `\\?\UNC\server\…`), which C's `_fullpath` does not.
+fn plain_path(p: &str) -> String {
+    if let Some(unc) = p.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else {
+        p.strip_prefix(r"\\?\").unwrap_or(p).to_string()
+    }
 }

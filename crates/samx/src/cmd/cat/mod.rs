@@ -140,7 +140,7 @@ fn parse_args(args: &[String]) -> (Vec<Op>, Vec<String>) {
 /// `hts_readlines`: the lines of a (plain or gzip) text file, or the comma separated list after a
 /// leading `:` when no such file can be opened. Empty lines are skipped.
 fn read_lines(name: &str) -> Option<Vec<String>> {
-    if let Ok(raw) = std::fs::read(name) {
+    if let Ok(raw) = samx_core::io::read_file(name) {
         return parse_lines(&raw);
     }
     name.strip_prefix(':')
@@ -190,7 +190,7 @@ fn open_source(path: &str) -> io::Result<Source> {
     let (inner, eof): (Box<dyn Read>, Option<bool>) = if is_stdin {
         (Box::new(io::stdin()), hts_log::check_eof_path(path))
     } else {
-        let mut f = File::open(path)?;
+        let mut f = samx_core::io::open_file(path)?;
         let eof = hts_log::check_eof(&mut f);
         (Box::new(f), eof)
     };
@@ -228,7 +228,7 @@ fn load_header_file(f: &str) -> Result<Header, HeaderError> {
     let opts = ReaderOptions::default();
     if f != "-" {
         let mut head = Vec::new();
-        File::open(f)
+        samx_core::io::open_file(f)
             .and_then(|file| file.take(1 << 16).read_to_end(&mut head))
             .map_err(|e| {
                 hts_log::open_failed_io(f, &e);
@@ -321,7 +321,7 @@ fn write_all(
         let copied = match p.stdin.as_mut() {
             Some(s) => bam::copy_raw(s, out, &mut buf, &mut ebuf),
             None => {
-                let mut file = File::open(&*name).map_err(|e| {
+                let mut file = samx_core::io::open_file(&*name).map_err(|e| {
                     format!("fail to open file '{name}': {}", hts_log::errno_text(&e))
                 })?;
                 bam::copy_file(out, &mut file, p.offset, &mut buf, &mut ebuf)
@@ -603,7 +603,7 @@ fn open_out(path: &str) -> io::Result<File> {
             Ok(File::from(io::stdout().as_handle().try_clone_to_owned()?))
         }
     } else {
-        File::create(path)
+        samx_core::io::create_file(path)
     }
 }
 

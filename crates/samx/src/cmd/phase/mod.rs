@@ -328,7 +328,7 @@ fn start_outputs(
     let mut outs = Vec::with_capacity(3);
     for middle in ["0", "1", "chimera"] {
         let name = format!("{pre}.{middle}.{ext}");
-        let f = match std::fs::File::create(&name) {
+        let f = match samx_core::io::create_file(&name) {
             Ok(f) => f,
             Err(e) => {
                 samx_core::hts_log::create_failed(&name, &e);
@@ -370,7 +370,7 @@ fn input_is_sam_text(path: &str) -> bool {
     if path == "-" {
         return false;
     }
-    let Ok(mut f) = std::fs::File::open(path) else {
+    let Ok(mut f) = samx_core::io::open_file(path) else {
         return false;
     };
     let mut head = [0u8; 4];
@@ -379,7 +379,7 @@ fn input_is_sam_text(path: &str) -> bool {
         return false;
     }
     if n >= 2 && head[..2] == [0x1f, 0x8b] {
-        let Ok(f2) = std::fs::File::open(path) else {
+        let Ok(f2) = samx_core::io::open_file(path) else {
             return false;
         };
         let mut d = flate2::read::MultiGzDecoder::new(f2);
@@ -1201,7 +1201,7 @@ fn loadpos(name: &str, h: &Header) -> Option<HashSet<u64>> {
         let mut v = Vec::new();
         io::stdin().lock().read_to_end(&mut v).map(|_| v)
     } else {
-        std::fs::read(name)
+        samx_core::io::read_file(name)
     };
     let raw = match raw {
         Ok(r) => r,

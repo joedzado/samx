@@ -342,7 +342,7 @@ pub(super) fn load_index(name: &str, nref: usize) -> Option<Index> {
             }
         },
     };
-    if std::fs::File::open(&path).is_err() {
+    if samx_core::io::open_file(&path).is_err() {
         eprintln!("[E::cram_index_load] Could not open index file '{path}'");
         return None;
     }
@@ -351,7 +351,7 @@ pub(super) fn load_index(name: &str, nref: usize) -> Option<Index> {
 }
 
 pub(super) fn read_index_text(path: &str) -> io::Result<Vec<u8>> {
-    let raw = std::fs::read(path)?;
+    let raw = samx_core::io::read_file(path)?;
     if raw.starts_with(&[0x1f, 0x8b]) {
         let mut out = Vec::new();
         flate2::read::MultiGzDecoder::new(&raw[..]).read_to_end(&mut out)?;

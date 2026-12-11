@@ -187,9 +187,9 @@ fn open_stream(path: &str) -> io::Result<Stream> {
     if path == "-" {
         return Ok(Box::new(io::stdin()));
     }
-    let f = File::open(path)?;
+    let f = crate::io::open_file(path)?;
     if f.metadata().is_ok_and(|m| m.is_dir()) {
-        return Err(io::Error::from_raw_os_error(21));
+        return Err(crate::hts_log::os_error(21));
     }
     Ok(Box::new(f))
 }
@@ -370,7 +370,9 @@ struct SamGzPos {
 
 impl SamGzPos {
     fn reader(&self) -> io::Result<BgzfReader<BufReader<File>>> {
-        Ok(BgzfReader::new(BufReader::new(File::open(&self.path)?)))
+        Ok(BgzfReader::new(BufReader::new(crate::io::open_file(
+            &self.path,
+        )?)))
     }
 
     /// Note a query (`hts_itr_query`): one whose index chunks are not empty reads lines.
@@ -563,7 +565,7 @@ fn index_error(path: &str, index: Option<&str>, fmt: Format) -> Option<String> {
         ));
     };
     if fmt == Format::Cram {
-        return File::open(&idx).is_err().then(|| {
+        return crate::io::open_file(&idx).is_err().then(|| {
             format!(
                 "[E::cram_index_load] Could not open index file '{}'",
                 idx.display()
@@ -571,10 +573,10 @@ fn index_error(path: &str, index: Option<&str>, fmt: Format) -> Option<String> {
         });
     }
     let mut magic = [0u8; 4];
-    let read = File::open(&idx).and_then(|mut f| {
+    let read = crate::io::open_file(&idx).and_then(|mut f| {
         let n = read_full(&mut f, &mut magic)?;
         if n >= 2 && magic[..2] == [0x1f, 0x8b] {
-            let f = File::open(&idx)?;
+            let f = crate::io::open_file(&idx)?;
             return read_full(&mut flate2::read::MultiGzDecoder::new(f), &mut magic);
         }
         Ok(n)
@@ -622,7 +624,7 @@ fn open_idx(
     }
     if fmt == Format::Bam {
         let idx = rawbam::load_index(&path, index.as_deref()).map_err(|_| no_index())?;
-        let mut file = File::open(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
+        let mut file = crate::io::open_file(&path).map_err(|e| OpenError::Open(errno_text(&e)))?;
         // `bam_hdr_read`'s `bgzf_check_EOF`.
         crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut file));
         let mut reader = RawBamReader::new(BufReader::new(file), opts.threads);
@@ -1125,7 +1127,7 @@ impl Input {
         if self.format == Format::Bam
             && (b.tid() >= n_targets || b.tid() < -1 || b.mtid() >= n_targets || b.mtid() < -1)
         {
-            return Err(io::Error::from_raw_os_error(34));
+            return Err(crate::hts_log::os_error(34));
         }
         Ok(())
     }

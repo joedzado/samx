@@ -11,7 +11,6 @@ pub mod fmt;
 mod fuzzing;
 
 use std::collections::{HashMap, HashSet};
-use std::fs::File;
 use std::io::{self, BufWriter, Write};
 
 use anyhow::Result;
@@ -273,7 +272,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         if name == b"-" {
             return Ok(Box::new(BufWriter::with_capacity(1 << 16, io::stdout())));
         }
-        let f = File::create(path_of(name))?;
+        let f = samx_core::io::create_file(path_of(name))?;
         Ok(Box::new(BufWriter::with_capacity(1 << 16, f)))
     };
     let ok = split_core(
@@ -302,7 +301,7 @@ fn path_of(name: &[u8]) -> std::path::PathBuf {
 }
 
 fn save_index_file(name: &[u8], data: &[u8]) -> io::Result<()> {
-    File::create(path_of(name)).and_then(|mut f| f.write_all(data))
+    samx_core::io::create_file(path_of(name)).and_then(|mut f| f.write_all(data))
 }
 
 fn lossy(b: &[u8]) -> String {
@@ -561,7 +560,7 @@ impl Split<'_> {
         ) {
             let _ = io::stdout().flush();
             eprintln!("{m}");
-            return Err(OpenErr::Io(io::Error::from_raw_os_error(2)));
+            return Err(OpenErr::Io(samx_core::hts_log::os_error(2)));
         }
         Ok(Out {
             name,
@@ -714,7 +713,7 @@ impl Split<'_> {
                 } else {
                     print_error_errno(
                         "Failed to get @RG IDs",
-                        &io::Error::from_raw_os_error(samx_core::hts_log::ENOENT),
+                        &samx_core::hts_log::os_error(samx_core::hts_log::ENOENT),
                     );
                 }
                 return Err(());

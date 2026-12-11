@@ -68,8 +68,29 @@ impl std::error::Error for Logged {}
 pub fn reference_error() -> io::Error {
     const ENOENT: i32 = 2;
     let errno = ERRNO.with(Cell::get);
-    let e = io::Error::from_raw_os_error(if errno == 0 { ENOENT } else { errno });
+    let e = os_error(if errno == 0 { ENOENT } else { errno });
     io::Error::new(e.kind(), Logged(e))
+}
+
+/// An error for (Linux) `errno`. On Windows a raw OS error is a Win32 code, so it carries glibc's
+/// text for the errno values reference lookups leave instead.
+fn os_error(errno: i32) -> io::Error {
+    #[cfg(not(windows))]
+    {
+        io::Error::from_raw_os_error(errno)
+    }
+    #[cfg(windows)]
+    {
+        let (kind, text) = match errno {
+            2 => (io::ErrorKind::NotFound, "No such file or directory"),
+            13 => (io::ErrorKind::PermissionDenied, "Permission denied"),
+            20 => (io::ErrorKind::Other, "Not a directory"),
+            21 => (io::ErrorKind::Other, "Is a directory"),
+            22 => (io::ErrorKind::InvalidInput, "Invalid argument"),
+            _ => return io::Error::other(format!("Unknown error {errno}")),
+        };
+        io::Error::new(kind, text)
+    }
 }
 
 /// Whether `e`'s messages have been logged already (callers then add only their own).

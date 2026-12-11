@@ -19,7 +19,6 @@ mod hash;
 mod merge;
 mod sums;
 
-use std::fs::File;
 use std::io::{BufWriter, IsTerminal, Write};
 
 use anyhow::Result;
@@ -347,11 +346,18 @@ fn combine(o: &mut Opts, ver: Version, files: &[String], out: &mut dyn Write) ->
     let mut groups = Groups::default();
     for f in files {
         // A file that opens but cannot be read (a directory) is an empty report to samtools.
-        let res = match std::fs::File::open(f).map(|mut h| {
-            let mut data = Vec::new();
-            let _ = std::io::Read::read_to_end(&mut h, &mut data);
-            data
-        }) {
+        // (On Windows a directory does not open: EISDIR from `open_file`.)
+        let opened = match samx_core::io::open_file(f) {
+            Err(e) if samx_core::hts_log::errno_of(&e) == Some(samx_core::hts_log::EISDIR) => {
+                Ok(Vec::new())
+            }
+            r => r.map(|mut h| {
+                let mut data = Vec::new();
+                let _ = std::io::Read::read_to_end(&mut h, &mut data);
+                data
+            }),
+        };
+        let res = match opened {
             Ok(data) => sums_parse(o, ver, &data, &mut s, &mut no_rg, &mut groups),
             Err(e) => {
                 eprintln!("{f}: {}", errno_text(&e));
@@ -481,7 +487,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 o.sanitize = FIX_ALL | FIX_CIGARX;
                 o.tag_str = Some(b"*,cF,MD,NM".to_vec());
             }
-            'o' => match File::create(&optarg) {
+            'o' => match samx_core::io::create_file(&optarg) {
                 Ok(f) => {
                     out = Box::new(BufWriter::new(f));
                     to_file = true;

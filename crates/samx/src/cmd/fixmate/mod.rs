@@ -8,7 +8,6 @@ pub mod basemod;
 pub mod fuzzing;
 pub mod sanitize;
 
-use std::fs::File;
 use std::io::{BufWriter, Write};
 
 use anyhow::Result;
@@ -176,7 +175,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let out: samx_core::io::Output = if path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, std::io::stdout()))
     } else {
-        match File::create(path) {
+        match samx_core::io::create_file(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => {
                 samx_core::hts_log::open_failed_io(path, &e);

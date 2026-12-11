@@ -22,7 +22,9 @@ const BAM_FUNMAP: u16 = 4;
 /// htslib's `fd->prefix` for an input path: the name after the last `/` (`-` for stdin). Names
 /// generated for records stored without one are `<prefix>:<number>`.
 pub fn name_prefix(path: &str) -> Vec<u8> {
-    let base = path.rsplit_once('/').map_or(path, |(_, b)| b);
+    let base = path
+        .rfind(|c: char| c.is_ascii() && crate::io::is_path_sep(c as u8))
+        .map_or(path, |i| &path[i + 1..]);
     // `cram_to_bam` truncates the prefix so a name fits BAM_MAX_QNAME_LEN (254).
     base.as_bytes()[..base.len().min(254 - 21)].to_vec()
 }

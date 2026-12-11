@@ -296,7 +296,7 @@ fn load_fai(refs: &mut Refs, file: &[u8]) -> Result<(), ()> {
     }
     let mut data = Vec::new();
     if hopen_path(&fai)
-        .and_then(|p| File::open(path_of(p)).ok())
+        .and_then(|p| samx_core::io::open_file(path_of(p)).ok())
         .and_then(|mut f| f.read_to_end(&mut data).ok())
         .is_none()
     {
@@ -480,22 +480,24 @@ fn hopen_path(name: &[u8]) -> Option<&[u8]> {
 fn open_ref(path: &[u8]) -> Option<Src> {
     let path = path.strip_prefix(b"file://").unwrap_or(path);
     let local = hopen_path(path)?;
-    if File::open(path_with(local, b".fai")).is_err() {
-        faidx::build3(path_of(local), None, None).ok()?;
+    if samx_core::io::open_file(path_with(local, b".fai")).is_err() {
+        faidx::build3_named(path_of(local), Some(local), None, None).ok()?;
     }
     let mut r = ByteReader::open(path_of(local)).ok()?;
     match r.kind() {
-        FileKind::Plain => File::open(path_of(local)).ok().map(Src::Plain),
+        FileKind::Plain => samx_core::io::open_file(path_of(local))
+            .ok()
+            .map(Src::Plain),
         FileKind::Bgzf => {
             let mut g = Vec::new();
-            File::open(path_with(local, b".gzi"))
+            samx_core::io::open_file(path_with(local, b".gzi"))
                 .and_then(|mut f| f.read_to_end(&mut g))
                 .ok()?;
             r.set_seek_gzi(parse_gzi(&g).ok()?);
             Some(Src::Bgzf(Box::new(r), Vec::new()))
         }
         _ => {
-            File::open(path_with(local, b".gzi")).ok()?;
+            samx_core::io::open_file(path_with(local, b".gzi")).ok()?;
             Some(Src::Bgzf(Box::new(r), Vec::new()))
         }
     }

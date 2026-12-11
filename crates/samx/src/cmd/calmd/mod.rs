@@ -771,7 +771,7 @@ fn input_is_sam_text(path: &str) -> bool {
         return false;
     }
     let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
-    let Ok(mut f) = std::fs::File::open(path) else {
+    let Ok(mut f) = samx_core::io::open_file(path) else {
         return false;
     };
     let mut head = [0u8; 4];
@@ -780,7 +780,7 @@ fn input_is_sam_text(path: &str) -> bool {
         return false;
     }
     if n >= 2 && head[..2] == [0x1f, 0x8b] {
-        let Ok(f2) = std::fs::File::open(path) else {
+        let Ok(f2) = samx_core::io::open_file(path) else {
             return false;
         };
         let mut r = flate2::read::MultiGzDecoder::new(f2);

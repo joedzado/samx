@@ -16,6 +16,10 @@ from . import normalize
 from .paths import DATA, EXPECTED, ROOT, scratch
 
 STDERR_KNOWN_FILE = ROOT / "tests" / "stderr_known.txt"
+# Windows: samx gets native paths; what it prints of them is compared with `/` (normalize.win_paths).
+WINDOWS = os.sep == "\\"
+SMALL = (DATA / "small").as_posix()
+TEXT_KINDS = ("text", "paths", "sam", "stats", "samstats")
 
 
 def stderr_known() -> set[str]:
@@ -75,7 +79,7 @@ def _compare(kind: str, expected: bytes, actual: bytes) -> str | None:
     if kind == "paths":
         # Standard output arrives with the local data directory already turned into /data/small
         # (`run_suite`); output files do not.
-        a = normalize.paths(actual, str(DATA / "small").encode())
+        a = normalize.paths(actual, SMALL.encode())
         e, a = normalize.paths(expected, b"/data/small"), normalize.paths(a, b"/data/small")
         return None if e == a else normalize.first_diff(e, a)
     norm = {"sam": normalize.sam, "bam": normalize.sam, "stats": normalize.stats,
@@ -118,10 +122,15 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
             finally:
                 if c.stdin:
                     stdin.close()
+            roots = [str(DATA / "small"), str(out_dir)]
+            if WINDOWS:
+                if c.stdout not in ("bam", "gz"):
+                    p.stdout = normalize.win_paths(p.stdout, roots)
+                p.stderr = normalize.win_paths(p.stderr, roots)
             problems: list[str] = []
             if c.stdout not in ("bam", "gz"):
                 # Input paths a command prints (e.g. `quickcheck -v`) as the reference saw them.
-                p.stdout = p.stdout.replace(str(DATA / "small").encode(), b"/data/small")
+                p.stdout = p.stdout.replace(SMALL.encode(), b"/data/small")
             exp_exit = int((exp / "exit").read_text().strip())
             if (p.returncode == 0) != (exp_exit == 0) or (exp_exit != 0 and p.returncode != exp_exit):
                 err = p.stderr.decode("utf-8", "replace").strip().splitlines()[:2]
@@ -144,7 +153,10 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
                     checks.append(("stdout", c.stdout, p.stdout, raw_path))
                 for f in c.files:
                     fp = out_dir / f.name
-                    checks.append((f.name, f.compare, fp.read_bytes() if fp.exists() else None, fp))
+                    data = fp.read_bytes() if fp.exists() else None
+                    if WINDOWS and data is not None and f.compare in TEXT_KINDS:
+                        data = normalize.win_paths(data, roots)
+                    checks.append((f.name, f.compare, data, fp))
                 for name, kind, data, path in checks:
                     exp_file = exp / name
                     if not exp_file.exists():
@@ -174,7 +186,7 @@ def run_suite(name: str, bin_: Path, only: set[str] | None = None,
             ok = not problems
             exp_err = exp / "stderr"
             e_err = normalize.mask_pid(exp_err.read_bytes()) if exp_err.exists() else b""
-            a_err = normalize.stderr(p.stderr, str(DATA / "small"), str(out_dir), c.id)
+            a_err = normalize.stderr(p.stderr, SMALL, out_dir.as_posix(), c.id)
             stderr_diff = "" if e_err == a_err else normalize.first_diff(e_err, a_err)
             if xread_suite:
                 # Cross-read suites (samtools reads samx output and vice versa inside the case

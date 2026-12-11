@@ -7,7 +7,6 @@
 //! Records are translated on the way in exactly as `bam_translate` does: reference ids go through
 //! the merged `@SQ` list and `RG` / `PG` tags through the renamed IDs.
 
-use std::fs::File;
 use std::io::{self, BufWriter};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, SyncSender};
@@ -421,7 +420,10 @@ fn rg_from_name(name: &str) -> Vec<u8> {
     if l > 5 && s[..l].ends_with(b".cram") {
         l -= 5;
     }
-    let j = s[..l].iter().rposition(|&b| b == b'/').map_or(0, |p| p + 1);
+    let j = s[..l]
+        .iter()
+        .rposition(|&b| crate::io::is_path_sep(b))
+        .map_or(0, |p| p + 1);
     s[j..l].to_vec()
 }
 
@@ -635,7 +637,7 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
     let out: crate::io::Output = if path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, io::stdout()))
     } else {
-        match File::create(path) {
+        match crate::io::create_file(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => return Err(failed_create(&e)),
         }
@@ -748,7 +750,9 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
             IdxFormat::Csi => crate::index::bgzf_compress(&raw)
                 .map_err(|e| SortError::sort(format!("writing index failed: {e}")))?,
         };
-        if let Err(e) = File::create(&name).and_then(|mut f| io::Write::write_all(&mut f, &bytes)) {
+        if let Err(e) =
+            crate::io::create_file(&name).and_then(|mut f| io::Write::write_all(&mut f, &bytes))
+        {
             return Err(SortError(vec![
                 Diag::Raw(format!(
                     "[E::hts_idx_save_core] Failed to save index \"{name}\""

@@ -1541,18 +1541,14 @@ impl Drop for CramWriter {
 /// `bgzf_open` of a reference: open it and read a byte (a directory opens, then fails).
 fn probe_open(path: &str) -> io::Result<()> {
     use std::io::Read;
-    let mut f = std::fs::File::open(path)?;
+    let mut f = crate::io::open_file(path)?;
     let mut b = [0u8; 1];
     f.read(&mut b).map(|_| ())
 }
 
 /// C's `strerror` text for an OS error (Rust appends " (os error N)").
 fn strerror(e: &io::Error) -> String {
-    let s = e.to_string();
-    match s.rfind(" (os error ") {
-        Some(i) => s[..i].to_string(),
-        None => s,
-    }
+    crate::hts_log::errno_text(e)
 }
 
 /// `full_path`: absolute paths as they are, others after the working directory.
@@ -1608,7 +1604,7 @@ fn remove_tag(line: &mut Vec<u8>, tag: &[u8; 2]) {
 
 /// Write `entries` as a `.crai` file (gzip-compressed text) at `path`.
 pub fn write_crai(path: &Path, entries: &[CraiEntry]) -> io::Result<()> {
-    write_crai_to(std::fs::File::create(path)?, entries)
+    write_crai_to(crate::io::create_file(path)?, entries)
 }
 
 /// [`write_crai`] to an open file.

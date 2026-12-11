@@ -9,7 +9,6 @@ pub mod index;
 #[cfg(test)]
 mod tests;
 
-use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -18,11 +17,7 @@ use bgzf::{ByteReader, FileKind, gzi_bytes, parse_gzi};
 use index::{Entry, Format, Index, POS_MAX, log_error, log_info, log_warning, read_fai};
 
 fn strerror(e: &io::Error) -> String {
-    let s = e.to_string();
-    match s.find(" (os error") {
-        Some(p) => s[..p].to_string(),
-        None => s,
-    }
+    crate::hts_log::errno_text(e)
 }
 
 /// `fai_path` for a local FASTA: the index name after `##idx##`, else `fa.fai`, building it
@@ -62,6 +57,17 @@ pub fn fai_path(fa: &str) -> Option<String> {
 /// `fai_build3_core`: index `fn_`, writing the `.fai` (and the `.gzi` for BGZF input). The
 /// default index names add `.fai` / `.gzi` to `fn_`, whatever bytes it holds.
 pub fn build3(fn_: impl AsRef<Path>, fnfai: Option<&str>, fngzi: Option<&str>) -> Result<(), ()> {
+    build3_named(fn_, None, fnfai, fngzi)
+}
+
+/// [`build3`] of a file whose name, as given (`name`), is not text: Windows paths hold no
+/// arbitrary bytes, so messages print `name` rather than the path made from it.
+pub fn build3_named(
+    fn_: impl AsRef<Path>,
+    name: Option<&[u8]>,
+    fnfai: Option<&str>,
+    fngzi: Option<&str>,
+) -> Result<(), ()> {
     const F: &str = "fai_build3_core";
     let path = fn_.as_ref();
     let fn_ = path.display();
@@ -70,11 +76,11 @@ pub fn build3(fn_: impl AsRef<Path>, fnfai: Option<&str>, fngzi: Option<&str>) -
         Err(e) => {
             // `%s` of the name's bytes as they are.
             #[cfg(unix)]
-            let name = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()).to_vec();
+            let shown = std::os::unix::ffi::OsStrExt::as_bytes(path.as_os_str()).to_vec();
             #[cfg(not(unix))]
-            let name = fn_.to_string().into_bytes();
+            let shown = fn_.to_string().into_bytes();
             let mut m = b"Failed to open the file ".to_vec();
-            m.extend_from_slice(&name);
+            m.extend_from_slice(name.unwrap_or(&shown));
             m.extend_from_slice(format!(" : {}", strerror(&e)).as_bytes());
             index::log_error_bytes(F, &m);
             return Err(());
@@ -154,7 +160,7 @@ pub fn write_file(name: impl AsRef<Path>, data: &[u8]) -> io::Result<()> {
         o.write_all(data)?;
         return o.flush();
     }
-    let mut f = File::create(name)?;
+    let mut f = crate::io::create_file(name)?;
     f.write_all(data)?;
     f.flush()
 }
@@ -191,7 +197,9 @@ impl FetchError {
 }
 
 fn open_errno_enoent(e: &io::Error) -> bool {
+    // Windows reports a name it cannot hold (`>chrA.fai`) as INVALID_NAME, whose errno is ENOENT.
     e.kind() == io::ErrorKind::NotFound
+        || crate::hts_log::raw_errno(e) == Some(crate::hts_log::ENOENT)
 }
 
 impl Faidx {
@@ -215,7 +223,7 @@ impl Faidx {
 
         let mut fai_data: Option<Vec<u8>> = None;
         let mut enoent = true;
-        match std::fs::read(fnfai) {
+        match crate::io::read_file(fnfai) {
             Ok(d) => fai_data = Some(d),
             Err(e) => enoent = open_errno_enoent(&e),
         }
@@ -229,7 +237,7 @@ impl Faidx {
                 }
             };
             if r.kind() == FileKind::Bgzf
-                && let Err(e) = File::open(fngzi)
+                && let Err(e) = crate::io::open_file(fngzi)
             {
                 if !open_errno_enoent(&e) {
                     log_error(
@@ -250,7 +258,7 @@ impl Faidx {
             }
             log_info(F, format!("Build {file_type} index"));
             build3(fn_, Some(fnfai), Some(fngzi))?;
-            match std::fs::read(fnfai) {
+            match crate::io::read_file(fnfai) {
                 Ok(d) => fai_data = Some(d),
                 Err(e) => {
                     log_error(
@@ -277,7 +285,7 @@ impl Faidx {
             }
         };
         if reader.kind() != FileKind::Plain {
-            let loaded = std::fs::read(fngzi)
+            let loaded = crate::io::read_file(fngzi)
                 .map_err(|e| {
                     log_error(
                         "bgzf_index_load",

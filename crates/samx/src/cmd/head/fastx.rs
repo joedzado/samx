@@ -167,9 +167,12 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("samx-fastx-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join(if fasta { "t.fa" } else { "t.fq" });
-        std::fs::File::create(&p).unwrap().write_all(data).unwrap();
+        samx_core::io::create_file(&p)
+            .unwrap()
+            .write_all(data)
+            .unwrap();
         let fmt = detect::detect(data, p.to_str().unwrap()).unwrap();
-        let mut t = TextIn::new(&fmt, Src::new(std::fs::File::open(&p).unwrap())).unwrap();
+        let mut t = TextIn::new(&fmt, Src::new(samx_core::io::open_file(&p).unwrap())).unwrap();
         let mut r = Reader::new(fasta);
         let mut rec = Vec::new();
         let mut out = Vec::new();

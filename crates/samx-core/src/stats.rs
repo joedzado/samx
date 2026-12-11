@@ -28,7 +28,7 @@ use crate::samline::{Need, Rec as SamRec, SamParser, text_flag};
 fn mt_read_ahead_failure(path: &str, blocks: usize) -> Option<i32> {
     const BGZF_ERR_HEADER: i32 = 2;
     const BGZF_ERR_IO: i32 = 4;
-    let mut f = std::fs::File::open(path).ok()?;
+    let mut f = crate::io::open_file(path).ok()?;
     let mut hdr = [0u8; bgzf::BLOCK_HEADER_LENGTH];
     for _ in 0..blocks {
         match bgzf::read_full(&mut f, &mut hdr).ok()? {
@@ -611,7 +611,7 @@ pub fn parse_index(data: &[u8]) -> Option<IndexStats> {
 
 /// Load the index at `path` (see [`parse_index`]); `None` when it can't be read or parsed.
 pub fn load_index(path: &str) -> Option<IndexStats> {
-    load_index_bytes(&std::fs::read(path).ok()?)
+    load_index_bytes(&crate::io::read_file(path).ok()?)
 }
 
 /// The index of the BAM `path` as `sam_index_load2(fp, path, explicit)` loads it, logging what

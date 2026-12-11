@@ -302,7 +302,7 @@ fn parse_long0(s: &str) -> Option<i64> {
 
 /// `add_tag_file`: every line of `path` (without `\n` / `\r\n`) is a value.
 fn read_tag_file(path: &str, vals: &mut HashSet<Vec<u8>>) -> bool {
-    let data = match std::fs::read(path) {
+    let data = match samx_core::io::read_file(path) {
         Ok(d) => d,
         Err(e) => {
             print_error(
@@ -1315,7 +1315,7 @@ mod tests {
             .join("../../fuzz/regressions/fastq_records");
         if let Ok(entries) = std::fs::read_dir(dir) {
             for e in entries.flatten() {
-                if let Ok(data) = std::fs::read(e.path()) {
+                if let Ok(data) = samx_core::io::read_file(e.path()) {
                     fuzz(&data);
                 }
             }

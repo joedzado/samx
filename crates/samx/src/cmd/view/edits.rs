@@ -458,7 +458,7 @@ mod tests {
             "/../../tests/data/small/view_bzp/backs.bam"
         );
         let mut d = Vec::new();
-        flate2::read::MultiGzDecoder::new(std::fs::File::open(path).unwrap())
+        flate2::read::MultiGzDecoder::new(samx_core::io::open_file(path).unwrap())
             .read_to_end(&mut d)
             .unwrap();
         let le = |a: usize| i32::from_le_bytes(d[a..a + 4].try_into().unwrap()) as usize;

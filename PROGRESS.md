@@ -2,7 +2,25 @@
 
 Times are IST.
 
-## Current step (2026-12-10)
+## Current step (2026-12-11)
+Windows round (2026-12-11, Ravi "Done, try the Windows gate"): the helium VM runs (Ravi gave `ravi` an
+ACL on /dev/kvm). Full verify on Windows 11: **8456/8456**, as on Linux (cross-read on Linux).
+The last 32 needed Unix features or memory; Ravi chose parity, so no samtools user moving to Windows
+meets a difference: on Windows `/dev/stdin`, `/dev/stdout`, `/dev/stderr` and `/dev/null` name the
+standard streams and the null device (a regular file behind stdin is reopened from the start, as
+Linux's `/proc/self/fd/0` is; `io::unix_dev`), reheader `-c` runs through a POSIX `sh` (on PATH,
+else Git for Windows' own), and the gate run gives the VM 72 GB for mpileup `large-seq-E` (samtools
+itself peaks at 62.7 GB on its 1 Mb read, measured; samx 61 GB).
+Fixed for Windows: errno text (Win32 codes map to the errno Linux sets and glibc's `strerror`,
+`hts_log::{errno_text, strip_os_error, os_error}`; samx's own errno-built errors no longer read as
+Win32 codes); a directory input fails like Linux's (EISDIR, `samx_core::io::{open_file, create_file,
+read_file}`); base names split at `\` too (`io::is_path_sep`: split, merge `-r`, CRAM read-name
+prefixes, ampliconstats, `.crai` lookup); dict's `UR:` without the `\\?\` prefix; a seekable stdin's
+EOF check; reheader's temp dir; `blksize` (Unix only). Harness: Windows paths samx prints are compared
+with `/` (`normalize.win_paths`), the sync tar is PAX, the VM's SSH shell is cmd.exe. VM fixes (in
+`oem/setup.ps1`): DNS (dnsmasq could not read resolv.conf: `DNSMASQ_OPTS` in compose.yml), UTF-8 code
+page (tar rejected `出力`), UTC clock (read as US Pacific it ran 8 h ahead, so cargo skipped rebuilds).
+
 PR #2 (scope 2-6) merged into main on 2026-12-06 and PR #3 (`view`: waves A-C, the parity-gap round,
 perf) on 2026-12-10. Since then `view` has the stderr round (below). Linux: **8456/8456 cases pass
 across 80 suites**, every in-scope flag covered, cross-read passes on every suite that writes
@@ -25,9 +43,7 @@ stats CRAM threads x2), reheader in-place sizes that include samx's `@PG` (x2, K
 names with a pid/time/temp path (reheader command-fails, markdup supp-tmp-bad-dir).
 
 Gate status:
-- Conformance (Linux): green. **Windows: deferred** (not passed): the helium VM needs kvm access,
-  which waits on helium's admin. The one Actions smoke run (925/925, run 47414358632) predates
-  scope 5-6 and does not count.
+- Conformance: Linux green; **Windows green**, 8456/8456 on the helium VM (2026-12-11).
 - Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): refuzzed after the stderr round,
   35 targets on the final code; 32 clean, 3 SAM targets crashed on the FLAG bug (fixed, regressions
   in `fuzz/regressions/{sam_fast,sam_records,stats_records}`) and ran 30 min clean on the fix (with read_alignment).
@@ -80,8 +96,7 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-A PR `view` -> main when Ravi approves. Windows stays deferred (its strerror texts may need a look
-under the stderr gate).
+A PR `view` -> main when Ravi approves.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -93,10 +108,14 @@ under the stderr gate).
 - Windows VM: `/data/shared/samx-win` (`compose.yml`, `oem/setup.ps1`, password in `.env`, mode 600).
   Start with `cd /data/shared/samx-win && docker compose up -d` (with env.sh sourced). First boot
   downloads the Windows 11 Enterprise evaluation ISO and installs OpenSSH, VS Build Tools, Rust, uv.
-  SSH from helium: `ssh -p 2222 -i /data/shared/samx-env/ssh/id_ed25519 samx@localhost`.
+  SSH from helium: `ssh -p 2223 -i /data/shared/samx-env/ssh/id_ed25519 samx@localhost` (cmd.exe).
+  The verify needs a helium copy with `.git` (it lists files with git); the VM must be on UTC or
+  cargo misses edits. Web console: `ssh -L 18006:127.0.0.1:8006 helium`, then http://localhost:18006.
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions
+- 2026-12-11 (Ravi, "Yes, all three"): Windows reaches parity rather than skipping cases: samx emulates
+  the `/dev/*` stream paths, runs reheader `-c` through `sh`, and the gate run uses a 72 GB VM.
 - 2026-12-11 (Ravi): stderr is gated; the 10 cases samx can't match are known differences
   (KNOWN_DIFFERENCES #6, `tests/stderr_known.txt`); `@PG` naming samx approved (#1).
 - 2026-12-06 (Ravi): where samtools crashes or hangs, samx exits with a clean error

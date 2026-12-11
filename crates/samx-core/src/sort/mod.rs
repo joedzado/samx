@@ -127,11 +127,7 @@ impl SortError {
 
 /// C `strerror` style text for an I/O error.
 pub fn errno_text(e: &io::Error) -> String {
-    let s = e.to_string();
-    match s.find(" (os error") {
-        Some(p) => s[..p].to_string(),
-        None => s,
-    }
+    crate::hts_log::errno_text(e)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -503,7 +499,7 @@ fn write_output<O: Order>(
     let out: crate::io::Output = if path == "-" {
         Box::new(BufWriter::with_capacity(1 << 16, io::stdout()))
     } else {
-        match File::create(path) {
+        match crate::io::create_file(path) {
             Ok(f) => Box::new(BufWriter::with_capacity(1 << 16, f)),
             Err(e) => return Err(failed_create(Some(&e))),
         }
@@ -647,7 +643,7 @@ fn write_output<O: Order>(
             IdxFormat::Csi => crate::index::bgzf_compress(&raw)
                 .map_err(|e| SortError::raw(format!("samx merge: writing index failed: {e}")))?,
         };
-        let written = File::create(&name).and_then(|mut f| f.write_all(&bytes));
+        let written = crate::io::create_file(&name).and_then(|mut f| f.write_all(&bytes));
         if let Err(e) = written {
             return Err(SortError(vec![
                 Diag::Raw(format!(
