@@ -4,11 +4,13 @@ Times are IST.
 
 ## Current step (2026-12-11)
 Windows round (2026-12-11, Ravi "Done, try the Windows gate"): the helium VM runs (Ravi gave `ravi` an
-ACL on /dev/kvm). Full verify on Windows 11: **8424/8456**; Linux stays 8456/8456 with cross-read.
-The 32 left need `/dev/stdin` or `/dev/null` (bedcov `-H`, coverage/depth/mpileup file lists naming
-them), `sh` (reheader `-c` running grep/sed/awk/cat), or ~60 GB of RAM (mpileup `large-seq-E`: htslib
-and samx both allocate two banded BAQ matrices for its 1 Mb read; the VM has 16 GB). How to gate them
-is Ravi's call (open question below).
+ACL on /dev/kvm). Full verify on Windows 11: **8456/8456**, as on Linux (cross-read on Linux).
+The last 32 needed Unix features or memory; Ravi chose parity, so no samtools user moving to Windows
+meets a difference: on Windows `/dev/stdin`, `/dev/stdout`, `/dev/stderr` and `/dev/null` name the
+standard streams and the null device (a regular file behind stdin is reopened from the start, as
+Linux's `/proc/self/fd/0` is; `io::unix_dev`), reheader `-c` runs through a POSIX `sh` (on PATH,
+else Git for Windows' own), and the gate run gives the VM 72 GB for mpileup `large-seq-E` (samtools
+itself peaks at 62.7 GB on its 1 Mb read, measured; samx 61 GB).
 Fixed for Windows: errno text (Win32 codes map to the errno Linux sets and glibc's `strerror`,
 `hts_log::{errno_text, strip_os_error, os_error}`; samx's own errno-built errors no longer read as
 Win32 codes); a directory input fails like Linux's (EISDIR, `samx_core::io::{open_file, create_file,
@@ -41,8 +43,7 @@ stats CRAM threads x2), reheader in-place sizes that include samx's `@PG` (x2, K
 names with a pid/time/temp path (reheader command-fails, markdup supp-tmp-bad-dir).
 
 Gate status:
-- Conformance (Linux): green. **Windows: red**, 8424/8456 on the helium VM (2026-12-11); the 32
-  left need Unix-only features or 60 GB of RAM (see above).
+- Conformance: Linux green; **Windows green**, 8456/8456 on the helium VM (2026-12-11).
 - Fuzz (>=30 min per parser target, no crash; `metrics/fuzz.json`): refuzzed after the stderr round,
   35 targets on the final code; 32 clean, 3 SAM targets crashed on the FLAG bug (fixed, regressions
   in `fuzz/regressions/{sam_fast,sam_records,stats_records}`) and ran 30 min clean on the fix (with read_alignment).
@@ -95,8 +96,7 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-Ravi's decision on the 32 Windows cases, then the Windows gate, then a PR `view` -> main when he
-approves.
+A PR `view` -> main when Ravi approves.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.
@@ -114,6 +114,8 @@ approves.
 - No GitHub Actions workflows (removed from PR 1 before merge; one run was cancelled).
 
 ## Decisions
+- 2026-12-11 (Ravi, "Yes, all three"): Windows reaches parity rather than skipping cases: samx emulates
+  the `/dev/*` stream paths, runs reheader `-c` through `sh`, and the gate run uses a 72 GB VM.
 - 2026-12-11 (Ravi): stderr is gated; the 10 cases samx can't match are known differences
   (KNOWN_DIFFERENCES #6, `tests/stderr_known.txt`); `@PG` naming samx approved (#1).
 - 2026-12-06 (Ravi): where samtools crashes or hangs, samx exits with a clean error
@@ -155,5 +157,3 @@ approves.
 
 ## Open questions for Ravi
 - May samx offer the noodles patches upstream (each `vendor/*/SAMX_PATCH.md` entry)?
-- Windows gate: how to count the 32 cases that need `/dev/stdin`, `/dev/null`, `sh` or ~60 GB of RAM
-  (mark them Linux-only, emulate `/dev/stdin`/`/dev/null` in samx on Windows, or give the VM more RAM).

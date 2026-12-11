@@ -1,6 +1,6 @@
 {
  "windows": {
-  "status": "red",
-  "reason": "full run on the helium VM (Windows 11, 2026-12-11) passes 8424/8456; the 32 left need /dev/stdin, /dev/null or sh (reheader -c), or 60 GB of RAM (mpileup/large-seq-E); how to gate those is Ravi's decision"
+  "status": "pass",
+  "reason": "full run on the helium VM (Windows 11, 2026-12-11) passes 8456/8456 like Linux; mpileup/large-seq-E needs RAM_SIZE 72G for the run (samtools itself peaks at 62.7 GB on it), reheader -c needs Git for Windows' sh"
  }
 }

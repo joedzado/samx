@@ -14,20 +14,108 @@ use crate::index::bgzf::Reader as BgzfReader;
 
 /// `File::open`. On Windows a directory cannot be opened at all (access denied, or for a name
 /// ending in a separator an invalid name); there it fails as reading one fails on Linux, with
-/// EISDIR, so htslib's messages for a directory input follow.
+/// EISDIR, so htslib's messages for a directory input follow. On Windows the Unix device
+/// paths open the standard streams (see [`unix_dev`]).
 pub fn open_file<P: AsRef<Path>>(path: P) -> io::Result<File> {
+    if let Some(d) = unix_dev(path.as_ref()) {
+        return dev_file(d, false);
+    }
     File::open(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
 }
 
 /// `File::create`, failing with EISDIR for a directory on Windows as `open(O_WRONLY)` does on
 /// Linux (see [`open_file`]).
 pub fn create_file<P: AsRef<Path>>(path: P) -> io::Result<File> {
+    if let Some(d) = unix_dev(path.as_ref()) {
+        return dev_file(d, true);
+    }
     File::create(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
 }
 
 /// `std::fs::read`, failing with EISDIR for a directory on Windows (see [`open_file`]).
 pub fn read_file<P: AsRef<Path>>(path: P) -> io::Result<Vec<u8>> {
+    if unix_dev(path.as_ref()).is_some() {
+        let mut data = Vec::new();
+        open_file(path)?.read_to_end(&mut data)?;
+        return Ok(data);
+    }
     std::fs::read(path.as_ref()).map_err(|e| dir_error(path.as_ref(), e))
+}
+
+/// Whether `path` names something that exists (`stat` succeeds), counting the Unix device paths
+/// on Windows.
+pub fn path_exists<P: AsRef<Path>>(path: P) -> bool {
+    unix_dev(path.as_ref()).is_some() || std::fs::metadata(path.as_ref()).is_ok()
+}
+
+/// A Unix device path that samtools users pass for the standard streams.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnixDev {
+    Stdin,
+    Stdout,
+    Stderr,
+    Null,
+}
+
+/// On Windows, `/dev/stdin`, `/dev/stdout`, `/dev/stderr` and `/dev/null` (exactly these
+/// spellings) name the standard streams and the null device, as on Linux and as MSYS2 and
+/// Cygwin map them, so command lines and file lists written for samtools work unchanged.
+/// Elsewhere the operating system resolves them itself, so this is always `None`.
+pub fn unix_dev(path: &Path) -> Option<UnixDev> {
+    if !cfg!(windows) {
+        return None;
+    }
+    match path.to_str()? {
+        "/dev/stdin" => Some(UnixDev::Stdin),
+        "/dev/stdout" => Some(UnixDev::Stdout),
+        "/dev/stderr" => Some(UnixDev::Stderr),
+        "/dev/null" => Some(UnixDev::Null),
+        _ => None,
+    }
+}
+
+/// A new handle on a standard stream, as opening `/proc/self/fd/N` gives on Linux: for a
+/// regular file a new open of that file, with its own position from the start (and for
+/// writing, truncated); for a pipe or console the same stream. Or the null device.
+#[cfg(windows)]
+fn dev_file(d: UnixDev, write: bool) -> io::Result<File> {
+    use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, RawHandle};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn ReOpenFile(h: RawHandle, access: u32, share: u32, flags: u32) -> RawHandle;
+    }
+    const GENERIC_READ: u32 = 0x8000_0000;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const SHARE_ALL: u32 = 0x7; // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE
+    let handle = match d {
+        UnixDev::Null if write => return File::create("NUL"),
+        UnixDev::Null => return File::open("NUL"),
+        UnixDev::Stdin => io::stdin().as_handle().try_clone_to_owned()?,
+        UnixDev::Stdout => io::stdout().as_handle().try_clone_to_owned()?,
+        UnixDev::Stderr => io::stderr().as_handle().try_clone_to_owned()?,
+    };
+    let dup = File::from(handle);
+    if !dup.metadata().is_ok_and(|m| m.is_file()) {
+        return Ok(dup);
+    }
+    let access = if write { GENERIC_WRITE } else { GENERIC_READ };
+    // SAFETY: `dup` is a valid open file handle for the duration of the call; the returned
+    // handle, when valid, is new and owned by the `File` built from it.
+    let h = unsafe { ReOpenFile(dup.as_raw_handle(), access, SHARE_ALL, 0) };
+    if h.is_null() || h as isize == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `h` is a valid handle that nothing else owns.
+    let f = unsafe { File::from_raw_handle(h) };
+    if write {
+        f.set_len(0)?;
+    }
+    Ok(f)
+}
+
+#[cfg(not(windows))]
+fn dev_file(_: UnixDev, _: bool) -> io::Result<File> {
+    unreachable!("unix_dev is None off Windows")
 }
 
 /// What reading a directory opened on Linux gives: every read fails with EISDIR. For a code

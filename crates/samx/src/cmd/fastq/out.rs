@@ -8,7 +8,7 @@
 //! `.bgzf` are written as BGZF (compressed on worker threads with `-@`), which decodes to the
 //! same text.
 
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io::{self, Write};
 
 use samx_core::sort::BgzfWriter;
@@ -169,11 +169,7 @@ impl Out {
         let (w, cap, is_stdout): (Box<dyn Write + Send>, usize, bool) = if name == "-" {
             (Box::new(io::stdout()), stdout_blksize(), true)
         } else {
-            let f = OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .open(name)?;
+            let f = samx_core::io::create_file(name)?;
             if f.metadata().is_ok_and(|m| m.is_dir()) {
                 return Err(samx_core::hts_log::os_error(21));
             }

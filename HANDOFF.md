@@ -91,8 +91,9 @@ iterations stay cheap in tokens.
   full root disk. Linger is on for ravi (Ravi, 2026-12-08), so it survives logouts. Docker Hub is pulled through `mirror.gcr.io` (helium's DNS returns only IPv6 for
   auth.docker.io and there is no IPv6 route).
 - **Windows VM**: dockur/windows (Windows 11 Enterprise evaluation, downloaded from Microsoft — Ravi
-  approved), 8 cores, 16 GB RAM, 96 GB disk, under `/data/shared/samx-win`. OpenSSH on helium's
-  `localhost:2223` (SSH shell cmd.exe), Rust MSVC + uv installed by `oem/setup.ps1`, which also sets
+  approved), 8 cores, 16 GB RAM (set `RAM_SIZE: "72G"` in compose.yml for a full gate run, then back: mpileup `large-seq-E` needs ~62 GB, as in samtools), 96 GB disk, under `/data/shared/samx-win`. OpenSSH on helium's
+  `localhost:2223` (SSH shell cmd.exe), Rust MSVC, uv and Git for Windows (default install: its `sh`
+  runs reheader `-c` in the tests) installed by `oem/setup.ps1`, which also sets
   the UTF-8 code page and UTC (an 8 h clock skew made cargo skip rebuilding synced files). Driven
   from helium with `uv run verify remote win run` in a checkout that has `.git`; from the Mac via
   `scripts/hx`. Files on `/data/shared` inherit ACLs that rootless Docker cannot map: the VM's

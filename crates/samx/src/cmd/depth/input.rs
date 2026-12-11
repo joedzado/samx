@@ -817,7 +817,7 @@ pub fn read_file_list(list: &str) -> Result<Vec<String>, String> {
         }
         let name = String::from_utf8_lossy(l).into_owned();
         let is_url = name.contains("://");
-        if !is_url && std::fs::metadata(&name).is_err() {
+        if !is_url && !samx_core::io::path_exists(&name) {
             return Err(format!(
                 "The file list \"{list}\" appears broken, could not locate: {name}"
             ));

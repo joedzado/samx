@@ -1,8 +1,8 @@
 {
  "gates": {
   "windows": {
-   "reason": "full run on the helium VM (Windows 11, 2026-12-11) passes 8424/8456; the 32 left need /dev/stdin, /dev/null or sh (reheader -c), or 60 GB of RAM (mpileup/large-seq-E); how to gate those is Ravi's decision",
-   "status": "red"
+   "reason": "full run on the helium VM (Windows 11, 2026-12-11) passes 8456/8456 like Linux; mpileup/large-seq-E needs RAM_SIZE 72G for the run (samtools itself peaks at 62.7 GB on it), reheader -c needs Git for Windows' sh",
+   "status": "pass"
   }
  },
  "subcommands": {
@@ -98,7 +98,7 @@
    "perf_ratio": 0.63,
    "platforms": {
     "linux": "green",
-    "windows": "red"
+    "windows": "green"
    }
   },
   "calmd": {
@@ -288,7 +288,7 @@
    "perf_ratio": 0.903,
    "platforms": {
     "linux": "green",
-    "windows": "red"
+    "windows": "green"
    }
   },
   "coverage_cram": {
@@ -440,7 +440,7 @@
    "perf_ratio": 0.926,
    "platforms": {
     "linux": "green",
-    "windows": "red"
+    "windows": "green"
    }
   },
   "depth_cram": {
@@ -1010,7 +1010,7 @@
    "perf_ratio": 0.855,
    "platforms": {
     "linux": "green",
-    "windows": "red"
+    "windows": "green"
    }
   },
   "mpileup_cram": {
@@ -1105,7 +1105,7 @@
    "perf_ratio": 0.856,
    "platforms": {
     "linux": "green",
-    "windows": "red"
+    "windows": "green"
    }
   },
   "reheader_xread": {

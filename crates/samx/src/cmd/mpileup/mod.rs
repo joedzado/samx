@@ -290,7 +290,7 @@ fn read_file_list(path: &str) -> Option<Vec<String>> {
                 .unwrap_or(line.len());
             line.get(k) == Some(&b':')
         };
-        if !(is_url || std::fs::metadata(&name).is_ok()) {
+        if !(is_url || samx_core::io::path_exists(&name)) {
             if line.iter().all(|&b| (0x20..0x7f).contains(&b)) {
                 eprintln!("The file list \"{path}\" appears broken, could not locate: {name}");
             } else {
