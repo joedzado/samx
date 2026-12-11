@@ -9,7 +9,7 @@
 //! memory layout of samtools' `cons_probs` struct, so an index past an array (base qualities
 //! above 100) reads the neighbouring array as the C code does.
 
-use super::plp::{Entry, Plp};
+use super::plp::{I_NM, I_NM_IN, I_Q0_FF, I_REF_SKIP, Item, Read};
 use super::tab::{MQUAL_POW_1M, Q2P};
 use samx_core::pileup::bam::Bam;
 
@@ -577,37 +577,41 @@ pub struct Params {
     pub homopoly_fix: f64,
 }
 
-/// `nm_init`: 1 keep, 0 drop.
-pub fn nm_init(o: &Params, p: &mut Entry, ph2err: &[f64; 256]) -> i32 {
+/// `nm_init`: 1 keep, 0 drop. The local NM array goes into `r.cd` (`r.has_cd`); `codes` is
+/// scratch space reused from read to read.
+pub fn nm_init(o: &Params, r: &mut Read, ph2err: &[f64; 256], codes: &mut Vec<u8>) -> i32 {
     if !o.use_mqual {
         return 1;
     }
-    let qlen = p.b.l_qseq() as i32;
+    let Read { b, cd, has_cd } = r;
+    let qlen = b.l_qseq() as i32;
     if qlen <= 0 {
         return 0;
     }
     let ql = qlen as usize;
-    let mut local_nm = vec![0i32; ql];
+    let local_nm = cd;
+    local_nm.clear();
+    local_nm.resize(ql, 0);
     let poly_adj = if o.homopoly_fix != 0.0 {
         o.homopoly_fix
     } else {
         1.
     };
     // The 4-bit bases, decoded once.
-    let codes: Vec<u8> = {
-        let b = &p.b;
-        let packed = b.seq();
-        let mut v = Vec::with_capacity(ql + 1);
-        for &x in packed.iter().take(ql.div_ceil(2)) {
-            v.push(x >> 4);
-            v.push(x & 0xf);
+    {
+        // 0 past a short sequence field.
+        codes.clear();
+        codes.resize(ql.div_ceil(2) * 2, 0);
+        for (c, &x) in codes.as_chunks_mut::<2>().0.iter_mut().zip(b.seq()) {
+            c[0] = x >> 4;
+            c[1] = x & 0xf;
         }
-        v.resize(ql, 0);
-        v
-    };
+        codes.truncate(ql);
+    }
+    let codes = &codes[..ql];
 
     if o.adj_qual {
-        let qual = &p.b.qual()[..ql];
+        let qual = &b.qual()[..ql];
         let q = |i: i32| -> i32 { i32::from(qual[i as usize]) };
         // min(q[lo..=hi]) over a non-empty in-range window.
         let qwin = |lo: i32, hi: i32| -> i32 {
@@ -650,6 +654,19 @@ pub fn nm_init(o: &Params, p: &mut Entry, ph2err: &[f64; 256]) -> i32 {
             i += 1;
         }
 
+        if o.homopoly_fix == 0.0 && !b116 && i < qlen - QHALO {
+            // The loop below without homopolymer fixing: `polyl` and `polyr` stay 0, so for
+            // `i >= QHALO` the window is empty and `qminp` is the previous quality.
+            debug_assert!(unit && i == QHALO);
+            let (from, to) = (i as usize, (qlen - QHALO) as usize);
+            for (v, &qb) in local_nm[from..to].iter_mut().zip(&qual[from..to]) {
+                let qi = i32::from(qb);
+                let t = qi / 3 + qminp;
+                *v += if t < qi { qi - t } else { 0 };
+                qminp = qi;
+            }
+            i = qlen - QHALO;
+        }
         while i < qlen - QHALO {
             if o.homopoly_fix != 0.0 && seqi(i) != base {
                 polyl = i;
@@ -708,14 +725,18 @@ pub fn nm_init(o: &Params, p: &mut Entry, ph2err: &[f64; 256]) -> i32 {
     }
 
     if o.homopoly_fix != 0.0 {
-        homopoly_qual_fix(&mut p.b, ph2err);
+        homopoly_qual_fix(b, ph2err);
     }
+    let b = &*b;
 
     // Homopolymer run lengths (capped at 100) in the top byte.
     let mut i = 0usize;
     while i < ql {
         let base = codes[i];
-        let j = i + 1 + codes[i + 1..].iter().take_while(|&&c| c == base).count();
+        let mut j = i + 1;
+        while j < ql && codes[j] == base {
+            j += 1;
+        }
         let poly = ((j - i - 1) as i32).min(100);
         for v in &mut local_nm[i..j] {
             *v = (poly.max(*v >> 24) << 24) | (*v & ((1 << 24) - 1));
@@ -724,49 +745,41 @@ pub fn nm_init(o: &Params, p: &mut Entry, ph2err: &[f64; 256]) -> i32 {
     }
 
     let halo = o.nm_halo;
-    let md: Option<Vec<u8>> = p.b.aux_get(b"MD").and_then(|v| {
+    let md: Option<&[u8]> = b.aux_get(b"MD").and_then(|v| {
         // bam_aux2Z: Z or H strings only.
         if matches!(v.first(), Some(b'Z') | Some(b'H')) {
             let s = &v[1..];
             let end = s.iter().position(|&c| c == 0).unwrap_or(s.len());
-            Some(s[..end].to_vec())
+            Some(&s[..end])
         } else {
             None
         }
     });
+    *has_cd = true;
     let Some(md) = md else {
-        p.cd = Some(local_nm);
         return 1;
     };
 
     // Soft-clip cost
-    let b = &p.b;
     let ncig = b.cigar.len() as i32;
     let cig = |i: i32| -> u32 { cigar_at(b, i) };
     let sc_cost = o.sc_cost;
     if (cig(0) & 0xf) == 4 || ((cig(0) & 0xf) == 5 && ncig > 1 && (cig(1) & 0xf) == 4) {
         let mut i = 0;
-        while i < halo && i < qlen {
-            local_nm[i as usize] = local_nm[i as usize].wrapping_add(sc_cost);
-            i += 1;
-        }
-        while i < halo.wrapping_mul(2) && i < qlen {
-            local_nm[i as usize] = local_nm[i as usize].wrapping_add(sc_cost >> 1);
-            i += 1;
-        }
+        add_up(local_nm, &mut i, halo, sc_cost);
+        add_up(local_nm, &mut i, halo.wrapping_mul(2), sc_cost >> 1);
     }
     if (cig(ncig - 1) & 0xf) == 4
         || ((cig(ncig - 1) & 0xf) == 5 && ncig > 1 && (cig(ncig - 2) & 0xf) == 4)
     {
         let mut i = qlen - 1;
-        while i >= qlen.wrapping_sub(halo) && i >= 0 {
-            local_nm[i as usize] = local_nm[i as usize].wrapping_add(sc_cost);
-            i -= 1;
-        }
-        while i >= qlen.wrapping_sub(halo.wrapping_mul(2)) && i >= 0 {
-            local_nm[i as usize] = local_nm[i as usize].wrapping_add(sc_cost >> 1);
-            i -= 1;
-        }
+        add_down(local_nm, &mut i, qlen.wrapping_sub(halo), sc_cost);
+        add_down(
+            local_nm,
+            &mut i,
+            qlen.wrapping_sub(halo.wrapping_mul(2)),
+            sc_cost >> 1,
+        );
     }
 
     // MD tag
@@ -802,22 +815,36 @@ pub fn nm_init(o: &Params, p: &mut Entry, ph2err: &[f64; 256]) -> i32 {
         }
         let h2 = pos.wrapping_sub(halo.wrapping_mul(2));
         let mut i = if h2 >= 0 { h2 } else { 0 };
-        while i < pos.wrapping_sub(halo) && i < qlen {
-            local_nm[i as usize] = local_nm[i as usize].wrapping_add(5);
-            i += 1;
-        }
-        while i < pos.wrapping_add(halo) && i < qlen {
-            local_nm[i as usize] = local_nm[i as usize].wrapping_add(10);
-            i += 1;
-        }
-        while i < pos.wrapping_add(halo.wrapping_mul(2)) && i < qlen {
-            local_nm[i as usize] = local_nm[i as usize].wrapping_add(5);
-            i += 1;
-        }
+        add_up(local_nm, &mut i, pos.wrapping_sub(halo), 5);
+        add_up(local_nm, &mut i, pos.wrapping_add(halo), 10);
+        add_up(local_nm, &mut i, pos.wrapping_add(halo.wrapping_mul(2)), 5);
         m += 1;
     }
-    p.cd = Some(local_nm);
     1
+}
+
+/// `while (i < lim && i < qlen) nm[i++] += v;` (`qlen` is `nm.len()`, `i >= 0`).
+#[inline]
+fn add_up(nm: &mut [i32], i: &mut i32, lim: i32, v: i32) {
+    let end = lim.min(nm.len() as i32);
+    if *i < end {
+        for x in &mut nm[*i as usize..end as usize] {
+            *x = x.wrapping_add(v);
+        }
+        *i = end;
+    }
+}
+
+/// `while (i >= lim && i >= 0) nm[i--] += v;` (`i < nm.len()`).
+#[inline]
+fn add_down(nm: &mut [i32], i: &mut i32, lim: i32, v: i32) {
+    let lo = lim.max(0);
+    if *i >= lo {
+        for x in &mut nm[lo as usize..=*i as usize] {
+            *x = x.wrapping_add(v);
+        }
+        *i = lo - 1;
+    }
 }
 
 /// `bam_get_cigar(b)[i]` for any `i` as htslib lays the record out in memory (the read name
@@ -891,15 +918,7 @@ const L: [usize; 32] = [
 ];
 
 /// `calculate_consensus_gap5`
-fn gap5(
-    plp: &Plp,
-    head: u32,
-    flags: i32,
-    depth_in: i32,
-    o: &Params,
-    cp: &ConsProbs,
-    et: &ETab,
-) -> Cons {
+fn gap5(items: &[Item], flags: i32, depth_in: i32, o: &Params, cp: &ConsProbs, et: &ETab) -> Cons {
     let min_e_exp = f64::from(f64::MIN_EXP) * 2f64.ln() + 1.;
     let mut s = [0.0f64; 15];
     let mut counts = [0i32; 6];
@@ -908,38 +927,21 @@ fn gap5(
     let poly_mul = cp.at(POLY_MUL, 0);
     let default_qual = o.default_qual as u8;
 
-    for p in plp.iter(head) {
-        if p.qual < o.min_qual {
+    for p in items {
+        if i32::from(p.qual) < o.min_qual {
             continue;
         }
-        if p.ref_skip != 0 {
+        if p.flags & I_REF_SKIP != 0 {
             continue;
         }
-        let b = &p.b;
-        let base = L[(p.base4 as u32 as usize) & 31];
-        let mut qual: u8 = p.qual as u8;
-        if qual == 255 || (qual == 0 && super::plp::qual_at(b, 0) == 255) {
+        let base = L[usize::from(p.base4) & 31];
+        let mut qual: u8 = p.qual;
+        if qual == 255 || (qual == 0 && p.flags & I_Q0_FF != 0) {
             qual = default_qual;
         }
 
         // nm_local and poly_len read the same entry of the read's local NM array.
-        let nm_at = {
-            let pos = i64::from(p.seq_offset) + 1;
-            match &p.cd {
-                None => None,
-                Some(nm) => {
-                    let l = i64::from(p.l_qseq);
-                    let at = |i: i64| nm.get(i as usize).copied().unwrap_or(0);
-                    Some(if pos < 0 {
-                        (at(0), false)
-                    } else if pos >= l {
-                        (at(l - 1), false)
-                    } else {
-                        (at(pos), true)
-                    })
-                }
-            }
-        };
+        let nm_at = (p.flags & I_NM != 0).then_some((p.nm, p.flags & I_NM_IN != 0));
 
         if flags & CONS_MQUAL != 0 {
             let mut mqual = f64::from(p.mapq);
@@ -1162,7 +1164,7 @@ fn cmax(a: f64, b: f64) -> f64 {
 
 impl Model {
     /// `calculate_consensus_gap5m`
-    fn gap5m(&self, plp: &Plp, head: u32, flags: i32, depth: i32) -> Cons {
+    fn gap5m(&self, items: &[Item], flags: i32, depth: i32) -> Cons {
         let o = &self.p;
         let cp_r = self.recall.as_ref().expect("recall table");
         if o.mode != MODE_MIXED {
@@ -1171,11 +1173,11 @@ impl Model {
             } else {
                 cp_r
             };
-            return gap5(plp, head, flags, depth, o, cp, &self.et);
+            return gap5(items, flags, depth, o, cp, &self.et);
         }
         let cp_p = self.precise.as_ref().expect("precise table");
-        let cons_p = gap5(plp, head, flags, depth, o, cp_p, &self.et);
-        let mut cons_r = gap5(plp, head, flags, depth, o, cp_r, &self.et);
+        let cons_p = gap5(items, flags, depth, o, cp_p, &self.et);
+        let mut cons_r = gap5(items, flags, depth, o, cp_r, &self.et);
         let mut cons = cons_p;
         if cons_p.phred > 0 && cons_r.phred > 0 && cons_p.call == cons_r.call {
             cons.phred += 20.min(cons_r.phred);
@@ -1216,11 +1218,11 @@ impl Model {
     }
 
     /// `consensus_base`: the base and quality of one column.
-    pub fn consensus_base(&self, plp: &Plp, head: u32, depth: i32) -> (i32, i32) {
+    pub fn consensus_base(&self, items: &[Item], depth: i32) -> (i32, i32) {
         let o = &self.p;
         if o.mode != MODE_SIMPLE {
             let flags = if o.use_mqual { CONS_MQUAL } else { 0 };
-            let cons = self.gap5m(plp, head, flags, depth);
+            let cons = self.gap5m(items, flags, depth);
             let (mut cb, mut cq);
             if cons.depth < o.min_depth && cons.call != 4 {
                 cb = i32::from(b'N');
@@ -1243,7 +1245,7 @@ impl Model {
             }
             (cb, cq)
         } else {
-            simple(plp, head, o)
+            simple(items, o)
         }
     }
 }
@@ -1254,16 +1256,16 @@ const SEQI2G: [i32; 16] = [0, 0, 0, 0, 8, 4, 4, 1, 0, 0, 0, 0, 4, 2, 2, 1];
 const SEQI2T: [i32; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 8, 4, 4, 2, 8, 2, 2, 1];
 
 /// `calculate_consensus_simple`: `(base, qual)`.
-fn simple(plp: &Plp, head: u32, o: &Params) -> (i32, i32) {
+fn simple(items: &[Item], o: &Params) -> (i32, i32) {
     let mut tot_depth = 0i32;
     let mut freq = [0i32; 17];
     let mut score = [0u64; 17];
-    for p in plp.iter(head) {
-        let q = p.qual;
+    for p in items {
+        let q = i32::from(p.qual);
         if q < o.min_qual {
             continue;
         }
-        let b = p.base4;
+        let b = i32::from(p.base4);
         let w = if o.use_qual { q } else { 1 };
         if (0..16).contains(&b) {
             let b = b as usize;
