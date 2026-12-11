@@ -1,6 +1,6 @@
 {
  "windows": {
   "status": "pass",
-  "reason": "helium VM (Windows 11, 2026-12-11): verify 8469/8469 like Linux (mpileup/large-seq-E needs RAM_SIZE 72G, as samtools peaks at 62.7 GB; reheader -c needs Git for Windows' sh); large tier 229/229 and pipes, >4 GB BAM, long paths 4/4 vs samtools (verify large-check, win-extra)"
+  "reason": "helium VM (Windows 11, 2026-12-11): verify 8510/8510 like Linux (mpileup/large-seq-E needs RAM_SIZE 72G, as samtools peaks at 62.7 GB; reheader -c needs Git for Windows' sh); large tier 233/233 and pipes, >4 GB BAM, long paths 4/4 vs samtools (verify large-check, win-extra)"
  }
 }
