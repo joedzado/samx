@@ -1,0 +1,34 @@
+{
+ "big-bam-write": {
+  "files": {},
+  "stdout": [
+   "e3700900a752672322c4419e38ad7902",
+   "f667ff0f8d79d3e82d7450e19caf8a7b",
+   "ea63caf53d53fe836b3fd854cb7c4f56"
+  ]
+ },
+ "long-path": {
+  "files": {
+   "byname.bam": "b21593c8dfe56bb3bd728dd22ff6bbe5",
+   "in.bam.bai": "142e6f356ed3a1dded410975a2d254f3",
+   "ref.fa.fai": "eca4a997bb41027f2a3fd82517e707f1"
+  },
+  "stdout": [
+   "91709c717540bdaf2e27cf1b14bd31cd",
+   "d38096fff6768c5c31b5d8a1e228fd43",
+   "6ee9bf8a1f21c59b8b354d258d284d87"
+  ]
+ },
+ "pipe-cram-bam-flagstat": {
+  "files": {},
+  "stdout": [
+   "baef48b6b6c33115685a0f2cbaf8e5a3"
+  ]
+ },
+ "pipe-view-sort-view": {
+  "files": {},
+  "stdout": [
+   "03843f784a7ab802047a905b8977bad9"
+  ]
+ }
+}

@@ -5,6 +5,8 @@
     verify scoreboard                          (rebuild metrics/scoreboard.{json,md})
     verify fuzz-record SUB MINUTES [--crashes N] [--target T ...]
     verify perf SUB [--runs N]                 (release build vs samtools, hyperfine in the reference image)
+    verify large-check [SUB...] [--bin PATH]   (large tier vs samtools' cached md5, natively; for Windows)
+    verify win-extra [--expect] [--match RE]   (pipes, >4 GB BAM, long paths vs samtools; for Windows)
     verify remote HOST VERIFY-ARGS...          (helium = Linux reference runner, win = Windows VM)
 
 Output is deliberately compact: one line per subcommand plus the first few mismatches.
@@ -104,6 +106,15 @@ def main(argv: list[str] | None = None) -> int:
     pf.add_argument("--match", help="only the benches whose id matches this regex")
     pf.add_argument("--refresh-baseline", action="store_true",
                     help="re-time samtools too (its times are cached in metrics/perf-baseline.json)")
+    lc = sp.add_parser("large-check", help="large-tier stdout checks vs samtools' cached md5, natively")
+    lc.add_argument("subcommands", nargs="*")
+    lc.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
+    lc.add_argument("--match", help="only the benches whose id matches this regex")
+    wx = sp.add_parser("win-extra", help="pipes, >4 GB output, long paths vs samtools (largecheck.EXTRA)")
+    wx.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
+    wx.add_argument("--match", help="only the checks whose id matches this regex")
+    wx.add_argument("--expect", action="store_true",
+                    help="cache samtools' results (helium, reference image) instead of running samx")
     rm = sp.add_parser("remote", help="run verify on a remote host (see harness/remote_hosts.toml)")
     rm.add_argument("host")
     rm.add_argument("verify_args", nargs=argparse.REMAINDER)
@@ -143,6 +154,17 @@ def main(argv: list[str] | None = None) -> int:
         bin_ = ns.bin or default_bin(prefer="release")
         print(f"perf: {bin_}")
         return perf.run(ns.subcommand, bin_, ns.runs, ns.refresh_baseline, ns.match)
+    if ns.cmd == "large-check":
+        from . import largecheck
+
+        bin_ = ns.bin or default_bin(prefer="release")
+        print(f"large-check: {bin_}")
+        return largecheck.run(bin_, ns.subcommands, ns.match)
+    if ns.cmd == "win-extra":
+        from . import largecheck
+
+        bin_ = ns.bin or default_bin(prefer="release")
+        return largecheck.extra(bin_, ns.expect, ns.match)
     if ns.cmd == "remote":
         from . import remote
 

@@ -638,3 +638,9 @@ id = "ids-mtid-past-targets"
 args = ["-c", "{in:mpileup/ids.bed}", "{in:mpileup/ids_mtid.bam}"]
 stdout = "text"
 flags = ["-c"]
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-bed"
+args = ["{in:bedcov/bedcov_crlf.bed}", "{in:bedcov/bedcov.bam}"]
+stdout = "text"

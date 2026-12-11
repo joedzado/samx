@@ -151,3 +151,9 @@ flags = ["-f"]
 id = "f-help"
 args = ["-f", "-h"]
 stdout = "text"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-r"
+args = ["-r", "{in:faidx/regions_fq_crlf.txt}", "{in:faidx/reads.fq}"]
+stdout = "text"

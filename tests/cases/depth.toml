@@ -907,3 +907,16 @@ stdout = "text"
 id = "cram-trunc-threads"
 args = ["-@", "1", "--reference", "{in:sort/ref.fa}", "{in:cramw/trunc.samtools.cram}"]
 stdout = "text"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-b"
+args = ["-b", "{in:depth/regions_crlf.bed}", "{in:depth/a.bam}"]
+stdout = "text"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-f"
+args = ["-f", "{in:depth/list_stdin_crlf.txt}"]
+stdout = "text"
+stdin = "depth/a.bam"

@@ -1279,3 +1279,15 @@ flags = ["-h"]
 id = "cram-pos0-unmapped-ext-ref"
 args = ["-T", "{in:cramr/ref.fa}", "{in:cramr/pos0-ext.cram}"]
 flags = ["-T"]
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-R"
+args = ["-h", "-R", "{in:view/rgs_crlf.txt}", "{in:view/mix.sam}"]
+stdout = "sam"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-N"
+args = ["-N", "{in:view/names_crlf.txt}", "{in:view/mix.sam}"]
+stdout = "sam"

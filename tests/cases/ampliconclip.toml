@@ -527,3 +527,8 @@ stdout = "none"
 id = "cram-sq-len"
 args = ["--no-PG", "-O", "sam", "-b", "{in:cramr/a.bed}", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}"]
 stdout = "text"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-bed"
+args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "-b", "{in:amplicon/ac_test_crlf.bed}", "{in:amplicon/1_test_data.sam}"]

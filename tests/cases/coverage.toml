@@ -659,3 +659,10 @@ stdout = "text"
 id = "cram-v21-trunc"
 args = ["--reference", "{in:sort/ref.fa}", "{in:cramw/v21trunc.samtools.cram}"]
 stdout = "text"
+
+[[case]]
+# Windows line endings (CRLF) in the text input.
+id = "crlf-b"
+args = ["-b", "{in:depth/list_stdin_crlf.txt}"]
+stdout = "text"
+stdin = "depth/a.bam"

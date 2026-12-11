@@ -3,6 +3,21 @@
 Times are IST.
 
 ## Current step (2026-12-11)
+Windows hardening (2026-12-11, Ravi "Windows hardening"), beyond the suites, all against samtools:
+- 13 new cases feed Windows line endings (CRLF) to every text input samtools reads (view `-L`/`-R`/
+  `-N`, depth `-b`/`-f`, coverage and mpileup file lists, mpileup `-l`, faidx/fqidx `-r`, bedcov,
+  ampliconclip, ampliconstats): samx already matched. Suites now 8469 cases on Linux and Windows.
+- `verify large-check` runs the large tier's 229 stdout checks natively (the 12 GB HG002 BAM, the
+  15 GB NA12878 CRAM, GRCh38): **229/229 match samtools on Windows**. The tier sits in `C:\large` on
+  the VM (36 GB, copied from helium), with the container's paths, so printed paths match too.
+- `verify win-extra` (samtools' results cached in `metrics/win-extra-expected.json`): binary BAM
+  through pipes between samx processes; a 17.5 GB BAM written, indexed and queried past 4 GB of
+  offsets; sort/index/faidx in a 330-character directory with spaces and non-ASCII letters, without
+  LongPathsEnabled (Rust's std makes long paths work). **4/4 on Windows.**
+- Found on the way, not Windows-specific: samx's single-threaded BAM bytes differ from samtools'
+  (BGZF block layout: samx splits records across 65495-byte blocks, htslib flushes before a record at
+  0xff00); decoded content is identical and the gates compare decoded content. Follow-up proposed.
+
 Windows round (2026-12-11, Ravi "Done, try the Windows gate"): the helium VM runs (Ravi gave `ravi` an
 ACL on /dev/kvm). Full verify on Windows 11: **8456/8456**, as on Linux (cross-read on Linux).
 The last 32 needed Unix features or memory; Ravi chose parity, so no samtools user moving to Windows
@@ -83,8 +98,9 @@ default on the large files):
   current block in one step.
 - index parses BAM records in place; sort reads its input with read-ahead.
 - Default threads: without `-@`, every command uses `min(4, cores)` threads in total.
-- With threads, BGZF output bytes can differ from single-threaded samtools' block layout only where
-  samtools' own `-@` output differs too; decoded content is always identical.
+- BGZF output bytes differ from samtools' block layout (found 2026-12-11: even single-threaded, `view`
+  fills 65495-byte blocks and splits records; `sort` follows htslib's `bgzf_flush_try`); decoded
+  content is always identical. Matching htslib everywhere is a proposed follow-up.
 
 Found by the large tier (2026-12-05): samx added `MD:Z:0 NM:i:0` to unmapped reads placed at
 their mate when decoding CRAM; htslib generates MD/NM only for mapped reads. Fixed, with a small
