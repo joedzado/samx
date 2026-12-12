@@ -1,0 +1,3 @@
+[E::sam_passes_filter] Couldn't process filter expression
+pileup_loop() seq_fetch failure.
+samtools consensus: failed

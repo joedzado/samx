@@ -920,3 +920,77 @@ id = "crlf-f"
 args = ["-f", "{in:depth/list_stdin_crlf.txt}"]
 stdout = "text"
 stdin = "depth/a.bam"
+
+# --input-fmt-option filter=EXPR (htslib's sam_read1 / sam_itr_next filter). CRAM read without
+# -Q has no MAPQ among htslib's required fields: every record has MAPQ 40 for the filter.
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=mapq>=30 && pos<3000", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bam-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=mapq>=30 && pos<3000", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@"]
+
+[[case]]
+id = "filter-sam"
+args = ["--input-fmt-option", "filter=mapq>=30 && pos<3000", "{in:depth/a.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram-mapq40"
+args = ["--input-fmt-option", "filter=mapq==40", "--reference", "{in:depth/ref.fa}", "-r", "chr2", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r"]
+
+[[case]]
+id = "filter-cram-Q"
+args = ["--input-fmt-option", "filter=mapq>=30", "-Q", "1", "--reference", "{in:depth/ref.fa}", "-r", "chr2", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r", "-Q"]
+
+[[case]]
+id = "filter-cram-seq"
+args = ["--input-fmt-option", "filter=flag.paired && rname==\"chr2\"", "--reference", "{in:depth/ref.fa}", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference"]
+
+[[case]]
+id = "filter-region"
+args = ["--input-fmt-option", "filter=mapq>=30", "-r", "chr1:2000-2500", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+[[case]]
+id = "filter-region-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=mapq>=30", "-r", "chr1:2000-2500", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r", "-@"]
+
+[[case]]
+id = "filter-region-samgz"
+args = ["--input-fmt-option", "filter=mapq>=30", "-r", "chr1:2000-2500", "{in:depth/a.sam.gz}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-sam"
+args = ["--input-fmt-option", "filter=flag.(", "{in:depth/a.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-cram-region"
+args = ["--input-fmt-option", "filter=pos>>", "--reference", "{in:depth/ref.fa}", "-r", "chr1", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r"]

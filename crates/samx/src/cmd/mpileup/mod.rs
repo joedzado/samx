@@ -562,7 +562,10 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
         .clone()
         .map(std::path::PathBuf::from)
         .or_else(|| ga.input_reference());
-    mpileup(conf, fai, &files, idx.as_deref(), reference)
+    let filter = samx_core::pileup::input::input_filter(
+        ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+    );
+    mpileup(conf, fai, &files, idx.as_deref(), reference, filter)
 }
 
 /// A whole reference sequence, shared by the reference slots.
@@ -1238,6 +1241,7 @@ fn mpileup(
     files: &[String],
     idx: Option<&[String]>,
     reference: Option<std::path::PathBuf>,
+    filter: Option<String>,
 ) -> Result<u8> {
     if files.is_empty() {
         eprintln!("[mpileup] no input file/data given");
@@ -1261,6 +1265,7 @@ fn mpileup(
         threads,
         decode_md: false,
         shared_reference: false,
+        filter,
     };
     let mut inputs: Vec<Input> = Vec::with_capacity(n);
     let mut samples = Samples::default();

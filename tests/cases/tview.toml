@@ -986,3 +986,28 @@ id = "fasta-digits-dot-h"
 args = ["-d", "H", "-p", "chrZ:3", "{in:tview/digits.bam}", "{in:tview/digits.fa}"]
 stdout = "text"
 flags = ["-d", "-p"]
+
+# --input-fmt-option filter=EXPR (sam_itr_next's filter).
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=flag.reverse", "-d", "T", "-p", "chr1:100", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-d", "-p"]
+
+[[case]]
+id = "filter-samgz"
+args = ["--input-fmt-option", "filter=flag.reverse", "-d", "T", "-p", "chr1:100", "{in:tview/reads.sam.gz}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-d", "-p"]
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=flag.reverse", "--reference", "{in:tview/ref.fa}", "-d", "T", "-p", "chr1:100", "{in:tview/reads.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-d", "-p"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "-d", "T", "-p", "chr1:100", "{in:tview/reads.bam}", "{in:tview/ref.fa}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-d", "-p"]

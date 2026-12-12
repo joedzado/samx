@@ -644,3 +644,28 @@ flags = ["-c"]
 id = "crlf-bed"
 args = ["{in:bedcov/bedcov_crlf.bed}", "{in:bedcov/bedcov.bam}"]
 stdout = "text"
+
+# --input-fmt-option filter=EXPR (sam_itr_next's filter, before bedcov's own -Q/-g/-G).
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=mapq>=30", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=mapq>=30", "--reference", "{in:bedcov/ref.fa}", "{in:bedcov/regions.bed}", "{in:bedcov/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference"]
+
+[[case]]
+id = "filter-samgz-multi"
+args = ["--input-fmt-option", "filter=flag.paired", "{in:bedcov/regions.bed}", "{in:bedcov/a.sam.gz}", "{in:bedcov/b.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:bedcov/regions.bed}", "{in:bedcov/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]

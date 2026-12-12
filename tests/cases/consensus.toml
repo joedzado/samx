@@ -6368,3 +6368,40 @@ id = "zero-len-b-simple"
 args = ["-m", "simple", "-f", "fastq", "{in:consensus/zero_len_b.sam}"]
 stdout = "text"
 flags = []
+
+# --input-fmt-option filter=EXPR (sam_read1 / sam_itr_next filter).
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=mapq>=30 && rname==\"chr2\"", "{in:depth/a.bam}"]
+stdout = "text"
+
+
+[[case]]
+id = "filter-sam"
+args = ["--input-fmt-option", "filter=mapq>=30 && rname==\"chr2\"", "{in:depth/a.sam}"]
+stdout = "text"
+
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=flag.reverse", "--input-fmt-option", "reference={in:consensus/m1.fa}", "{in:consensus/m1.cram}"]
+stdout = "text"
+
+
+[[case]]
+id = "filter-region"
+args = ["--input-fmt-option", "filter=mapq>=30", "-a", "--show-del", "yes", "-r", "chr1:2000-2500", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-r", "-a", "--show-del"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:depth/a.bam}"]
+stdout = "text"
+
+
+[[case]]
+id = "filter-bad-region"
+args = ["--input-fmt-option", "filter=pos>>", "-r", "chr1", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["-r"]
