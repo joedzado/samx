@@ -13,8 +13,8 @@ use crate::index::bgzf::Reader as BgzfReader;
 
 /// `File::open`. On Windows a directory cannot be opened at all (access denied, or for a name
 /// ending in a separator an invalid name); there it fails as reading one fails on Linux, with
-/// EISDIR, so htslib's messages for a directory input follow. On Windows the Unix device
-/// paths open the standard streams (see [`unix_dev`]).
+/// EISDIR, so htslib's messages for a directory input follow. On Windows and macOS the Unix
+/// device paths open the standard streams as Linux does (see [`unix_dev`]).
 pub fn open_file<P: AsRef<Path>>(path: P) -> io::Result<File> {
     if let Some(d) = unix_dev(path.as_ref()) {
         return dev_file(d, false);
@@ -59,9 +59,13 @@ pub enum UnixDev {
 /// On Windows, `/dev/stdin`, `/dev/stdout`, `/dev/stderr` and `/dev/null` (exactly these
 /// spellings) name the standard streams and the null device, as on Linux and as MSYS2 and
 /// Cygwin map them, so command lines and file lists written for samtools work unchanged.
-/// Elsewhere the operating system resolves them itself, so this is always `None`.
+/// On macOS the paths exist, but opening `/dev/stdin` duplicates the descriptor, sharing its
+/// position, where Linux opens the file again from the start; samx gives Linux's behaviour
+/// there too, so an input read twice (bedcov's header and data, a file list naming
+/// `/dev/stdin` twice) works as with samtools on Linux. On Linux the kernel resolves them
+/// itself, so this is `None`.
 pub fn unix_dev(path: &Path) -> Option<UnixDev> {
-    if !cfg!(windows) {
+    if !(cfg!(windows) || cfg!(target_os = "macos")) {
         return None;
     }
     match path.to_str()? {
@@ -112,9 +116,52 @@ fn dev_file(d: UnixDev, write: bool) -> io::Result<File> {
     Ok(f)
 }
 
-#[cfg(not(windows))]
+/// macOS: as on Windows above. A regular file behind the stream is opened again by its path
+/// (`fcntl(F_GETPATH)`), so it gets its own position from the start, as `/proc/self/fd/N` gives
+/// on Linux; a pipe or terminal, or a file whose path is gone, is the stream itself.
+#[cfg(target_os = "macos")]
+fn dev_file(d: UnixDev, write: bool) -> io::Result<File> {
+    use std::ffi::{CStr, OsStr};
+    use std::os::fd::{AsFd, AsRawFd};
+    use std::os::raw::{c_char, c_int};
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+    }
+    const F_GETPATH: c_int = 50;
+    const MAXPATHLEN: usize = 1024;
+    let fd = match d {
+        UnixDev::Null if write => return File::create("/dev/null"),
+        UnixDev::Null => return File::open("/dev/null"),
+        UnixDev::Stdin => io::stdin().as_fd().try_clone_to_owned()?,
+        UnixDev::Stdout => io::stdout().as_fd().try_clone_to_owned()?,
+        UnixDev::Stderr => io::stderr().as_fd().try_clone_to_owned()?,
+    };
+    let dup = File::from(fd);
+    if !dup.metadata().is_ok_and(|m| m.is_file()) {
+        return Ok(dup);
+    }
+    let mut buf = [0 as c_char; MAXPATHLEN];
+    // SAFETY: F_GETPATH writes a NUL-terminated path of at most MAXPATHLEN bytes into `buf`;
+    // `dup` stays open for the call.
+    if unsafe { fcntl(dup.as_raw_fd(), F_GETPATH, buf.as_mut_ptr()) } == -1 {
+        return Ok(dup);
+    }
+    // SAFETY: on success `buf` holds a NUL-terminated string.
+    let path = OsStr::from_bytes(unsafe { CStr::from_ptr(buf.as_ptr()) }.to_bytes());
+    if write {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(path)
+    } else {
+        File::open(path)
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn dev_file(_: UnixDev, _: bool) -> io::Result<File> {
-    unreachable!("unix_dev is None off Windows")
+    unreachable!("unix_dev is None on Linux")
 }
 
 /// What reading a directory opened on Linux gives: every read fails with EISDIR. For a code

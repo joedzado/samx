@@ -12,6 +12,16 @@ consensus -m simple 5.7 s -> 4.4 s (0.72x). Gate: all 305 benches <= 1.0x at the
 samtools baseline was refreshed; see SPEEDUP_PLAN.md "Results" for why some same-thread ratios rose
 although samx did not slow down.
 
+macOS round (2026-12-12, Ravi "Yes, test on the Mac"): first macOS build and run, on this Mac. Apple
+Silicon (debug) and Intel (release, Rosetta) each pass 8509 of 8510 cases against samtools' stored
+outputs; mpileup `large-seq-E` was left out (samtools needs ~62 GB for it, the Mac has 48 GB). Found
+and fixed: on macOS opening `/dev/stdin` shares the stream's position, where Linux opens a regular
+file again from the start, so 17 cases that read stdin twice failed (bedcov `/dev/stdin` input,
+depth `-f` and coverage `-b` lists naming it twice). `io::unix_dev` now gives Linux's behaviour on
+macOS too (reopen by `fcntl(F_GETPATH)`), as it already did on Windows. Not run on macOS: the large
+tier (36 GB, not copied) and the win-extra pipelines. Third-party license notices added
+(`THIRD_PARTY_LICENSES.md`, in every release archive).
+
 ## Earlier (2026-12-11)
 Release prep, private (Ravi 2026-12-11: "We are not releasing it yet ... do the release prep just keep
 it all private in the repo"; one optimization of his comes first):
