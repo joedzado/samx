@@ -682,19 +682,31 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
     match reader.format() {
         Format::Bam => {
             let mut rec = Vec::new();
-            loop {
-                // Filtered as `sam_read1` does (`--input-fmt-option filter=`).
-                match reader.next_raw_bam(n_targets, &mut rec).expect("BAM input") {
-                    Ok(true) => run.record(&rec)?,
-                    Ok(false) => break,
-                    Err(e) => {
-                        let m = e.to_string();
-                        if m.starts_with("[E::bgzf") {
-                            samx_core::hts_log::error_lines(&m);
-                        }
-                        return Err(read_failure("Failure while decoding file"));
+            let res = if reader.filter().is_some() {
+                // `--input-fmt-option filter=`, applied as `sam_read1` does.
+                loop {
+                    match reader.next_raw_bam(n_targets, &mut rec).expect("BAM input") {
+                        Ok(true) => run.record(&rec)?,
+                        Ok(false) => break Ok(()),
+                        Err(e) => break Err(e),
                     }
                 }
+            } else {
+                let bgzf = reader.bam_stream().expect("BAM input");
+                loop {
+                    match samx_core::raw::next_record(bgzf, n_targets, &mut rec) {
+                        Ok(true) => run.record(&rec)?,
+                        Ok(false) => break Ok(()),
+                        Err(e) => break Err(e),
+                    }
+                }
+            };
+            if let Err(e) = res {
+                let m = e.to_string();
+                if m.starts_with("[E::bgzf") {
+                    samx_core::hts_log::error_lines(&m);
+                }
+                return Err(read_failure("Failure while decoding file"));
             }
         }
         Format::Cram => {
