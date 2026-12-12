@@ -8,8 +8,8 @@
  "subcommands": {
   "addreplacerg": {
    "cases": {
-    "pass": 86,
-    "total": 86
+    "pass": 89,
+    "total": 89
    },
    "ci": {},
    "cross_read": "pass",
@@ -48,8 +48,8 @@
   },
   "ampliconclip": {
    "cases": {
-    "pass": 108,
-    "total": 108
+    "pass": 111,
+    "total": 111
    },
    "ci": {},
    "cross_read": "pass",
@@ -68,8 +68,8 @@
   },
   "ampliconstats": {
    "cases": {
-    "pass": 87,
-    "total": 87
+    "pass": 91,
+    "total": 91
    },
    "ci": {},
    "cross_read": "not-run",
@@ -88,8 +88,8 @@
   },
   "bedcov": {
    "cases": {
-    "pass": 110,
-    "total": 110
+    "pass": 117,
+    "total": 117
    },
    "ci": {},
    "cross_read": "not-run",
@@ -108,8 +108,8 @@
   },
   "calmd": {
    "cases": {
-    "pass": 62,
-    "total": 62
+    "pass": 65,
+    "total": 65
    },
    "ci": {},
    "cross_read": "pass",
@@ -168,8 +168,8 @@
   },
   "cat": {
    "cases": {
-    "pass": 240,
-    "total": 240
+    "pass": 241,
+    "total": 241
    },
    "ci": {},
    "cross_read": "pass",
@@ -208,8 +208,8 @@
   },
   "checksum": {
    "cases": {
-    "pass": 372,
-    "total": 372
+    "pass": 376,
+    "total": 376
    },
    "ci": {},
    "cross_read": "not-run",
@@ -228,8 +228,8 @@
   },
   "collate": {
    "cases": {
-    "pass": 175,
-    "total": 175
+    "pass": 179,
+    "total": 179
    },
    "ci": {},
    "cross_read": "pass",
@@ -268,8 +268,8 @@
   },
   "consensus": {
    "cases": {
-    "pass": 1084,
-    "total": 1084
+    "pass": 1090,
+    "total": 1090
    },
    "ci": {},
    "cross_read": "not-run",
@@ -288,8 +288,8 @@
   },
   "coverage": {
    "cases": {
-    "pass": 116,
-    "total": 116
+    "pass": 127,
+    "total": 127
    },
    "ci": {},
    "cross_read": "not-run",
@@ -408,8 +408,8 @@
   },
   "depad": {
    "cases": {
-    "pass": 96,
-    "total": 96
+    "pass": 98,
+    "total": 98
    },
    "ci": {},
    "cross_read": "pass",
@@ -448,8 +448,8 @@
   },
   "depth": {
    "cases": {
-    "pass": 161,
-    "total": 161
+    "pass": 182,
+    "total": 182
    },
    "ci": {},
    "cross_read": "not-run",
@@ -568,8 +568,8 @@
   },
   "fastq": {
    "cases": {
-    "pass": 190,
-    "total": 190
+    "pass": 194,
+    "total": 194
    },
    "ci": {},
    "cross_read": "not-run",
@@ -588,8 +588,8 @@
   },
   "fixmate": {
    "cases": {
-    "pass": 80,
-    "total": 80
+    "pass": 83,
+    "total": 83
    },
    "ci": {},
    "cross_read": "pass",
@@ -688,8 +688,8 @@
   },
   "flagstat": {
    "cases": {
-    "pass": 221,
-    "total": 221
+    "pass": 237,
+    "total": 237
    },
    "ci": {},
    "cross_read": "not-run",
@@ -748,8 +748,8 @@
   },
   "head": {
    "cases": {
-    "pass": 206,
-    "total": 206
+    "pass": 224,
+    "total": 224
    },
    "ci": {},
    "cross_read": "not-run",
@@ -768,8 +768,8 @@
   },
   "idxstats": {
    "cases": {
-    "pass": 210,
-    "total": 210
+    "pass": 221,
+    "total": 221
    },
    "ci": {},
    "cross_read": "not-run",
@@ -808,8 +808,8 @@
   },
   "import": {
    "cases": {
-    "pass": 100,
-    "total": 100
+    "pass": 102,
+    "total": 102
    },
    "ci": {},
    "cross_read": "pass",
@@ -908,8 +908,8 @@
   },
   "markdup": {
    "cases": {
-    "pass": 96,
-    "total": 96
+    "pass": 104,
+    "total": 104
    },
    "ci": {},
    "cross_read": "pass",
@@ -988,8 +988,8 @@
   },
   "merge": {
    "cases": {
-    "pass": 219,
-    "total": 219
+    "pass": 230,
+    "total": 230
    },
    "ci": {},
    "cross_read": "pass",
@@ -1048,8 +1048,8 @@
   },
   "mpileup": {
    "cases": {
-    "pass": 274,
-    "total": 274
+    "pass": 284,
+    "total": 284
    },
    "ci": {},
    "cross_read": "not-run",
@@ -1087,8 +1087,8 @@
   },
   "phase": {
    "cases": {
-    "pass": 62,
-    "total": 62
+    "pass": 66,
+    "total": 66
    },
    "ci": {},
    "cross_read": "pass",
@@ -1127,8 +1127,8 @@
   },
   "reference": {
    "cases": {
-    "pass": 154,
-    "total": 154
+    "pass": 155,
+    "total": 155
    },
    "ci": {},
    "cross_read": "not-run",
@@ -1227,8 +1227,8 @@
   },
   "samples": {
    "cases": {
-    "pass": 270,
-    "total": 270
+    "pass": 271,
+    "total": 271
    },
    "ci": {},
    "cross_read": "not-run",
@@ -1247,8 +1247,8 @@
   },
   "sort": {
    "cases": {
-    "pass": 164,
-    "total": 164
+    "pass": 172,
+    "total": 172
    },
    "ci": {},
    "cross_read": "pass",
@@ -1327,8 +1327,8 @@
   },
   "split": {
    "cases": {
-    "pass": 283,
-    "total": 283
+    "pass": 286,
+    "total": 286
    },
    "ci": {},
    "cross_read": "pass",
@@ -1367,8 +1367,8 @@
   },
   "stats": {
    "cases": {
-    "pass": 230,
-    "total": 230
+    "pass": 246,
+    "total": 246
    },
    "ci": {},
    "cross_read": "not-run",
@@ -1407,8 +1407,8 @@
   },
   "targetcut": {
    "cases": {
-    "pass": 33,
-    "total": 33
+    "pass": 37,
+    "total": 37
    },
    "ci": {},
    "cross_read": "not-run",
@@ -1427,8 +1427,8 @@
   },
   "tview": {
    "cases": {
-    "pass": 180,
-    "total": 180
+    "pass": 184,
+    "total": 184
    },
    "ci": {},
    "cross_read": "not-run",
@@ -1447,15 +1447,15 @@
   },
   "view": {
    "cases": {
-    "pass": 214,
-    "total": 214
+    "pass": 241,
+    "total": 241
    },
    "ci": {},
    "cross_read": "pass",
    "flags": {
-    "covered": 43,
+    "covered": 44,
     "missing": [],
-    "total": 43
+    "total": 44
    },
    "fuzz_minutes": 1106.8,
    "perf_ratio": 0.98,
