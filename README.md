@@ -72,5 +72,8 @@ macOS and Linux binaries with shell and PowerShell installers. It runs only when
 Nothing is published yet.
 
 ## License
-MIT OR Apache-2.0. Test data under `tests/data/small/` comes from samtools and htslib (MIT/Expat);
+MIT OR Apache-2.0. samx contains code ported from samtools, htslib and htscodecs (MIT/Expat and
+Modified BSD, Genome Research Ltd.) and links Rust crates under their own licenses, including
+noodles (MIT); the notices are in `THIRD_PARTY_LICENSES.md`, which every release archive includes.
+Test data under `tests/data/small/` comes from samtools and htslib (MIT/Expat);
 their licenses are alongside the files.
