@@ -2,7 +2,7 @@
 
 pub(crate) mod bed;
 mod edits;
-pub mod expr;
+pub use samx_core::filter as expr;
 mod filter;
 pub mod fuzzing;
 mod getopt;

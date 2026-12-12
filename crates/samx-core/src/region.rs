@@ -569,6 +569,8 @@ pub struct IndexedReader {
     header: Option<Header>,
     /// CRAM: generate `MD`/`NM` on decode (htslib `CRAM_OPT_DECODE_MD`).
     cram_md: bool,
+    /// `--input-fmt-option filter=` ([`Self::set_filter`]).
+    filter: Option<crate::filter::RecordFilter>,
 }
 
 /// Interval of one region on one reference, 0-based half-open.
@@ -678,12 +680,19 @@ impl IndexedReader {
             kind,
             header,
             cram_md: true,
+            filter: None,
         })
     }
 
     /// htslib `CRAM_OPT_DECODE_MD` off: CRAM records come without generated `MD`/`NM` tags.
     pub fn set_decode_md(&mut self, on: bool) {
         self.cram_md = on;
+    }
+
+    /// Apply `--input-fmt-option filter=` to every query, as `sam_itr_next` does: rejected
+    /// records are skipped, an evaluation error fails the query.
+    pub fn set_filter(&mut self, filter: Option<crate::filter::RecordFilter>) {
+        self.filter = filter;
     }
 
     pub fn read_header(&mut self) -> io::Result<Header> {
@@ -715,6 +724,11 @@ impl IndexedReader {
     where
         F: FnMut(&RecordBuf) -> io::Result<bool>,
     {
+        let filter = self.filter.clone();
+        let mut f = |r: &RecordBuf| match &filter {
+            Some(flt) if !flt.keep_buf(r)? => Ok(true),
+            _ => f(r),
+        };
         match region {
             Region::All => self.scan(header, f),
             Region::Unmapped => self.unmapped(header, &mut f).map(|_| ()),
@@ -741,6 +755,11 @@ impl IndexedReader {
         if regions.contains(&Region::All) {
             return self.query(header, &Region::All, f);
         }
+        let filter = self.filter.clone();
+        let mut f = |r: &RecordBuf| match &filter {
+            Some(flt) if !flt.keep_buf(r)? => Ok(true),
+            _ => f(r),
+        };
         let mut spans: Vec<Span> = regions
             .iter()
             .filter_map(|r| Self::span(header, r))
@@ -771,6 +790,11 @@ impl IndexedReader {
         if !self.is_raw() {
             return Ok(false);
         }
+        let filter = self.filter.clone();
+        let mut f = |r: &[u8]| match &filter {
+            Some(flt) if !flt.keep_raw(r)? => Ok(true),
+            _ => f(r),
+        };
         match region {
             Region::All => self.scan_raw(header, &mut f).map(|_| ())?,
             Region::Unmapped => self.unmapped_raw(header, &mut f).map(|_| ())?,
@@ -799,6 +823,11 @@ impl IndexedReader {
         if regions.contains(&Region::All) {
             return self.query_raw(header, &Region::All, f);
         }
+        let filter = self.filter.clone();
+        let mut f = |r: &[u8]| match &filter {
+            Some(flt) if !flt.keep_raw(r)? => Ok(true),
+            _ => f(r),
+        };
         let merged = merge_spans(
             regions
                 .iter()

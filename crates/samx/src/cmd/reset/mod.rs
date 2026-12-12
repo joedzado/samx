@@ -14,7 +14,6 @@ use samx_core::sort::{Input, OpenError, RecordWriter};
 
 use super::htsopts::{self, Ev, Global, code};
 use super::rawbam;
-use super::view::expr::Filter;
 
 const USAGE: &str = "Usage: samtools reset [options]
   -o FILE      Output file
@@ -195,21 +194,11 @@ pub fn run(argv: &[String]) -> Result<u8> {
     let out_kind = ga.out_kind(letters, None);
     let (read_threads, write_threads) =
         ga.io_threads(out_kind.map_or(samx_core::sort::OutKind::Sam, |k| k.0));
-    let filter = match ga.in_opts.iter().rev().find(|(n, _)| n == "filter") {
-        None => Ok(None),
-        Some((_, e)) => Filter::compile(e).map(Some).map_err(|e| {
-            let _ = io::stdout().flush();
-            eprintln!("{}", e.0);
-        }),
-    };
-    let input = match &filter {
-        Err(()) => None,
-        Ok(_) => match ga.open_input(inname, read_threads) {
-            Ok(x) => Some(Ok(x)),
-            // `open_input` logged htslib's lines.
-            Err(OpenError::Open(_)) => None,
-            Err(e) => Some(Err(e)),
-        },
+    let input = match ga.open_input(inname, read_threads) {
+        Ok(x) => Some(Ok(x)),
+        // `open_input` logged htslib's lines.
+        Err(OpenError::Open(_)) => None,
+        Err(e) => Some(Err(e)),
     };
     let output = match out_kind {
         Ok((kind, level)) => match open_output(&outname) {
@@ -240,7 +229,6 @@ pub fn run(argv: &[String]) -> Result<u8> {
         );
         return Ok(1);
     };
-    let filter = filter.expect("checked");
     let mut w = RecordWriter::new(out, kind, level, write_threads);
     w.set_pool(ga.nthreads > 0);
     if let Err(m) = w.set_fastq_options(ga.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str()))) {
@@ -260,7 +248,6 @@ pub fn run(argv: &[String]) -> Result<u8> {
             pgid: pgid.as_deref(),
             keep: keep.as_ref(),
             remove: remove.as_ref(),
-            filter: filter.as_ref(),
         },
     );
     if w.finish().is_err() && ret == 0 {
@@ -276,7 +263,6 @@ struct ResetConf<'a> {
     pgid: Option<&'a str>,
     keep: Option<&'a HashSet<[u8; 2]>>,
     remove: Option<&'a HashSet<[u8; 2]>>,
-    filter: Option<&'a Filter>,
 }
 
 /// The tags `removeauxtags` drops, as a bitmap over all 65536 two-byte tags. A keep list wins
@@ -447,13 +433,6 @@ fn reset(
         if flag & (BAM_FSECONDARY | BAM_FSUPPLEMENTARY) != 0 {
             return Ok(());
         }
-        if let Some(f) = c.filter {
-            match f.passes_raw(&in_header, rec) {
-                Ok(true) => {}
-                Ok(false) => return Ok(()),
-                Err(e) => return Err(io::Error::other(e.0)),
-            }
-        }
         let mut flags = (flag & !BAM_FPROPER_PAIR) | BAM_FUNMAP;
         if flag & BAM_FPAIRED != 0 {
             flags |= BAM_FMUNMAP;
@@ -544,7 +523,6 @@ mod tests {
             pgid: None,
             keep: None,
             remove: Some(&set),
-            filter: None,
         })
     }
 

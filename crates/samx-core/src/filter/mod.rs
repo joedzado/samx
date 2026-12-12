@@ -1,4 +1,4 @@
-//! `samx view -e` filter expressions: a port of htslib's `hts_expr.c` / `sam.c` filter
+//! Filter expressions (`samx view -e`, `--input-fmt-option filter=`): a port of htslib's `hts_expr.c` / `sam.c` filter
 //! semantics (samtools 1.25 / htslib 1.25).
 //!
 //! htslib parses and evaluates in a single recursive-descent pass over the expression text, for every
@@ -7,17 +7,17 @@
 //! stale fields) because several observable behaviours (undefined/"null" propagation, `is_true`
 //! overrides, the regex cache keyed by evaluation order) depend on it.
 
-pub(crate) mod posix;
+pub mod posix;
 
 use std::cmp::Ordering;
 use std::sync::Mutex;
 
+use crate::header::Header;
+use crate::raw::RawRecord;
+use crate::sort::record::{aux_get, aux2f, aux2i, le_i32};
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::cigar::op::Kind;
 use noodles::sam::alignment::record_buf::data::field::Value;
-use samx_core::header::Header;
-use samx_core::raw::RawRecord;
-use samx_core::sort::record::{aux_get, aux2f, aux2i, le_i32};
 
 /// `bam_aux_get` of an absent tag sets `errno = ENOENT`, which a later error report shows.
 static STALE_ENOENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -86,6 +86,64 @@ impl std::fmt::Display for ExprError {
 
 impl std::error::Error for ExprError {}
 
+/// `--input-fmt-option filter=EXPR`: htslib's `fp->filter`, which `sam_read1` and `sam_itr_next`
+/// apply to every SAM, BAM and CRAM record they read (not to FASTA/FASTQ input), so the command
+/// never sees a record the expression rejects. Cheap to clone (shared state).
+#[derive(Clone, Debug)]
+pub struct RecordFilter {
+    filter: std::sync::Arc<Filter>,
+    header: std::sync::Arc<Header>,
+}
+
+/// A record failed to evaluate ([`Filter`] has printed `[E::sam_passes_filter] ...`): the read
+/// fails, as `sam_read1` returns -2. The text is the stale `errno` htslib would show after a
+/// command's own message (`ENOENT`, or empty).
+pub fn filter_error(e: ExprError) -> std::io::Error {
+    std::io::Error::other(e)
+}
+
+/// Whether `e` is a [`filter_error`] (the reason has been printed), with its stale-errno text.
+pub fn as_filter_error(e: &std::io::Error) -> Option<&ExprError> {
+    e.get_ref().and_then(|x| x.downcast_ref::<ExprError>())
+}
+
+impl RecordFilter {
+    /// The filter `filter=EXPR` sets (the last one given wins, as in `hts_opt_apply`), evaluated
+    /// against `header` (`fp->bam_header`). `None` without one.
+    pub fn from_opts<'a>(
+        opts: impl IntoIterator<Item = (&'a str, &'a str)>,
+        header: &Header,
+    ) -> Option<Self> {
+        let expr = opts
+            .into_iter()
+            .filter(|(n, _)| n.eq_ignore_ascii_case("filter"))
+            .last()?
+            .1;
+        Some(Self::new(expr, header))
+    }
+
+    pub fn new(expr: &str, header: &Header) -> Self {
+        let filter = Filter::compile(expr).expect("compile only stores the text");
+        Self {
+            filter: std::sync::Arc::new(filter),
+            header: std::sync::Arc::new(header.clone()),
+        }
+    }
+
+    /// `sam_passes_filter` on a raw record as `bam_read1` leaves it: `Ok(false)` drops it,
+    /// `Err` ([`filter_error`]) fails the read.
+    pub fn keep_raw(&self, rec: &[u8]) -> std::io::Result<bool> {
+        self.filter
+            .passes_raw(&self.header, rec)
+            .map_err(filter_error)
+    }
+
+    /// [`Self::keep_raw`] for a decoded record.
+    pub fn keep_buf(&self, rec: &RecordBuf) -> std::io::Result<bool> {
+        self.filter.passes(&self.header, rec).map_err(filter_error)
+    }
+}
+
 impl Filter {
     /// Whether the expression text contains `word` anywhere (a conservative "may use" test).
     pub fn mentions(&self, word: &[u8]) -> bool {
@@ -122,7 +180,7 @@ impl Filter {
                 h: header,
                 r: record,
                 mem: match record {
-                    RecRef::Raw(b) => samx_core::raw::mem_view(b),
+                    RecRef::Raw(b) => crate::raw::mem_view(b),
                     RecRef::Buf(_) => (&[], &[]),
                 },
             },
@@ -208,7 +266,7 @@ enum RecRef<'a> {
 struct Rec<'a> {
     h: &'a Header,
     r: RecRef<'a>,
-    /// For raw records, htslib's in-memory CIGAR and aux bytes ([`samx_core::raw::mem_view`]),
+    /// For raw records, htslib's in-memory CIGAR and aux bytes ([`crate::raw::mem_view`]),
     /// worked out once per record.
     mem: (&'a [u8], &'a [u8]),
 }
@@ -360,7 +418,7 @@ impl Rec<'_> {
                 .collect(),
             RecRef::Raw(b) => {
                 let mut out = Vec::new();
-                samx_core::raw::sam::push_seq(b, &mut out);
+                crate::raw::sam::push_seq(b, &mut out);
                 out
             }
         }
@@ -1223,8 +1281,8 @@ impl Ev<'_> {
             if !line.starts_with(b"@RG\t") {
                 continue;
             }
-            if samx_core::header::line_tag(line, b"ID") == Some(rg.as_slice()) {
-                return samx_core::header::line_tag(line, b"LB")
+            if crate::header::line_tag(line, b"ID") == Some(rg.as_slice()) {
+                return crate::header::line_tag(line, b"LB")
                     .map_or_else(Vec::new, |lb| lb[..lb.len().min(1023)].to_vec());
             }
         }
