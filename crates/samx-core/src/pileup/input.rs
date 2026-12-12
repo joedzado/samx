@@ -119,6 +119,8 @@ pub struct Input {
     /// The batch's log lines ([`Logs`]) and the next one to print.
     logs: Logs,
     log_at: usize,
+    /// Log lines kept instead of written (`hold_logs`), for a caller that reads ahead.
+    held: Option<Vec<u8>>,
     /// The current stream has ended (until the next query).
     done: bool,
 }
@@ -1193,6 +1195,7 @@ impl Input {
                 at: 0,
                 logs: Vec::new(),
                 log_at: 0,
+                held: None,
                 done: true,
             }),
             Ok(Msg::Ready(Err(e))) => Err(e),
@@ -1358,6 +1361,25 @@ impl Input {
         self.done = true;
     }
 
+    /// Keep the reader's log lines (from now on, until [`Self::take_logs`]) instead of writing
+    /// them as `next` reaches their record: for a caller that reads records ahead of using them
+    /// and prints the lines when it uses the record they come before.
+    pub fn hold_logs(&mut self) {
+        self.held.get_or_insert_with(Vec::new);
+    }
+
+    /// The log lines kept since the last call (see [`Self::hold_logs`]).
+    pub fn take_logs(&mut self) -> Vec<u8> {
+        self.held.as_mut().map(std::mem::take).unwrap_or_default()
+    }
+
+    fn emit(&mut self, lines: &[u8]) {
+        match &mut self.held {
+            Some(h) => h.extend_from_slice(lines),
+            None => put_logs(lines),
+        }
+    }
+
     /// The next record into `b` (its old buffers go back to the reader); `Ok(false)` at the end
     /// of the current stream.
     pub fn next(&mut self, b: &mut Bam) -> io::Result<bool> {
@@ -1369,7 +1391,10 @@ impl Input {
                 while let Some((at, lines)) = self.logs.get(self.log_at)
                     && *at == self.at
                 {
-                    put_logs(lines);
+                    match &mut self.held {
+                        Some(h) => h.extend_from_slice(lines),
+                        None => put_logs(lines),
+                    }
                     self.log_at += 1;
                 }
                 std::mem::swap(b, r);
@@ -1387,12 +1412,12 @@ impl Input {
                     self.logs = logs;
                 }
                 Ok(Msg::Err(e, logs)) => {
-                    put_logs(&logs);
+                    self.emit(&logs);
                     self.done = true;
                     return Err(e);
                 }
                 Ok(Msg::End(logs)) => {
-                    put_logs(&logs);
+                    self.emit(&logs);
                     self.done = true;
                     return Ok(false);
                 }

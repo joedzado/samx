@@ -93,6 +93,9 @@ enum BlockErr {
 }
 
 /// Read as many bytes as available into `buf` (`hread` semantics).
+/// `read_n` reads at least this much from a plain file directly (see `read_direct`).
+const DIRECT_MIN: usize = 1 << 16;
+
 fn read_full(r: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
     let mut n = 0;
     while n < buf.len() {
@@ -423,11 +426,49 @@ impl ByteReader {
     }
 
     /// `bgzf_read`: read up to `n` bytes (fewer at EOF or on error).
+    /// `refill`'s plain-file read, `want` bytes appended to `out` (fewer at the end of the file
+    /// or on an error, which is recorded as `refill` records it).
+    fn read_direct(&mut self, want: usize, out: &mut Vec<u8>) -> usize {
+        if self.failed || self.at_eof {
+            return 0;
+        }
+        self.base = self.base.wrapping_add(self.buf.len() as u64);
+        self.buf.clear();
+        self.pos = 0;
+        let before = out.len();
+        // `read_to_end` retries `Interrupted` and grows `out` only as data arrives.
+        let r = (&mut self.file).take(want as u64).read_to_end(out);
+        let k = out.len() - before;
+        self.base = self.base.wrapping_add(k as u64);
+        match r {
+            Ok(_) if k < want => self.at_eof = true,
+            Ok(_) => {}
+            Err(e) => {
+                self.failed = true;
+                self.last_error = Some(e.to_string());
+            }
+        }
+        k
+    }
+
     pub fn read_n(&mut self, n: usize, out: &mut Vec<u8>) -> usize {
         let mut got = 0;
         while got < n {
-            if self.pos >= self.buf.len() && !self.refill() {
-                break;
+            if self.pos >= self.buf.len() {
+                // A long read from a plain file goes straight into `out`'s spare capacity: no
+                // chunk buffer to zero and copy (a whole chromosome is tens of megabytes).
+                if self.kind == FileKind::Plain && n - got >= DIRECT_MIN {
+                    let want = n - got;
+                    let k = self.read_direct(want, out);
+                    got += k;
+                    if k < want {
+                        break;
+                    }
+                    continue;
+                }
+                if !self.refill() {
+                    break;
+                }
             }
             let take = (n - got).min(self.buf.len() - self.pos);
             out.extend_from_slice(&self.buf[self.pos..self.pos + take]);

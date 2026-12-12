@@ -1,7 +1,8 @@
 //! `samx consensus` on arbitrary BAM bytes, for the fuzz crate. Layout as `mpileup`'s target:
 //! three option bytes, then the uncompressed BAM stream. The BAM, a FASTA made from its header and
 //! (when the input sorts) an index go to a per-process scratch directory, so option parsing, the
-//! serial and the block-parallel (`-@`) paths, every mode and every output format run. Must never
+//! serial (with and without consensus workers) and the block-parallel (`-@`) paths, every mode
+//! and every output format run. Must never
 //! panic. Reads samtools never finishes on (a zero-length `D` or `N` inside the position walk,
 //! a CIGAR operation past `X` of non-zero length) are samx's error exit, so nothing is skipped.
 
@@ -162,6 +163,8 @@ pub fn fuzz_consensus(data: &[u8]) {
         push(&["-C", "5", "-d", "1"]);
     }
     a.push(p(&bam));
-    // No decode threads: detached BGZF workers read as leaks to LeakSanitizer.
-    let _ = super::run_threads(&a, 0);
+    // No decode threads: detached BGZF workers read as leaks to LeakSanitizer. Consensus
+    // workers are scoped threads.
+    let workers = if bit(o2, 8) { 2 } else { 0 };
+    let _ = super::run_threads(&a, 0, workers);
 }

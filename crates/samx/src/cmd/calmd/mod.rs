@@ -645,19 +645,38 @@ pub fn run(args: &[String]) -> Result<u8> {
     };
     let mut cur: Option<std::rc::Rc<Vec<u8>>> = None;
     let mut cur_name: Vec<u8> = Vec::new();
-    let mut skipped: u32 = 0;
-    let mut md = Vec::with_capacity(256);
-    let mut baq = baq::Baq::default();
     let hdr = header.clone();
-
-    enum Stop {
-        Fail,
-        Write(std::io::Error),
-    }
+    // `-r` runs BAQ on the extra threads (`-@`, or the default ones), over batches of records.
+    let baq_workers = if !is_realn || !input.is_bam() {
+        0
+    } else if ga.nthreads > 0 {
+        ga.nthreads as usize
+    } else if ga.threads_given {
+        0
+    } else {
+        samx_core::threads::default_extra()
+    };
+    let mut sink = Sink {
+        w: &mut w,
+        hdr: &hdr,
+        names: &names,
+        opts: &opts,
+        skipped: 0,
+        md: Vec::with_capacity(256),
+        cap_q,
+        baq_flag,
+        is_realn,
+        baqs: (0..=baq_workers).map(|_| baq::Baq::default()).collect(),
+        batch: Vec::new(),
+        spare: Vec::new(),
+    };
     let res = input.for_each(&hdr, |rec| -> Result<(), Stop> {
         let tid = rec.tid();
-        if tid >= 0 {
-            if cache.last_tid != tid {
+        if tid >= 0 && cache.last_tid != tid {
+            // Records read so far use the previous reference: finish them first, so fetch
+            // messages and failures come where `bam_fillmd` prints them.
+            sink.flush(cur.as_deref().map(Vec::as_slice), &cur_name)?;
+            {
                 // get_ref
                 let name: Option<&[u8]> = names.get(tid as usize).copied();
                 cur_name = name.map_or_else(Vec::new, <[u8]>::to_vec);
@@ -711,28 +730,27 @@ pub fn run(args: &[String]) -> Result<u8> {
                     }
                 }
             }
-            let rf: &[u8] = cur.as_deref().map_or(&[][..], |v| v.as_slice());
-            if is_realn {
-                realn_check_tags(rec, baq_flag);
-            }
-            if is_realn && baq.realn(rec, rf, baq_flag) < -3 {
-                print_error("BAQ alignment failed");
-                return Err(Stop::Fail);
-            }
-            if cap_q > 10 {
-                let q = baq.cap_mapq(rec, rf, cap_q);
-                if i32::from(rec[9]) > q {
-                    rec[9] = q as u8;
-                }
-            }
-            if cur.is_some()
-                && fillmd1_core(&cur_name, rec, rf, &opts, &mut skipped, &mut md).is_err()
-            {
-                return Err(Stop::Fail);
-            }
         }
-        w.write_record(&hdr, &names, rec).map_err(Stop::Write)
+        let rf = cur.as_deref().map(Vec::as_slice);
+        if sink.baqs.len() < 2 {
+            return sink.tail(rec, None, rf, &cur_name);
+        }
+        sink.push(rec);
+        if sink.batch.len() >= BAQ_BATCH {
+            sink.flush(rf, &cur_name)?;
+        }
+        Ok(())
     });
+    // The last batch, unless processing already stopped (a read error comes after it).
+    let res = match res {
+        Err(Ok(stop)) => Err(Ok(stop)),
+        other => match sink.flush(cur.as_deref().map(Vec::as_slice), &cur_name) {
+            Err(stop) => Err(Ok(stop)),
+            Ok(()) => other,
+        },
+    };
+    let skipped = sink.skipped;
+    drop(sink);
     let mut code = 0u8;
     match res {
         Ok(()) => {}
@@ -798,38 +816,167 @@ fn aux_value<'a>(rec: &'a [u8], tag: &[u8; 2]) -> Option<&'a [u8]> {
     aux.get(at..)
 }
 
-/// htslib `realn_check_tag` for the BQ (warning) and ZQ (error) tags `sam_prob_realn` inspects.
-fn realn_check_tags(rec: &[u8], flag: i32) {
+/// Records `-r` reads before running BAQ on them in parallel.
+const BAQ_BATCH: usize = 2048;
+
+enum Stop {
+    Fail,
+    Write(std::io::Error),
+}
+
+/// A record waiting for BAQ: the `realn_check_tag` messages (from the record before BAQ) and,
+/// after the batch's BAQ, `sam_prob_realn`'s result.
+struct Pending {
+    rec: Vec<u8>,
+    tags: Vec<(char, String)>,
+    r: i32,
+}
+
+/// What `bam_fillmd` does to each record once its reference is known, and the output.
+struct Sink<'a> {
+    w: &'a mut RecOut,
+    hdr: &'a Header,
+    names: &'a [&'a [u8]],
+    opts: &'a Opts,
+    skipped: u32,
+    md: Vec<u8>,
+    cap_q: i32,
+    baq_flag: i32,
+    is_realn: bool,
+    /// One BAQ state per thread; with more than one, records are batched (`push`, `flush`).
+    baqs: Vec<baq::Baq>,
+    batch: Vec<Pending>,
+    spare: Vec<Vec<u8>>,
+}
+
+impl Sink<'_> {
+    /// Take `rec` into the batch (`rec` gets a spare buffer to read into).
+    #[inline(never)]
+    fn push(&mut self, rec: &mut Vec<u8>) {
+        let mut owned = self.spare.pop().unwrap_or_default();
+        std::mem::swap(&mut owned, rec);
+        let tags = if owned.tid() >= 0 {
+            realn_tag_msgs(&owned, self.baq_flag)
+        } else {
+            Vec::new()
+        };
+        self.batch.push(Pending {
+            rec: owned,
+            tags,
+            r: 0,
+        });
+    }
+
+    /// BAQ for the batch on the worker threads, then the rest of each record in file order,
+    /// stopping where `bam_fillmd` would. `rf` is the batch's reference (`name`).
+    #[inline(never)]
+    fn flush(&mut self, rf: Option<&[u8]>, name: &[u8]) -> Result<(), Stop> {
+        if self.batch.is_empty() {
+            return Ok(());
+        }
+        let mut batch = std::mem::take(&mut self.batch);
+        let (r0, flag) = (rf.unwrap_or(&[]), self.baq_flag);
+        samx_core::threads::chunked(&mut batch, &mut self.baqs, |chunk, baq| {
+            for p in chunk {
+                if p.rec.tid() >= 0 {
+                    p.r = baq.realn(&mut p.rec, r0, flag);
+                }
+            }
+        });
+        let mut res = Ok(());
+        for p in &mut batch {
+            res = self.tail(&mut p.rec, Some((p.r, &p.tags)), rf, name);
+            if res.is_err() {
+                break;
+            }
+        }
+        if self.spare.len() < BAQ_BATCH {
+            self.spare.extend(batch.into_iter().map(|p| p.rec));
+        }
+        res
+    }
+
+    /// `bam_fillmd` after the reference fetch: BAQ (`done` holds its result and tag messages
+    /// when it already ran), `-C`, MD/NM, then the output. `rf` is `None` without a reference.
+    #[inline(always)]
+    fn tail(
+        &mut self,
+        rec: &mut Vec<u8>,
+        done: Option<(i32, &[(char, String)])>,
+        rf: Option<&[u8]>,
+        name: &[u8],
+    ) -> Result<(), Stop> {
+        if rec.tid() >= 0 {
+            let r: &[u8] = rf.unwrap_or(&[]);
+            if self.is_realn {
+                let res = match done {
+                    Some((res, tags)) => {
+                        log_tag_msgs(tags);
+                        res
+                    }
+                    None => {
+                        log_tag_msgs(&realn_tag_msgs(rec, self.baq_flag));
+                        self.baqs[0].realn(rec, r, self.baq_flag)
+                    }
+                };
+                if res < -3 {
+                    print_error("BAQ alignment failed");
+                    return Err(Stop::Fail);
+                }
+            }
+            if self.cap_q > 10 {
+                let q = self.baqs[0].cap_mapq(rec, r, self.cap_q);
+                if i32::from(rec[9]) > q {
+                    rec[9] = q as u8;
+                }
+            }
+            if rf.is_some()
+                && fillmd1_core(name, rec, r, self.opts, &mut self.skipped, &mut self.md).is_err()
+            {
+                return Err(Stop::Fail);
+            }
+        }
+        self.w
+            .write_record(self.hdr, self.names, rec)
+            .map_err(Stop::Write)
+    }
+}
+
+fn log_tag_msgs(msgs: &[(char, String)]) {
+    for (sev, m) in msgs {
+        if *sev == 'W' {
+            samx_core::hts_log::warning("realn_check_tag", m.clone());
+        } else {
+            samx_core::hts_log::error("realn_check_tag", m.clone());
+        }
+    }
+}
+
+/// htslib `realn_check_tag` for the BQ (warning) and ZQ (error) tags `sam_prob_realn` inspects:
+/// the messages it logs for `rec`, in order.
+fn realn_tag_msgs(rec: &[u8], flag: i32) -> Vec<(char, String)> {
+    let mut out = Vec::new();
     let l_seq = rec.l_seq();
     if rec.flag() & 4 != 0 || l_seq == 0 {
-        return;
+        return out;
     }
     let qual_at = 32 + rec.l_read_name() + 4 * rec.n_cigar() + l_seq.div_ceil(2);
     if rec.get(qual_at) == Some(&0xff) {
-        return;
+        return out;
     }
     let name = String::from_utf8_lossy(rec.qname()).into_owned();
-    let log = |sev: char, m: String| {
-        if sev == 'W' {
-            samx_core::hts_log::warning("realn_check_tag", m);
-        } else {
-            samx_core::hts_log::error("realn_check_tag", m);
-        }
-    };
-    let check = |v: &[u8], sev: char, ty: &str| -> bool {
+    let mut check = |v: &[u8], sev: char, ty: &str| {
         if v[0] != b'Z' {
-            log(
+            out.push((
                 sev,
                 format!("Incorrect {ty} tag type ({}) for read {name}", v[0] as char),
-            );
-            return false;
+            ));
+            return;
         }
         let n = v[1..].iter().position(|&c| c == 0).unwrap_or(v.len() - 1);
         if n != l_seq {
-            log(sev, format!("Read {name} {ty} tag is wrong length"));
-            return false;
+            out.push((sev, format!("Read {name} {ty} tag is wrong length")));
         }
-        true
     };
     // BAQ_REDO is bit 2 of the flag.
     if let Some(v) = aux_value(rec, b"BQ")
@@ -840,6 +987,7 @@ fn realn_check_tags(rec: &[u8], flag: i32) {
     if let Some(v) = aux_value(rec, b"ZQ") {
         check(v, 'E', "ZQ");
     }
+    out
 }
 
 #[cfg(test)]

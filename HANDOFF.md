@@ -94,7 +94,7 @@ iterations stay cheap in tokens.
   full root disk. Linger is on for ravi (Ravi, 2026-12-08), so it survives logouts. Docker Hub is pulled through `mirror.gcr.io` (helium's DNS returns only IPv6 for
   auth.docker.io and there is no IPv6 route).
 - **Windows VM**: dockur/windows (Windows 11 Enterprise evaluation, downloaded from Microsoft — Ravi
-  approved), 8 cores, 16 GB RAM (set `RAM_SIZE: "72G"` in compose.yml for a full gate run, then back: mpileup `large-seq-E` needs ~62 GB, as in samtools), 96 GB disk, under `/data/shared/samx-win`. OpenSSH on helium's
+  approved), 8 cores, 16 GB RAM (set `RAM_SIZE: "72G"` in compose.yml for a full gate run, then back: mpileup `large-seq-E` needs ~62 GB, as in samtools), 96 GB disk, under `/data/shared/samx-win`. qemu starts allowed on all CPUs, bench CPUs 40-47 included: after every VM start, pin it off them with `taskset -acp 0-15,24-39 <qemu pid>` (the pin is lost on restart). OpenSSH on helium's
   `localhost:2223` (SSH shell cmd.exe), Rust MSVC, uv and Git for Windows (default install: its `sh`
   runs reheader `-c` in the tests) installed by `oem/setup.ps1`, which also sets
   the UTF-8 code page and UTC (an 8 h clock skew made cargo skip rebuilding synced files). Driven
@@ -152,7 +152,10 @@ Keep checks fast (Ravi, 2026-12-05: "stop going around in useless loops of testi
 - `verify run` runs a suite's cases 16 at a time (`SAMX_JOBS`); a whole suite takes seconds.
 - `verify perf` times only samx: samtools' time and stdout md5 per bench are cached in
   `metrics/perf-baseline.json` (samtools is pinned). `--refresh-baseline` only when a bench's input or
-  the machine changes, and once before a PR to main.
+  the machine changes, and once before a PR to main. Refresh only on a quiet machine:
+  other users' jobs on CPUs 40-47 slow samtools' cached times and flatter samx (2026-12-12: the
+  morning refresh ran under someone else's night jobs; the multi-threaded entries that rose were
+  re-timed at night). Check `uptime` and the CPUs 40-47 load first.
 - helium CPUs 40-47 are for benches only (`SAMX_PERF_CPUS`), one bench at a time machine-wide (`verify perf`
   holds `/data/shared/samx-env/perf.lock` per bench); `env.sh` keeps every shell, build, test
   and fuzz run on 0-15 and 24-39 (16-23 share physical cores with 40-47). Fuzz uses at most 4 cores per session (`scripts/fuzz.sh`, `JOBS`, shared by the named targets; it refuses to run without target names). Builds share

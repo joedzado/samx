@@ -1,53 +1,53 @@
 {
- "at": "2026-12-11T14:54",
+ "at": "2026-12-12T06:50",
  "benches": {
   "addreplacerg/large-bam": {
    "ok": true,
-   "samx_s": 16.91
+   "samx_s": 17.03
   },
   "addreplacerg/large-bam-4t": {
    "ok": true,
-   "samx_s": 3.94
+   "samx_s": 4.01
   },
   "addreplacerg/large-orphan-only": {
    "ok": true,
-   "samx_s": 16.85
+   "samx_s": 17.05
   },
   "addreplacerg/large-sam": {
    "ok": true,
-   "samx_s": 3.64
+   "samx_s": 4.03
   },
   "addreplacerg/large-uncompressed": {
    "ok": true,
-   "samx_s": 3.69
+   "samx_s": 3.85
   },
   "addreplacerg/small-reads": {
    "ok": true,
-   "samx_s": 2.2
+   "samx_s": 4.13
   },
   "ampliconclip/large-bam": {
    "ok": true,
-   "samx_s": 16.85
+   "samx_s": 16.97
   },
   "ampliconclip/large-bam-4t": {
    "ok": true,
-   "samx_s": 3.88
+   "samx_s": 3.97
   },
   "ampliconclip/large-cram-in": {
    "ok": true,
-   "samx_s": 6.66
+   "samx_s": 6.55
   },
   "ampliconclip/large-filters-uncompressed": {
    "ok": true,
-   "samx_s": 1.75
+   "samx_s": 1.76
   },
   "ampliconclip/large-hard-both-strand-oa": {
    "ok": true,
-   "samx_s": 4.75
+   "samx_s": 4.72
   },
   "ampliconclip/large-sam": {
    "ok": true,
-   "samx_s": 3.66
+   "samx_s": 3.89
   },
   "ampliconclip/small-edge": {
    "ok": true,
@@ -55,23 +55,23 @@
   },
   "ampliconstats/large": {
    "ok": true,
-   "samx_s": 2.17
+   "samx_s": 2.29
   },
   "ampliconstats/large-4t": {
    "ok": true,
-   "samx_s": 1.19
+   "samx_s": 1.35
   },
   "ampliconstats/large-cram-in": {
    "ok": true,
-   "samx_s": 4.56
+   "samx_s": 4.73
   },
   "ampliconstats/large-four-samples": {
    "ok": true,
-   "samx_s": 2.4
+   "samx_s": 2.69
   },
   "ampliconstats/large-tcoord-all": {
    "ok": true,
-   "samx_s": 2.36
+   "samx_s": 2.46
   },
   "ampliconstats/small-edge": {
    "ok": true,
@@ -79,75 +79,75 @@
   },
   "bedcov/2m-big-c-d-j": {
    "ok": true,
-   "samx_s": 1.28
+   "samx_s": 1.35
   },
   "bedcov/2m-win100-two-files": {
    "ok": true,
-   "samx_s": 1.92
+   "samx_s": 2.05
   },
   "bedcov/2m-win1k": {
    "ok": true,
-   "samx_s": 3.03
+   "samx_s": 3.15
   },
   "bedcov/hg002-win100-Q20": {
    "ok": true,
-   "samx_s": 5.72
+   "samx_s": 6.2
   },
   "bedcov/hg002-win1k": {
    "ok": true,
-   "samx_s": 3.55
+   "samx_s": 3.9
   },
   "bedcov/na12878-cram-big": {
    "ok": true,
-   "samx_s": 0.35
+   "samx_s": 0.39
   },
   "bedcov/na12878-cram-win1k-c": {
    "ok": true,
-   "samx_s": 12.92
+   "samx_s": 13.8
   },
   "bedcov/small": {
    "ok": true,
-   "samx_s": 0.04
+   "samx_s": 0.05
   },
   "calmd/large-bam": {
    "ok": true,
-   "samx_s": 17.49
+   "samx_s": 17.55
   },
   "calmd/large-bam-4t": {
    "ok": true,
-   "samx_s": 3.95
+   "samx_s": 4.08
   },
   "calmd/large-cap-mapq": {
    "ok": true,
-   "samx_s": 1.33
+   "samx_s": 1.36
   },
   "calmd/large-extended-baq": {
    "ok": true,
-   "samx_s": 11.5
+   "samx_s": 11.77
   },
   "calmd/large-sam": {
    "ok": true,
-   "samx_s": 4.32
+   "samx_s": 4.5
   },
   "calmd/large-uncompressed-equal": {
    "ok": true,
-   "samx_s": 3.61
+   "samx_s": 3.81
   },
   "calmd/small-reads": {
    "ok": true,
-   "samx_s": 0.03
+   "samx_s": 0.04
   },
   "cat/large-chunks-4way": {
    "ok": true,
-   "samx_s": 0.46
+   "samx_s": 0.47
   },
   "cat/large-parts-4way": {
    "ok": true,
-   "samx_s": 0.54
+   "samx_s": 0.58
   },
   "cat/large-single": {
    "ok": true,
-   "samx_s": 0.36
+   "samx_s": 0.37
   },
   "cat/small-big-header-blocks": {
    "ok": true,
@@ -159,71 +159,71 @@
   },
   "checksum/2m-bam": {
    "ok": true,
-   "samx_s": 2.13
+   "samx_s": 2.17
   },
   "checksum/2m-bam-all": {
    "ok": true,
-   "samx_s": 2.64
+   "samx_s": 2.68
   },
   "checksum/2m-bam-in-order-tabs": {
    "ok": true,
-   "samx_s": 2.27
+   "samx_s": 2.34
   },
   "checksum/2m-cram": {
    "ok": true,
-   "samx_s": 4.5
+   "samx_s": 4.71
   },
   "checksum/2m-sam-v1": {
    "ok": true,
-   "samx_s": 1.97
+   "samx_s": 2.03
   },
   "collate/large-default-sam": {
    "ok": true,
-   "samx_s": 4.79
+   "samx_s": 5.12
   },
   "collate/large-default-sam-4t": {
    "ok": true,
-   "samx_s": 2.65
+   "samx_s": 2.89
   },
   "collate/large-fast-sam": {
    "ok": true,
-   "samx_s": 3.91
+   "samx_s": 4.34
   },
   "consensus/2m-bam": {
    "ok": true,
-   "samx_s": 13.87
+   "samx_s": 13.19
   },
   "consensus/2m-bam-a-fastq-ins-del": {
    "ok": true,
-   "samx_s": 14.35
+   "samx_s": 14.19
   },
   "consensus/2m-bam-hifi-homopoly": {
    "ok": true,
-   "samx_s": 15.78
+   "samx_s": 16.31
   },
   "consensus/2m-bam-pileup": {
    "ok": true,
-   "samx_s": 16.73
+   "samx_s": 14.75
   },
   "consensus/2m-bam-simple": {
    "ok": true,
-   "samx_s": 5.9
+   "samx_s": 4.85
   },
   "consensus/2m-cram": {
    "ok": true,
-   "samx_s": 13.93
+   "samx_s": 13.67
   },
   "consensus/2m-sam": {
    "ok": true,
-   "samx_s": 13.82
+   "samx_s": 13.45
   },
   "consensus/region-bam": {
    "ok": true,
-   "samx_s": 13.85
+   "samx_s": 13.21
   },
   "consensus/region-bam-threads4": {
    "ok": true,
-   "samx_s": 8.02
+   "samx_s": 7.52
   },
   "consensus/small-bam": {
    "ok": true,
@@ -231,31 +231,31 @@
   },
   "coverage/2m-bam-histogram": {
    "ok": true,
-   "samx_s": 0.49
+   "samx_s": 0.62
   },
   "coverage/2m-bam-q-Q": {
    "ok": true,
-   "samx_s": 0.58
+   "samx_s": 0.67
   },
   "coverage/2m-bam-whole": {
    "ok": true,
-   "samx_s": 0.51
+   "samx_s": 0.58
   },
   "coverage/2m-cram-whole": {
    "ok": true,
-   "samx_s": 1.45
+   "samx_s": 1.6
   },
   "coverage/2m-sam-whole": {
    "ok": true,
-   "samx_s": 0.86
+   "samx_s": 0.88
   },
   "coverage/hg002-region": {
    "ok": true,
-   "samx_s": 0.51
+   "samx_s": 0.6
   },
   "coverage/na12878-cram-region": {
    "ok": true,
-   "samx_s": 0.23
+   "samx_s": 0.25
   },
   "coverage/small-bam": {
    "ok": true,
@@ -275,7 +275,7 @@
   },
   "cram_size/na12878-cram": {
    "ok": true,
-   "samx_s": 26.6
+   "samx_s": 33.24
   },
   "cram_size/small-mpileup": {
    "ok": true,
@@ -283,71 +283,71 @@
   },
   "depad/2m-bam": {
    "ok": true,
-   "samx_s": 5.15
+   "samx_s": 5.27
   },
   "depad/2m-bam-s": {
    "ok": true,
-   "samx_s": 3.62
+   "samx_s": 3.85
   },
   "depad/2m-bam-u": {
    "ok": true,
-   "samx_s": 2.03
+   "samx_s": 2.07
   },
   "depad/small-sam": {
    "ok": true,
-   "samx_s": 0.02
+   "samx_s": 0.03
   },
   "depth/2m-bam-s-q-Q": {
    "ok": true,
-   "samx_s": 2.03
+   "samx_s": 2.1
   },
   "depth/2m-bam-two-files": {
    "ok": true,
-   "samx_s": 2.07
+   "samx_s": 2.1
   },
   "depth/2m-bam-whole": {
    "ok": true,
-   "samx_s": 1.14
+   "samx_s": 1.17
   },
   "depth/2m-bam-whole-4t": {
    "ok": true,
-   "samx_s": 0.26
+   "samx_s": 0.29
   },
   "depth/2m-cram-whole": {
    "ok": true,
-   "samx_s": 0.76
+   "samx_s": 0.83
   },
   "depth/2m-sam-whole": {
    "ok": true,
-   "samx_s": 0.84
+   "samx_s": 0.9
   },
   "depth/hg002-region": {
    "ok": true,
-   "samx_s": 1.17
+   "samx_s": 1.19
   },
   "depth/hg002-region-a-4t": {
    "ok": true,
-   "samx_s": 0.27
+   "samx_s": 0.3
   },
   "depth/na12878-cram-region": {
    "ok": true,
-   "samx_s": 0.17
+   "samx_s": 0.2
   },
   "depth/small-bam": {
    "ok": true,
-   "samx_s": 0.01
+   "samx_s": 0.02
   },
   "dict/chr20-fa": {
    "ok": true,
-   "samx_s": 0.38
+   "samx_s": 0.39
   },
   "dict/chr20-fa-gz": {
    "ok": true,
-   "samx_s": 0.43
+   "samx_s": 0.44
   },
   "dict/grch38-full": {
    "ok": true,
-   "samx_s": 14.75
+   "samx_s": 15.38
   },
   "faidx/grch38-fetch-1mb": {
    "ok": true,
@@ -367,19 +367,19 @@
   },
   "fasta/large-byname-4t": {
    "ok": true,
-   "samx_s": 1.41
+   "samx_s": 1.48
   },
   "fasta/large-byname-gz-4t": {
    "ok": true,
-   "samx_s": 0.88
+   "samx_s": 0.89
   },
   "fasta/large-coord": {
    "ok": true,
-   "samx_s": 2.39
+   "samx_s": 2.46
   },
   "fasta/large-cram": {
    "ok": true,
-   "samx_s": 4.23
+   "samx_s": 4.24
   },
   "fasta/small-pairs": {
    "ok": true,
@@ -387,43 +387,43 @@
   },
   "fastq/large-byname": {
    "ok": true,
-   "samx_s": 3.68
+   "samx_s": 3.72
   },
   "fastq/large-byname-4t": {
    "ok": true,
-   "samx_s": 2.2
+   "samx_s": 2.39
   },
   "fastq/large-byname-all-tags": {
    "ok": true,
-   "samx_s": 4.23
+   "samx_s": 4.25
   },
   "fastq/large-byname-gz": {
    "ok": true,
-   "samx_s": 5.94
+   "samx_s": 6.16
   },
   "fastq/large-byname-gz-4t": {
    "ok": true,
-   "samx_s": 1.13
+   "samx_s": 1.1
   },
   "fastq/large-byname-no-sc": {
    "ok": true,
-   "samx_s": 4.09
+   "samx_s": 4.23
   },
   "fastq/large-coord": {
    "ok": true,
-   "samx_s": 3.23
+   "samx_s": 3.14
   },
   "fastq/large-coord-4t": {
    "ok": true,
-   "samx_s": 2.08
+   "samx_s": 2.17
   },
   "fastq/large-cram": {
    "ok": true,
-   "samx_s": 4.95
+   "samx_s": 5.0
   },
   "fastq/large-cram-4t": {
    "ok": true,
-   "samx_s": 1.96
+   "samx_s": 2.15
   },
   "fastq/small-pairs": {
    "ok": true,
@@ -431,23 +431,23 @@
   },
   "fixmate/large-all-options": {
    "ok": true,
-   "samx_s": 21.81
+   "samx_s": 22.09
   },
   "fixmate/large-mate-score": {
    "ok": true,
-   "samx_s": 20.56
+   "samx_s": 20.62
   },
   "fixmate/large-mate-score-4t": {
    "ok": true,
-   "samx_s": 4.26
+   "samx_s": 4.51
   },
   "fixmate/large-sam-mate-score": {
    "ok": true,
-   "samx_s": 19.73
+   "samx_s": 19.82
   },
   "fixmate/large-sanitize-off": {
    "ok": true,
-   "samx_s": 19.83
+   "samx_s": 20.11
   },
   "fixmate/small-pairs": {
    "ok": true,
@@ -467,11 +467,11 @@
   },
   "flagstat/2m-bam": {
    "ok": true,
-   "samx_s": 1.04
+   "samx_s": 1.07
   },
   "flagstat/2m-bam-4t": {
    "ok": true,
-   "samx_s": 0.29
+   "samx_s": 0.28
   },
   "flagstat/2m-bam-json": {
    "ok": true,
@@ -479,7 +479,7 @@
   },
   "flagstat/2m-cram": {
    "ok": true,
-   "samx_s": 0.45
+   "samx_s": 0.43
   },
   "flagstat/2m-sam": {
    "ok": true,
@@ -487,7 +487,7 @@
   },
   "flagstat/large-bam-8t": {
    "ok": true,
-   "samx_s": 11.49
+   "samx_s": 13.06
   },
   "flagstat/small-bam": {
    "ok": true,
@@ -495,19 +495,19 @@
   },
   "fqidx/1m-fetch-reads": {
    "ok": true,
-   "samx_s": 0.91
+   "samx_s": 0.9
   },
   "fqidx/1m-fetch-region-revcomp": {
    "ok": true,
-   "samx_s": 0.9
+   "samx_s": 0.91
   },
   "head/2m-bam-header": {
    "ok": true,
-   "samx_s": 0.02
+   "samx_s": 0.01
   },
   "head/2m-bam-n100k": {
    "ok": true,
-   "samx_s": 0.21
+   "samx_s": 0.18
   },
   "head/2m-bam-n100k-4t": {
    "ok": true,
@@ -523,7 +523,7 @@
   },
   "head/2m-cram-n100k": {
    "ok": true,
-   "samx_s": 0.34
+   "samx_s": 0.33
   },
   "head/2m-sam-header": {
    "ok": true,
@@ -531,11 +531,11 @@
   },
   "head/2m-sam-n100k": {
    "ok": true,
-   "samx_s": 0.19
+   "samx_s": 0.18
   },
   "head/small-bam-header": {
    "ok": true,
-   "samx_s": 0.01
+   "samx_s": 0.02
   },
   "head/small-sam-all": {
    "ok": true,
@@ -543,19 +543,19 @@
   },
   "idxstats/2m-bam-count": {
    "ok": true,
-   "samx_s": 1.02
+   "samx_s": 1.03
   },
   "idxstats/2m-bam-count-4t": {
    "ok": true,
-   "samx_s": 0.29
+   "samx_s": 0.31
   },
   "idxstats/2m-cram-count": {
    "ok": true,
-   "samx_s": 0.42
+   "samx_s": 0.46
   },
   "idxstats/2m-sam-count": {
    "ok": true,
-   "samx_s": 0.74
+   "samx_s": 0.72
   },
   "idxstats/large-bam-explicit-index": {
    "ok": true,
@@ -571,7 +571,7 @@
   },
   "import/1m-bgzf-single-to-sam": {
    "ok": true,
-   "samx_s": 1.7
+   "samx_s": 1.75
   },
   "import/2m-pair-order-rg-to-sam": {
    "ok": true,
@@ -579,31 +579,31 @@
   },
   "import/2m-pair-to-sam": {
    "ok": true,
-   "samx_s": 2.4
+   "samx_s": 2.46
   },
   "markdup/large-default": {
    "ok": true,
-   "samx_s": 18.26
+   "samx_s": 18.31
   },
   "markdup/large-default-4t": {
    "ok": true,
-   "samx_s": 3.96
+   "samx_s": 4.15
   },
   "markdup/large-optical-tags": {
    "ok": true,
-   "samx_s": 18.5
+   "samx_s": 18.79
   },
   "markdup/large-remove-stats": {
    "ok": true,
-   "samx_s": 17.98
+   "samx_s": 18.6
   },
   "markdup/large-sam-default": {
    "ok": true,
-   "samx_s": 18.34
+   "samx_s": 19.36
   },
   "markdup/large-supplementary": {
    "ok": true,
-   "samx_s": 18.73
+   "samx_s": 19.07
   },
   "markdup/small-dups": {
    "ok": true,
@@ -611,83 +611,83 @@
   },
   "mpileup/2m-bam": {
    "ok": true,
-   "samx_s": 6.47
+   "samx_s": 6.75
   },
   "mpileup/2m-bam-baq": {
    "ok": true,
-   "samx_s": 47.53
+   "samx_s": 21.24
   },
   "mpileup/2m-bam-d50-a": {
    "ok": true,
-   "samx_s": 6.78
+   "samx_s": 7.05
   },
   "mpileup/2m-bam-f-B": {
    "ok": true,
-   "samx_s": 6.6
+   "samx_s": 6.79
   },
   "mpileup/2m-bam-s-O-extra": {
    "ok": true,
-   "samx_s": 56.98
+   "samx_s": 58.56
   },
   "mpileup/2m-bam-two-files": {
    "ok": true,
-   "samx_s": 13.92
+   "samx_s": 13.79
   },
   "mpileup/2m-cram": {
    "ok": true,
-   "samx_s": 6.68
+   "samx_s": 6.75
   },
   "mpileup/2m-sam": {
    "ok": true,
-   "samx_s": 6.43
+   "samx_s": 6.76
   },
   "mpileup/hg002-region-baq": {
    "ok": true,
-   "samx_s": 0.16
+   "samx_s": 0.09
   },
   "mpileup/hg002-region-f-B": {
    "ok": true,
-   "samx_s": 2.82
+   "samx_s": 2.89
   },
   "mpileup/na12878-cram-region": {
    "ok": true,
-   "samx_s": 1.0
+   "samx_s": 1.03
   },
   "mpileup/na12878-cram-region-baq": {
    "ok": true,
-   "samx_s": 1.61
+   "samx_s": 0.77
   },
   "mpileup/small-bam": {
    "ok": true,
-   "samx_s": 0.02
+   "samx_s": 0.03
   },
   "phase/2m-bam": {
    "ok": true,
-   "samx_s": 3.24
+   "samx_s": 3.53
   },
   "phase/2m-bam-D1000": {
    "ok": true,
-   "samx_s": 9.69
+   "samx_s": 10.02
   },
   "phase/2m-bam-b": {
    "ok": true,
-   "samx_s": 6.68
+   "samx_s": 6.78
   },
   "phase/2m-bam-b-sam": {
    "ok": true,
-   "samx_s": 5.29
+   "samx_s": 5.33
   },
   "phase/2m-bam-k5-F-A": {
    "ok": true,
-   "samx_s": 3.36
+   "samx_s": 3.24
   },
   "phase/2m-cram": {
    "ok": true,
-   "samx_s": 3.42
+   "samx_s": 3.5
   },
   "phase/2m-sam": {
    "ok": true,
-   "samx_s": 3.34
+   "samx_s": 3.29
   },
   "phase/small-bam": {
    "ok": true,
@@ -695,7 +695,7 @@
   },
   "phase/small-l-e": {
    "ok": true,
-   "samx_s": 0.05
+   "samx_s": 0.06
   },
   "quickcheck/2m-all": {
    "ok": true,
@@ -711,7 +711,7 @@
   },
   "quickcheck/2m-sam": {
    "ok": true,
-   "samx_s": 0.02
+   "samx_s": 0.01
   },
   "quickcheck/small-bam": {
    "ok": true,
@@ -723,7 +723,7 @@
   },
   "reference/2m-embedded-cram": {
    "ok": true,
-   "samx_s": 0.37
+   "samx_s": 0.36
   },
   "reference/2m-embedded-cram-region": {
    "ok": true,
@@ -731,15 +731,15 @@
   },
   "reference/2m-md-bam": {
    "ok": true,
-   "samx_s": 1.41
+   "samx_s": 1.39
   },
   "reference/2m-md-sam": {
    "ok": true,
-   "samx_s": 1.63
+   "samx_s": 1.62
   },
   "reference/region-md-bam": {
    "ok": true,
-   "samx_s": 1.39
+   "samx_s": 1.33
   },
   "reference/small-md-bam": {
    "ok": true,
@@ -747,19 +747,19 @@
   },
   "reheader/large-cram-m5": {
    "ok": true,
-   "samx_s": 0.72
+   "samx_s": 0.69
   },
   "reset/2m-bam-keep-tags-to-sam": {
    "ok": true,
-   "samx_s": 3.26
+   "samx_s": 3.02
   },
   "reset/2m-bam-to-sam": {
    "ok": true,
-   "samx_s": 3.56
+   "samx_s": 3.34
   },
   "reset/2m-sam-to-fastq": {
    "ok": true,
-   "samx_s": 2.83
+   "samx_s": 2.77
   },
   "samples/large-headers-indexed": {
    "ok": true,
@@ -779,7 +779,7 @@
   },
   "stats/2m-bam-dup-overlap": {
    "ok": true,
-   "samx_s": 2.14
+   "samx_s": 2.12
   },
   "stats/2m-bam-ref": {
    "ok": true,
@@ -787,15 +787,15 @@
   },
   "stats/2m-cram": {
    "ok": true,
-   "samx_s": 4.57
+   "samx_s": 4.52
   },
   "stats/2m-sam": {
    "ok": true,
-   "samx_s": 1.85
+   "samx_s": 1.92
   },
   "stats/hg002-region-8t": {
    "ok": true,
-   "samx_s": 1.47
+   "samx_s": 1.39
   },
   "stats/small-bam": {
    "ok": true,
@@ -803,23 +803,23 @@
   },
   "targetcut/2m-bam": {
    "ok": true,
-   "samx_s": 8.31
+   "samx_s": 8.33
   },
   "targetcut/2m-bam-Q-i-0-1-2": {
    "ok": true,
-   "samx_s": 8.62
+   "samx_s": 8.36
   },
   "targetcut/2m-bam-baq": {
    "ok": true,
-   "samx_s": 16.13
+   "samx_s": 16.22
   },
   "targetcut/2m-cram": {
    "ok": true,
-   "samx_s": 8.47
+   "samx_s": 8.42
   },
   "targetcut/2m-sam": {
    "ok": true,
-   "samx_s": 8.35
+   "samx_s": 8.28
   },
   "targetcut/small-bam": {
    "ok": true,
@@ -831,19 +831,19 @@
   },
   "tview/300x-w20000": {
    "ok": true,
-   "samx_s": 0.22
+   "samx_s": 0.23
   },
   "tview/300x-w20000-noref": {
    "ok": true,
-   "samx_s": 0.22
+   "samx_s": 0.23
   },
   "tview/300x-w5000-html": {
    "ok": true,
-   "samx_s": 0.07
+   "samx_s": 0.06
   },
   "tview/cram-w50000-i-s": {
    "ok": true,
-   "samx_s": 0.31
+   "samx_s": 0.32
   },
   "tview/small": {
    "ok": true,
@@ -851,11 +851,11 @@
   },
   "view/1m-bgzf-fastq-to-bam": {
    "ok": true,
-   "samx_s": 7.51
+   "samx_s": 7.63
   },
   "view/1m-fastq-to-sam": {
    "ok": true,
-   "samx_s": 1.16
+   "samx_s": 1.15
   },
   "view/2m-bam-filter-count": {
    "ok": true,
@@ -863,43 +863,43 @@
   },
   "view/2m-bam-to-fasta-tags": {
    "ok": true,
-   "samx_s": 2.57
+   "samx_s": 2.61
   },
   "view/2m-bam-to-fastq": {
    "ok": true,
-   "samx_s": 2.87
+   "samx_s": 2.75
   },
   "view/2m-bam-to-sam": {
    "ok": true,
-   "samx_s": 3.61
+   "samx_s": 3.53
   },
   "view/2m-cram-to-sam": {
    "ok": true,
-   "samx_s": 6.12
+   "samx_s": 6.28
   },
   "view/2m-remove-b-to-bam": {
    "ok": true,
-   "samx_s": 16.82
+   "samx_s": 16.85
   },
   "view/2m-remove-b-to-sam": {
    "ok": true,
-   "samx_s": 3.73
+   "samx_s": 3.9
   },
   "view/2m-sam-to-sam": {
    "ok": true,
-   "samx_s": 3.39
+   "samx_s": 3.59
   },
   "view/2m-sanitize-sam-to-sam": {
    "ok": true,
-   "samx_s": 3.7
+   "samx_s": 3.73
   },
   "view/2m-sanitize-to-bam": {
    "ok": true,
-   "samx_s": 16.87
+   "samx_s": 16.86
   },
   "view/2m-sanitize-to-sam": {
    "ok": true,
-   "samx_s": 3.94
+   "samx_s": 3.68
   },
   "view/large-bam-region-count": {
    "ok": true,
@@ -907,15 +907,15 @@
   },
   "view/large-bam-region-to-sam": {
    "ok": true,
-   "samx_s": 0.74
+   "samx_s": 0.8
   },
   "view/large-bam-whole-count": {
    "ok": true,
-   "samx_s": 63.59
+   "samx_s": 63.43
   },
   "view/large-fetch-pairs-bed-to-bam": {
    "ok": true,
-   "samx_s": 1.52
+   "samx_s": 1.53
   },
   "view/large-fetch-pairs-to-sam": {
    "ok": true,
@@ -931,7 +931,7 @@
   },
   "view/small-sam-to-sam": {
    "ok": true,
-   "samx_s": 0.02
+   "samx_s": 0.03
   }
  },
  "pass": 233,
