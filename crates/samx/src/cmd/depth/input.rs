@@ -11,6 +11,7 @@ use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::cigar::op::Kind;
+use samx_core::filter::RecordFilter;
 use samx_core::header::Header;
 use samx_core::io::{AlignmentReader, Format, ReaderOptions};
 use samx_core::rawbam::{self, RawBamQuery, RawBamReader, RawRecord, RefSeq};
@@ -44,6 +45,56 @@ pub struct OpenOpts {
     pub cram_qual_ff: bool,
     /// `-@` gave htslib's inputs a thread pool (no "EOF marker is absent" warning then).
     pub hts_pool: bool,
+    /// `--input-fmt-option filter=EXPR`: records it rejects are skipped as htslib's `sam_read1`
+    /// and `sam_itr_next` skip them (each input evaluates it against its own header).
+    pub filter: Option<String>,
+    /// CRAM is read without MAPQ among htslib's required fields (`depth` without `-Q`): the
+    /// decoder gives every record a MAPQ of 40, which is what the filter sees.
+    pub cram_no_mapq: bool,
+}
+
+/// The input filter on a decoded record as htslib holds it ([`OpenOpts::cram_no_mapq`]).
+struct Keep {
+    filter: RecordFilter,
+    mapq40: bool,
+    scratch: RecordBuf,
+}
+
+impl Keep {
+    fn new(expr: Option<&str>, h: &Header, mapq40: bool) -> Option<Keep> {
+        Some(Keep {
+            filter: RecordFilter::new(expr?, h),
+            mapq40,
+            scratch: RecordBuf::default(),
+        })
+    }
+
+    fn keep(&mut self, b: &RecordBuf) -> io::Result<bool> {
+        if !self.mapq40 {
+            return self.filter.keep_buf(b);
+        }
+        self.scratch.clone_from(b);
+        *self.scratch.mapping_quality_mut() =
+            noodles::sam::alignment::record::MappingQuality::new(40);
+        self.filter.keep_buf(&self.scratch)
+    }
+}
+
+/// `sam_read1`'s filter loop on a raw record source: the next record `filter` keeps.
+fn next_kept(
+    filter: Option<&RecordFilter>,
+    buf: &mut Vec<u8>,
+    mut next: impl FnMut(&mut Vec<u8>) -> io::Result<bool>,
+) -> io::Result<bool> {
+    loop {
+        if !next(buf)? {
+            return Ok(false);
+        }
+        match filter {
+            Some(f) if !f.keep_raw(buf)? => {}
+            _ => return Ok(true),
+        }
+    }
 }
 
 /// Region iterator bounds, as htslib's `hts_itr_t` has them (`.` gives tid -3 and `*` -2 with
@@ -184,7 +235,9 @@ impl std::error::Error for OutOfRange {}
 /// Whether `e` is [`OutOfRange`], or a SAM record that failed to parse (htslib logged why),
 /// which the tools report only through their exit status.
 pub(crate) fn is_out_of_range(e: &io::Error) -> bool {
-    e.get_ref().is_some_and(|x| x.is::<OutOfRange>()) || noodles::sam::samx_log::is_reported(e)
+    e.get_ref().is_some_and(|x| x.is::<OutOfRange>())
+        || noodles::sam::samx_log::is_reported(e)
+        || samx_core::filter::as_filter_error(e).is_some()
 }
 
 fn check_range(r: RawRecord<'_>, nref: i32) -> io::Result<()> {
@@ -227,6 +280,8 @@ pub struct Input {
     kind: Kind2,
     buf: Vec<u8>,
     need: Need,
+    /// The input filter, for the records read on this thread ([`Kind2::Bam`], [`Kind2::Query`]).
+    filter: Option<RecordFilter>,
 }
 
 pub(crate) fn refs_of(header: &Header) -> Vec<RefSeq> {
@@ -354,6 +409,7 @@ impl Input {
                 kind: Kind2::chan(rx, rtx),
                 buf: Vec::new(),
                 need: opts.need,
+                filter: None,
             }),
             Ok(Msg::Ready(Err(e))) => Err(e),
             Ok(Msg::Err(e)) => Err(OpenError::Open(e.to_string())),
@@ -373,6 +429,7 @@ impl Input {
             kind: Kind2::Bam(Box::new(r)),
             buf: Vec::new(),
             need,
+            filter: None,
         })
     }
 
@@ -386,6 +443,11 @@ impl Input {
         let (r, text, refs) = open_raw(path, 0).map_err(open_err)?;
         let (threads, need) = (opts.threads, opts.need);
         let nref = refs.len() as i32;
+        let header = header_from_raw(text, &refs).map_err(open_err)?;
+        let filter = opts
+            .filter
+            .as_deref()
+            .map(|e| RecordFilter::new(e, &header));
         // With inflate threads, records are also split and converted on a helper thread (as
         // htslib's threaded reader has its own reader thread), leaving this one to the tool.
         // `checked`: read as `sam_read1` does (no iterator), so tids are range-checked.
@@ -395,15 +457,18 @@ impl Input {
             }
             drop(r);
             let p = path.to_string();
+            let filter = filter.clone();
             spawn_raw(
                 move || {
                     let (mut r, _, _) = open_raw(&p, threads)?;
                     Ok(move |buf: &mut Vec<u8>| {
-                        let more = r.read_record(buf)?;
-                        if more && checked {
-                            check_range(RawRecord(buf), nref)?;
-                        }
-                        Ok(more)
+                        next_kept(filter.as_ref(), buf, |buf| {
+                            let more = r.read_record(buf)?;
+                            if more && checked {
+                                check_range(RawRecord(buf), nref)?;
+                            }
+                            Ok(more)
+                        })
                     })
                 },
                 need,
@@ -416,10 +481,10 @@ impl Input {
                 kind: whole(r, true),
                 buf: Vec::new(),
                 need,
+                filter,
             });
         };
         let idx = rawbam::load_index(path, index).map_err(|e| OpenError::Index(e.to_string()))?;
-        let header = header_from_raw(text, &refs).map_err(open_err)?;
         let (reg, itr) = parse_itr(reg, &header)?;
         let kind = match reg {
             Region::Unmapped => Kind2::Empty,
@@ -440,11 +505,14 @@ impl Input {
                     ))
                 } else {
                     let p = path.to_string();
+                    let filter = filter.clone();
                     spawn_raw(
                         move || {
                             let mut q =
                                 RawBamQuery::new(&p, threads, chunks, itr.tid, itr.beg, itr.end)?;
-                            Ok(move |buf: &mut Vec<u8>| q.read_record(buf))
+                            Ok(move |buf: &mut Vec<u8>| {
+                                next_kept(filter.as_ref(), buf, |buf| q.read_record(buf))
+                            })
                         },
                         need,
                     )
@@ -457,6 +525,7 @@ impl Input {
             kind,
             buf: Vec::new(),
             need,
+            filter,
         })
     }
 
@@ -464,17 +533,24 @@ impl Input {
     pub fn next(&mut self, rec: &mut Rec) -> io::Result<bool> {
         match &mut self.kind {
             Kind2::Bam(r) => {
-                if !r.read_record(&mut self.buf)? {
+                let (checked, nref) = (self.itr.is_none(), self.refs.len() as i32);
+                let more = next_kept(self.filter.as_ref(), &mut self.buf, |buf| {
+                    let more = r.read_record(buf)?;
+                    if more && checked {
+                        check_range(RawRecord(buf), nref)?;
+                    }
+                    Ok(more)
+                })?;
+                if !more {
                     return Ok(false);
-                }
-                if self.itr.is_none() {
-                    check_range(RawRecord(&self.buf), self.refs.len() as i32)?;
                 }
                 fill_raw(RawRecord(&self.buf), rec, self.need)?;
                 Ok(true)
             }
             Kind2::Query(q) => {
-                if !q.read_record(&mut self.buf)? {
+                if !next_kept(self.filter.as_ref(), &mut self.buf, |buf| {
+                    q.read_record(buf)
+                })? {
                     return Ok(false);
                 }
                 fill_raw(RawRecord(&self.buf), rec, self.need)?;
@@ -629,6 +705,7 @@ fn sam_lines(
     h: &Header,
     need: Need,
     mut lineno: u64,
+    filter: Option<&RecordFilter>,
     out: &mut Out,
 ) -> io::Result<()> {
     let mut parser = SamParser::new(&refs_of(h));
@@ -642,7 +719,8 @@ fn sam_lines(
         lineno += 1;
         let text = line.strip_suffix(b"\n").unwrap_or(&line);
         let rec = out.slot();
-        if parser.parse(text, need, rec).is_none() {
+        // With a filter, every line goes through noodles: the filter needs the whole record.
+        if filter.is_some() || parser.parse(text, need, rec).is_none() {
             let mut r = noodles::sam::io::Reader::new(&line[..]);
             let n = r
                 .read_record_buf(h.parsed(), &mut rb)
@@ -656,6 +734,11 @@ fn sam_lines(
             }
         }
         check_sam_lengths(rec)?;
+        if let Some(f) = filter
+            && !f.keep_buf(&rb)?
+        {
+            continue;
+        }
         if !out.commit() {
             return Ok(());
         }
@@ -710,6 +793,14 @@ fn feed(
     let tx = out.tx.clone();
     let is_cram = std::cell::Cell::new(format == Some(Format::Cram));
     let qual_ff = opts.cram_qual_ff;
+    // With a filter, records come from `samx_core`'s full decoders (`cramp` cannot evaluate it).
+    let keep_for = |h: &Header| {
+        Keep::new(
+            opts.filter.as_deref(),
+            h,
+            is_cram.get() && opts.cram_no_mapq,
+        )
+    };
     let result: io::Result<()> = match region {
         None => {
             let setup = open_sequential(path, &ropts)
@@ -725,7 +816,8 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), None)))).is_err() {
                         return;
                     }
-                    if is_cram.get() && path != "-" {
+                    let mut keep = keep_for(&h);
+                    if is_cram.get() && path != "-" && keep.is_none() {
                         drop(r);
                         let result = cramp::run(cram_params(path, &h, opts, None), &mut out);
                         out.finish(result);
@@ -733,9 +825,22 @@ fn feed(
                     }
                     let lineno = r.sam_lines();
                     match r.sam_body() {
-                        Some(body) => sam_lines(body, &h, need, lineno, &mut out),
+                        Some(body) => sam_lines(
+                            body,
+                            &h,
+                            need,
+                            lineno,
+                            keep.as_ref().map(|k| &k.filter),
+                            &mut out,
+                        ),
                         None => r.for_each_record(h.parsed(), |b| {
-                            *out.slot() = convert(b, need, qual_ff && is_cram.get())?;
+                            let rec = convert(b, need, qual_ff && is_cram.get())?;
+                            if let Some(k) = &mut keep
+                                && !k.keep(b)?
+                            {
+                                return Ok(true);
+                            }
+                            *out.slot() = rec;
                             Ok(out.commit())
                         }),
                     }
@@ -764,8 +869,10 @@ fn feed(
                     if tx.send(Msg::Ready(Ok((refs_of(&h), Some(itr))))).is_err() {
                         return;
                     }
+                    let mut keep = keep_for(&h);
                     if let Some(idx) = r.cram_index()
                         && !matches!(reg, Region::Unmapped)
+                        && keep.is_none()
                     {
                         let span = match reg {
                             Region::Ref { .. } => Some((
@@ -786,7 +893,13 @@ fn feed(
                         // Unplaced reads only: depth and coverage skip every one of them.
                         Region::Unmapped => Ok(()),
                         _ => r.query(&h, &reg, |b| {
-                            *out.slot() = convert(b, need, qual_ff && is_cram.get())?;
+                            let rec = convert(b, need, qual_ff && is_cram.get())?;
+                            if let Some(k) = &mut keep
+                                && !k.keep(b)?
+                            {
+                                return Ok(true);
+                            }
+                            *out.slot() = rec;
                             Ok(out.commit())
                         }),
                     }

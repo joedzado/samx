@@ -96,8 +96,8 @@ fn err(msg: impl std::fmt::Display) {
 }
 
 /// htslib `hts_opt_add` acceptance for `--input-fmt-option` (the value checks samtools makes
-/// before it would apply the option). Returns the `reference=` value if that's what was set.
-pub(crate) fn fmt_option(arg: &str) -> Result<Option<String>, ()> {
+/// before it would apply the option).
+pub(crate) fn fmt_option(arg: &str) -> Result<FmtOpt, ()> {
     let (name, val) = match arg.split_once('=') {
         Some((n, v)) => (n, v),
         None => (arg, "1"),
@@ -123,16 +123,26 @@ pub(crate) fn fmt_option(arg: &str) -> Result<Option<String>, ()> {
         "level" => int_range(-1, i32::MAX as i64),
         "lossy_names" => int_range(0, i32::MAX as i64),
         "required_fields" => int_range(0, 1 << 20),
-        "reference" => return Ok(Some(val.to_string())),
-        "fast" | "normal" | "small" | "archive" | "version" | "name_prefix" | "filter"
-        | "fastq_aux" | "fastq_barcode" | "fastq_rnum" | "fastq_casava" | "fastq_name2"
-        | "fastq_umi" | "fastq_umi_regex" | "cache_size" | "block_size" => true,
+        "reference" => return Ok(FmtOpt::Reference(val.to_string())),
+        "filter" => return Ok(FmtOpt::Filter(val.to_string())),
+        "fast" | "normal" | "small" | "archive" | "version" | "name_prefix" | "fastq_aux"
+        | "fastq_barcode" | "fastq_rnum" | "fastq_casava" | "fastq_name2" | "fastq_umi"
+        | "fastq_umi_regex" | "cache_size" | "block_size" => true,
         _ => {
             eprintln!("[E::hts_opt_add] Unknown option '{name}'");
             false
         }
     };
-    if ok { Ok(None) } else { Err(()) }
+    if ok { Ok(FmtOpt::Other) } else { Err(()) }
+}
+
+/// An `--input-fmt-option` [`fmt_option`] accepted.
+pub(crate) enum FmtOpt {
+    /// `reference=FILE`
+    Reference(String),
+    /// `filter=EXPR` (the last one wins)
+    Filter(String),
+    Other,
 }
 
 /// samtools `parse_int_value`.
@@ -1066,6 +1076,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut has_index_file = false;
     let mut out_file: Option<(String, std::fs::File)> = None;
     let mut reference: Option<String> = None;
+    let mut filter: Option<String> = None;
     let mut nthreads: Option<i32> = None;
     for ev in parsed.events {
         let (c, arg) = match ev {
@@ -1146,8 +1157,9 @@ pub fn run(args: &[String]) -> Result<u8> {
                 }
             },
             code::INPUT_FMT_OPTION => match fmt_option(&arg) {
-                Ok(Some(r)) => reference = Some(r),
-                Ok(None) => {}
+                Ok(FmtOpt::Reference(r)) => reference = Some(r),
+                Ok(FmtOpt::Filter(e)) => filter = Some(e),
+                Ok(FmtOpt::Other) => {}
                 Err(()) => return usage_exit(false, 1),
             },
             code::REFERENCE => reference = Some(arg),
@@ -1203,6 +1215,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         },
         cram_qual_ff: false,
         hts_pool: nthreads.is_some_and(|n| n > 0),
+        filter,
+        // samtools asks CRAM for MAPQ only with -Q.
+        cram_no_mapq: opt.min_mqual == 0,
     };
     let mut inputs = Vec::with_capacity(nfiles);
     for i in 0..nfiles {

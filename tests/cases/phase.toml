@@ -386,3 +386,28 @@ id = "cram-decode-md0-b"
 args = ["--input-fmt-option", "reference={in:phase/ref.fa}", "--input-fmt-option", "decode_md=0", "-b", "{out:p}", "{in:phase/reads.cram}"]
 stdout = "text"
 files = [{ name = "p.0.bam", compare = "bam" }, { name = "p.1.bam", compare = "bam" }, { name = "p.chimera.bam", compare = "bam" }]
+
+# --input-fmt-option filter=EXPR (sam_read1's filter, before phase's own -q/-Q).
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=pos<3000", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-samgz"
+args = ["--input-fmt-option", "filter=pos<3000", "{in:phase/reads.sam.gz}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=pos<3000", "--reference", "{in:phase/ref.fa}", "{in:phase/reads.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:phase/reads.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]

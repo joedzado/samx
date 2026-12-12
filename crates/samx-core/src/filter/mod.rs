@@ -22,6 +22,13 @@ use noodles::sam::alignment::record_buf::data::field::Value;
 /// `bam_aux_get` of an absent tag sets `errno = ENOENT`, which a later error report shows.
 static STALE_ENOENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Write one of htslib's stderr lines for a failed evaluation. On a reader thread that keeps
+/// its log lines (`samx_log::capture`) they wait with the record's other lines, so they show
+/// where the consumer reaches the failed read.
+fn say(line: &str) {
+    noodles::sam::samx_log::log(line.as_bytes());
+}
+
 const MAX_REGEX: usize = 10;
 const MAX_DEPTH: u32 = 100;
 
@@ -189,7 +196,7 @@ impl Filter {
             cache: &mut cache,
         };
         ev.eval().map_err(|()| {
-            eprintln!("[E::sam_passes_filter] Couldn't process filter expression");
+            say("[E::sam_passes_filter] Couldn't process filter expression");
             // The caller shows a stale `errno` after the message when there is one.
             ExprError(if STALE_ENOENT.load(std::sync::atomic::Ordering::Relaxed) {
                 "ENOENT".to_string()
@@ -504,10 +511,10 @@ impl Ev<'_> {
         self.depth = 0;
         self.expression(0, &mut end, &mut res)?;
         if self.at(self.ws(end)) != 0 {
-            eprintln!(
+            say(&format!(
                 "Unable to parse expression at {}",
                 String::from_utf8_lossy(self.src)
-            );
+            ));
             return Err(());
         }
         if res.is_str {
@@ -522,7 +529,7 @@ impl Ev<'_> {
     fn expression(&mut self, str: usize, end: &mut usize, res: &mut Val) -> R {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
-            eprintln!("[E::expression] Expression depth too high");
+            say("[E::expression] Expression depth too high");
             res.undef();
             return Err(());
         }
@@ -642,7 +649,7 @@ impl Ev<'_> {
         }
         let s = self.ws(*end);
         if self.at(s) != b')' {
-            eprintln!("Missing ')'");
+            say("Missing ')'");
             return Err(());
         }
         *end = s + 1;
@@ -657,7 +664,7 @@ impl Ev<'_> {
             self.expression(str + 1, end, res)?;
             let s = self.ws(*end);
             if self.at(s) != b')' {
-                eprintln!("Missing ')'");
+                say("Missing ')'");
                 return Err(());
             }
             *end = s + 1;
@@ -989,11 +996,11 @@ impl Ev<'_> {
                 }
             }
             if nquant >= 5 {
-                eprintln!("Failed regex: Invalid preceding regular expression");
+                say("Failed regex: Invalid preceding regular expression");
                 return Err(());
             }
             let re = posix::compile(pat).map_err(|m| {
-                eprintln!("Failed regex: {}", &m[..m.len().min(1024)]);
+                say(&format!("Failed regex: {}", &m[..m.len().min(1024)]));
             })?;
             if idx < MAX_REGEX {
                 self.cache.regexes.push(re);
@@ -1097,7 +1104,7 @@ impl Ev<'_> {
                     return Some((Sym::Flag(Some(bit)), e + name.len()));
                 }
             }
-            eprintln!("[E::bam_sym_lookup] Unrecognised flag string");
+            say("[E::bam_sym_lookup] Unrecognised flag string");
             return None;
         }
         const REST: &[(&[u8], Sym)] = &[
@@ -1262,10 +1269,10 @@ impl Ev<'_> {
             AuxVal::Num(d) => (res.is_str, res.d) = (false, d),
             // Array types: "not yet supported by filters".
             AuxVal::Unsupported(t) => {
-                eprintln!(
+                say(&format!(
                     "[E::bam_sym_lookup] Aux type '{} not yet supported by filters",
                     t as char
-                );
+                ));
                 return Err(());
             }
         }

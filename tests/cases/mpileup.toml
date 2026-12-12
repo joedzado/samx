@@ -1652,3 +1652,48 @@ id = "crlf-b"
 args = ["-b", "{in:mpileup/list_stdin_crlf.txt}"]
 stdout = "text"
 stdin = "mpileup/small.bam"
+
+# --input-fmt-option filter=EXPR: htslib's sam_read1 / sam_itr_next skip the records it rejects
+# before mpileup's own filters; an evaluation error is a read error.
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=mapq>=30 && rname==\"chr2\"", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-sam"
+args = ["--input-fmt-option", "filter=mapq>=30 && rname==\"chr2\"", "{in:depth/a.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=mapq>=30 && rname==\"chr2\"", "--reference", "{in:depth/ref.fa}", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference"]
+
+[[case]]
+id = "filter-region"
+args = ["--input-fmt-option", "filter=mapq>=30", "-r", "chr1:2000-2300", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+[[case]]
+# Inputs after the first are read with sam_read1(fp, h0, b): the filter sees the first header.
+id = "filter-two"
+args = ["--input-fmt-option", "filter=rname==\"chr2\"", "{in:depth/a.bam}", "{in:depth/b.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-flag-region"
+args = ["--input-fmt-option", "filter=flag.(", "-r", "chr1:2000-2300", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]

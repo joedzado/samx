@@ -17,6 +17,7 @@ use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
 
 use super::bam::Bam;
+use crate::filter::RecordFilter;
 use crate::header::Header;
 use crate::index::bgzf::{Reader as BgzfReader, read_full};
 use crate::io::{AlignmentReader, Format, ReaderOptions, SamRecord};
@@ -37,6 +38,20 @@ pub struct InputOpts {
     pub decode_md: bool,
     /// [`ReaderOptions::shared_reference`] (`mpileup`'s inputs after the first).
     pub shared_reference: bool,
+    /// `--input-fmt-option filter=EXPR` ([`input_filter`]): htslib's `fp->filter`, which
+    /// `sam_read1` and `sam_itr_next` apply to every record they read, so rejected records never
+    /// reach the command. Each input evaluates it against its own header (or, for
+    /// [`Input::stream_all_as`], the header `sam_read1` is given).
+    pub filter: Option<String>,
+}
+
+/// The expression of the last `filter=` in `--input-fmt-option` options (as `hts_opt_apply`
+/// keeps the last one), for [`InputOpts::filter`].
+pub fn input_filter<'a>(opts: impl IntoIterator<Item = (&'a str, &'a str)>) -> Option<String> {
+    opts.into_iter()
+        .filter(|(n, _)| n.eq_ignore_ascii_case("filter"))
+        .last()
+        .map(|(_, v)| v.to_string())
 }
 
 /// Why an input could not be opened.
@@ -123,6 +138,8 @@ pub struct Input {
     held: Option<Vec<u8>>,
     /// The current stream has ended (until the next query).
     done: bool,
+    /// A sequential input with a filter ([`InputOpts::filter`]).
+    seq_filtered: bool,
 }
 
 /// The sending side on the reader thread.
@@ -133,6 +150,8 @@ struct Out {
     n: usize,
     /// Log lines for this batch's records.
     logs: Logs,
+    /// The input filter for the current stream ([`InputOpts::filter`]).
+    filter: Option<RecordFilter>,
 }
 
 impl Out {
@@ -150,6 +169,18 @@ impl Out {
         }
         self.n += 1;
         self.n < BATCH || self.flush()
+    }
+
+    /// [`Self::commit`] for a record that passes the input filter; one it rejects is dropped
+    /// (its log lines go with the next record kept). A filter that fails to evaluate fails the
+    /// read, as `sam_read1` returns -2 (the filter has logged why).
+    fn commit_filtered(&mut self) -> io::Result<bool> {
+        if let Some(f) = &self.filter
+            && !f.keep_raw(&self.batch[self.n].data)?
+        {
+            return Ok(true);
+        }
+        Ok(self.commit())
     }
 
     fn flush(&mut self) -> bool {
@@ -701,7 +732,7 @@ fn stream_seq(src: SeqSrc, header: &Header, out: &mut Out) -> io::Result<()> {
             // `sam_read1` checks the reference range against the header it is given, which the
             // caller knows (mpileup passes the first input's): see [`Input::check_range`].
             load_checked(slot, data, i32::MAX)?;
-            if !out.commit() {
+            if !out.commit_filtered()? {
                 return Ok(());
             }
         },
@@ -714,7 +745,7 @@ fn stream_seq(src: SeqSrc, header: &Header, out: &mut Out) -> io::Result<()> {
                 data.clear();
                 data.extend_from_slice(rec);
                 slot.load(data)?;
-                let more = out.commit();
+                let more = out.commit_filtered()?;
                 stopped |= !more;
                 Ok(more)
             })?;
@@ -742,7 +773,7 @@ fn stream_seq(src: SeqSrc, header: &Header, out: &mut Out) -> io::Result<()> {
                             }
                         }
                     }
-                    Ok(out.commit())
+                    out.commit_filtered()
                 })?;
             if !took {
                 reader.for_each_record(&parsed, |rb| {
@@ -750,7 +781,7 @@ fn stream_seq(src: SeqSrc, header: &Header, out: &mut Out) -> io::Result<()> {
                         err = Some(e);
                         return Ok(false);
                     }
-                    Ok(out.commit())
+                    out.commit_filtered()
                 })?;
             }
             match err {
@@ -833,8 +864,15 @@ fn stream_bam_query(
         return Ok(());
     }
     let chunks = rawbam::query_chunks(index, tid as usize, beg.max(0) as u64, end as u64)?;
-    // What to do with one record: `Some(stop)` ends the query, `None` goes on.
+    // What to do with one record: `Some(stop)` ends the query, `None` goes on. The input
+    // filter comes first: `sam_readrec` reads past the records it rejects before the iterator
+    // looks at them.
     let take = |c: &Cached, bytes: &[u8], out: &mut Out| -> io::Result<Option<()>> {
+        if let Some(f) = &out.filter
+            && !f.keep_raw(bytes)?
+        {
+            return Ok(None);
+        }
         if c.tid != tid || c.pos >= end {
             return Ok(Some(()));
         }
@@ -954,7 +992,7 @@ fn stream_bam_from(
             return Ok(());
         }
         load_checked(slot, data, n_targets)?;
-        if !out.commit() {
+        if !out.commit_filtered()? {
             return Ok(());
         }
     }
@@ -973,7 +1011,7 @@ fn stream_idx(
         data.clear();
         data.extend_from_slice(rec);
         slot.load(data)?;
-        Ok(out.commit())
+        out.commit_filtered()
     })?;
     if raw {
         return Ok(());
@@ -986,7 +1024,7 @@ fn stream_idx(
             err = Some(e);
             return Ok(false);
         }
-        Ok(out.commit())
+        out.commit_filtered()
     })?;
     match err {
         Some(e) => Err(e),
@@ -1028,14 +1066,23 @@ fn reader_thread(
         }
     };
     let n_targets = header.parsed().reference_sequences().len() as i32;
+    let filter = opts.filter.as_deref();
+    let own_filter = filter.map(|e| RecordFilter::new(e, &header));
     while let Ok(cmd) = cmds.recv() {
+        out.filter = match (&cmd, filter) {
+            // `sam_read1(fp, h, b)` evaluates it against the header it is given.
+            (Cmd::AllAs(h), Some(e)) => Some(RecordFilter::new(e, h)),
+            _ => own_filter.clone(),
+        };
         let r = match (cmd, &mut src) {
             (Cmd::All, s @ Some(Src::Seq(_))) => match s.take() {
                 Some(Src::Seq(seq)) => stream_seq(seq, &header, &mut out),
                 _ => Ok(()),
             },
             (Cmd::AllAs(h), s @ Some(Src::Seq(_))) => match s.take() {
-                Some(Src::Seq(seq)) => stream_seq(seq, &h, &mut out),
+                // SAM names its references in `h`; BAM and CRAM records keep their ids.
+                Some(Src::Seq(seq @ SeqSrc::Other(_, true))) => stream_seq(seq, &h, &mut out),
+                Some(Src::Seq(seq)) => stream_seq(seq, &header, &mut out),
                 _ => Ok(()),
             },
             (
@@ -1173,7 +1220,9 @@ impl Input {
             batch: Vec::new(),
             n: 0,
             logs: Vec::new(),
+            filter: None,
         };
+        let seq_filtered = !indexed && opts.filter.is_some();
         let (p, i, o) = (
             strip_file_url(path).to_string(),
             index.map(|x| strip_file_url(x).to_string()),
@@ -1197,6 +1246,7 @@ impl Input {
                 log_at: 0,
                 held: None,
                 done: true,
+                seq_filtered,
             }),
             Ok(Msg::Ready(Err(e))) => Err(e),
             _ => Err(OpenError::Open("reader thread failed".into())),
@@ -1214,7 +1264,8 @@ impl Input {
     /// warns; any name is an error when `h` has none). BAM and CRAM records keep their ids.
     pub fn stream_all_as(&mut self, h: &Header) {
         self.drain();
-        let cmd = if matches!(self.format, Format::Sam | Format::SamGz) {
+        // With a filter, BAM and CRAM too: it is evaluated against `h`.
+        let cmd = if matches!(self.format, Format::Sam | Format::SamGz) || self.seq_filtered {
             Cmd::AllAs(Box::new(h.clone()))
         } else {
             Cmd::All

@@ -175,6 +175,9 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
         threads: extra.saturating_sub(n - 1) / n,
         decode_md: true,
         shared_reference: false,
+        filter: samx_core::pileup::input::input_filter(
+            ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+        ),
     };
     let mut inputs = Vec::with_capacity(n);
     for (i, f) in names.iter().enumerate() {
