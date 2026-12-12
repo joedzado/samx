@@ -350,12 +350,13 @@ pub(crate) fn parse_int_value(s: &str) -> Option<i32> {
     i32::try_from(if neg { -v } else { v }).ok()
 }
 
-/// `filter=EXPR` makes htslib skip non-matching records while reading; samx doesn't apply it yet
-/// (`samx view` ignores it too), so the statistics commands refuse it rather than count wrongly.
-pub(crate) fn is_filter_option(arg: &str) -> bool {
-    arg.split_once('=')
-        .map_or(arg, |(n, _)| n)
-        .eq_ignore_ascii_case("filter")
+/// The expression of `--input-fmt-option filter=EXPR` (the last one wins, as
+/// [`samx_core::filter::RecordFilter::from_opts`] picks it).
+pub(crate) fn filter_expr(in_opts: &[(String, String)]) -> Option<&str> {
+    in_opts
+        .iter()
+        .rfind(|(n, _)| n.eq_ignore_ascii_case("filter"))
+        .map(|(_, v)| v.as_str())
 }
 
 pub fn run(args: &[String]) -> Result<u8> {
@@ -369,12 +370,6 @@ pub fn run(args: &[String]) -> Result<u8> {
             Ev::Opt(code::INPUT_FMT_OPTION, Some(v)) => {
                 if !super::htsopts::add_fmt_option(&mut in_opts, &v) {
                     return usage_err();
-                }
-                if is_filter_option(&v) {
-                    eprintln!(
-                        "samtools flagstat: --input-fmt-option filter is not implemented yet"
-                    );
-                    return Ok(1);
                 }
             }
             Ev::Opt(c, Some(v)) if c == '@' as u32 => match parse_int_value(&v) {
@@ -421,6 +416,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         true,
         super::htsopts::input_reference(&in_opts),
         threads.is_some_and(|n| n > 0),
+        filter_expr(&in_opts),
     ) {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {

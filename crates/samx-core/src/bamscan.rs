@@ -330,6 +330,16 @@ impl BamScanner {
         records: &BamRecords,
         mut f: F,
     ) -> Result<(), String> {
+        self.scan_raw(records, |rec, _| Ok(f(rec)))
+    }
+
+    /// [`Self::scan`] that also hands `f` each record's bytes as stored (`block_size`
+    /// included); `f` may fail the scan with a message.
+    pub fn scan_raw<F: FnMut(&Rec, &[u8]) -> Result<bool, String>>(
+        &mut self,
+        records: &BamRecords,
+        mut f: F,
+    ) -> Result<(), String> {
         let mut rec = Rec::default();
         let mut carry: Vec<u8> = Vec::new();
         loop {
@@ -365,8 +375,9 @@ impl BamScanner {
                 carry.extend_from_slice(&data[at..at + take]);
                 at += take;
                 if carry.len() >= 4 && records.parse_slice(&carry, &mut rec)?.is_some() {
+                    let more = f(&rec, &carry)?;
                     carry.clear();
-                    if !f(&rec) {
+                    if !more {
                         return Ok(());
                     }
                 }
@@ -375,8 +386,9 @@ impl BamScanner {
                 loop {
                     match records.parse_slice(&data[at..], &mut rec)? {
                         Some(n) => {
+                            let more = f(&rec, &data[at..at + n])?;
                             at += n;
-                            if !f(&rec) {
+                            if !more {
                                 return Ok(());
                             }
                         }
