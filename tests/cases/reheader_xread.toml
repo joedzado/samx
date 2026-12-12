@@ -3,8 +3,7 @@ subcommand = "view"
 # samx reheader wrote (tests/data/small/reheader/*.samx.*, made by ../calmd/make_samx.sh):
 # a new header on BAM (from a file and from -c), on CRAM 3.0 (a large header) and 3.1, CRAM 3.1
 # with @SQ M5 filled in from the UR FASTA, and a CRAM 3.0 rewritten in place. CRAM 2.1 output is
-# not here: samx does not read CRAM 2.1 (it was checked with samtools by hand; see the
-# calmd-reheader hand-over notes).
+# compared decoded in reheader.toml itself.
 in_scope_flags = []
 
 [[case]]

@@ -1,8 +1,7 @@
 subcommand = "quickcheck"
 # samtools quickcheck: the exit status is the OR of every file's failures (open 2, not sequence
 # data 4, header 8, EOF block 16, close 32); -v lists failing files on stdout, which is compared
-# on errors too. Not covered: CRAM 2.1 (quickcheck/ok_v21.cram, noeof_v21.cram; samx-core's CRAM
-# reader does not read it yet) and htsget redirection to valid URLs. Expected outputs come only from the reference image (`verify gen quickcheck`).
+# on errors too. Not covered: htsget redirection to valid URLs. Expected outputs come only from the reference image (`verify gen quickcheck`).
 in_scope_flags = ["-v", "-q", "-u"]
 
 [[case]]
@@ -445,6 +444,34 @@ args = ["-v", "{in:quickcheck/ok_v31.cram}"]
 stdout = "text"
 stdout_on_error = true
 flags = ["-v"]
+
+[[case]]
+id = "v-ok_v21.cram"
+args = ["-v", "{in:quickcheck/ok_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "v-noeof_v21.cram"
+args = ["-v", "{in:quickcheck/noeof_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "vvv-noeof_v21.cram"
+args = ["-vvv", "{in:quickcheck/noeof_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v"]
+
+[[case]]
+id = "u-noeof_v21.cram"
+args = ["-v", "-u", "{in:quickcheck/noeof_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-v", "-u"]
 
 [[case]]
 id = "v-razf.gz"

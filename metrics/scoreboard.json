@@ -748,8 +748,8 @@
   },
   "head": {
    "cases": {
-    "pass": 200,
-    "total": 200
+    "pass": 206,
+    "total": 206
    },
    "ci": {},
    "cross_read": "not-run",
@@ -1107,8 +1107,8 @@
   },
   "quickcheck": {
    "cases": {
-    "pass": 167,
-    "total": 167
+    "pass": 171,
+    "total": 171
    },
    "ci": {},
    "cross_read": "not-run",

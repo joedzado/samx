@@ -22,6 +22,13 @@ macOS too (reopen by `fcntl(F_GETPATH)`), as it already did on Windows. Not run 
 tier (36 GB, not copied) and the win-extra pipelines. Third-party license notices added
 (`THIRD_PARTY_LICENSES.md`, in every release archive).
 
+CRAM 2.1 (2026-12-12, Ravi "Yes, do CRAM 2.1"): samx already read CRAM 2.1 (view, cat, coverage and
+cross-read cases passed); the KNOWN_DIFFERENCES entry and three suites' "samx does not read CRAM 2.1"
+notes were stale. Added the left-out cases (head ok_v21.cram with and without a reference, quickcheck
+ok_v21/noeof_v21) and reheader's CRAM 2.1 output is now compared decoded and byte for byte instead of
+by exit code. 8520 cases: 8520/8520 on Linux (cross-read) and Windows, 8519 on macOS arm64 and x86_64
+(large-seq-E needs more memory than the Mac has). 7 proposed known differences remain.
+
 ## Earlier (2026-12-11)
 Release prep, private (Ravi 2026-12-11: "We are not releasing it yet ... do the release prep just keep
 it all private in the repo"; one optimization of his comes first):

@@ -3,8 +3,7 @@ subcommand = "head"
 # compared byte-for-byte, also on errors (what was printed before a truncated record). FASTA and
 # FASTQ input makes samtools 1.25 crash (exit 139) unless -h 0.
 # Disabled global options (--input-fmt, --output-fmt, --output-fmt-option) end in the usage error.
-# Not covered: CRAM 2.1 (head/ok_v21.cram; samx-core's CRAM reader does not read it yet) and
-# `-@` on a damaged BGZF file (htslib's threaded reader then fails at a point that depends on
+# Not covered: `-@` on a damaged BGZF file (htslib's threaded reader then fails at a point that depends on
 # thread timing). Expected outputs come only from the reference image (`verify gen head`).
 in_scope_flags = ["-h", "-n", "--headers", "--records", "-T", "--reference", "-@", "--threads",
                   "--input-fmt-option", "--verbosity", "--write-index"]
@@ -577,6 +576,48 @@ args = ["-T", "{in:head/ref.fa}", "-h", "2", "-n", "3", "{in:head/ok_v31.cram}"]
 stdout = "text"
 stdout_on_error = true
 flags = ["-T", "-h", "-n"]
+
+[[case]]
+id = "default-ok_v21.cram"
+args = ["-T", "{in:head/ref.fa}", "{in:head/ok_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T"]
+
+[[case]]
+id = "n5-ok_v21.cram"
+args = ["-T", "{in:head/ref.fa}", "-n", "5", "{in:head/ok_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-n"]
+
+[[case]]
+id = "all-ok_v21.cram"
+args = ["--reference", "{in:head/ref.fa}", "-h", "0", "-n", "100000", "{in:head/ok_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--reference", "-h", "-n"]
+
+[[case]]
+id = "h2n3-ok_v21.cram"
+args = ["-T", "{in:head/ref.fa}", "-h", "2", "-n", "3", "{in:head/ok_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-h", "-n"]
+
+[[case]]
+id = "noref-n2-ok_v21.cram"
+args = ["-n", "2", "{in:head/ok_v21.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
+
+[[case]]
+id = "noref-n2-ok.cram"
+args = ["-n", "2", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-n"]
 
 [[case]]
 id = "default-multi.cram"

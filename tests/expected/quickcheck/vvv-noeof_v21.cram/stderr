@@ -1,0 +1,6 @@
+verbosity set to 3
+checking /data/small/quickcheck/noeof_v21.cram
+opened /data/small/quickcheck/noeof_v21.cram
+/data/small/quickcheck/noeof_v21.cram is sequence data
+/data/small/quickcheck/noeof_v21.cram has 2 targets in header.
+/data/small/quickcheck/noeof_v21.cram was missing EOF block when one should be present.

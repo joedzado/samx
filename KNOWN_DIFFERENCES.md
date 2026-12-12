@@ -96,11 +96,6 @@ reorder groups. samx keeps comparing the emulated buffer in place. Cases only us
 first record is the longest.
 Status: proposed, not yet approved.
 
-### `head` / `quickcheck`: CRAM 2.1 input
-samx (samx-core / noodles) cannot read CRAM 2.1 files at all (`samx view` fails too), so `head`
-and `quickcheck` report them as unreadable where samtools reads them. CRAM 2.1 cases are left out
-of the suites with a comment. Status: proposed, not yet approved (fix belongs to the CRAM reader).
-
 ### `head` / `quickcheck`: htsget redirects
 A valid htsget redirect is not followed (JSON parsing and multipart reads are not implemented);
 only the invalid-redirect case is tested. Status: proposed, not yet approved.
@@ -124,9 +119,10 @@ the rest of the compression header, so its output decodes to the inputs' records
 only inputs with an embedded reference, where both decode the same.
 Status: proposed, not yet approved.
 
-### `cat` CRAM output: CRAM 2.1 and 4.0 inputs
-`cram_cat` writes the inputs' CRAM version; samx's CRAM writer writes 3.0 and 3.1 only, so `cat`
-with CRAM 2.1 or 4.0 inputs exits 1 with "CRAM version x.y is not supported". No case covers it.
+### `cat` CRAM output: CRAM 4.0 inputs
+`cram_cat` writes the inputs' CRAM version. samx's `cat` copies CRAM 1.0, 2.0, 2.1, 3.0 and 3.1
+inputs as samtools does (cases `cram-v*`), but cannot write CRAM 4.0 (experimental in htslib), so
+`cat` with CRAM 4.0 inputs exits 1 with "CRAM version 4.0 is not supported". No case covers it.
 Status: proposed, not yet approved.
 
 ### 3. Where samtools writes garbage or unreadable output, samx writes valid output
