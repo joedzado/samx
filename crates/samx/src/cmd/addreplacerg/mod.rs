@@ -449,6 +449,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         mode,
         ga.write_index,
         out_name.as_deref(),
+        super::ampliconstats::stale_filter_errno(&ga.in_opts, &in_name),
     );
     let (code, index) = match code {
         Ok(ix) => (0u8, ix),
@@ -635,6 +636,7 @@ fn edit_header(
 
 /// `readgroupise`: header, optional index, then every record with its RG tag set. Returns the
 /// index file name when one is being built.
+#[allow(clippy::too_many_arguments)]
 fn readgroupise(
     input: &mut Input,
     header: &Header,
@@ -643,6 +645,7 @@ fn readgroupise(
     mode: Mode,
     write_index: bool,
     out_name: Option<&str>,
+    read_errno: &str,
 ) -> Result<Option<String>, ()> {
     if let Err(e) = w.write_header(header) {
         print_error(&format!(
@@ -712,7 +715,10 @@ fn readgroupise(
             if !m.is_empty() {
                 eprintln!("{m}");
             }
-            print_error("[readgroupise] Error reading from input file");
+            let errno = if m.is_empty() { read_errno } else { "" };
+            print_error(&format!(
+                "[readgroupise] Error reading from input file{errno}"
+            ));
             Err(())
         }
     }

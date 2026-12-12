@@ -494,3 +494,12 @@ id = "cram-decode-md0"
 args = ["--no-PG", "-s", "-T", "{in:cramr/ref.fa}", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
 stdout = "text"
 stdout_on_error = true
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>11", "-T", "{in:depad/p.fa}", "-s", "{in:depad/p.sam}", "--no-PG"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "-T", "{in:depad/p.fa}", "-s", "{in:depad/p.sam}", "--no-PG"]

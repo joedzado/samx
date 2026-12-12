@@ -532,3 +532,16 @@ stdout = "text"
 # Windows line endings (CRLF) in the text input.
 id = "crlf-bed"
 args = ["--no-PG", "--keep-tag", "--output-fmt=sam", "-b", "{in:amplicon/ac_test_crlf.bed}", "{in:amplicon/1_test_data.sam}"]
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>150", "--no-PG", "--output-fmt=sam", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-cram"
+args = ["--input-fmt-option", "filter=pos>901", "--reference", "{in:amplicon/edge/ref.fa}", "-O", "sam", "-b", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.cram}"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "--no-PG", "--output-fmt=sam", "-b", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]

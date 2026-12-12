@@ -990,3 +990,20 @@ stdout = "text"
 id = "cram-sq-len"
 args = ["--no-PG", "-O", "--output-fmt", "sam", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
 stdout = "text"
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>10", "--output-fmt=sam", "-O", "{in:collate/fast_collate.sam}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-bam"
+args = ["--input-fmt-option", "filter=flag.paired", "--output-fmt=sam", "-O", "{in:collate/collate.samtools.bam}"]
+
+[[case]]
+id = "filt-fast"
+args = ["--input-fmt-option", "filter=pos>10", "-f", "-r", "2", "--output-fmt=sam", "-O", "{in:collate/fast_collate.sam}"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "--output-fmt=sam", "-O", "{in:collate/fast_collate.sam}"]

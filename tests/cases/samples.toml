@@ -1441,3 +1441,8 @@ args = ["-o", "{out:o.txt}"]
 stdout = "none"
 files = [{ name = "o.txt", compare = "paths" }]
 stdin = "samples/empty.fa"
+
+[[case]]
+id = "filt-rejected"
+args = ["--input-fmt-option", "filter=pos>>", "{in:samples/s3.bam}"]
+stdout = "none"

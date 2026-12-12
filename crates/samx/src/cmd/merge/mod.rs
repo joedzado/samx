@@ -386,6 +386,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         header_file: fn_headers,
         reference,
         decode_md: super::htsopts::decode_md(&in_opts),
+        filter_expr: samx_core::sort::filter_expr(
+            in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+        ),
         order,
         output: fnout,
         out_kind,

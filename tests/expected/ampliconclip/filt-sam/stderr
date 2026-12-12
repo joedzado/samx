@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --input-fmt-option filter=pos>150 --no-PG --output-fmt=sam -b /data/small/amplicon/ac_test.bed /data/small/amplicon/1_test_data.sam
+TOTAL READS: 5
+TOTAL CLIPPED: 5
+FORWARD CLIPPED: 1
+REVERSE CLIPPED: 4
+BOTH CLIPPED: 0
+NOT CLIPPED: 0
+EXCLUDED: 0
+FILTERED: 0
+FAILED: 0
+WRITTEN: 5

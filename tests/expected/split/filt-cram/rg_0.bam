@@ -1,0 +1,11 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:1000
+@SQ	SN:chr2	LN:2000
+@SQ	SN:chr3	LN:500
+@RG	ID:rgA	SM:sA	PL:ILLUMINA
+@PG	ID:bwa	PN:bwa	VN:0.7.17	CL:bwa mem ref.fa r.fq
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools split --input-fmt-option filter=pos>101 /data/small/split/rg.cram
+@CO	split test data
+r008	0	chr1	161	60	30M	*	0	0	AGGATGCTGCGCAGCCGCCGGTTACACTAG	;<=>?@ABCDEFGH#$%&'()*+,-./012	XI:i:127	XS:Z:x.y	XC:A:x	XF:f:3	XH:H:00ab	RG:Z:rgA
+r018	0	chr2	161	60	30M	*	0	0	GGGCAATTCCACGAATAGGCATGGTCGTTG	3456789:;<=>?@ABCDEFGH#$%&'()*	XI:i:70000	XS:Z:alpha	XC:A:x	XF:f:0	XE:Z:	RG:Z:rgA
+r028	0	chr3	161	60	30M	*	0	0	TCATTGAGACAAGAGTCCTTGATACCGTAC	+,-./0123456789:;<=>?@ABCDEFGH	XI:i:5	XS:Z:beta	XC:A:x	XF:f:1.5	XH:H:FF	RG:Z:rgA

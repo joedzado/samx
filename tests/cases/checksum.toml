@@ -1940,3 +1940,24 @@ stdout = "paths"
 id = "merge-_b-flag-bambam"
 args = ["-m", "-B", "{in:checksum/m_bambam.chk}"]
 stdout = "paths"
+
+[[case]]
+id = "filt-bam"
+args = ["--input-fmt-option", "filter=pos>98", "{in:checksum/mix.bam}"]
+stdout = "paths"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>98", "{in:checksum/mix.sam}"]
+stdout = "paths"
+
+[[case]]
+id = "filt-cram"
+args = ["--input-fmt-option", "filter=pos>98", "{in:checksum/mix.cram}"]
+stdout = "paths"
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:checksum/mix.bam}"]
+stdout = "paths"

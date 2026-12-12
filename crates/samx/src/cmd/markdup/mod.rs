@@ -18,6 +18,59 @@ use super::htsopts::{self, Ev, Global};
 use super::view::expr::posix;
 use names::{CoordRegex, print_error};
 
+/// The input with its `filter=` applied as htslib's `sam_read1` does, and markdup's quirk of it:
+/// the record buffer for the read that hits end of file keeps the last record the filter
+/// rejected after the final accepted one (cut short before its aux data), and markdup goes on to
+/// process that buffer as a read.
+struct StaleTail {
+    input: samx_core::sort::Input,
+    filter: Option<samx_core::filter::RecordFilter>,
+}
+
+impl super::rawbam::Records for StaleTail {
+    fn each<E, F>(
+        &mut self,
+        header: &samx_core::header::Header,
+        mut f: F,
+    ) -> Result<(), Result<E, samx_core::sort::record::ReadError>>
+    where
+        F: FnMut(&mut Vec<u8>) -> Result<(), E>,
+    {
+        let Some(flt) = self.filter.clone() else {
+            return self.input.for_each(header, f);
+        };
+        let mut tail: Option<Vec<u8>> = None;
+        self.input
+            .for_each(header, |rec| {
+                match flt.keep_raw(rec) {
+                    Ok(true) => {
+                        tail = None;
+                        f(rec).map_err(Ok)
+                    }
+                    Ok(false) => {
+                        tail = Some(rec.clone());
+                        Ok(())
+                    }
+                    // The filter printed why.
+                    Err(_) => Err(Err(samx_core::sort::record::ReadError(String::new()))),
+                }
+            })
+            .map_err(|e| match e {
+                Ok(r) => r,
+                Err(r) => Err(r),
+            })?;
+        match tail {
+            Some(mut t) => {
+                // ... without its aux data.
+                let keep = t.len() - samx_core::sort::record::RawRecord::aux(t.as_slice()).len();
+                t.truncate(keep);
+                f(&mut t).map_err(Ok)
+            }
+            None => Ok(()),
+        }
+    }
+}
+
 const USAGE: &str = "
 Usage:  samtools markdup <input.bam> <output.bam>
 
@@ -290,6 +343,10 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
         Err(OpenError::Header) => return err("error reading header\n"),
     };
+    // The input filter moves into the reader below, which keeps what htslib leaves behind.
+    let filter = ga.input_filter(&header);
+    input.set_filter(None);
+    let mut input = StaleTail { input, filter };
     // Looking `SO` up builds htslib's header records from the reference list: an `@SQ` length the
     // input reference sanitised is written as the list has it.
     if header.sync_ln().is_err() {
