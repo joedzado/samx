@@ -108,9 +108,12 @@ records are the real ones. The same applies where samtools sets the mask itself:
 CRAM decodes only what view's own options need (just FLAG for a plain `-c`), so a
 `--input-fmt-option filter=` that reads another field sees stand-ins there (`filter=[NM]>0` counts
 0) and the real values in samx. Filters on fields samtools decodes (e.g. `flag`) agree. No case
-covers the differing results.
+covers the differing results. `flagstat` and `idxstats` instead give the filter the same partly
+decoded CRAM record htslib does (name `?`, no CIGAR, bases, qualities or tags, MAPQ 40 under
+`idxstats`), except positions: htslib sets every record's position to its container's start, samx
+leaves it unset, so filters on `pos`, `mpos`, `tlen` or `endpos` there count differently.
 Status: approved for the `required_fields` option (Ravi, 2026-12-12: keep decoding everything);
-the `view -c` + `filter=` consequence is proposed.
+the `view -c`, `flagstat` and `idxstats` + `filter=` consequences are proposed.
 
 ### `quickcheck` / `head`: `-@` on a truncated BGZF file
 htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
