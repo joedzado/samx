@@ -19,7 +19,8 @@ pinned Docker image (`reference/`) and samx, and compares:
   (htslib's block layout and libdeflate 1.14 levels); CRAM by decoded content, read back by samtools;
 - every in-scope flag of all 40 commands (`samtools help` minus `help`/`version`).
 
-Current results (`metrics/scoreboard.md`): 8510 of 8510 cases pass on Linux and on Windows 11.
+Current results (`metrics/scoreboard.md`): 8520 of 8520 cases pass on Linux and on Windows 11, and
+8519 on macOS (Apple Silicon and Intel; one case needs more memory than the test Mac has).
 On Windows the large test tier (a 12 GB BAM, a 15 GB CRAM, GRCh38), pipes between samx processes,
 a BAM over 4 GB, paths over 260 characters, CRLF text inputs and end-to-end duplicate-marking
 pipelines match samtools too. The few approved differences (samx's own `@PG` line, clean errors
@@ -50,8 +51,8 @@ samx --version
 - Text inputs with Windows line endings (CRLF) are read as samtools reads them on Linux.
 
 ## Using it on macOS
-- Apple Silicon and Intel builds pass the same 8510-case suite as Linux and Windows (one case that
-  needs ~62 GB of RAM, as in samtools, was left out on a 48 GB Mac).
+- Apple Silicon and Intel builds pass the same suite as Linux and Windows (one case that needs
+  ~62 GB of RAM, as in samtools, was left out on a 48 GB Mac).
 - `/dev/stdin` behaves as on Linux: when stdin is a file, each open reads it from the start, so an
   input samtools opens twice (bedcov, a `-b`/`-f` file list naming `/dev/stdin` twice) works as on
   Linux (macOS itself would make every open share one position).
