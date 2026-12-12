@@ -100,15 +100,17 @@ Status: proposed, not yet approved.
 A valid htsget redirect is not followed (JSON parsing and multipart reads are not implemented);
 only the invalid-redirect case is tested. Status: proposed, not yet approved.
 
-### CRAM `required_fields` (`head --input-fmt-option required_fields=N`, `view -c`)
-samtools tells the CRAM decoder to skip fields (`head` with `required_fields=N`; `view -c` sets
-`CRAM_OPT_REQUIRED_FIELDS` from its own options, e.g. only `FLAG` for a plain `-c`) and prints or
-filters stand-ins for them. samx decodes every field. So `head` prints the real names, bases,
-qualities and tags, and a `view -c` whose `--input-fmt-option filter=` reads a field samtools
-skipped counts the real values (samtools: `view -c --input-fmt-option 'filter=[NM]>0'` on a CRAM
-counts 0, as it does not decode tags). Filters on fields samtools decodes (e.g. `flag`) agree.
-Status: approved for `head` (Ravi: keep decoding everything); `view -c` follows the same rule,
-proposed.
+### CRAM `required_fields`: samx decodes every field
+htslib decodes only the CRAM data series a `required_fields` mask asks for and leaves stand-ins in
+the others (for example MAPQ 40, POS 1 and SEQ `*` with `--input-fmt-option required_fields=3`),
+which commands then print, count or filter on. samx accepts the option and decodes every field, so
+records are the real ones. The same applies where samtools sets the mask itself: `view -c` on a
+CRAM decodes only what view's own options need (just FLAG for a plain `-c`), so a
+`--input-fmt-option filter=` that reads another field sees stand-ins there (`filter=[NM]>0` counts
+0) and the real values in samx. Filters on fields samtools decodes (e.g. `flag`) agree. No case
+covers the differing results.
+Status: approved for the `required_fields` option (Ravi, 2026-12-12: keep decoding everything);
+the `view -c` + `filter=` consequence is proposed.
 
 ### `quickcheck` / `head`: `-@` on a truncated BGZF file
 htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
