@@ -112,8 +112,22 @@ covers the differing results. `flagstat` and `idxstats` instead give the filter 
 decoded CRAM record htslib does (name `?`, no CIGAR, bases, qualities or tags, MAPQ 40 under
 `idxstats`), except positions: htslib sets every record's position to its container's start, samx
 leaves it unset, so filters on `pos`, `mpos`, `tlen` or `endpos` there count differently.
+`depth` and `coverage` give the filter htslib's stand-ins too (name `?`, MAPQ 40 or 0, no tags,
+no bases or qualities unless an option needs them), except that `depth -s` keeps a detached
+mate's stored TLEN where htslib has 0.
 Status: approved for the `required_fields` option (Ravi, 2026-12-12: keep decoding everything);
-the `view -c`, `flagstat` and `idxstats` + `filter=` consequences are proposed.
+the `view -c`, `flagstat`, `idxstats` and `depth -s` + `filter=` consequences are proposed.
+
+### `--input-fmt-option filter=`: which records outside a region are evaluated
+htslib evaluates the filter on every record an index iterator reads, including records next to
+the region that it then drops; an expression that cannot be evaluated on one of them fails the
+command, and an absent-tag lookup there changes the errno text of a later error. samx evaluates
+the same records in the tested cases (BAM, BGZF SAM, CRAM, one or several regions) but differs at
+the edges: CRAM `-M` evaluates every record between the first and last region of a reference
+(htslib starts a new range when the index chunks are not neighbours), `mpileup`/`bedcov` BAM
+regions stop at the chunk end after a rejected record (htslib reads on), and zero-length
+alignments at a CRAM range edge may be included differently. The records returned never differ.
+No case covers these edges. Status: proposed, not yet approved.
 
 ### `quickcheck` / `head`: `-@` on a truncated BGZF file
 htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
