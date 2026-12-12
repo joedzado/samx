@@ -1,0 +1,4 @@
+[E::idx_find_and_load] Could not retrieve index file for '/data/small/flagstat/noidx.bam'
+samtools idxstats: fail to load index for "/data/small/flagstat/noidx.bam", reverting to slow method
+[E::sam_passes_filter] Couldn't process filter expression
+samtools idxstats: failed to process "/data/small/flagstat/noidx.bam"

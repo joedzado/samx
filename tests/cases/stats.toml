@@ -1264,3 +1264,78 @@ stdout = "samstats"
 id = "cram-input-reference"
 args = ["--input-fmt-option", "reference={in:cramr/ref.fa}", "{in:cramr/ext.cram}"]
 stdout = "samstats"
+
+# --input-fmt-option filter=EXPR: sam_read1 and the region iterator skip the records it rejects
+# (they never reach stats, so "filtered sequences" stays 0); an expression that cannot be evaluated
+# fails the read ("Failure while decoding file" / "Failure while running the iterator").
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-sam"
+args = ["--input-fmt-option", "filter=mapq>=30 && pos>500", "{in:flagstat/mix.sam}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=mapq>=30 && pos>500", "{in:flagstat/mix.cram}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=flag.read2", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["--input-fmt-option", "-@"]
+
+[[case]]
+id = "filter-with-F"
+args = ["-F", "0x10", "--input-fmt-option", "filter=mapq>=30", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["--input-fmt-option", "-F"]
+
+[[case]]
+id = "filter-region"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:flagstat/mix.bam}", "chr1:100-900", "chr2"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-region-cram"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:flagstat/mix.cram}", "chr1:100-900", "chr2"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-region-samgz"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:flagstat/mix.sam.gz}", "chr1:100-900", "chr2"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:flagstat/mix.bam}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-sam"
+args = ["--input-fmt-option", "filter=flag.(", "{in:flagstat/mix.sam}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-cram"
+args = ["--input-fmt-option", "filter=pos>>", "{in:flagstat/mix.cram}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-region"
+args = ["--input-fmt-option", "filter=pos>>", "{in:flagstat/mix.bam}", "chr1:100-900"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]

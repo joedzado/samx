@@ -10,11 +10,12 @@ use std::io::{self, BufRead, Read};
 use std::path::PathBuf;
 
 use crate::bamscan::BamScanner;
+use crate::filter::RecordFilter;
 use crate::index::bgzf::{
     self, MAX_BLOCK_SIZE, Reader as BgzfReader, inflate_block, read_raw_block,
 };
 use crate::index::deflate::Decompressor;
-use crate::index::records::{BamRecords, Rec, read_bam_header};
+use crate::index::records::{BamRecords, ByteSource, Rec, read_bam_header};
 use noodles::sam::alignment::RecordBuf;
 
 use crate::io::{AlignmentReader, Format, ReaderOptions, open_input_send};
@@ -76,6 +77,106 @@ pub struct StatReader {
     kind: Kind,
     format: Format,
     targets: Vec<(Vec<u8>, i64)>,
+    /// `--input-fmt-option filter=` (htslib's `fp->filter`): the records it rejects are never
+    /// seen. With one, records are decoded in full to evaluate it.
+    filter: Option<RecordFilter>,
+    cram_fields: CramFields,
+}
+
+/// [`ByteSource`] over the BAM scanner that keeps the header text `read_bam_header` skips (the
+/// filter needs the whole header).
+struct KeepText<'a> {
+    inner: &'a mut BamScanner,
+    text: Option<Vec<u8>>,
+}
+
+impl ByteSource for KeepText<'_> {
+    fn read_bytes(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.inner.read_bytes(buf)
+    }
+
+    /// The only skip is the `l_text` header text.
+    fn skip_bytes(&mut self, n: u64) -> io::Result<u64> {
+        if self.text.is_some() {
+            return self.inner.skip_bytes(n);
+        }
+        let mut text = Vec::new();
+        // In one read as `bam_hdr_read` does, unless `l_text` is too large to trust.
+        let step = if n <= 1 << 26 { n as usize } else { 1 << 16 };
+        while (text.len() as u64) < n {
+            let at = text.len();
+            let want = step.min((n - at as u64) as usize);
+            text.resize(at + want, 0);
+            let got = self.inner.read_bytes(&mut text[at..])?;
+            text.truncate(at + got);
+            if got < want {
+                break;
+            }
+        }
+        let got = text.len() as u64;
+        self.text = Some(text);
+        Ok(got)
+    }
+}
+
+/// A BAM header from its text and binary reference list, for the filter (`fp->bam_header`).
+fn bam_header(text: Vec<u8>, targets: &[(Vec<u8>, i64)]) -> crate::header::Header {
+    use noodles::sam::header::record::value::{Map, map::ReferenceSequence};
+    let refs = || {
+        targets
+            .iter()
+            .map(|(name, len)| {
+                let len = std::num::NonZero::new((*len).max(1) as usize)
+                    .unwrap_or(std::num::NonZero::<usize>::MIN);
+                (name.clone().into(), Map::<ReferenceSequence>::new(len))
+            })
+            .collect()
+    };
+    crate::header::Header::from_bam(text, refs())
+        .or_else(|_| crate::header::Header::from_bam(Vec::new(), refs()))
+        .expect("a header without text")
+}
+
+/// What the command asks htslib to decode of CRAM records (`CRAM_OPT_REQUIRED_FIELDS`), which
+/// is all an input filter sees of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CramFields {
+    /// `flagstat`: `SAM_FLAG | SAM_MAPQ | SAM_RNEXT`.
+    #[default]
+    FlagMapqRnext,
+    /// `idxstats` (counting the records): `SAM_RNAME | SAM_FLAG`.
+    RnameFlag,
+}
+
+/// The CRAM record as htslib's `cram_to_bam` builds it when only `fields` are decoded (raw
+/// BAM, no `block_size`), from the core fields htslib decodes for counting: the name is `?`,
+/// there is no CIGAR, sequence, quality or tag. Without `SAM_MAPQ` a mapped read gets MAPQ 40
+/// (`cram_decode_seq`'s default) and an unmapped one 0; without `SAM_RNEXT` the mate fields
+/// are cleared (`cram_decode_slice_xref`).
+///
+/// Not reproduced: htslib sets the position of every record to its container's start (the AP
+/// series is not decoded) and derives the mate position and TLEN from those, so filters on
+/// `pos`, `mpos`, `tlen` or `endpos` see -1 / 0 here.
+fn cram_required_record(c: &Core, fields: CramFields, out: &mut Vec<u8>) {
+    const BAM_FUNMAP: u16 = 4;
+    let (mapq, mtid) = match fields {
+        CramFields::FlagMapqRnext => (c.mapq, c.mtid),
+        CramFields::RnameFlag if c.flag & BAM_FUNMAP != 0 => (0, -1),
+        CramFields::RnameFlag => (40, -1),
+    };
+    out.clear();
+    out.extend_from_slice(&c.tid.to_le_bytes());
+    out.extend_from_slice(&(-1i32).to_le_bytes()); // pos
+    out.push(4); // l_read_name: "?" and its NUL, padded to 4 (`bam_set1`)
+    out.push(mapq);
+    out.extend_from_slice(&4680u16.to_le_bytes()); // bin of an unplaced read
+    out.extend_from_slice(&0u16.to_le_bytes()); // n_cigar_op
+    out.extend_from_slice(&c.flag.to_le_bytes());
+    out.extend_from_slice(&0i32.to_le_bytes()); // l_seq
+    out.extend_from_slice(&mtid.to_le_bytes());
+    out.extend_from_slice(&(-1i32).to_le_bytes()); // next_pos
+    out.extend_from_slice(&0i32.to_le_bytes()); // tlen
+    out.extend_from_slice(b"?\0\0\0");
 }
 
 enum Kind {
@@ -131,14 +232,16 @@ impl StatReader {
     /// Open `path` (`-` is stdin), detect its format and read the header. `threads` is `-@`;
     /// `minimal` decodes only the fields counting needs from CRAM. `reference` is the input
     /// reference (`--input-fmt-option reference=`): with it a CRAM header's `@SQ` lengths are
-    /// sanitised as htslib does (see [`crate::io::AlignmentReader::read_header`]).
+    /// sanitised as htslib does (see [`crate::io::AlignmentReader::read_header`]). `filter` is
+    /// `--input-fmt-option filter=EXPR` (see [`StatReader::for_each`]).
     pub fn open(
         path: &str,
         threads: usize,
         minimal: bool,
         reference: Option<PathBuf>,
+        filter: Option<&str>,
     ) -> Result<Self, OpenError> {
-        Self::open_mt(path, threads, minimal, reference, false)
+        Self::open_mt(path, threads, minimal, reference, false, filter)
     }
 
     /// [`StatReader::open`] for a command that gave htslib a thread pool before reading the
@@ -149,6 +252,7 @@ impl StatReader {
         minimal: bool,
         reference: Option<PathBuf>,
         header_pool: bool,
+        filter: Option<&str>,
     ) -> Result<Self, OpenError> {
         let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
         let mut input = open_input_send(path).map_err(|e| {
@@ -174,13 +278,20 @@ impl StatReader {
         } else {
             None
         };
-        Self::from_input_ref(input, threads, minimal, reference, header_pool, ahead).inspect_err(
-            |e| {
-                if let OpenError::Open(e) = e {
-                    crate::hts_log::reference_open_failed(path, e);
-                }
-            },
+        Self::from_input_ref(
+            input,
+            threads,
+            minimal,
+            reference,
+            header_pool,
+            ahead,
+            filter,
         )
+        .inspect_err(|e| {
+            if let OpenError::Open(e) = e {
+                crate::hts_log::reference_open_failed(path, e);
+            }
+        })
     }
 
     /// Like [`StatReader::open`] on an already-open input, without a reference (also used by
@@ -190,7 +301,7 @@ impl StatReader {
         threads: usize,
         minimal: bool,
     ) -> Result<Self, OpenError> {
-        Self::from_input_ref(input, threads, minimal, None, false, None)
+        Self::from_input_ref(input, threads, minimal, None, false, None, None)
     }
 
     fn from_input_ref(
@@ -200,6 +311,7 @@ impl StatReader {
         reference: Option<PathBuf>,
         header_pool: bool,
         ahead_failure: Option<i32>,
+        filter: Option<&str>,
     ) -> Result<Self, OpenError> {
         let eof = crate::hts_log::take_opened_eof();
         let head = input.fill_buf().map_err(OpenError::Open)?;
@@ -226,27 +338,39 @@ impl StatReader {
                         crate::hts_log::error("bam_hdr_read", "Invalid BAM binary header");
                         return Err(OpenError::Header);
                     }
-                    let targets = read_bam_header(&mut *scanner).map_err(|m| {
+                    let mut src = KeepText {
+                        inner: &mut scanner,
+                        // Without a filter the text is skipped.
+                        text: filter.is_none().then(Vec::new),
+                    };
+                    let targets = read_bam_header(&mut src).map_err(|m| {
                         eprintln!("{m}");
                         OpenError::Header
                     })?;
+                    let text = src.text.take().unwrap_or_default();
                     let mut records = BamRecords::new(targets.len());
                     records.skip_qname();
+                    let targets: Vec<(Vec<u8>, i64)> =
+                        targets.into_iter().map(|t| (t.name, t.len)).collect();
+                    let filter =
+                        filter.map(|expr| RecordFilter::new(expr, &bam_header(text, &targets)));
                     return Ok(Self {
                         kind: Kind::Bam { scanner, records },
                         format: Format::Bam,
-                        targets: targets.into_iter().map(|t| (t.name, t.len)).collect(),
+                        targets,
+                        filter,
+                        cram_fields: CramFields::default(),
                     });
                 }
                 // BGZF SAM (or a stream that fails on its first block, which the generic
                 // reader reports): hand it the stream from the start.
                 Ok(None) | Err(_) => {
                     let chained: Box<dyn BufRead> = Box::new(io::Cursor::new(raw).chain(input));
-                    return Self::other(chained, threads, minimal, reference);
+                    return Self::other(chained, threads, minimal, reference, filter);
                 }
             }
         }
-        Self::other(input, threads, minimal, reference)
+        Self::other(input, threads, minimal, reference, filter)
     }
 
     fn other(
@@ -254,6 +378,7 @@ impl StatReader {
         threads: usize,
         minimal: bool,
         reference: Option<PathBuf>,
+        filter: Option<&str>,
     ) -> Result<Self, OpenError> {
         let opts = ReaderOptions {
             threads,
@@ -262,11 +387,14 @@ impl StatReader {
             ..Default::default()
         };
         let reader = AlignmentReader::from_reader(input, &opts).map_err(OpenError::Open)?;
-        Self::finish_other(reader)
+        Self::finish_other(reader, filter)
     }
 
-    fn finish_other(mut reader: AlignmentReader) -> Result<Self, OpenError> {
+    fn finish_other(mut reader: AlignmentReader, filter: Option<&str>) -> Result<Self, OpenError> {
         let header = reader.read_header().map_err(|_| OpenError::Header)?;
+        // The reader applies it to whatever decodes full records.
+        let filter = filter.map(|expr| RecordFilter::new(expr, &header));
+        reader.set_filter(filter.clone());
         let parsed = header.parsed().clone();
         let targets = parsed
             .reference_sequences()
@@ -280,7 +408,14 @@ impl StatReader {
                 header: Box::new(parsed),
             },
             targets,
+            filter,
+            cram_fields: CramFields::default(),
         })
+    }
+
+    /// What an input filter sees of CRAM records (the command's `CRAM_OPT_REQUIRED_FIELDS`).
+    pub fn set_cram_fields(&mut self, fields: CramFields) {
+        self.cram_fields = fields;
     }
 
     pub fn format(&self) -> Format {
@@ -294,20 +429,42 @@ impl StatReader {
 
     /// Visit every record; `f` returns `false` to stop early. `Err` is a read failure (htslib's
     /// `sam_read1` returning < -1); nothing about the cause is kept beyond a message.
+    ///
+    /// With a filter, a record it rejects is skipped and one it fails to evaluate fails the read
+    /// (htslib has printed why; the message is then the stale errno text, see
+    /// [`crate::filter::as_filter_error`]).
     pub fn for_each<F: FnMut(&Core) -> bool>(&mut self, mut f: F) -> Result<(), String> {
+        let core_of = |rec: &Rec| Core {
+            tid: rec.tid,
+            mtid: rec.mtid,
+            flag: rec.flag,
+            mapq: rec.mapq,
+        };
         match &mut self.kind {
-            Kind::Bam { scanner, records } => scanner.scan(records, |rec: &Rec| {
-                f(&Core {
-                    tid: rec.tid,
-                    mtid: rec.mtid,
-                    flag: rec.flag,
-                    mapq: rec.mapq,
-                })
-            }),
+            Kind::Bam { scanner, records } => match &self.filter {
+                None => scanner.scan(records, |rec: &Rec| f(&core_of(rec))),
+                Some(flt) => {
+                    // The record as `bam_read1` leaves it, for the filter.
+                    let n_targets = self.targets.len() as i32;
+                    let mut raw = Vec::new();
+                    scanner.scan_raw(records, |rec: &Rec, bytes: &[u8]| {
+                        raw.clear();
+                        raw.extend_from_slice(&bytes[4..]);
+                        crate::sort::record::from_bam_block(&mut raw, n_targets)
+                            .map_err(|e| e.0)?;
+                        match flt.keep_raw(&raw) {
+                            Ok(true) => Ok(f(&core_of(rec))),
+                            Ok(false) => Ok(true),
+                            Err(e) => Err(e.to_string()),
+                        }
+                    })
+                }
+            },
             Kind::Other { reader, header } => {
                 let lineno = reader.sam_lines();
                 if let Some(body) = reader.sam_body() {
-                    return sam_lines(body, header, &self.targets, lineno, f);
+                    let filter = self.filter.as_ref();
+                    return sam_lines(body, header, &self.targets, lineno, filter, f);
                 }
                 let core = |tid, mtid, flag, mapq| Core {
                     tid,
@@ -315,9 +472,20 @@ impl StatReader {
                     flag,
                     mapq,
                 };
+                // CRAM: the filter sees the record as htslib decodes it for the command's
+                // required fields.
+                let (filter, fields) = (self.filter.as_ref(), self.cram_fields);
+                let mut raw = Vec::new();
                 if reader
                     .for_each_cram_core(header, |tid, mtid, flag, mapq| {
-                        Ok(f(&core(tid, mtid, flag, mapq)))
+                        let c = core(tid, mtid, flag, mapq);
+                        if let Some(flt) = filter {
+                            cram_required_record(&c, fields, &mut raw);
+                            if !flt.keep_raw(&raw)? {
+                                return Ok(true);
+                            }
+                        }
+                        Ok(f(&c))
                     })
                     .map_err(|e| e.to_string())?
                     .is_some()
@@ -350,8 +518,13 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
     header: &noodles::sam::Header,
     targets: &[(Vec<u8>, i64)],
     mut lineno: u64,
+    filter: Option<&RecordFilter>,
     mut f: F,
 ) -> Result<(), String> {
+    // The filter sees each line as `AlignmentReader::for_each_sam` hands it over.
+    let mut fast = filter
+        .map(|_| crate::samfast::SamFast::new(header.reference_sequences().keys().map(|n| &n[..])));
+    let (mut fraw, mut frb) = (Vec::new(), RecordBuf::default());
     let refs: Vec<RefSeq> = targets
         .iter()
         .map(|(name, len)| RefSeq {
@@ -420,6 +593,20 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
         }
         if c.mtid >= 0 && rec.mpos < 0 {
             c.mtid = -1;
+        }
+        if let (Some(flt), Some(fast)) = (filter, fast.as_mut()) {
+            let keep = if fast.encode(text, &mut fraw) {
+                flt.keep_raw(&fraw)
+            } else {
+                let mut r = noodles::sam::io::Reader::new(line);
+                r.read_record_buf(header, &mut frb)
+                    .map_err(|e| noodles::sam::samx_log::read1_failed(e, lineno).to_string())?;
+                crate::io::normalize_sam_sequence(&mut frb);
+                flt.keep_buf(&frb)
+            };
+            if !keep.map_err(|e| e.to_string())? {
+                return Ok(true);
+            }
         }
         Ok(f(&c))
     };
@@ -796,6 +983,50 @@ mod tests {
                 assert!(collect(&z, threads).is_err(), "cut={cut} threads={threads}");
             }
         }
+    }
+
+    /// A filter keeping everything takes the filtering paths (BAM records in `bam_read1` form,
+    /// `SamFast`/noodles lines, CRAM's required-fields record) and must see the same core fields
+    /// as the fast paths; one keeping a subset sees just those records.
+    #[test]
+    fn filtered_paths_match_fast_paths() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/small");
+        let files = [
+            "flagstat/mix.bam",
+            "flagstat/mix.sam",
+            "flagstat/mix.sam.gz",
+            "flagstat/mix.cram",
+            "flagstat/mix_multi.cram",
+            "flagstat/mix_noref.cram",
+            "head/ok.bam",
+        ];
+        let read = |path: &str, threads: usize, filter: Option<&str>| {
+            let mut r = StatReader::open(path, threads, true, None, filter).unwrap();
+            let mut out = Vec::new();
+            r.for_each(|c| {
+                out.push(*c);
+                true
+            })
+            .unwrap();
+            out
+        };
+        let mut checked = 0;
+        for f in files {
+            let path = root.join(f);
+            if !path.exists() {
+                continue;
+            }
+            let path = path.to_str().unwrap();
+            for threads in [0, 3] {
+                let want = read(path, threads, None);
+                assert_eq!(read(path, threads, Some("flag>=0")), want, "{f}");
+                let reverse: Vec<Core> =
+                    want.iter().copied().filter(|c| c.flag & 16 != 0).collect();
+                assert_eq!(read(path, threads, Some("flag.reverse")), reverse, "{f}");
+                checked += want.len();
+            }
+        }
+        assert!(checked > 1000, "only {checked} records compared");
     }
 
     /// Core-only CRAM decoding (features, tag sets and everything else not needed left unread)

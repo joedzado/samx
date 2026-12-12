@@ -21,6 +21,7 @@ use noodles::bam;
 use noodles::sam::alignment::RecordBuf;
 use samx_core::faidx::Faidx;
 use samx_core::faidx::index::Format as FaiFormat;
+use samx_core::filter::RecordFilter;
 use samx_core::header::Header;
 use samx_core::io::{AlignmentReader, Format, ReaderOptions};
 use samx_core::region::{self, IndexedReader, Region};
@@ -255,10 +256,6 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
                 if !crate::cmd::htsopts::add_fmt_option(&mut in_opts, &v) {
                     return Err(unknown());
                 }
-                if crate::cmd::flagstat::is_filter_option(&v) {
-                    eprintln!("samtools stats: --input-fmt-option filter is not implemented yet");
-                    return Err(Exit::Code(1));
-                }
             }
             opts::REFERENCE => in_opts.push(("reference".into(), v)),
             c if c == '@' as u32 => match crate::cmd::flagstat::parse_int_value(&v) {
@@ -339,6 +336,9 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
         Ok(h) => h,
         Err(_) => return Err(header_failed()),
     };
+    // `--input-fmt-option filter=`: `sam_read1` and `sam_itr_next` skip what it rejects.
+    let filter = crate::cmd::htsopts::input_filter(&in_opts, &header);
+    reader.set_filter(filter.clone());
     let bam_idx_fname = if has_index_file {
         match argv.get(optind) {
             Some(f) => {
@@ -390,6 +390,7 @@ fn main_stats(args: &[String]) -> Result<u8, Exit> {
         ) {
             Ok(mut i) => {
                 i.set_decode_md(decode_md);
+                i.set_filter(filter.clone());
                 i
             }
             Err(_) => {
@@ -580,6 +581,8 @@ struct SamLines {
     fast: samfast::SamFast,
     enc: Encoder,
     rb: RecordBuf,
+    /// The last line went through `samfast`.
+    fast_hit: bool,
 }
 
 impl SamLines {
@@ -589,6 +592,17 @@ impl SamLines {
             fast: samfast::SamFast::new(refs.keys().map(|n| &n[..])),
             enc: Encoder::new(header),
             rb: RecordBuf::default(),
+            fast_hit: false,
+        }
+    }
+
+    /// `--input-fmt-option filter=` on the line just encoded into `raw`, seen as
+    /// `AlignmentReader::for_each_sam` hands it over (the `samfast` record, else the noodles one).
+    fn keep(&self, filter: &RecordFilter, raw: &[u8]) -> io::Result<bool> {
+        if self.fast_hit {
+            filter.keep_raw(raw)
+        } else {
+            filter.keep_buf(&self.rb)
         }
     }
 
@@ -601,7 +615,8 @@ impl SamLines {
         raw: &mut Vec<u8>,
     ) -> io::Result<Option<Option<(i64, i64)>>> {
         let text = line.strip_suffix(b"\n").unwrap_or(line);
-        if self.fast.encode(text, raw) {
+        self.fast_hit = self.fast.encode(text, raw);
+        if self.fast_hit {
             return Ok(Some(None));
         }
         self.encode_slow(header, line, raw)
@@ -666,10 +681,10 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
     let mut fatal: Option<Fatal> = None;
     match reader.format() {
         Format::Bam => {
-            let bgzf = reader.bam_stream().expect("BAM input");
             let mut rec = Vec::new();
             loop {
-                match samx_core::raw::next_record(bgzf, n_targets, &mut rec) {
+                // Filtered as `sam_read1` does (`--input-fmt-option filter=`).
+                match reader.next_raw_bam(n_targets, &mut rec).expect("BAM input") {
                     Ok(true) => run.record(&rec)?,
                     Ok(false) => break,
                     Err(e) => {
@@ -711,6 +726,7 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
         Format::Sam | Format::SamGz => {
             let mut lines = SamLines::new(header);
             let mut lineno = reader.sam_lines();
+            let filter = reader.filter().cloned();
             let body = reader.sam_body().expect("SAM input");
             let mut line = Vec::with_capacity(1024);
             let mut raw = Vec::with_capacity(1024);
@@ -736,7 +752,15 @@ fn stream(reader: &mut AlignmentReader, header: &Header, run: &mut Run) -> Resul
                     }
                 };
                 match res {
-                    Ok(Some(pos)) => run.record_at(&raw, pos)?,
+                    Ok(Some(pos)) => {
+                        // `sam_read1`'s filter: a rejected line is skipped, a failed one fails.
+                        if let Some(flt) = &filter
+                            && !lines.keep(flt, &raw).map_err(|_| failed())?
+                        {
+                            continue;
+                        }
+                        run.record_at(&raw, pos)?
+                    }
                     Ok(None) => break,
                     Err(e) => {
                         noodles::sam::samx_log::read1_failed(e, lineno);
