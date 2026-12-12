@@ -2,7 +2,17 @@
 
 Times are IST.
 
-## Current step (2026-12-11)
+## Current step (2026-12-12)
+Optimization pass (SPEEDUP_PLAN.md, Ravi 2026-12-11), all four steps done; one PR `view` -> main,
+awaiting Ravi's merge decision. At default threads, main -> now: mpileup with BAQ 48.0 s -> 16.7 s
+(0.32x samtools), calmd -r 11.2 s -> 3.3 s (0.27x), consensus 13.5 s -> 5.9 s (0.36-0.42x),
+consensus -m simple 5.7 s -> 4.4 s (0.72x). Gate: all 305 benches <= 1.0x at the same threads
+(worst 0.999x), 233/233 output-checked benches identical; median 0.35x at default threads. Linux
+8510/8510, Windows 8510/8510 + large-check 233/233 + win-extra 6/6, fuzz 4 x 15 min clean. The
+samtools baseline was refreshed; see SPEEDUP_PLAN.md "Results" for why some same-thread ratios rose
+although samx did not slow down.
+
+## Earlier (2026-12-11)
 Release prep, private (Ravi 2026-12-11: "We are not releasing it yet ... do the release prep just keep
 it all private in the repo"; one optimization of his comes first):
 - End-to-end (HANDOFF "Verification" 6): `verify win-extra` gained two duplicate-marking pipelines
@@ -147,7 +157,9 @@ overflow, POS -2 in merges, SAM.gz threaded index amend, `-o '-##idx##'`, index 
 B-array size wrap, corrupt CG aux, 255-byte names), plus a bounded writer channel.
 
 ## Next step
-Ravi's optimization, then a decision on macOS testing and a release dry run. Nothing is published.
+Ravi reviews the speedup PR. Follow-ups: consensus `-m simple` reading and `nm_init` on workers;
+the noodles upstream-patches question; then a decision on macOS testing and a release dry run.
+Nothing is published.
 
 ## Where things run (summary; details in HANDOFF.md)
 - Mac: edit + git only. helium: everything else, in `/data/shared/samx` via `scripts/hx`.

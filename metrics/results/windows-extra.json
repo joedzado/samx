@@ -1,5 +1,5 @@
 {
- "at": "2026-12-11T16:01",
+ "at": "2026-12-12T07:00",
  "checks": {
   "big-bam-write": {
    "ok": true,
@@ -7,15 +7,15 @@
   },
   "e2e-markdup-files": {
    "ok": true,
-   "samx_s": 66.9
+   "samx_s": 65.2
   },
   "e2e-markdup-pipe": {
    "ok": true,
-   "samx_s": 31.7
+   "samx_s": 28.5
   },
   "long-path": {
    "ok": true,
-   "samx_s": 25.5
+   "samx_s": 24.3
   },
   "pipe-cram-bam-flagstat": {
    "ok": true,
@@ -23,7 +23,7 @@
   },
   "pipe-view-sort-view": {
    "ok": true,
-   "samx_s": 7.5
+   "samx_s": 7.3
   }
  },
  "pass": 6,
