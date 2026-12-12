@@ -20,8 +20,10 @@ use names::{CoordRegex, print_error};
 
 /// The input with its `filter=` applied as htslib's `sam_read1` does, and markdup's quirk of it:
 /// the record buffer for the read that hits end of file keeps the last record the filter
-/// rejected after the final accepted one (cut short before its aux data), and markdup goes on to
-/// process that buffer as a read.
+/// rejected after the final accepted one, and markdup goes on to process that buffer as a read.
+/// On BAM input `bam_read1` has set its data length to 0 before finding the end of the file, so
+/// the record is cut short before its aux data; SAM (plain or BGZF) and CRAM readers leave it
+/// whole.
 struct StaleTail {
     input: samx_core::sort::Input,
     filter: Option<samx_core::filter::RecordFilter>,
@@ -61,9 +63,12 @@ impl super::rawbam::Records for StaleTail {
             })?;
         match tail {
             Some(mut t) => {
-                // ... without its aux data.
-                let keep = t.len() - samx_core::sort::record::RawRecord::aux(t.as_slice()).len();
-                t.truncate(keep);
+                if self.input.is_bam() {
+                    // ... without its aux data.
+                    let keep =
+                        t.len() - samx_core::sort::record::RawRecord::aux(t.as_slice()).len();
+                    t.truncate(keep);
+                }
                 f(&mut t).map_err(Ok)
             }
             None => Ok(()),

@@ -418,7 +418,8 @@ pub fn cigar_rlen(cigar: &[u8]) -> i64 {
 
 /// Records of one region of an indexed BAM, in file order, with htslib `hts_itr_next`
 /// semantics: reading stops at the first record on another reference or starting at or past
-/// `end`; records not overlapping `[beg, end)` are skipped.
+/// `end`; records not overlapping `[beg, end)` are skipped. With an input filter
+/// ([`Self::set_filter`]) each read goes through `sam_read1`'s filter loop first.
 pub struct RawBamQuery {
     reader: RawBamReader<BufReader<File>>,
     chunks: Vec<(u64, u64)>,
@@ -428,6 +429,7 @@ pub struct RawBamQuery {
     beg: i64,
     end: i64,
     done: bool,
+    filter: Option<crate::filter::RecordFilter>,
 }
 
 impl RawBamQuery {
@@ -449,7 +451,15 @@ impl RawBamQuery {
             beg,
             end,
             done: false,
+            filter: None,
         })
+    }
+
+    /// `--input-fmt-option filter=`: every record read is evaluated before the iterator's
+    /// tests (those before the region and the one that ends it too); the ones it rejects are
+    /// skipped, read on past the chunk end, and do not end the query.
+    pub fn set_filter(&mut self, filter: Option<crate::filter::RecordFilter>) {
+        self.filter = filter;
     }
 
     /// Next overlapping record into `buf`; `Ok(false)` when the region is exhausted.
@@ -474,6 +484,19 @@ impl RawBamQuery {
             if !self.reader.read_record(buf)? {
                 self.done = true;
                 break;
+            }
+            if let Some(f) = &self.filter {
+                let mut eof = false;
+                while !f.keep_raw(buf)? {
+                    if !self.reader.read_record(buf)? {
+                        eof = true;
+                        break;
+                    }
+                }
+                if eof {
+                    self.done = true;
+                    break;
+                }
             }
             let r = RawRecord(buf);
             let (tid, pos) = (r.tid(), r.pos());

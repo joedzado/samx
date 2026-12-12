@@ -540,7 +540,10 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
     let mut one = |line: &[u8]| -> Result<bool, String> {
         lineno += 1;
         let text = line.strip_suffix(b"\n").unwrap_or(line);
+        // `rb` holds this line (noodles parsed it, logging htslib's warnings once).
+        let mut have_rb = false;
         if parser.parse(text, need, &mut rec).is_none() {
+            have_rb = true;
             let mut r = noodles::sam::io::Reader::new(line);
             let n = r
                 .read_record_buf(header, &mut rb)
@@ -595,12 +598,20 @@ fn sam_lines<F: FnMut(&Core) -> bool>(
             c.mtid = -1;
         }
         if let (Some(flt), Some(fast)) = (filter, fast.as_mut()) {
-            let keep = if fast.encode(text, &mut fraw) {
+            // The line's `sam_parse1` warnings were written above: not again.
+            use noodles::sam::samx_log::muted;
+            let keep = if muted(|| fast.encode(text, &mut fraw)) {
                 flt.keep_raw(&fraw)
+            } else if have_rb {
+                // The same line as noodles read it above.
+                crate::io::normalize_sam_sequence(&mut rb);
+                flt.keep_buf(&rb)
             } else {
-                let mut r = noodles::sam::io::Reader::new(line);
-                r.read_record_buf(header, &mut frb)
-                    .map_err(|e| noodles::sam::samx_log::read1_failed(e, lineno).to_string())?;
+                muted(|| {
+                    let mut r = noodles::sam::io::Reader::new(line);
+                    r.read_record_buf(header, &mut frb)
+                })
+                .map_err(|e| noodles::sam::samx_log::read1_failed(e, lineno).to_string())?;
                 crate::io::normalize_sam_sequence(&mut frb);
                 flt.keep_buf(&frb)
             };

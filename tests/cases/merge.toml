@@ -1382,3 +1382,20 @@ args = ["--input-fmt-option", "filter=pos>>", "-s", "1", "-O", "sam", "-R", "chr
 [[case]]
 id = "filt-hdr-file"
 args = ["--input-fmt-option", "filter=pos>1289", "-s", "1", "-O", "sam", "-h", "{in:merge/hdr.sam}", "-", "{in:merge/a.bam}", "{in:merge/b.bam}"]
+
+# Region iterators and filter= (filterfix/make.sh): on BAM and BGZF SAM every record the
+# iterator reads goes through sam_read1's filter loop, before its own tests, so the records
+# before the region and the one that ends it are evaluated too ([XB]==1 cannot evaluate a B
+# array), and a rejected record does not end the query (arr_skip, arr_tid). A CRAM decoder skips
+# the records outside its range first; under -M that range spans the reference's regions.
+[[case]]
+id = "filt-itr-bam"
+args = ["--input-fmt-option", "filter=[XB]==1", "-O", "sam", "--no-PG", "-R", "c1:100-103", "-", "{in:filterfix/arr_skip.bam}"]
+
+[[case]]
+id = "filt-itr-samgz"
+args = ["--input-fmt-option", "filter=[XB]==1", "-O", "sam", "--no-PG", "-R", "c1:100-103", "-", "{in:filterfix/arr_post.sam.gz}"]
+
+[[case]]
+id = "filt-itr-cram"
+args = ["--reference", "{in:filterfix/ref.fa}", "--input-fmt-option", "filter=[XB]==1", "-O", "sam", "--no-PG", "-R", "c1:100-103", "-", "{in:filterfix/arr_skip.cram}"]

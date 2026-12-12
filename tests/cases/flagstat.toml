@@ -1291,3 +1291,17 @@ id = "filter-bad-threads"
 args = ["-@", "2", "--input-fmt-option", "filter=flag.(", "{in:flagstat/mix.bam}"]
 stdout = "text"
 flags = ["--input-fmt-option", "-@"]
+
+# A SAM line htslib's sam_parse1 repairs with a warning (filterfix/rep.sam: RNAME without POS, a
+# mapped read without CIGAR): the filter sees the repaired record, and the warning shows once.
+[[case]]
+id = "filter-sam-repair"
+args = ["--input-fmt-option", "filter=flag.unmap", "{in:filterfix/rep.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-sam-repair-tag"
+args = ["--input-fmt-option", "filter=[XA]>1", "{in:filterfix/rep.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]

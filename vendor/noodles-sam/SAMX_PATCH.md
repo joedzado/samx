@@ -30,3 +30,5 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
    byte >= 0x80) is accepted when that byte is the last byte of the line, as htslib does (it
    skips it and the line ends); elsewhere it still fails (`io/reader/record_buf/data/field.rs`
    passes `last` to `parse_value`).
+10. `samx_log` (samx's own module, htslib-style log lines): `muted` drops a thread's log lines
+    while it runs, for a second parse of a line whose warnings were already written.

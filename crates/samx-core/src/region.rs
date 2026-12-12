@@ -690,7 +690,12 @@ impl IndexedReader {
     }
 
     /// Apply `--input-fmt-option filter=` to every query, as `sam_itr_next` does: rejected
-    /// records are skipped, an evaluation error fails the query.
+    /// records are skipped, an evaluation error fails the query. On BAM and BGZF SAM the
+    /// iterator's reads go through `sam_read1`'s filter loop, so every record read from the
+    /// index chunks is evaluated (those before the region and the one that ends it too), and a
+    /// record the filter rejects does not end the query. A CRAM decoder skips the records
+    /// outside its range first; under `-M` that range spans the reference's regions, so the
+    /// records between them are evaluated too.
     pub fn set_filter(&mut self, filter: Option<crate::filter::RecordFilter>) {
         self.filter = filter;
     }
@@ -725,17 +730,18 @@ impl IndexedReader {
         F: FnMut(&RecordBuf) -> io::Result<bool>,
     {
         let filter = self.filter.clone();
-        let mut f = |r: &RecordBuf| match &filter {
+        let mut g = |r: &RecordBuf| match &filter {
             Some(flt) if !flt.keep_buf(r)? => Ok(true),
             _ => f(r),
         };
         match region {
-            Region::All => self.scan(header, f),
-            Region::Unmapped => self.unmapped(header, &mut f).map(|_| ()),
+            Region::All => self.scan(header, g),
+            Region::Unmapped => self.unmapped(header, &mut g).map(|_| ()),
             Region::Ref { .. } => {
                 let Some(span) = Self::span(header, region) else {
                     return Ok(());
                 };
+                // The query evaluates the filter itself.
                 self.spans(header, &[span], &mut f).map(|_| ())
             }
         }
@@ -756,10 +762,6 @@ impl IndexedReader {
             return self.query(header, &Region::All, f);
         }
         let filter = self.filter.clone();
-        let mut f = |r: &RecordBuf| match &filter {
-            Some(flt) if !flt.keep_buf(r)? => Ok(true),
-            _ => f(r),
-        };
         let mut spans: Vec<Span> = regions
             .iter()
             .filter_map(|r| Self::span(header, r))
@@ -772,11 +774,16 @@ impl IndexedReader {
                 _ => merged.push(s),
             }
         }
+        // The query evaluates the filter itself.
         if !self.spans(header, &merged, &mut f)? {
             return Ok(());
         }
         if regions.contains(&Region::Unmapped) {
-            self.unmapped(header, &mut f)?;
+            let mut g = |r: &RecordBuf| match &filter {
+                Some(flt) if !flt.keep_buf(r)? => Ok(true),
+                _ => f(r),
+            };
+            self.unmapped(header, &mut g)?;
         }
         Ok(())
     }
@@ -791,15 +798,16 @@ impl IndexedReader {
             return Ok(false);
         }
         let filter = self.filter.clone();
-        let mut f = |r: &[u8]| match &filter {
+        let mut g = |r: &[u8]| match &filter {
             Some(flt) if !flt.keep_raw(r)? => Ok(true),
             _ => f(r),
         };
         match region {
-            Region::All => self.scan_raw(header, &mut f).map(|_| ())?,
-            Region::Unmapped => self.unmapped_raw(header, &mut f).map(|_| ())?,
+            Region::All => self.scan_raw(header, &mut g).map(|_| ())?,
+            Region::Unmapped => self.unmapped_raw(header, &mut g).map(|_| ())?,
             Region::Ref { .. } => {
                 if let Some(span) = Self::span(header, region) {
+                    // The query evaluates the filter itself.
                     self.spans_raw(header, &[span], &mut f)?;
                 }
             }
@@ -824,18 +832,19 @@ impl IndexedReader {
             return self.query_raw(header, &Region::All, f);
         }
         let filter = self.filter.clone();
-        let mut f = |r: &[u8]| match &filter {
-            Some(flt) if !flt.keep_raw(r)? => Ok(true),
-            _ => f(r),
-        };
         let merged = merge_spans(
             regions
                 .iter()
                 .filter_map(|r| Self::span(header, r))
                 .collect(),
         );
+        // The query evaluates the filter itself.
         if self.spans_raw(header, &merged, &mut f)? && regions.contains(&Region::Unmapped) {
-            self.unmapped_raw(header, &mut f)?;
+            let mut g = |r: &[u8]| match &filter {
+                Some(flt) if !flt.keep_raw(r)? => Ok(true),
+                _ => f(r),
+            };
+            self.unmapped_raw(header, &mut g)?;
         }
         Ok(true)
     }
@@ -872,12 +881,13 @@ impl IndexedReader {
         }
     }
 
-    /// Raw version of the BAM branch of [`Self::spans`]: same chunks, same overlap test
-    /// (`bam_endpos`), same early stop past the last requested reference.
+    /// Raw version of [`Self::spans`]: on BAM, htslib's chunk walk ([`walk_chunks`]) over raw
+    /// records; on CRAM, [`cram_spans_raw`].
     fn spans_raw<F>(&mut self, header: &Header, spans: &[Span], f: &mut F) -> io::Result<bool>
     where
         F: FnMut(&[u8]) -> io::Result<bool>,
     {
+        let filter = self.filter.clone();
         if let Kind::Cram {
             reader,
             index,
@@ -894,6 +904,7 @@ impl IndexedReader {
                     self.opts.threads,
                     header,
                     spans,
+                    filter.as_ref(),
                     f,
                 );
             }
@@ -905,86 +916,20 @@ impl IndexedReader {
                 self.cram_md,
                 header,
                 spans,
+                filter.as_ref(),
                 f,
             );
         }
         let n_targets = header.parsed().reference_sequences().len() as i32;
         let (reader, index) = self.bam_parts();
         let chunks = bam_chunks(index, spans)?;
-        let max_tid = spans.iter().map(|s| s.tid as i64).max();
-        // `hts_itr_multi_next`: chunks in file order, each tied to its span. Once a read starts
-        // past a span's end the span is done, and the rest of its chunks are skipped, even
-        // mid-chunk (every record that overlaps a later span is in that span's chunks). Seeks
-        // only go forward, so overlapping chunks are not read twice.
-        let mut rec = Vec::new();
-        let (mut i, mut started, mut jump) = (0usize, false, false);
-        let mut curr_off = 0u64;
-        // The reference of the last read, and its first span that is not done.
-        let (mut cur_tid, mut done) = (-1i64, 0usize);
-        let finished = |c: &(u64, u64, usize), cur_tid: i64, done: usize| {
-            spans[c.2].tid as i64 == cur_tid && c.2 < done
+        let mut src = RawChunkSrc {
+            reader,
+            rec: Vec::new(),
+            n_targets,
+            filter: filter.as_ref(),
         };
-        loop {
-            if !started || jump || curr_off >= chunks[i].1 || finished(&chunks[i], cur_tid, done) {
-                if started {
-                    i += 1;
-                }
-                (started, jump) = (true, false);
-                while i < chunks.len()
-                    && (curr_off >= chunks[i].1 || finished(&chunks[i], cur_tid, done))
-                {
-                    i += 1;
-                }
-                if i >= chunks.len() {
-                    break;
-                }
-                if curr_off < chunks[i].0 {
-                    curr_off = chunks[i].0;
-                    reader.seek_virtual(curr_off)?;
-                }
-            }
-            if !crate::raw::next_record(reader, n_targets, &mut rec)? {
-                break;
-            }
-            curr_off = reader.tell();
-            let tid = rec.tid() as i64;
-            if tid < 0 || rec.pos() < 0 {
-                continue;
-            }
-            if Some(tid) > max_tid {
-                // Past every requested reference: nothing more in this chunk.
-                jump = true;
-                continue;
-            }
-            if tid != cur_tid {
-                let first = spans.partition_point(|s| (s.tid as i64) < tid);
-                if first == spans.len() || spans[first].tid as i64 != tid {
-                    continue;
-                }
-                (cur_tid, done) = (tid, first);
-            }
-            let (beg0, end0) = (rec.pos() as u64, crate::raw::endpos(&rec) as u64);
-            let mut hit = false;
-            let mut g = done;
-            while g < spans.len() && spans[g].tid as i64 == tid {
-                let s = &spans[g];
-                if end0 > s.beg && s.end > beg0 {
-                    (done, hit) = (g, true);
-                    break;
-                }
-                if beg0 > s.end {
-                    done = g + 1;
-                }
-                if end0 < s.beg {
-                    break;
-                }
-                g += 1;
-            }
-            if hit && !f(&rec)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+        walk_chunks(&mut src, &chunks, spans, |s| f(&s.rec))
     }
 
     /// Every record from the start of the file, raw.
@@ -1050,7 +995,19 @@ impl IndexedReader {
             rec.reference_sequence_id() == Some(tid)
                 && pos0(rec).is_some_and(|p| p < end && endpos(rec, p) > beg)
         };
+        let filter = self.filter.clone();
         match &mut self.kind {
+            Kind::Bam { reader, index } if filter.is_some() => {
+                // Which records the filter sees depends on how the iterator walks the chunks.
+                let chunks = bam_chunks(index, spans)?;
+                let mut src = BufChunkSrc {
+                    reader,
+                    header: header.parsed(),
+                    record: RecordBuf::default(),
+                    filter: filter.as_ref(),
+                };
+                walk_chunks(&mut src, &chunks, spans, |s| f(&s.record))
+            }
             Kind::Bam { reader, index } => {
                 // Gather chunks for every span, merge overlapping chunks, read each record once.
                 let mut chunks = Vec::new();
@@ -1136,7 +1093,16 @@ impl IndexedReader {
                     // The raw records (htslib's decode fix-ups applied), decoded.
                     let mut stopped = false;
                     query.for_each_record(|rec| {
-                        crate::raw::cram::decode_buf(conv.encode(rec)?, &mut record)?;
+                        let raw = conv.encode(rec)?;
+                        // The decoder's range is the group's: the filter sees every record in it.
+                        if let Some(flt) = &filter
+                            && raw.tid() >= 0
+                            && raw.pos() >= 0
+                            && !flt.keep_raw(raw)?
+                        {
+                            return Ok(true);
+                        }
+                        crate::raw::cram::decode_buf(raw, &mut record)?;
                         if group.iter().any(|s| overlaps(&record, s.tid, s.beg, s.end))
                             && !f(&record)?
                         {
@@ -1208,6 +1174,177 @@ impl IndexedReader {
     }
 }
 
+/// A BGZF record stream for [`walk_chunks`]: BAM or BGZF SAM, with the input filter.
+trait ChunkSrc {
+    fn seek(&mut self, off: u64) -> io::Result<()>;
+    fn tell(&self) -> u64;
+    /// The next record the filter keeps, as `sam_read1` loops: the records it rejects are read
+    /// (and evaluated) whatever the chunk bounds, and the iterator never sees them.
+    /// `(tid, pos)` of the record now held; `None` at the end of the file.
+    fn next(&mut self) -> io::Result<Option<(i64, i64)>>;
+    /// `bam_endpos` of the record held.
+    fn endpos(&self) -> u64;
+}
+
+/// Raw BAM records ([`crate::raw::next_record`]).
+struct RawChunkSrc<'a> {
+    reader: &'a mut BgzfReader<BufReader<File>>,
+    rec: Vec<u8>,
+    n_targets: i32,
+    filter: Option<&'a crate::filter::RecordFilter>,
+}
+
+impl ChunkSrc for RawChunkSrc<'_> {
+    fn seek(&mut self, off: u64) -> io::Result<()> {
+        self.reader.seek_virtual(off)
+    }
+
+    fn tell(&self) -> u64 {
+        self.reader.tell()
+    }
+
+    fn next(&mut self) -> io::Result<Option<(i64, i64)>> {
+        loop {
+            if !crate::raw::next_record(self.reader, self.n_targets, &mut self.rec)? {
+                return Ok(None);
+            }
+            match self.filter {
+                Some(flt) if !flt.keep_raw(&self.rec)? => {}
+                _ => return Ok(Some((i64::from(self.rec.tid()), i64::from(self.rec.pos())))),
+            }
+        }
+    }
+
+    fn endpos(&self) -> u64 {
+        crate::raw::endpos(&self.rec) as u64
+    }
+}
+
+/// Decoded BAM or BGZF SAM records ([`BgzfRecords`]).
+struct BufChunkSrc<'a> {
+    reader: &'a mut BgzfRecords,
+    header: &'a sam::Header,
+    record: RecordBuf,
+    filter: Option<&'a crate::filter::RecordFilter>,
+}
+
+impl ChunkSrc for BufChunkSrc<'_> {
+    fn seek(&mut self, off: u64) -> io::Result<()> {
+        self.reader.seek(bgzf::VirtualPosition::from(off))
+    }
+
+    fn tell(&self) -> u64 {
+        u64::from(self.reader.virtual_position())
+    }
+
+    fn next(&mut self) -> io::Result<Option<(i64, i64)>> {
+        loop {
+            if self.reader.read_record_buf(self.header, &mut self.record)? == 0 {
+                return Ok(None);
+            }
+            if let Some(flt) = self.filter {
+                let keep = match &*self.reader {
+                    BgzfRecords::Bam(_, raw) => flt.keep_raw(raw)?,
+                    BgzfRecords::SamGz(_) => flt.keep_buf(&self.record)?,
+                };
+                if !keep {
+                    continue;
+                }
+            }
+            let tid = self.record.reference_sequence_id().map_or(-1, |t| t as i64);
+            return Ok(Some((tid, pos0(&self.record).map_or(-1, |p| p as i64))));
+        }
+    }
+
+    fn endpos(&self) -> u64 {
+        endpos(&self.record, pos0(&self.record).unwrap_or(0))
+    }
+}
+
+/// htslib's iterator over the index `chunks` ([`bam_chunks`]) of `spans` (sorted, merged),
+/// calling `hit` for each record overlapping one of them, once, in file order; `Ok(false)` when
+/// `hit` asked to stop.
+///
+/// As `hts_itr_multi_next`: chunks in file order, each tied to its span. Once a read starts
+/// past a span's end the span is done, and the rest of its chunks are skipped, even mid-chunk
+/// (every record that overlaps a later span is in that span's chunks). Seeks only go forward,
+/// so overlapping chunks are not read twice.
+fn walk_chunks<S: ChunkSrc>(
+    src: &mut S,
+    chunks: &[(u64, u64, usize)],
+    spans: &[Span],
+    mut hit: impl FnMut(&S) -> io::Result<bool>,
+) -> io::Result<bool> {
+    let max_tid = spans.iter().map(|s| s.tid as i64).max();
+    let (mut i, mut started, mut jump) = (0usize, false, false);
+    let mut curr_off = 0u64;
+    // The reference of the last read, and its first span that is not done.
+    let (mut cur_tid, mut done) = (-1i64, 0usize);
+    let finished = |c: &(u64, u64, usize), cur_tid: i64, done: usize| {
+        spans[c.2].tid as i64 == cur_tid && c.2 < done
+    };
+    loop {
+        if !started || jump || curr_off >= chunks[i].1 || finished(&chunks[i], cur_tid, done) {
+            if started {
+                i += 1;
+            }
+            (started, jump) = (true, false);
+            while i < chunks.len()
+                && (curr_off >= chunks[i].1 || finished(&chunks[i], cur_tid, done))
+            {
+                i += 1;
+            }
+            if i >= chunks.len() {
+                break;
+            }
+            if curr_off < chunks[i].0 {
+                curr_off = chunks[i].0;
+                src.seek(curr_off)?;
+            }
+        }
+        let Some((tid, pos)) = src.next()? else {
+            break;
+        };
+        curr_off = src.tell();
+        if tid < 0 || pos < 0 {
+            continue;
+        }
+        if Some(tid) > max_tid {
+            // Past every requested reference: nothing more in this chunk.
+            jump = true;
+            continue;
+        }
+        if tid != cur_tid {
+            let first = spans.partition_point(|s| (s.tid as i64) < tid);
+            if first == spans.len() || spans[first].tid as i64 != tid {
+                continue;
+            }
+            (cur_tid, done) = (tid, first);
+        }
+        let (beg0, end0) = (pos as u64, src.endpos());
+        let mut is_hit = false;
+        let mut g = done;
+        while g < spans.len() && spans[g].tid as i64 == tid {
+            let s = &spans[g];
+            if end0 > s.beg && s.end > beg0 {
+                (done, is_hit) = (g, true);
+                break;
+            }
+            if beg0 > s.end {
+                done = g + 1;
+            }
+            if end0 < s.beg {
+                break;
+            }
+            g += 1;
+        }
+        if is_hit && !hit(src)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Raw version of the CRAM branch of [`IndexedReader::spans`]: per reference, one query over
 /// [min beg, max end), filtered to the spans with the same overlap test.
 #[allow(clippy::too_many_arguments)]
@@ -1219,6 +1356,7 @@ fn cram_spans_raw<F>(
     md_nm: bool,
     header: &Header,
     spans: &[Span],
+    filter: Option<&crate::filter::RecordFilter>,
     f: &mut F,
 ) -> io::Result<bool>
 where
@@ -1253,6 +1391,12 @@ where
             let rec = conv.encode(record)?;
             let (rtid, pos) = (rec.tid(), rec.pos());
             if rtid < 0 || pos < 0 {
+                return Ok(true);
+            }
+            // The decoder's range is the group's: the filter sees every record in it.
+            if let Some(flt) = filter
+                && !flt.keep_raw(rec)?
+            {
                 return Ok(true);
             }
             let (beg0, end0) = (pos as u64, crate::raw::endpos(rec) as u64);
@@ -1293,6 +1437,7 @@ fn cram_spans_raw_threaded<F>(
     threads: usize,
     header: &Header,
     spans: &[Span],
+    filter: Option<&crate::filter::RecordFilter>,
     f: &mut F,
 ) -> io::Result<bool>
 where
@@ -1365,15 +1510,28 @@ where
     let pre = |g: &CramGroup, record: &cram::Record<'_>| {
         cram::io::reader::record_intersects(record, g.tid, g.interval)
     };
-    let post = |g: &CramGroup, rec: &[u8]| {
+    let hit = |spans: &[Span], rec: &[u8]| {
         let (rtid, pos) = (rec.tid(), rec.pos());
         if rtid < 0 || pos < 0 {
             return false;
         }
         let (beg0, end0) = (pos as u64, crate::raw::endpos(rec) as u64);
-        span_hit(&spans[g.lo..g.hi], i64::from(rtid), beg0, end0)
+        span_hit(spans, i64::from(rtid), beg0, end0)
     };
-    crate::raw::cram::for_each_threaded_with(&t, next, &pre, &post, f)
+    let Some(flt) = filter else {
+        let post = |g: &CramGroup, rec: &[u8]| hit(&spans[g.lo..g.hi], rec);
+        return crate::raw::cram::for_each_threaded_with(&t, next, &pre, &post, f);
+    };
+    // The decoder's range is the group's: the filter sees every record in it (in order, on
+    // this thread), then the span test.
+    let post = |_: &CramGroup, rec: &[u8]| rec.tid() >= 0 && rec.pos() >= 0;
+    let mut g = |rec: &[u8]| {
+        if !flt.keep_raw(rec)? || !hit(spans, rec) {
+            return Ok(true);
+        }
+        f(rec)
+    };
+    crate::raw::cram::for_each_threaded_with(&t, next, &pre, &post, &mut g)
 }
 
 /// Whether `[beg0, end0)` on `tid` overlaps one of `spans`, which [`merge_spans`] left sorted

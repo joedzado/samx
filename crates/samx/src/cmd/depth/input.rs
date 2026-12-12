@@ -48,36 +48,87 @@ pub struct OpenOpts {
     /// `--input-fmt-option filter=EXPR`: records it rejects are skipped as htslib's `sam_read1`
     /// and `sam_itr_next` skip them (each input evaluates it against its own header).
     pub filter: Option<String>,
-    /// CRAM is read without MAPQ among htslib's required fields (`depth` without `-Q`): the
-    /// decoder gives every record a MAPQ of 40, which is what the filter sees.
-    pub cram_no_mapq: bool,
+    /// What the tool asks htslib to decode of CRAM records (`CRAM_OPT_REQUIRED_FIELDS`, the
+    /// `SAM_*` bits of [`cram_fields`]), which is all an input filter sees of them.
+    pub cram_fields: u32,
 }
 
-/// The input filter on a decoded record as htslib holds it ([`OpenOpts::cram_no_mapq`]).
+/// htslib's `sam_fields` bits for `CRAM_OPT_REQUIRED_FIELDS`.
+pub mod cram_fields {
+    pub const QNAME: u32 = 0x1;
+    pub const FLAG: u32 = 0x2;
+    pub const RNAME: u32 = 0x4;
+    pub const POS: u32 = 0x8;
+    pub const MAPQ: u32 = 0x10;
+    pub const CIGAR: u32 = 0x20;
+    pub const RNEXT: u32 = 0x40;
+    pub const PNEXT: u32 = 0x80;
+    pub const TLEN: u32 = 0x100;
+    pub const SEQ: u32 = 0x200;
+    pub const QUAL: u32 = 0x400;
+}
+
+/// The input filter on a decoded record as htslib holds it: on CRAM, the record `cram_to_bam`
+/// builds from the required fields only ([`OpenOpts::cram_fields`]; `None` elsewhere).
 struct Keep {
     filter: RecordFilter,
-    mapq40: bool,
+    cram_fields: Option<u32>,
     scratch: RecordBuf,
 }
 
 impl Keep {
-    fn new(expr: Option<&str>, h: &Header, mapq40: bool) -> Option<Keep> {
+    fn new(expr: Option<&str>, h: &Header, cram_fields: Option<u32>) -> Option<Keep> {
         Some(Keep {
             filter: RecordFilter::new(expr?, h),
-            mapq40,
+            cram_fields,
             scratch: RecordBuf::default(),
         })
     }
 
     fn keep(&mut self, b: &RecordBuf) -> io::Result<bool> {
-        if !self.mapq40 {
+        let Some(fields) = self.cram_fields else {
             return self.filter.keep_buf(b);
-        }
-        self.scratch.clone_from(b);
-        *self.scratch.mapping_quality_mut() =
-            noodles::sam::alignment::record::MappingQuality::new(40);
+        };
+        cram_required(b, fields, &mut self.scratch);
         self.filter.keep_buf(&self.scratch)
     }
+}
+
+/// The CRAM record htslib's decoder gives when only `fields` (which hold `FLAG`, `RNAME`,
+/// `POS` and `CIGAR`, as depth and coverage ask) are decoded, from the fully decoded `b`:
+/// without `QNAME` the name is `?`; without `MAPQ` a mapped read gets 40 (`cram_decode_seq`'s
+/// default) and an unmapped one 0; without `RNEXT`/`PNEXT`/`TLEN` the mate fields are cleared
+/// (`cram_decode_slice_xref`); without `SEQ` or `QUAL` there are no bases, and without `QUAL`
+/// the qualities are missing (0xFF); there are no tags (`SAM_AUX` is never asked for, so no
+/// `MD`/`NM` either).
+///
+/// Not reproduced: with `RNEXT`/`PNEXT` but not `TLEN` (depth `-s`) htslib leaves the TLEN of a
+/// mate stored apart from its pair 0; here it is the stored one.
+fn cram_required(b: &RecordBuf, fields: u32, out: &mut RecordBuf) {
+    use cram_fields as cf;
+    use noodles::sam::alignment::record::MappingQuality;
+    use noodles::sam::alignment::record_buf::{Data, QualityScores, Sequence};
+    out.clone_from(b);
+    if fields & cf::QNAME == 0 {
+        *out.name_mut() = Some(b"?".into());
+    }
+    if fields & cf::MAPQ == 0 {
+        let unmapped = b.flags().is_unmapped();
+        *out.mapping_quality_mut() = MappingQuality::new(if unmapped { 0 } else { 40 });
+    }
+    if fields & (cf::RNEXT | cf::PNEXT | cf::TLEN) == 0 {
+        *out.mate_reference_sequence_id_mut() = None;
+        *out.mate_alignment_start_mut() = None;
+        *out.template_length_mut() = 0;
+    }
+    if fields & (cf::SEQ | cf::QUAL) == 0 {
+        *out.sequence_mut() = Sequence::default();
+        *out.quality_scores_mut() = QualityScores::default();
+    } else if fields & cf::QUAL == 0 {
+        let n = out.sequence().len();
+        *out.quality_scores_mut() = QualityScores::from(vec![0xffu8; n]);
+    }
+    *out.data_mut() = Data::default();
 }
 
 /// `sam_read1`'s filter loop on a raw record source: the next record `filter` keeps.
@@ -280,7 +331,8 @@ pub struct Input {
     kind: Kind2,
     buf: Vec<u8>,
     need: Need,
-    /// The input filter, for the records read on this thread ([`Kind2::Bam`], [`Kind2::Query`]).
+    /// The input filter, for the records read on this thread ([`Kind2::Bam`]; a [`Kind2::Query`]
+    /// evaluates it itself).
     filter: Option<RecordFilter>,
 }
 
@@ -498,11 +550,12 @@ impl Input {
                     itr.end as u64,
                 )
                 .map_err(open_err)?;
+                // The query evaluates the filter itself (`sam_readrec` reads through it).
                 if threads == 0 {
-                    Kind2::Query(Box::new(
-                        RawBamQuery::new(path, 0, chunks, itr.tid, itr.beg, itr.end)
-                            .map_err(open_err)?,
-                    ))
+                    let mut q = RawBamQuery::new(path, 0, chunks, itr.tid, itr.beg, itr.end)
+                        .map_err(open_err)?;
+                    q.set_filter(filter.clone());
+                    Kind2::Query(Box::new(q))
                 } else {
                     let p = path.to_string();
                     let filter = filter.clone();
@@ -510,9 +563,8 @@ impl Input {
                         move || {
                             let mut q =
                                 RawBamQuery::new(&p, threads, chunks, itr.tid, itr.beg, itr.end)?;
-                            Ok(move |buf: &mut Vec<u8>| {
-                                next_kept(filter.as_ref(), buf, |buf| q.read_record(buf))
-                            })
+                            q.set_filter(filter);
+                            Ok(move |buf: &mut Vec<u8>| q.read_record(buf))
                         },
                         need,
                     )
@@ -548,9 +600,7 @@ impl Input {
                 Ok(true)
             }
             Kind2::Query(q) => {
-                if !next_kept(self.filter.as_ref(), &mut self.buf, |buf| {
-                    q.read_record(buf)
-                })? {
+                if !q.read_record(&mut self.buf)? {
                     return Ok(false);
                 }
                 fill_raw(RawRecord(&self.buf), rec, self.need)?;
@@ -798,7 +848,7 @@ fn feed(
         Keep::new(
             opts.filter.as_deref(),
             h,
-            is_cram.get() && opts.cram_no_mapq,
+            is_cram.get().then_some(opts.cram_fields),
         )
     };
     let result: io::Result<()> = match region {
@@ -888,6 +938,11 @@ fn feed(
                         let result = cramp::run(cram_params(path, &h, opts, span), &mut out);
                         out.finish(result);
                         return;
+                    }
+                    if r.cram_index().is_none() {
+                        // BGZF SAM: the query evaluates the filter itself (`sam_readrec` reads
+                        // through it, so the records around the region are evaluated too).
+                        r.set_filter(keep.take().map(|k| k.filter));
                     }
                     match reg {
                         // Unplaced reads only: depth and coverage skip every one of them.

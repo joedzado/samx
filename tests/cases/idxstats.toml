@@ -1204,3 +1204,11 @@ id = "filter-cram-required-fields"
 args = ["--input-fmt-option", "filter=mapq==40 && mrname==\"*\" && qname==\"?\"", "{in:flagstat/mix.cram}"]
 stdout = "text"
 flags = ["--input-fmt-option"]
+
+# A SAM line htslib's sam_parse1 repairs with a warning (filterfix/rep.sam: RNAME without POS, a
+# mapped read without CIGAR): the filter sees the repaired record, and the warning shows once.
+[[case]]
+id = "filter-sam-repair"
+args = ["--input-fmt-option", "filter=flag.unmap", "{in:filterfix/rep.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]

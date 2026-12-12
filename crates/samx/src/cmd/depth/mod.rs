@@ -1216,8 +1216,20 @@ pub fn run(args: &[String]) -> Result<u8> {
         cram_qual_ff: false,
         hts_pool: nthreads.is_some_and(|n| n > 0),
         filter,
-        // samtools asks CRAM for MAPQ only with -Q.
-        cram_no_mapq: opt.min_mqual == 0,
+        cram_fields: {
+            use input::cram_fields::*;
+            FLAG | RNAME
+                | POS
+                | CIGAR
+                | if opt.remove_overlaps {
+                    QNAME | RNEXT | PNEXT
+                } else {
+                    0
+                }
+                | if opt.min_mqual != 0 { MAPQ } else { 0 }
+                | if opt.min_len != 0 { SEQ } else { 0 }
+                | if opt.min_qual != 0 { QUAL } else { 0 }
+        },
     };
     let mut inputs = Vec::with_capacity(nfiles);
     for i in 0..nfiles {

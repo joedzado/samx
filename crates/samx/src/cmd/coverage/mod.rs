@@ -640,7 +640,10 @@ pub fn run(args: &[String]) -> Result<u8> {
         cram_qual_ff: min_baseq == 0,
         hts_pool: false,
         filter,
-        cram_no_mapq: false,
+        cram_fields: {
+            use input::cram_fields::*;
+            FLAG | RNAME | POS | MAPQ | CIGAR | SEQ | if min_baseq != 0 { QUAL } else { 0 }
+        },
     };
     let mut inputs = Vec::with_capacity(files.len());
     for f in &files {

@@ -1005,13 +1005,16 @@ fn stream_idx(
     out: &mut Out,
 ) -> io::Result<()> {
     let n_targets = header.parsed().reference_sequences().len() as i32;
+    // The query evaluates the filter, as `sam_itr_next` does (on BGZF SAM every record the
+    // iterator reads, not just those it returns).
+    r.set_filter(out.filter.clone());
     let raw = r.query_raw(header, region, |rec| {
         let slot = out.slot();
         let mut data = std::mem::take(&mut slot.data);
         data.clear();
         data.extend_from_slice(rec);
         slot.load(data)?;
-        out.commit_filtered()
+        Ok(out.commit())
     })?;
     if raw {
         return Ok(());
@@ -1024,7 +1027,7 @@ fn stream_idx(
             err = Some(e);
             return Ok(false);
         }
-        out.commit_filtered()
+        Ok(out.commit())
     })?;
     match err {
         Some(e) => Err(e),
