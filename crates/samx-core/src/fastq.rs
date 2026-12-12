@@ -269,6 +269,34 @@ impl From<ParseError> for io::Error {
     }
 }
 
+/// Where a [`Reader`] gets its lines (`hts_getline`).
+pub trait LineRead {
+    /// The next line into `buf` (cleared first), without its `\n` and the `\r` htslib drops;
+    /// `Ok(false)` at EOF (nothing read). `gz_lines`: the text came through BGZF/gzip
+    /// (`bgzf_getline`: a trailing `\r` goes even without a `\n`), else `kgetline2` (only a
+    /// `\r` before the `\n` goes).
+    fn read_line_into(&mut self, buf: &mut Vec<u8>, gz_lines: bool) -> io::Result<bool>;
+}
+
+impl<T: BufRead + ?Sized> LineRead for T {
+    fn read_line_into(&mut self, buf: &mut Vec<u8>, gz_lines: bool) -> io::Result<bool> {
+        buf.clear();
+        let n = self.read_until(b'\n', buf)?;
+        if n == 0 {
+            return Ok(false);
+        }
+        if buf.last() == Some(&b'\n') {
+            buf.pop();
+            if buf.last() == Some(&b'\r') {
+                buf.pop();
+            }
+        } else if gz_lines && buf.last() == Some(&b'\r') {
+            buf.pop();
+        }
+        Ok(true)
+    }
+}
+
 /// Reads FASTQ/FASTA records (`fastq_parse1`) from text that has already been decompressed.
 pub struct Reader<R> {
     inner: R,
@@ -288,7 +316,7 @@ pub struct Reader<R> {
     aux: Vec<u8>,
 }
 
-impl<R: BufRead> Reader<R> {
+impl<R: LineRead> Reader<R> {
     pub fn new(inner: R, kind: Kind, compressed: bool) -> Self {
         Self {
             inner,
@@ -318,20 +346,7 @@ impl<R: BufRead> Reader<R> {
             Which::Name => &mut self.name,
             Which::Line => &mut self.line,
         };
-        buf.clear();
-        let n = self.inner.read_until(b'\n', buf)?;
-        if n == 0 {
-            return Ok(false);
-        }
-        if buf.last() == Some(&b'\n') {
-            buf.pop();
-            if buf.last() == Some(&b'\r') {
-                buf.pop();
-            }
-        } else if self.gz_lines && buf.last() == Some(&b'\r') {
-            buf.pop();
-        }
-        Ok(true)
+        self.inner.read_line_into(buf, self.gz_lines)
     }
 
     /// The next record as a raw BAM record in `rec`: `Ok(true)`, or `Ok(false)` at the end

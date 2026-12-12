@@ -1420,3 +1420,132 @@ stdout_on_error = true
 id = "cram-decode-md0"
 args = ["-n", "5", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
 stdout = "text"
+
+# --input-fmt-option filter=: sam_read1 drops rejected records (FASTA/FASTQ input is not
+# filtered); an expression that fails to evaluate fails the read ("is truncated").
+[[case]]
+id = "in-filter-bam"
+args = ["-h", "0", "-n", "5", "--input-fmt-option", "filter=flag.reverse", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-sam"
+args = ["-h", "2", "-n", "5", "--input-fmt-option", "filter=flag.reverse && mapq>0", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-cram"
+args = ["-T", "{in:head/ref.fa}", "-h", "0", "-n", "5", "--input-fmt-option", "filter=[NM]>0", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-fixups-sam"
+args = ["-h", "0", "-n", "100", "--input-fmt-option", "filter=flag.unmap", "{in:head/fixups.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-fastq-input"
+args = ["-h", "0", "-n", "2", "--input-fmt-option", "filter=flag.reverse", "{in:head/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-headers-only"
+args = ["-h", "2", "--input-fmt-option", "filter=pos>>", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad-bam"
+args = ["-h", "0", "-n", "3", "--input-fmt-option", "filter=pos>>", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad-sam"
+args = ["-h", "1", "-n", "3", "--input-fmt-option", "filter=flag.(", "{in:head/ok.sam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad-cram"
+args = ["-T", "{in:head/ref.fa}", "-h", "0", "-n", "3", "--input-fmt-option", "filter=pos>>", "{in:head/ok.cram}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-T", "-h", "-n", "--input-fmt-option"]
+
+# fastq_* input options on FASTA/FASTQ (hts_open_format applies them).
+[[case]]
+id = "fq-name2"
+args = ["-h", "0", "-n", "3", "--input-fmt-option", "fastq_name2", "{in:head/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "fq-name2-fa"
+args = ["-h", "0", "-n", "100", "--input-fmt-option", "fastq_name2", "{in:head/s.fa}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "fq-casava-barcode"
+args = ["-h", "0", "-n", "100", "--input-fmt-option", "fastq_casava", "--input-fmt-option", "fastq_barcode=OX", "{in:view_fastq/casava.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "fq-aux"
+args = ["-h", "0", "-n", "100", "--input-fmt-option", "fastq_aux=XA,BC", "{in:view_fastq/tags.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "fq-aux-bad-b"
+args = ["-h", "0", "-n", "100", "--input-fmt-option", "fastq_aux", "{in:view_fastq/tags_bad_b.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "fq-umi"
+args = ["-h", "0", "-n", "100", "--input-fmt-option", "fastq_umi=OX,MI", "{in:view_fastq/umi.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "fq-umi-regex"
+args = ["-h", "0", "-n", "100", "--input-fmt-option", "fastq_umi", "--input-fmt-option", "fastq_umi_regex=_([ACGT]+)$", "{in:view_fastq/umi_simple.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "fq-umi-regex-bad"
+args = ["-h", "0", "-n", "3", "--input-fmt-option", "fastq_umi_regex=(", "{in:head/s.fq}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]
+
+[[case]]
+id = "fq-rnum-fa-gz"
+args = ["-h", "0", "-n", "100", "--input-fmt-option", "fastq_rnum", "--input-fmt-option", "fastq_name2", "{in:head/s.fa.gz}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["-h", "-n", "--input-fmt-option"]

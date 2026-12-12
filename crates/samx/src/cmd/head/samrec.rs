@@ -13,6 +13,7 @@
 use noodles::sam;
 use noodles::sam::alignment::RecordBuf;
 use noodles::sam::alignment::record::Flags;
+use samx_core::filter::RecordFilter;
 use samx_core::header::Header;
 
 use crate::cmd::quickcheck::detect::NT16;
@@ -38,6 +39,8 @@ pub struct Parser {
     header: Option<Header>,
     rb: RecordBuf,
     scratch: Vec<u8>,
+    /// The raw BAM record a filter is evaluated on.
+    raw: Vec<u8>,
 }
 
 /// A canonical unsigned decimal (no sign, no leading zeros) up to `max`.
@@ -82,6 +85,7 @@ impl Parser {
             header,
             rb: RecordBuf::default(),
             scratch: Vec::new(),
+            raw: Vec::new(),
         }
     }
 
@@ -254,6 +258,45 @@ impl Parser {
 
     /// [`Parser::format`] without the verbatim shortcut.
     fn format_parsed(&mut self, line: &[u8], out: &mut Vec<u8>) -> Result<(), FormatError> {
+        self.parse(line)?;
+        self.write_parsed(out)
+    }
+
+    /// `sam_read1` with `--input-fmt-option filter=`: parse `line` (htslib's log lines
+    /// included), then evaluate `filter` on the record as htslib holds it (all 16 FLAG bits).
+    /// [`Parser::format_passed`] then prints a record that passes.
+    pub fn passes(&mut self, line: &[u8], filter: &RecordFilter) -> Result<bool, FormatError> {
+        use noodles::sam::alignment::io::Write as _;
+        self.parse(line)?;
+        let header = self.header.as_ref().ok_or(FormatError::Other)?;
+        self.raw.clear();
+        let mut w = noodles::bam::io::Writer::from(std::mem::take(&mut self.raw));
+        w.write_alignment_record(header.parsed(), &self.rb)
+            .map_err(|_| FormatError::Other)?;
+        let mut raw = w.into_inner();
+        raw.drain(..4);
+        if let Some(text_flag) = samx_core::samline::text_flag(&self.scratch) {
+            let full = text_flag | self.rb.flags().bits();
+            raw[14..16].copy_from_slice(&full.to_le_bytes());
+        }
+        let keep = filter.keep_raw(&raw).map_err(|_| FormatError::Other);
+        self.raw = raw;
+        keep
+    }
+
+    /// The SAM text of the line [`Parser::passes`] accepted (with `\n`) appended to `out`.
+    pub fn format_passed(&mut self, line: &[u8], out: &mut Vec<u8>) -> Result<(), FormatError> {
+        if self.verbatim(line) {
+            out.extend_from_slice(line);
+            out.push(b'\n');
+            return Ok(());
+        }
+        self.write_parsed(out)
+    }
+
+    /// `sam_parse1` of one line into `self.rb` (htslib's repairs applied), the line with
+    /// htslib's reference names in `self.scratch`.
+    fn parse(&mut self, line: &[u8]) -> Result<(), FormatError> {
         // htslib's verdict and log lines, with its name lookup (an `AN` alternative included).
         let names = &self.names;
         sam::io::reader::record_buf::sam_parse1(line, self.refs.len(), &|n| names.get(n).copied())
@@ -314,6 +357,14 @@ impl Parser {
         for b in rb.sequence_mut().as_mut().iter_mut() {
             *b = NT16_STR[usize::from(NT16[usize::from(*b)])];
         }
+        Ok(())
+    }
+
+    /// The SAM text of the record [`Parser::parse`] read, appended to `out`.
+    fn write_parsed(&self, out: &mut Vec<u8>) -> Result<(), FormatError> {
+        let header = self.header.as_ref().ok_or(FormatError::Other)?;
+        let rb = &self.rb;
+        let flags = rb.flags();
         let start = out.len();
         samx_core::format::format_record(header, rb, out).map_err(|_| FormatError::Other)?;
         // The FLAG bits noodles dropped.

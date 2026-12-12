@@ -100,10 +100,15 @@ Status: proposed, not yet approved.
 A valid htsget redirect is not followed (JSON parsing and multipart reads are not implemented);
 only the invalid-redirect case is tested. Status: proposed, not yet approved.
 
-### `head`: some `--input-fmt-option`s when reading records
-`filter`, CRAM `decode_md` / `required_fields` and the `fastq_*` options are refused with
-"not supported yet" and exit 1 when `head` reads records, instead of producing different output.
-Status: proposed, not yet approved.
+### CRAM `required_fields` (`head --input-fmt-option required_fields=N`, `view -c`)
+samtools tells the CRAM decoder to skip fields (`head` with `required_fields=N`; `view -c` sets
+`CRAM_OPT_REQUIRED_FIELDS` from its own options, e.g. only `FLAG` for a plain `-c`) and prints or
+filters stand-ins for them. samx decodes every field. So `head` prints the real names, bases,
+qualities and tags, and a `view -c` whose `--input-fmt-option filter=` reads a field samtools
+skipped counts the real values (samtools: `view -c --input-fmt-option 'filter=[NM]>0'` on a CRAM
+counts 0, as it does not decode tags). Filters on fields samtools decodes (e.g. `flag`) agree.
+Status: approved for `head` (Ravi: keep decoding everything); `view -c` follows the same rule,
+proposed.
 
 ### `quickcheck` / `head`: `-@` on a truncated BGZF file
 htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.

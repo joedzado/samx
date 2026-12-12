@@ -253,7 +253,14 @@ pub(super) fn run(
     hash.warn_unknown(only_filtered, &ctx.names);
     let raw = matches!(format, Format::Bam | Format::Cram);
     let fail_read = |e: io::Error| {
-        if noodles::sam::samx_log::is_reported(&e) {
+        if samx_core::filter::as_filter_error(&e).is_some() {
+            // `filter=` failed (htslib printed why); `print_error_errno` shows the `ENOENT`
+            // left from loading the index.
+            error(format!(
+                "error reading file \"{}\": No such file or directory",
+                ctx.s.fn_in
+            ));
+        } else if noodles::sam::samx_log::is_reported(&e) {
             error(format!("error reading file \"{}\"", ctx.s.fn_in));
         } else if e.kind() != io::ErrorKind::Other || !e.to_string().is_empty() {
             error(format!(

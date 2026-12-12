@@ -1,5 +1,5 @@
 subcommand = "view"
-in_scope_flags = ["-b", "-1", "-u", "-h", "-H", "--no-header", "-c", "--save-counts", "-o", "-O", "--output-fmt-option", "-U", "-p", "--remove-ur", "-t", "-T", "-M", "--region-file", "-L", "-N", "-r", "-R", "-n", "-d", "-D", "-q", "-l", "-m", "-e", "-f", "-F", "--rf", "-G", "--subsample", "--subsample-seed", "-s", "--add-flags", "--remove-flags", "-x", "--keep-tag", "--no-PG", "-@", "-S"]
+in_scope_flags = ["-b", "-1", "-u", "-h", "-H", "--no-header", "-c", "--save-counts", "-o", "-O", "--output-fmt-option", "-U", "-p", "--remove-ur", "-t", "-T", "-M", "--region-file", "-L", "-N", "-r", "-R", "-n", "-d", "-D", "-q", "-l", "-m", "-e", "-f", "-F", "--rf", "-G", "--subsample", "--subsample-seed", "-s", "--add-flags", "--remove-flags", "-x", "--keep-tag", "--no-PG", "-@", "-S", "--input-fmt-option"]
 
 [[case]]
 id = "sam-default"
@@ -1291,3 +1291,99 @@ stdout = "sam"
 id = "crlf-N"
 args = ["-N", "{in:view/names_crlf.txt}", "{in:view/mix.sam}"]
 stdout = "sam"
+
+[[case]]
+# --input-fmt-option filter=: sam_read1 / sam_itr_next drop rejected records before view's own
+# filters (and --save-counts) see them; FASTA/FASTQ input is not filtered.
+id = "in-filter-bam"
+args = ["--no-PG", "--input-fmt-option", "filter=flag.reverse", "{in:head/ok.bam}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-sam-c"
+args = ["-c", "--input-fmt-option", "filter=flag.reverse", "{in:head/ok.sam}"]
+stdout = "text"
+flags = ["-c", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-cram"
+args = ["--no-PG", "-T", "{in:head/ref.fa}", "--input-fmt-option", "filter=[NM]>0", "{in:head/ok.cram}"]
+flags = ["-T", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-cram-c"
+args = ["-c", "-T", "{in:head/ref.fa}", "--input-fmt-option", "filter=flag.reverse", "{in:head/ok.cram}"]
+stdout = "text"
+flags = ["-c", "-T", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-with-e"
+args = ["-c", "-e", "mapq>=30", "--input-fmt-option", "filter=flag.reverse", "{in:head/ok.bam}"]
+stdout = "text"
+flags = ["-c", "-e", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-last-wins"
+args = ["-c", "--input-fmt-option", "filter=pos>>", "--input-fmt-option", "filter=flag.reverse", "{in:head/ok.bam}"]
+stdout = "text"
+flags = ["-c", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-region"
+args = ["--no-PG", "--input-fmt-option", "filter=pos>150", "{in:view/sorted.bam}", "ref1", "ref2"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-multi-region"
+args = ["-c", "-M", "--input-fmt-option", "filter=pos>150", "{in:view/sorted.bam}", "ref1:100-200", "ref1:150-300", "ref2"]
+stdout = "text"
+flags = ["-c", "-M", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-save-counts"
+args = ["--save-counts", "{out:cnt.json}", "-F", "4", "-o", "{out:o.sam}", "--input-fmt-option", "filter=flag.reverse", "{in:head/ok.sam}"]
+stdout = "none"
+files = [{ name = "cnt.json", compare = "text" }, { name = "o.sam", compare = "none" }]
+flags = ["--save-counts", "-F", "-o", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-fastq-input"
+args = ["--no-PG", "--input-fmt-option", "filter=flag.reverse", "{in:head/s.fq}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad"
+args = ["-c", "--input-fmt-option", "filter=pos>>", "{in:head/ok.bam}"]
+stdout = "text"
+flags = ["-c", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad-sam"
+args = ["--no-PG", "--input-fmt-option", "filter=flag.(", "{in:head/ok.sam}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad-region"
+args = ["--no-PG", "--input-fmt-option", "filter=flag.(", "{in:view/sorted.bam}", "ref1"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad-multi"
+args = ["-c", "-M", "--input-fmt-option", "filter=[NM]+(1", "{in:view/sorted.bam}", "ref1:1-50", "ref2"]
+stdout = "text"
+flags = ["-c", "-M", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-pairs"
+args = ["--no-PG", "-P", "--input-fmt-option", "filter=pos>150", "{in:view/sorted.bam}", "ref2"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad-pairs"
+args = ["--no-PG", "-P", "--input-fmt-option", "filter=flag.(", "{in:view/sorted.bam}", "ref2"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad-cram"
+args = ["--no-PG", "-T", "{in:head/ref.fa}", "--input-fmt-option", "filter=[NM]+(1", "{in:head/ok.cram}"]
+flags = ["-T", "--input-fmt-option"]

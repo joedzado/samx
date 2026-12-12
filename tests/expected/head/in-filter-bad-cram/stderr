@@ -1,0 +1,2 @@
+[E::sam_passes_filter] Couldn't process filter expression
+samtools head: "/data/small/head/ok.cram" is truncated
