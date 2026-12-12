@@ -467,3 +467,16 @@ stdout = "text"
 id = "cram-sq-len"
 args = ["--no-PG", "-r", "@RG\tID:x", "-O", "sam", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
 stdout = "text"
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>1901", "-R", "grpA", "{in:addreplacerg/reads.sam}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-cram"
+args = ["--input-fmt-option", "filter=pos>1901", "-R", "grpA", "{in:addreplacerg/reads.cram}"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "-R", "grpA", "{in:addreplacerg/reads.bam}"]

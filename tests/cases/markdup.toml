@@ -506,3 +506,20 @@ stdout = "text"
 id = "cram-sq-len"
 args = ["--no-PG", "-O", "sam", "--reference", "{in:cramr/ref.fa}", "{in:cramr/mc.cram}", "-"]
 stdout = "text"
+
+[[case]]
+id = "filt-bam"
+args = ["--input-fmt-option", "filter=pos>2860", "-O", "sam", "{in:markdup/dups.bam}", "-"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "-O", "sam", "{in:markdup/dups.bam}", "-"]
+
+[[case]]
+id = "filt-reject-all"
+args = ["--input-fmt-option", "filter=pos>99999", "-O", "sam", "{in:markdup/dups.bam}", "-"]
+
+[[case]]
+id = "filt-tail"
+args = ["--input-fmt-option", "filter=pos>0", "-O", "sam", "{in:merge/a.bam}", "-"]

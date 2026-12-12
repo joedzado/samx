@@ -62,6 +62,9 @@ pub struct SortConfig {
     pub reference: Option<PathBuf>,
     /// htslib `CRAM_OPT_DECODE_MD` (`--input-fmt-option decode_md`): MD/NM generated for CRAM.
     pub decode_md: bool,
+    /// `--input-fmt-option filter=EXPR` (the last one): applied to the input's records only (not
+    /// to the temporary runs sort reads back).
+    pub filter_expr: Option<String>,
     pub order: SortOrder,
     /// `-m` per thread.
     pub max_mem: usize,
@@ -183,6 +186,14 @@ struct Ctx<'a> {
     io_threads: usize,
 }
 
+/// The expression of the last `filter=` among `--input-fmt-option` settings.
+pub fn filter_expr<'a>(opts: impl IntoIterator<Item = (&'a str, &'a str)>) -> Option<String> {
+    opts.into_iter()
+        .filter(|(n, _)| n.eq_ignore_ascii_case("filter"))
+        .last()
+        .map(|(_, v)| v.to_string())
+}
+
 /// Run `samtools sort` with `cfg`.
 pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
     let n_threads = cfg.threads.max(1);
@@ -205,6 +216,11 @@ pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
             }
         };
     input.set_decode_md(cfg.decode_md);
+    input.set_filter(
+        cfg.filter_expr
+            .as_deref()
+            .map(|e| crate::filter::RecordFilter::new(e, &header)),
+    );
     let large_pos = header
         .parsed()
         .reference_sequences()

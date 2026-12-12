@@ -484,3 +484,24 @@ stdout = "samstats"
 id = "crlf-bed"
 args = ["-S", "-t", "50", "-d", "1,20,100", "{in:amplicon/ac_test_crlf.bed}", "{in:amplicon/1_hard_clipped.expected.sam}", "{in:amplicon/1_soft_clipped.expected.sam}"]
 stdout = "samstats"
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>150", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+stdout = "samstats"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-cram"
+args = ["--input-fmt-option", "filter=pos>901", "--reference", "{in:amplicon/edge/ref.fa}", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.cram}"]
+stdout = "samstats"
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:amplicon/ac_test.bed}", "{in:amplicon/1_test_data.sam}"]
+stdout = "samstats"
+
+[[case]]
+id = "filt-bad-bam"
+args = ["--input-fmt-option", "filter=flag.(", "{in:amplicon/edge/edge.bed}", "{in:amplicon/edge/edge.bam}"]
+stdout = "samstats"

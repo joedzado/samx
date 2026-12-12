@@ -1,0 +1,26 @@
+[bam_fillmd1] different MD for read 'r013': '?' -> '7C2T13^GCCT22'
+[bam_fillmd1] different NM for read 'r014': 1 -> 2
+[bam_fillmd1] different NM for read 'r018': 0 -> 1
+[bam_fillmd1] different MD for read 'r018': '50' -> '36A3'
+[bam_fillmd1] different NM for read 'r019': 99 -> 0
+[bam_fillmd1] different MD for read 'r019': '0A0' -> '40'
+[bam_fillmd1] different NM for read 'r020': 0 -> 3
+[bam_fillmd1] different MD for read 'r021': '?' -> '21C15A12'
+[bam_fillmd1] different NM for read 'r022': 1 -> 2
+[W::sam_parse1] mapped query must have a CIGAR; treated as unmapped
+[bam_fillmd1] different MD for read 'r026': '50' -> '48'
+[bam_fillmd1] different NM for read 'r027': 99 -> 2
+[bam_fillmd1] different MD for read 'r027': '0A0' -> '24G4T20'
+[bam_fillmd1] different NM for read 'r028': 0 -> 11
+[bam_fillmd1] different MD for read 'r029': '?' -> '12G14G2A4'
+[bam_fillmd1] different NM for read 'r030': 1 -> 0
+[bam_fillmd1] different NM for read 'r034': 0 -> 1
+[bam_fillmd1] different MD for read 'r034': '50' -> '14C25'
+[bam_fillmd1] different NM for read 'r035': 99 -> 2
+[bam_fillmd1] different MD for read 'r035': '0A0' -> '28G4A11'
+[bam_fillmd1] different MD for read 'r050': '50' -> '45'
+[bam_fillmd1] different NM for read 'r051': 99 -> 1
+[bam_fillmd1] different MD for read 'r051': '0A0' -> '23C26'
+[bam_fillmd1] different NM for read 'r052': 0 -> 2
+[bam_fillmd1] different MD for read 'r053': '?' -> '20A25C3'
+[bam_fillmd1] different NM for read 'r054': 1 -> 5

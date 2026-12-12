@@ -1889,3 +1889,20 @@ id = "cram-sq-len"
 args = ["--no-PG", "--output-fmt", "sam", "-f", "%!.%.", "-u", "{out:noRG.sam}", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
 stdout = "text"
 files = [{ name = "g1.sam", compare = "text" }, { name = "noRG.sam", compare = "text" }]
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>101", "{in:split/rg.sam}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-cram"
+args = ["--input-fmt-option", "filter=pos>101", "{in:split/rg.cram}"]
+stdout = "text"
+files = [{ name = "rg_0.bam", compare = "bam" }, { name = "rg_1.bam", compare = "bam" }, { name = "rg_2.bam", compare = "bam" }]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:split/rg.bam}"]

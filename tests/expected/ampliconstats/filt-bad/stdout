@@ -1,0 +1,13 @@
+# Summary statistics, used for scaling the plots.
+SS	Samtools version: 1.25
+SS	Command line: ampliconstats --input-fmt-option filter=pos>> /data/small/amplicon/ac_test.bed /data/small/amplicon/1_test_data.sam
+SS	Number of files:	1
+SS	Number of amplicons:	vir1	2
+SS	Reference length:	vir1	800
+SS	End of summary
+# Amplicon locations from BED file.
+# LEFT/RIGHT are <start>-<end> format and comma-separated for alt-primers.
+#
+# AMPLICON	REF	NUMBER	LEFT	RIGHT
+AMPLICON	vir1	1	31-54	386-410
+AMPLICON	vir1	2	321-342	705-726

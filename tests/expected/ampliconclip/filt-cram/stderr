@@ -1,0 +1,11 @@
+COMMAND: samtools ampliconclip --input-fmt-option filter=pos>901 --reference /data/small/amplicon/edge/ref.fa -O sam -b /data/small/amplicon/edge/edge.bed /data/small/amplicon/edge/edge.cram
+TOTAL READS: 266
+TOTAL CLIPPED: 230
+FORWARD CLIPPED: 103
+REVERSE CLIPPED: 127
+BOTH CLIPPED: 0
+NOT CLIPPED: 20
+EXCLUDED: 16
+FILTERED: 0
+FAILED: 0
+WRITTEN: 266

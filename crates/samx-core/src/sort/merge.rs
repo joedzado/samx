@@ -38,6 +38,8 @@ pub struct MergeConfig {
     pub reference: Option<PathBuf>,
     /// htslib `CRAM_OPT_DECODE_MD` (`--input-fmt-option decode_md`): MD/NM generated for CRAM.
     pub decode_md: bool,
+    /// `--input-fmt-option filter=EXPR` (the last one): applied to every input's records.
+    pub filter_expr: Option<String>,
     pub order: SortOrder,
     /// Output name as given (`-` is stdout; may carry `##idx##<index>`).
     pub output: String,
@@ -81,6 +83,56 @@ enum Msg {
 }
 
 const BATCH_BYTES: usize = 1 << 17;
+
+/// With an input filter the readers take turns at their first record (samtools reads the first
+/// record of each input in order and stops at the first that fails, so a failing filter
+/// expression is reported once, for the first input, not once per reader thread).
+struct Gate {
+    turn: std::sync::Mutex<usize>,
+    cv: std::sync::Condvar,
+}
+
+const GATE_ABORT: usize = usize::MAX;
+
+/// One reader's place in the [`Gate`]: dropped (or `abort`ed) without `pass` closes the gate.
+struct Turn {
+    gate: std::sync::Arc<Gate>,
+    i: usize,
+    done: bool,
+}
+
+impl Turn {
+    /// Wait for this input's turn; false when an earlier input already failed.
+    fn wait(&self) -> bool {
+        let mut t = self.gate.turn.lock().unwrap_or_else(|e| e.into_inner());
+        while *t != self.i && *t != GATE_ABORT {
+            t = self.gate.cv.wait(t).unwrap_or_else(|e| e.into_inner());
+        }
+        *t == self.i
+    }
+
+    /// The first record (or the end of the input) was read: the next input may go.
+    fn pass(&mut self) {
+        if !self.done {
+            self.done = true;
+            let mut t = self.gate.turn.lock().unwrap_or_else(|e| e.into_inner());
+            if *t == self.i {
+                *t = self.i + 1;
+            }
+            self.gate.cv.notify_all();
+        }
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        if !self.done {
+            let mut t = self.gate.turn.lock().unwrap_or_else(|e| e.into_inner());
+            *t = GATE_ABORT;
+            self.gate.cv.notify_all();
+        }
+    }
+}
 
 struct Batcher {
     buf: Vec<u8>,
@@ -129,6 +181,8 @@ fn reader_thread(
     index: Option<String>,
     reference: Option<PathBuf>,
     decode_md: bool,
+    filter_expr: Option<String>,
+    mut turn: Option<Turn>,
     threads: usize,
     hdr_tx: SyncSender<Result<Header, OpenError>>,
     start_rx: Receiver<Option<Query>>,
@@ -142,6 +196,10 @@ fn reader_thread(
         }
     };
     input.set_decode_md(decode_md);
+    let filter = filter_expr
+        .as_deref()
+        .map(|e| crate::filter::RecordFilter::new(e, &header));
+    input.set_filter(filter.clone());
     if input.is_unrecognised() {
         let _ = hdr_tx.send(Err(OpenError::Header));
         return;
@@ -161,14 +219,20 @@ fn reader_thread(
             if tx.send(Msg::Ready).is_err() {
                 return;
             }
-            let res = input.for_each(
-                &header,
-                |rec| {
-                    if batcher.push(rec) { Ok(()) } else { Err(()) }
-                },
-            );
+            if turn.as_ref().is_some_and(|t| !t.wait()) {
+                return;
+            }
+            let res = input.for_each(&header, |rec| {
+                if let Some(t) = turn.as_mut() {
+                    t.pass();
+                }
+                if batcher.push(rec) { Ok(()) } else { Err(()) }
+            });
             match res {
                 Ok(()) => {
+                    if let Some(t) = turn.as_mut() {
+                        t.pass();
+                    }
                     if batcher.flush() {
                         let _ = tx.send(Msg::End);
                     }
@@ -196,6 +260,7 @@ fn reader_thread(
             let mut ir = match opened {
                 Ok(mut ir) => {
                     ir.set_decode_md(decode_md);
+                    ir.set_filter(filter);
                     ir
                 }
                 Err(_) => {
@@ -204,6 +269,9 @@ fn reader_thread(
                 }
             };
             if tx.send(Msg::Ready).is_err() {
+                return;
+            }
+            if turn.as_ref().is_some_and(|t| !t.wait()) {
                 return;
             }
             let parsed = header.parsed().clone();
@@ -228,6 +296,9 @@ fn reader_thread(
                     failed = Some(e);
                     return Ok(false);
                 }
+                if let Some(t) = turn.as_mut() {
+                    t.pass();
+                }
                 Ok(batcher.push(&rec))
             };
             let res = match &q {
@@ -239,6 +310,9 @@ fn reader_thread(
             }
             match failed {
                 None => {
+                    if let Some(t) = turn.as_mut() {
+                        t.pass();
+                    }
                     if batcher.flush() {
                         let _ = tx.send(Msg::End);
                     }
@@ -472,6 +546,12 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
     // `-@` is one pool in samtools; here each input already inflates on its own thread, so
     // inputs get extra inflate workers only when there are fewer inputs than threads.
     let in_threads = (cfg.threads / cfg.inputs.len().max(1)).max(1);
+    let gate = cfg.filter_expr.as_ref().map(|_| {
+        std::sync::Arc::new(Gate {
+            turn: std::sync::Mutex::new(0),
+            cv: std::sync::Condvar::new(),
+        })
+    });
     for (i, path) in cfg.inputs.iter().enumerate() {
         let (hdr_tx, hdr_rx) = mpsc::sync_channel(1);
         let (start_tx, start_rx) = mpsc::sync_channel(1);
@@ -485,11 +565,26 @@ pub fn merge(cfg: &MergeConfig) -> Result<(), SortError> {
             cfg.reference.clone(),
         );
         let decode_md = cfg.decode_md;
+        let filter_expr = cfg.filter_expr.clone();
+        let turn = gate.as_ref().map(|g| Turn {
+            gate: g.clone(),
+            i,
+            done: false,
+        });
         std::thread::Builder::new()
             .name(format!("merge-in-{i}"))
             .spawn(move || {
                 reader_thread(
-                    p, idx, reference, decode_md, in_threads, hdr_tx, start_rx, tx,
+                    p,
+                    idx,
+                    reference,
+                    decode_md,
+                    filter_expr,
+                    turn,
+                    in_threads,
+                    hdr_tx,
+                    start_rx,
+                    tx,
                 )
             })
             .map_err(|e| SortError::sort(format!("Out of memory: {e}")))?;

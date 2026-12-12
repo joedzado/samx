@@ -1,0 +1,4 @@
+@HD	VN:1.4	SO:unsorted	GO:query
+@SQ	SN:contig_000000000	LN:11391
+@SQ	SN:contig_000000008	LN:29043
+@PG	ID:samtools	PN:samtools	VN:1.25	CL:samtools collate --input-fmt-option filter=pos>> --output-fmt=sam -O /data/small/collate/fast_collate.sam
