@@ -48,6 +48,13 @@ samx --version
 - Pipe binary output (BAM, `-u`) through `cmd.exe` or PowerShell 7.4+. Windows PowerShell 5.1
   re-encodes piped bytes as text and corrupts BAM; use `-o FILE` there.
 - Text inputs with Windows line endings (CRLF) are read as samtools reads them on Linux.
+
+## Using it on macOS
+- Apple Silicon and Intel builds pass the same 8510-case suite as Linux and Windows (one case that
+  needs ~62 GB of RAM, as in samtools, was left out on a 48 GB Mac).
+- `/dev/stdin` behaves as on Linux: when stdin is a file, each open reads it from the start, so an
+  input samtools opens twice (bedcov, a `-b`/`-f` file list naming `/dev/stdin` twice) works as on
+  Linux (macOS itself would make every open share one position).
 - Messages match Linux's: `No such file or directory`, not Windows' own error text.
 
 ## Build and verify
@@ -72,5 +79,8 @@ macOS and Linux binaries with shell and PowerShell installers. It runs only when
 Nothing is published yet.
 
 ## License
-MIT OR Apache-2.0. Test data under `tests/data/small/` comes from samtools and htslib (MIT/Expat);
+MIT OR Apache-2.0. samx contains code ported from samtools, htslib and htscodecs (MIT/Expat and
+Modified BSD, Genome Research Ltd.) and links Rust crates under their own licenses, including
+noodles (MIT); the notices are in `THIRD_PARTY_LICENSES.md`, which every release archive includes.
+Test data under `tests/data/small/` comes from samtools and htslib (MIT/Expat);
 their licenses are alongside the files.

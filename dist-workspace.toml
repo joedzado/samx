@@ -14,3 +14,6 @@ installers = ["shell", "powershell"]
 targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu"]
 install-path = "CARGO_HOME"
 install-updater = false
+# Shipped in every archive next to README and LICENSE-*: notices for ported samtools/htslib code
+# and linked crates (regenerate with scripts/third_party_notices.py after Cargo.lock changes).
+include = ["THIRD_PARTY_LICENSES.md"]
