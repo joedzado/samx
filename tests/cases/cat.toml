@@ -11,7 +11,7 @@
 # CRAM output (cram_cat): the cram-* cases at the end, on the *_nr.cram fixtures (make_cram.sh;
 # written with no_ref=1 so the outputs decode without a reference). They compare decoded records.
 # Not covered: ebuf of a header-only BAM without EOF block (samtools writes uninitialised bytes);
-# CRAM 2.1/4.0 inputs (samx's CRAM writer writes 3.0/3.1 only: samx exits 1); RG renumbering of
+# CRAM 4.0 inputs (samx cannot write CRAM 4.0: samx exits 1); RG renumbering of
 # no_ref or lossy-name inputs (samtools rewrites the preservation map and its output no longer
 # decodes; samx keeps the input's map, see KNOWN_DIFFERENCES.md): renumbered inputs embed their
 # reference (*_er.cram).
