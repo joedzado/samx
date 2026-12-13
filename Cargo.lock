@@ -665,7 +665,7 @@ dependencies = [
 
 [[package]]
 name = "samx"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "crossterm",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "samx-core"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "crc32fast",
  "flate2",
