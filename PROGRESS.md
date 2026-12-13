@@ -26,7 +26,12 @@ Decisions and version (2026-12-13, Ravi "I am okay with your recommendations, pl
 all 8 proposed KNOWN_DIFFERENCES entries approved and numbered 7-14 (no proposed entries remain);
 markdup keeps reproducing samtools' filter= end-of-file quirk (the last rejected record is
 processed); version 0.1.0. Kept as before: the repo stays private, noodles patches stay vendored
-(not offered upstream), nothing is published. Release dry run on Actions: see below.
+(not offered upstream), nothing is published. Release dry run on Actions (cargo-dist, tag
+`dry-run`, no release or tag created): the first run built Linux and both Macs but the Windows checkout
+failed on `fuzz/seeds/import/aux` (a reserved file name on Windows; renamed `aux-tags`); the second
+run (b75ac3d8) passed on all four targets plus the shell/PowerShell installers. The Windows zip holds
+samx.exe (12.7 MB), README, LICENSE-* and THIRD_PARTY_LICENSES.md. Note: the source tarball is 90 MB
+(it includes tests/).
 
 Input filter (2026-12-12/13, Ravi "Yes, fix head", then "fix in all commands"): `--input-fmt-option
 filter=EXPR` now works in every command samtools applies it to (it was ignored by `view` and refused
