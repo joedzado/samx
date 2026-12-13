@@ -5,6 +5,13 @@ handles it, approval status.
 
 ## Approved
 
+### 1. `@PG` line identity (Ravi, 2026-12-11)
+samx adds `@PG ID:samx PN:samx VN:<samx version> CL:samx …` where samtools adds
+`ID:samtools PN:samtools VN:1.25 CL:samtools …`. Presenting samx output as samtools would be
+misleading provenance. The harness replaces any `@PG` line added by the tool under test with a
+marker, so the line's presence and position are still checked but its content is not.
+Status: approved by Ravi (2026-12-11).
+
 ### 2. Where samtools crashes or hangs, samx exits with a clean error (Ravi, 2026-12-06)
 For inputs on which samtools 1.25 segfaults, aborts or never terminates, samx prints an error message
 and exits 1, the code samtools uses for similar bad input it does handle. Such inputs are left out of
@@ -54,101 +61,6 @@ the case suites; each is listed here with samtools' behaviour:
   write stats to FILE: <reason>, which samtools crashes on`, exit 1 (after writing the reads, as
   samtools does). Both tested in `crates/samx/tests/ampliconclip_crash.rs`.
 
-### 1. `@PG` line identity (Ravi, 2026-12-11)
-samx adds `@PG ID:samx PN:samx VN:<samx version> CL:samx …` where samtools adds
-`ID:samtools PN:samtools VN:1.25 CL:samtools …`. Presenting samx output as samtools would be
-misleading provenance. The harness replaces any `@PG` line added by the tool under test with a
-marker, so the line's presence and position are still checked but its content is not.
-Status: approved by Ravi (2026-12-11).
-
-### 6. stderr in 10 cases (Ravi, 2026-12-11)
-Every case's stderr must match samtools byte for byte after normalization (data and output paths,
-`COMMAND:` program name, collate's pid temp name), except the cases listed in
-`tests/stderr_known.txt`, where samx cannot reproduce samtools' messages:
-- samtools' thread pool decides the order or wording (calmd `threads-bytes`, consensus
-  `in-edge_sam_gz-fasta-thr`, fixmate_cram `threads2`, stats `rich-cram-threads1`/`3`, view_cram
-  `threads4-small-slices`): which worker reports a failure first, and how often encoders retry.
-- reheader in-place "New header will not fit" sizes count samx's own `@PG` line (#1).
-- Temp-file names that contain a process id, time or temp directory (reheader `command-fails`,
-  markdup `supp-tmp-bad-dir`).
-`verify run` reports these cases' stderr differences without failing them, and says when one of
-them starts matching so it can be removed from the list.
-Status: approved by Ravi (2026-12-11).
-
-## Proposed (awaiting Ravi)
-
-### `stats` / `ampliconstats`: input and output directories on the command line line
-`samtools stats` and `samtools ampliconstats` print their own (permuted) argv ("# The command
-line was:" / "SS<tab>Command line:"). samx prints the same argv, but the reference run
-happens inside the container, so data paths differ. The `samstats` comparison replaces the
-directory part of input paths (`…/small/` → `<in>/`) and of per-case output paths
-(`…/files/` → `<out>/`) on that one line; everything else, including the program/version line, is
-byte-identical. Harness-only, samx's behaviour does not differ.
-Status: proposed, not yet approved.
-
-### `stats -S`: split order after the record buffer grows
-samtools keys its `-S` hash by pointers into the reused `bam1_t` data buffer. While that buffer
-does not grow (the first record is the longest), samx reproduces the hash (FNV-1a, same buckets)
-and so writes the split files in the same order with the same contents. When a later record is
-longer, htslib reallocates the buffer and the hash keys point into freed memory: samtools then
-reads whatever the allocator left there (undefined behaviour, glibc-dependent), which can merge or
-reorder groups. samx keeps comparing the emulated buffer in place. Cases only use inputs whose
-first record is the longest.
-Status: proposed, not yet approved.
-
-### `head` / `quickcheck`: htsget redirects
-A valid htsget redirect is not followed (JSON parsing and multipart reads are not implemented);
-only the invalid-redirect case is tested. Status: proposed, not yet approved.
-
-### CRAM `required_fields`: samx decodes every field
-htslib decodes only the CRAM data series a `required_fields` mask asks for and leaves stand-ins in
-the others (for example MAPQ 40, POS 1 and SEQ `*` with `--input-fmt-option required_fields=3`),
-which commands then print, count or filter on. samx accepts the option and decodes every field, so
-records are the real ones. The same applies where samtools sets the mask itself: `view -c` on a
-CRAM decodes only what view's own options need (just FLAG for a plain `-c`), so a
-`--input-fmt-option filter=` that reads another field sees stand-ins there (`filter=[NM]>0` counts
-0) and the real values in samx. Filters on fields samtools decodes (e.g. `flag`) agree. No case
-covers the differing results. `flagstat` and `idxstats` instead give the filter the same partly
-decoded CRAM record htslib does (name `?`, no CIGAR, bases, qualities or tags, MAPQ 40 under
-`idxstats`), except positions: htslib sets every record's position to its container's start, samx
-leaves it unset, so filters on `pos`, `mpos`, `tlen` or `endpos` there count differently.
-`depth` and `coverage` give the filter htslib's stand-ins too (name `?`, MAPQ 40 or 0, no tags,
-no bases or qualities unless an option needs them), except that `depth -s` keeps a detached
-mate's stored TLEN where htslib has 0.
-Status: approved for the `required_fields` option (Ravi, 2026-12-12: keep decoding everything);
-the `view -c`, `flagstat`, `idxstats` and `depth -s` + `filter=` consequences are proposed.
-
-### `--input-fmt-option filter=`: which records outside a region are evaluated
-htslib evaluates the filter on every record an index iterator reads, including records next to
-the region that it then drops; an expression that cannot be evaluated on one of them fails the
-command, and an absent-tag lookup there changes the errno text of a later error. samx evaluates
-the same records in the tested cases (BAM, BGZF SAM, CRAM, one or several regions) but differs at
-the edges: CRAM `-M` evaluates every record between the first and last region of a reference
-(htslib starts a new range when the index chunks are not neighbours), `mpileup`/`bedcov` BAM
-regions stop at the chunk end after a rejected record (htslib reads on), and zero-length
-alignments at a CRAM range edge may be included differently. The records returned never differ.
-No case covers these edges. Status: proposed, not yet approved.
-
-### `quickcheck` / `head`: `-@` on a truncated BGZF file
-htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
-Status: proposed, not yet approved.
-
-### `cat` CRAM output: RG renumbering keeps the input's preservation map
-When `samtools cat` renumbers the read group of a single-`@RG` CRAM input (`cram_transcode_rg`),
-htslib re-encodes the compression header's preservation map from scratch: `RN` (read names stored)
-becomes 1 and the `RR` ("reference required: no") entry of `no_ref` / embedded-reference
-containers is dropped. Containers of `no_ref` or lossy-name inputs then no longer decode (samtools
-itself fails to read its output). samx rewrites only the RG entry of the data series map and keeps
-the rest of the compression header, so its output decodes to the inputs' records. Cases renumber
-only inputs with an embedded reference, where both decode the same.
-Status: proposed, not yet approved.
-
-### `cat` CRAM output: CRAM 4.0 inputs
-`cram_cat` writes the inputs' CRAM version. samx's `cat` copies CRAM 1.0, 2.0, 2.1, 3.0 and 3.1
-inputs as samtools does (cases `cram-v*`), but cannot write CRAM 4.0 (experimental in htslib), so
-`cat` with CRAM 4.0 inputs exits 1 with "CRAM version 4.0 is not supported". No case covers it.
-Status: proposed, not yet approved.
-
 ### 3. Where samtools writes garbage or unreadable output, samx writes valid output
 Some inputs make samtools read past a record or write a file it cannot read back, often with
 exit 0. samx writes well-defined, readable output there instead of exiting with an
@@ -186,3 +98,89 @@ reads the header (`view -H` and `head -n 0` exit 0, `quickcheck` exits 16) and t
 first record. No tool writes that layout, so samx fails it at open (exit 1) instead of copying a
 reader that half-works.
 Status: decided by the lead at Ravi's request (2026-12-09).
+
+### 6. stderr in 10 cases (Ravi, 2026-12-11)
+Every case's stderr must match samtools byte for byte after normalization (data and output paths,
+`COMMAND:` program name, collate's pid temp name), except the cases listed in
+`tests/stderr_known.txt`, where samx cannot reproduce samtools' messages:
+- samtools' thread pool decides the order or wording (calmd `threads-bytes`, consensus
+  `in-edge_sam_gz-fasta-thr`, fixmate_cram `threads2`, stats `rich-cram-threads1`/`3`, view_cram
+  `threads4-small-slices`): which worker reports a failure first, and how often encoders retry.
+- reheader in-place "New header will not fit" sizes count samx's own `@PG` line (#1).
+- Temp-file names that contain a process id, time or temp directory (reheader `command-fails`,
+  markdup `supp-tmp-bad-dir`).
+`verify run` reports these cases' stderr differences without failing them, and says when one of
+them starts matching so it can be removed from the list.
+Status: approved by Ravi (2026-12-11).
+
+### 7. `stats` / `ampliconstats`: input and output directories on the command line (Ravi, 2026-12-13)
+`samtools stats` and `samtools ampliconstats` print their own (permuted) argv ("# The command
+line was:" / "SS<tab>Command line:"). samx prints the same argv, but the reference run
+happens inside the container, so data paths differ. The `samstats` comparison replaces the
+directory part of input paths (`…/small/` → `<in>/`) and of per-case output paths
+(`…/files/` → `<out>/`) on that one line; everything else, including the program/version line, is
+byte-identical. Harness-only, samx's behaviour does not differ.
+Status: approved by Ravi (2026-12-13).
+
+### 8. `stats -S`: split order after the record buffer grows (Ravi, 2026-12-13)
+samtools keys its `-S` hash by pointers into the reused `bam1_t` data buffer. While that buffer
+does not grow (the first record is the longest), samx reproduces the hash (FNV-1a, same buckets)
+and so writes the split files in the same order with the same contents. When a later record is
+longer, htslib reallocates the buffer and the hash keys point into freed memory: samtools then
+reads whatever the allocator left there (undefined behaviour, glibc-dependent), which can merge or
+reorder groups. samx keeps comparing the emulated buffer in place. Cases only use inputs whose
+first record is the longest.
+Status: approved by Ravi (2026-12-13).
+
+### 9. `head` / `quickcheck`: htsget redirects (Ravi, 2026-12-13)
+A valid htsget redirect is not followed (JSON parsing and multipart reads are not implemented);
+only the invalid-redirect case is tested. Status: approved by Ravi (2026-12-13).
+
+### 10. CRAM `required_fields`: samx decodes every field (Ravi, 2026-12-13)
+htslib decodes only the CRAM data series a `required_fields` mask asks for and leaves stand-ins in
+the others (for example MAPQ 40, POS 1 and SEQ `*` with `--input-fmt-option required_fields=3`),
+which commands then print, count or filter on. samx accepts the option and decodes every field, so
+records are the real ones. The same applies where samtools sets the mask itself: `view -c` on a
+CRAM decodes only what view's own options need (just FLAG for a plain `-c`), so a
+`--input-fmt-option filter=` that reads another field sees stand-ins there (`filter=[NM]>0` counts
+0) and the real values in samx. Filters on fields samtools decodes (e.g. `flag`) agree. No case
+covers the differing results. `flagstat` and `idxstats` instead give the filter the same partly
+decoded CRAM record htslib does (name `?`, no CIGAR, bases, qualities or tags, MAPQ 40 under
+`idxstats`), except positions: htslib sets every record's position to its container's start, samx
+leaves it unset, so filters on `pos`, `mpos`, `tlen` or `endpos` there count differently.
+`depth` and `coverage` give the filter htslib's stand-ins too (name `?`, MAPQ 40 or 0, no tags,
+no bases or qualities unless an option needs them), except that `depth -s` keeps a detached
+mate's stored TLEN where htslib has 0.
+Status: approved by Ravi: the `required_fields` option (2026-12-12: keep decoding everything) and
+the `view -c`, `flagstat`, `idxstats` and `depth -s` + `filter=` consequences (2026-12-13).
+
+### 11. `--input-fmt-option filter=`: which records outside a region are evaluated (Ravi, 2026-12-13)
+htslib evaluates the filter on every record an index iterator reads, including records next to
+the region that it then drops; an expression that cannot be evaluated on one of them fails the
+command, and an absent-tag lookup there changes the errno text of a later error. samx evaluates
+the same records in the tested cases (BAM, BGZF SAM, CRAM, one or several regions) but differs at
+the edges: CRAM `-M` evaluates every record between the first and last region of a reference
+(htslib starts a new range when the index chunks are not neighbours), `mpileup`/`bedcov` BAM
+regions stop at the chunk end after a rejected record (htslib reads on), and zero-length
+alignments at a CRAM range edge may be included differently. The records returned never differ.
+No case covers these edges. Status: approved by Ravi (2026-12-13).
+
+### 12. `quickcheck` / `head`: `-@` on a truncated BGZF file (Ravi, 2026-12-13)
+htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.
+Status: approved by Ravi (2026-12-13).
+
+### 13. `cat` CRAM output: RG renumbering keeps the input's preservation map (Ravi, 2026-12-13)
+When `samtools cat` renumbers the read group of a single-`@RG` CRAM input (`cram_transcode_rg`),
+htslib re-encodes the compression header's preservation map from scratch: `RN` (read names stored)
+becomes 1 and the `RR` ("reference required: no") entry of `no_ref` / embedded-reference
+containers is dropped. Containers of `no_ref` or lossy-name inputs then no longer decode (samtools
+itself fails to read its output). samx rewrites only the RG entry of the data series map and keeps
+the rest of the compression header, so its output decodes to the inputs' records. Cases renumber
+only inputs with an embedded reference, where both decode the same.
+Status: approved by Ravi (2026-12-13).
+
+### 14. `cat` CRAM output: CRAM 4.0 inputs (Ravi, 2026-12-13)
+`cram_cat` writes the inputs' CRAM version. samx's `cat` copies CRAM 1.0, 2.0, 2.1, 3.0 and 3.1
+inputs as samtools does (cases `cram-v*`), but cannot write CRAM 4.0 (experimental in htslib), so
+`cat` with CRAM 4.0 inputs exits 1 with "CRAM version 4.0 is not supported". No case covers it.
+Status: approved by Ravi (2026-12-13).
