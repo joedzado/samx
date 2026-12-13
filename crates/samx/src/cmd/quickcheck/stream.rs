@@ -97,6 +97,7 @@ impl<R: Read> Src<R> {
 
     /// `kgetline2` (`hts_getline` on uncompressed text): a line without its `\n` (and the `\r`
     /// before it); `None` at EOF. A `\r` is only dropped when the line ended with `\n`.
+    #[cfg(test)]
     pub fn getline(&mut self) -> io::Result<Option<Vec<u8>>> {
         let mut line = Vec::new();
         Ok(self.getline_into(&mut line)?.then_some(line))
@@ -459,6 +460,7 @@ impl<R: Read> Bgzf<R> {
 
     /// `bgzf_getline(fp, '\n', str)`: `Ok(None)` at EOF, `Err` on a read error (also when part
     /// of a line was read). A trailing `\r` is dropped.
+    #[cfg(test)]
     pub fn getline(&mut self) -> Result<Option<Vec<u8>>, ()> {
         let mut line = Vec::new();
         Ok(self.getline_into(&mut line)?.then_some(line))

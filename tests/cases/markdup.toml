@@ -506,3 +506,38 @@ stdout = "text"
 id = "cram-sq-len"
 args = ["--no-PG", "-O", "sam", "--reference", "{in:cramr/ref.fa}", "{in:cramr/mc.cram}", "-"]
 stdout = "text"
+
+[[case]]
+id = "filt-bam"
+args = ["--input-fmt-option", "filter=pos>2860", "-O", "sam", "{in:markdup/dups.bam}", "-"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "-O", "sam", "{in:markdup/dups.bam}", "-"]
+
+[[case]]
+id = "filt-reject-all"
+args = ["--input-fmt-option", "filter=pos>99999", "-O", "sam", "{in:markdup/dups.bam}", "-"]
+
+[[case]]
+id = "filt-tail"
+args = ["--input-fmt-option", "filter=pos>0", "-O", "sam", "{in:merge/a.bam}", "-"]
+
+# The stale record markdup processes at end of file (filt-tail) keeps its aux data on SAM (plain
+# or BGZF) and CRAM input: only bam_read1 sets the data length to 0 before finding the end.
+[[case]]
+id = "filt-tail-sam"
+args = ["--input-fmt-option", "filter=pos>99999", "-O", "sam", "{in:markdup/dups.sam}", "-"]
+
+[[case]]
+id = "filt-tail-sam-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=pos>99999", "-O", "sam", "{in:markdup/dups.sam}", "-"]
+
+[[case]]
+id = "filt-tail-samgz"
+args = ["--input-fmt-option", "filter=pos>99999", "-O", "sam", "{in:filterfix/dups.sam.gz}", "-"]
+
+[[case]]
+id = "filt-tail-cram"
+args = ["--reference", "{in:markdup/ref.fa}", "--input-fmt-option", "filter=pos>2860", "-O", "sam", "{in:markdup/dups.cram}", "-"]

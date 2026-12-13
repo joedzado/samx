@@ -1,0 +1,6 @@
+@HD	VN:1.6	SO:unsorted
+@SQ	SN:c1	LN:1000
+p1	0	c1	0	60	4M	*	0	0	ACGT	IIII	XA:i:1
+p2	0	c1	10	60	*	*	0	0	AATG	IIII	XA:i:2
+p3	0	c1	20	60	4M	*	0	0	AATG	IIII	XA:i:3
+p4	16	c1	30	60	*	*	0	0	AATG	IIII	XA:i:4

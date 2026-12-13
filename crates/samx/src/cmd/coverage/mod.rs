@@ -20,7 +20,7 @@ use anyhow::Result;
 
 use crate::cmd::depth::getopt::{self, Ev, LongOpt, code};
 use crate::cmd::depth::input::{self, Input, OpenError, OpenOpts, Rec};
-use crate::cmd::depth::{fmt_option, parse_int_value};
+use crate::cmd::depth::{FmtOpt, fmt_option, parse_int_value};
 use pileup::{Engine, Mplp, Plp};
 use pileup_ref::RefPlp;
 use samx_core::rawbam::RefSeq;
@@ -499,6 +499,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let mut plot_coverage = false;
     let mut full_utf = true;
     let mut reference: Option<String> = None;
+    let mut filter: Option<String> = None;
     for ev in parsed.events {
         let (c, arg) = match ev {
             Ev::Opt(c, a) => (c, a.unwrap_or_default()),
@@ -563,8 +564,9 @@ pub fn run(args: &[String]) -> Result<u8> {
             x if x == 'H' as i32 => print_header = false,
             x if x == 'h' as i32 => return usage(),
             code::INPUT_FMT_OPTION => match fmt_option(&arg) {
-                Ok(Some(r)) => reference = Some(r),
-                Ok(None) => {}
+                Ok(FmtOpt::Reference(r)) => reference = Some(r),
+                Ok(FmtOpt::Filter(e)) => filter = Some(e),
+                Ok(FmtOpt::Other) => {}
                 Err(()) => return usage(),
             },
             code::REFERENCE => reference = Some(arg),
@@ -637,6 +639,11 @@ pub fn run(args: &[String]) -> Result<u8> {
         // samtools asks CRAM for qualities only with -Q; htslib then gives 0xFF for every base.
         cram_qual_ff: min_baseq == 0,
         hts_pool: false,
+        filter,
+        cram_fields: {
+            use input::cram_fields::*;
+            FLAG | RNAME | POS | MAPQ | CIGAR | SEQ | if min_baseq != 0 { QUAL } else { 0 }
+        },
     };
     let mut inputs = Vec::with_capacity(files.len());
     for f in &files {

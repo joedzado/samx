@@ -1552,3 +1552,9 @@ id = "cram-truncated"
 args = ["--no-PG", "-o", "{out:o.cram}", "{in:cramw/trunc.samtools.cram}"]
 stdout = "none"
 files = [{ name = "o.cram", compare = "none" }]
+
+[[case]]
+id = "filt-rejected"
+args = ["--input-fmt-option", "filter=pos>>", "{in:merge/a.bam}"]
+stdout = "none"
+flags = ["--input-fmt-option"]

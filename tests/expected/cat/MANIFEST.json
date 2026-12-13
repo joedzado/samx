@@ -333,6 +333,8 @@
   "empty-only-pg/o.bam.rawmd5": "04484fd4f3cb39e59ae074610c4c369a59cf1f207ee720b11771df5a9b704a36",
   "empty-only/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "empty-only/o.bam": "840fcb111707769dbc22cc98cd90bb3dc9d63d3f3738c35a9a1a3b1462ca6de8",
+  "filt-rejected/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+  "filt-rejected/stderr": "26d752ec00d4a1ed3cd4411a15c405a60f1b842321ca067582cc50daf20fb76a",
   "garbage-input/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
   "garbage-input/stderr": "420a3d4c3a8d31be506986409f232cc7510f5fd49e6cc841b651c59c00969840",
   "h-after-bad-option/exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",

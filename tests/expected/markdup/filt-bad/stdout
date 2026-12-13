@@ -1,0 +1,9 @@
+@HD	VN:1.6	SO:coordinate
+@SQ	SN:chr1	LN:6000
+@SQ	SN:chr2	LN:5000
+@SQ	SN:chr3	LN:400
+@RG	ID:rgA	SM:s	LB:libA
+@RG	ID:rgB	SM:s	LB:libB
+@RG	ID:rgC	SM:s	LB:libC
+@PG	ID:bwa	PN:bwa	VN:0.7
+@PG	ID:samtools	PN:samtools	PP:bwa	VN:1.25	CL:samtools markdup --input-fmt-option filter=pos>> -O sam /data/small/markdup/dups.bam -

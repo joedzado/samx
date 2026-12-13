@@ -1192,6 +1192,7 @@ fn main_bam2fq(command: &str, args: &[String]) -> u8 {
         );
     }
 
+    src.set_filter(o.ga.input_filter(&header));
     let kind = src.kind();
     let mut m = Main::new(&o, outs, routing, kind);
     let res = src.for_each(&header, |raw| m.feed(raw));

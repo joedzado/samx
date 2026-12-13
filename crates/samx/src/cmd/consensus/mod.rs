@@ -569,6 +569,9 @@ pub(crate) fn run_threads(args: &[String], extra: usize, workers: usize) -> Resu
         },
         decode_md,
         shared_reference: false,
+        filter: samx_core::pileup::input::input_filter(
+            ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+        ),
     };
 
     let mut ret = match consensus(&opts, fname, &in_opts, &mut out) {

@@ -121,6 +121,8 @@ pub struct Config {
     pub reference: Option<PathBuf>,
     /// `--input-fmt-option decode_md` (htslib `CRAM_OPT_DECODE_MD`).
     pub decode_md: bool,
+    /// `--input-fmt-option filter=EXPR` (the last one; the input only, not the temporary bins).
+    pub filter_expr: Option<String>,
     pub read_threads: usize,
     pub write_threads: usize,
     /// Helper threads for spilling and sorting buckets (0 = all on the main thread).
@@ -296,6 +298,9 @@ pub fn parse(args: &[String]) -> Result<Config, u8> {
         no_pg,
         reference: ga.input_reference(),
         decode_md: ga.decode_md(),
+        filter_expr: samx_core::sort::filter_expr(
+            ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+        ),
         read_threads,
         write_threads,
         workers,
@@ -326,6 +331,11 @@ pub fn run(args: &[String]) -> Result<u8> {
             }
         };
     input.set_decode_md(cfg.decode_md);
+    input.set_filter(
+        cfg.filter_expr
+            .as_deref()
+            .map(|e| samx_core::filter::RecordFilter::new(e, &header)),
+    );
     if set_hd(&mut header).is_err() {
         print_error("failed to update HD line");
         return Ok(1);
@@ -561,6 +571,7 @@ pub fn fuzz(data: &[u8]) {
             no_pg: true,
             reference: None,
             decode_md: true,
+            filter_expr: None,
             read_threads: 1,
             write_threads: 1,
             workers: (b2 & 1) as usize * 2,

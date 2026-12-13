@@ -666,3 +666,77 @@ id = "crlf-b"
 args = ["-b", "{in:depth/list_stdin_crlf.txt}"]
 stdout = "text"
 stdin = "depth/a.bam"
+
+# --input-fmt-option filter=EXPR (htslib's sam_read1 / sam_itr_next filter).
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=mapq>=30", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-sam"
+args = ["--input-fmt-option", "filter=mapq>=30", "{in:depth/a.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=mapq>=30", "--reference", "{in:depth/ref.fa}", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference"]
+
+[[case]]
+id = "filter-region"
+args = ["--input-fmt-option", "filter=mapq>=30", "-r", "chr1:2000-2500", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-region"
+args = ["--input-fmt-option", "filter=pos>>", "-r", "chr1", "{in:depth/a.sam.gz}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+# Region iterators and filter= (filterfix/make.sh): on BAM and BGZF SAM every record the
+# iterator reads goes through sam_read1's filter loop, before its own tests, so the records
+# before the region and the one that ends it are evaluated too ([XB]==1 cannot evaluate a B
+# array), and a rejected record does not end the query (arr_skip, arr_tid). A CRAM decoder skips
+# the records outside its range first; under -M that range spans the reference's regions.
+[[case]]
+id = "filter-itr-bam"
+args = ["--input-fmt-option", "filter=[XB]==1", "-r", "c1:100-103", "{in:filterfix/arr_post.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+[[case]]
+id = "filter-itr-samgz"
+args = ["--input-fmt-option", "filter=[XB]==1", "-r", "c1:100-103", "{in:filterfix/arr_skip.sam.gz}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+# CRAM: htslib decodes only coverage's required fields (FLAG RNAME POS MAPQ CIGAR SEQ, plus
+# QUAL with -Q): the filter sees name "?", no mate, qualities 0xff, no tags.
+[[case]]
+id = "filter-cram-standin"
+args = ["--input-fmt-option", "filter=qname==\"?\" && seq!=\"\" && qual!=\"((((\" && mpos==0 && tlen==0", "--reference", "{in:filterfix/ref.fa}", "{in:filterfix/arr.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference"]
+
+[[case]]
+id = "filter-cram-Q"
+args = ["-Q", "1", "--input-fmt-option", "filter=qual==\"((((\"", "--reference", "{in:filterfix/ref.fa}", "{in:filterfix/arr.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-Q"]
+
+[[case]]
+id = "filter-itr-cram"
+args = ["--reference", "{in:filterfix/ref.fa}", "--input-fmt-option", "filter=[XB]==1", "-r", "c1:100-103", "{in:filterfix/arr_post.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r"]

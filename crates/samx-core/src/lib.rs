@@ -10,6 +10,7 @@ pub mod cram_write;
 pub use cram_ref::repository_for as cram_repository;
 pub mod faidx;
 pub mod fastq;
+pub mod filter;
 pub mod format;
 pub mod header;
 pub mod hrecs;

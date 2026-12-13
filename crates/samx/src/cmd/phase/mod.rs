@@ -226,6 +226,9 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, threads: usize) -> Re
         // htslib decodes MD/NM from CRAM unless `decode_md=0`; they show in the -b output.
         decode_md: ga.decode_md(),
         shared_reference: false,
+        filter: samx_core::pileup::input::input_filter(
+            ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+        ),
     };
     let mut input = match Input::open(&path, None, false, &opts) {
         Ok(i) => i,

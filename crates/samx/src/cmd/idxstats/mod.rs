@@ -6,10 +6,10 @@ use std::io::Write;
 
 use anyhow::Result;
 use samx_core::io::Format;
-use samx_core::stats::{OpenError, StatReader, load_index_logged};
+use samx_core::stats::{CramFields, OpenError, StatReader, load_index_logged};
 
 use super::flagstat::getopt::{self, Ev, IDXSTATS, code};
-use super::flagstat::{errno_text, is_filter_option, parse_int_value};
+use super::flagstat::{errno_text, filter_expr, parse_int_value};
 
 const USAGE: &str = "\
 Usage: samtools idxstats [options] <in.bam>
@@ -48,10 +48,6 @@ pub fn run(args: &[String]) -> Result<u8> {
             Ev::Opt(code::INPUT_FMT_OPTION, Some(v)) => {
                 if !super::htsopts::add_fmt_option(&mut in_opts, &v) {
                     return usage_err();
-                }
-                if is_filter_option(&v) {
-                    error("--input-fmt-option filter is not implemented yet");
-                    return Ok(1);
                 }
             }
             Ev::Opt(c, Some(v)) if c == '@' as u32 => match parse_int_value(&v) {
@@ -105,6 +101,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         threads.map_or_else(samx_core::threads::default_extra, |n| n.max(0) as usize),
         true,
         super::htsopts::input_reference(&in_opts),
+        filter_expr(&in_opts),
     ) {
         Ok(r) => r,
         Err(OpenError::Open(e)) => {
@@ -117,6 +114,8 @@ pub fn run(args: &[String]) -> Result<u8> {
         }
     };
     reader.set_hts_thread_pool(threads.is_some_and(|n| n > 0));
+    // `slow_idxstats` asks CRAM for `SAM_RNAME | SAM_FLAG` only, which is what a filter sees.
+    reader.set_cram_fields(CramFields::RnameFlag);
     let targets = reader.targets().to_vec();
     let mut out = Vec::new();
 

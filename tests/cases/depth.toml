@@ -920,3 +920,139 @@ id = "crlf-f"
 args = ["-f", "{in:depth/list_stdin_crlf.txt}"]
 stdout = "text"
 stdin = "depth/a.bam"
+
+# --input-fmt-option filter=EXPR (htslib's sam_read1 / sam_itr_next filter). CRAM read without
+# -Q has no MAPQ among htslib's required fields: every record has MAPQ 40 for the filter.
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=mapq>=30 && pos<3000", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bam-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=mapq>=30 && pos<3000", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@"]
+
+[[case]]
+id = "filter-sam"
+args = ["--input-fmt-option", "filter=mapq>=30 && pos<3000", "{in:depth/a.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram-mapq40"
+args = ["--input-fmt-option", "filter=mapq==40", "--reference", "{in:depth/ref.fa}", "-r", "chr2", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r"]
+
+[[case]]
+id = "filter-cram-Q"
+args = ["--input-fmt-option", "filter=mapq>=30", "-Q", "1", "--reference", "{in:depth/ref.fa}", "-r", "chr2", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r", "-Q"]
+
+[[case]]
+id = "filter-cram-seq"
+args = ["--input-fmt-option", "filter=flag.paired && rname==\"chr2\"", "--reference", "{in:depth/ref.fa}", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference"]
+
+[[case]]
+id = "filter-region"
+args = ["--input-fmt-option", "filter=mapq>=30", "-r", "chr1:2000-2500", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+[[case]]
+id = "filter-region-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=mapq>=30", "-r", "chr1:2000-2500", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r", "-@"]
+
+[[case]]
+id = "filter-region-samgz"
+args = ["--input-fmt-option", "filter=mapq>=30", "-r", "chr1:2000-2500", "{in:depth/a.sam.gz}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:depth/a.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-sam"
+args = ["--input-fmt-option", "filter=flag.(", "{in:depth/a.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-cram-region"
+args = ["--input-fmt-option", "filter=pos>>", "--reference", "{in:depth/ref.fa}", "-r", "chr1", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r"]
+
+# Region iterators and filter= (filterfix/make.sh): on BAM and BGZF SAM every record the
+# iterator reads goes through sam_read1's filter loop, before its own tests, so the records
+# before the region and the one that ends it are evaluated too ([XB]==1 cannot evaluate a B
+# array), and a rejected record does not end the query (arr_skip, arr_tid). A CRAM decoder skips
+# the records outside its range first; under -M that range spans the reference's regions.
+[[case]]
+id = "filter-itr-bam"
+args = ["--input-fmt-option", "filter=[XB]==1", "-r", "c1:100-103", "{in:filterfix/arr_post.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+[[case]]
+id = "filter-itr-bam-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=[XB]==1", "-r", "c1:100-103", "{in:filterfix/arr_skip.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r", "-@"]
+
+[[case]]
+id = "filter-itr-samgz"
+args = ["--input-fmt-option", "filter=[XB]==1", "-r", "c1:100-103", "{in:filterfix/arr_pre.sam.gz}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-r"]
+
+# CRAM: htslib decodes only depth's required fields (FLAG RNAME POS CIGAR, plus QNAME RNEXT
+# PNEXT with -s, MAPQ with -Q, SEQ with -l, QUAL with -q), and the filter sees that record: name
+# "?", MAPQ 40 (0 unmapped), no mate, bases, qualities or tags.
+[[case]]
+id = "filter-cram-standin"
+args = ["--input-fmt-option", "filter=qname==\"?\" && mapq==40 && seq==\"\" && mrefid==-1 && mpos==0 && tlen==0 && ncigar>0", "--reference", "{in:depth/ref.fa}", "-r", "chr2", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r"]
+
+[[case]]
+id = "filter-cram-notags"
+args = ["--input-fmt-option", "filter=[NM]>=0", "--reference", "{in:depth/ref.fa}", "-r", "chr2", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r"]
+
+[[case]]
+id = "filter-cram-s"
+args = ["-s", "--input-fmt-option", "filter=qname!=\"?\" && mpos>0 && mapq==40 && seq==\"\"", "--reference", "{in:depth/ref.fa}", "-r", "chr2", "{in:depth/a.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r", "-s"]
+
+[[case]]
+id = "filter-cram-l"
+args = ["-l", "1", "--input-fmt-option", "filter=seq!=\"\" && qual!=\"((((\"", "--reference", "{in:filterfix/ref.fa}", "{in:filterfix/arr.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-l"]
+
+[[case]]
+id = "filter-cram-minbq"
+args = ["-q", "1", "--input-fmt-option", "filter=qual==\"((((\"", "--reference", "{in:filterfix/ref.fa}", "{in:filterfix/arr.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-q"]
+
+[[case]]
+id = "filter-itr-cram"
+args = ["--reference", "{in:filterfix/ref.fa}", "--input-fmt-option", "filter=[XB]==1", "-r", "c1:100-103", "{in:filterfix/arr.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "--reference", "-r"]

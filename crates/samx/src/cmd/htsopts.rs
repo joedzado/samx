@@ -262,6 +262,17 @@ pub fn input_reference(in_opts: &[(String, String)]) -> Option<PathBuf> {
         .map(|(_, v)| PathBuf::from(v))
 }
 
+/// [`Global::input_filter`] for commands that keep their own `--input-fmt-option` list.
+pub fn input_filter(
+    in_opts: &[(String, String)],
+    header: &Header,
+) -> Option<samx_core::filter::RecordFilter> {
+    samx_core::filter::RecordFilter::from_opts(
+        in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+        header,
+    )
+}
+
 /// htslib `CRAM_OPT_DECODE_MD` from `--input-fmt-option decode_md=N` (the last one wins; on
 /// unless it is 0). Off, CRAM records come without generated `MD`/`NM`.
 pub fn decode_md(in_opts: &[(String, String)]) -> bool {
@@ -705,7 +716,14 @@ impl Global {
     pub fn open_input(&self, path: &str, threads: usize) -> Result<(Input, Header), OpenError> {
         let (mut input, header) = Input::open(path, self.input_reference(), threads)?;
         input.set_decode_md(self.decode_md());
+        input.set_filter(self.input_filter(&header));
         Ok((input, header))
+    }
+
+    /// `--input-fmt-option filter=EXPR` against `header` (the input's), for the reader to apply
+    /// as `sam_read1` does; `None` without one.
+    pub fn input_filter(&self, header: &Header) -> Option<samx_core::filter::RecordFilter> {
+        input_filter(&self.in_opts, header)
     }
 
     /// [`Self::open_input`] for commands that fail on a header htslib cannot read (a text file

@@ -5,12 +5,13 @@
 //! as SAM. The input is opened the way `hts_open` does (see [`crate::cmd::quickcheck`]); BGZF
 //! BAM and CRAM records come through samx-core's fast readers.
 
-mod fastx;
 mod samrec;
 
 use std::io::{self, BufReader, BufWriter, IsTerminal, Write};
 
 use anyhow::Result;
+use samx_core::filter::RecordFilter;
+use samx_core::header::Header;
 use samx_core::io::{AlignmentReader, ReaderOptions};
 
 use crate::cmd::htsopts::{Ev, Global, code, getopt};
@@ -132,23 +133,47 @@ fn put_record(out: &mut impl Write, line: &[u8]) -> io::Result<()> {
     out.write_all(b"\n")
 }
 
-/// `--input-fmt-option`s that change what htslib reads from this format and that samx does not
-/// implement: refuse them rather than print something else.
-fn unsupported_option(in_opts: &[(String, String)], fmt: &Format, records: bool) -> Option<String> {
-    for (name, val) in in_opts {
-        let fastx = matches!(fmt.exact, Exact::Fasta | Exact::Fastq);
-        let refuse = match name.as_str() {
-            "filter" => records,
-            "required_fields" => records && fmt.exact == Exact::Cram,
-            "fastq_casava" | "fastq_aux" | "fastq_name2" | "fastq_umi" | "fastq_umi_regex"
-            | "fastq_barcode" => records && fastx,
-            _ => false,
-        };
-        if refuse {
-            return Some(format!("{name}={val}"));
-        }
+/// The header `filter=` is evaluated against (htslib's `fp->bam_header`): the header text with
+/// the references records use (the references alone when samx cannot parse the text).
+fn filter_header<'a>(text: &[u8], refs: impl Iterator<Item = (&'a [u8], i64)>) -> Header {
+    use noodles::sam::header::record::value::{Map, map::ReferenceSequence};
+    let seqs: noodles::sam::header::ReferenceSequences = refs
+        .map(|(name, len)| {
+            let len = std::num::NonZero::new(len.max(1) as usize)
+                .unwrap_or(std::num::NonZero::<usize>::MIN);
+            (name.to_vec().into(), Map::<ReferenceSequence>::new(len))
+        })
+        .collect();
+    Header::from_text_and_refs(text.to_vec(), seqs.clone())
+        .or_else(|_| Header::from_text_and_refs(Vec::new(), seqs))
+        .or_else(|_| Header::from_text(Vec::new()))
+        .expect("an empty header parses")
+}
+
+/// `--input-fmt-option filter=` against `header`, built only when there is one.
+fn input_filter(o: &Opts, header: impl FnOnce() -> Header) -> Option<RecordFilter> {
+    o.ga.in_opts
+        .iter()
+        .any(|(n, _)| n.eq_ignore_ascii_case("filter"))
+        .then(|| super::htsopts::input_filter(&o.ga.in_opts, &header()))
+        .flatten()
+}
+
+/// `sam_passes_filter` on a raw record: `Err` fails the read (htslib printed why).
+fn keep(filter: Option<&RecordFilter>, rec: &[u8]) -> Result<bool, Failure> {
+    match filter {
+        None => Ok(true),
+        Some(f) => f.keep_raw(rec).map_err(|_| Failure::Records),
     }
-    None
+}
+
+/// head's text reader feeds the FASTA/FASTQ parser its lines (`hts_getline`: the `\r` rules
+/// follow the compression, as [`TextIn::getline_into`] does).
+impl<R: io::Read> samx_core::fastq::LineRead for TextIn<R> {
+    fn read_line_into(&mut self, buf: &mut Vec<u8>, _gz_lines: bool) -> io::Result<bool> {
+        self.getline_into(buf)
+            .map_err(|()| io::Error::other("read error"))
+    }
 }
 
 struct Opts {
@@ -333,10 +358,6 @@ fn head_input<R: io::Read + 'static>(
             | Exact::Sam
     );
     super::htsopts::apply_block_size(&o.ga.in_opts, fname, has_hfile);
-    if let Some(opt) = unsupported_option(&o.ga.in_opts, &fmt, o.nrecords > 0) {
-        eprintln!("samx head: --input-fmt-option {opt} is not supported yet");
-        return Err(open_failed());
-    }
     let wr = |r: io::Result<()>| r.map_err(|_| Failure::Records);
     match opened {
         Opened::Cram { lines, records } => {
@@ -346,6 +367,7 @@ fn head_input<R: io::Read + 'static>(
                 return Ok(());
             };
             reader.set_decode_md(o.ga.decode_md());
+            reader.set_filter(super::htsopts::input_filter(&o.ga.in_opts, &header));
             let names = samx_core::raw::ref_names(&header);
             let mut n = 0u64;
             let mut line = Vec::new();
@@ -362,19 +384,44 @@ fn head_input<R: io::Read + 'static>(
             Exact::Bam => bam(src, &fmt, &ropts, o, out),
             Exact::Sam => sam(src, &fmt, o, out),
             Exact::Fasta | Exact::Fastq => {
+                // `hts_open_format` applies the `fastq_*` options (`filter=` does not apply).
+                let mut fq_opts = samx_core::fastq::Opts::default();
+                let applied =
+                    fq_opts.apply_all(o.ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())));
+                if let Err(m) = applied {
+                    eprintln!("{m}");
+                    return Err(fastq_open_failed(fname));
+                }
                 if o.all_headers || o.nheaders > 0 {
                     return Err(Failure::Crash);
                 }
-                let mut text = TextIn::new(&fmt, src).map_err(|_| Failure::Records)?;
+                let text = TextIn::new(&fmt, src).map_err(|_| Failure::Records)?;
                 if o.nrecords == 0 {
                     return Ok(());
                 }
-                let mut rd = fastx::Reader::new(fmt.exact == Exact::Fasta);
+                let kind = if fmt.exact == Exact::Fasta {
+                    samx_core::fastq::Kind::Fasta
+                } else {
+                    samx_core::fastq::Kind::Fastq
+                };
+                let mut rd = samx_core::fastq::Reader::new(text, kind, false);
+                *rd.opts_mut() = fq_opts;
                 let mut rec = Vec::new();
                 let mut line = Vec::new();
                 for _ in 0..o.nrecords {
-                    if !rd.next(&mut text, &mut rec).map_err(|_| Failure::Records)? {
-                        break;
+                    match rd.read(&mut rec) {
+                        Ok(true) => {}
+                        Ok(false) => break,
+                        Err(e) => {
+                            // htslib's log line, when it prints one.
+                            let parse = e
+                                .get_ref()
+                                .and_then(|x| x.downcast_ref::<samx_core::fastq::ParseError>());
+                            if let Some(samx_core::fastq::ParseError(Some(m))) = parse {
+                                eprintln!("{m}");
+                            }
+                            return Err(Failure::Records);
+                        }
                     }
                     line.clear();
                     wr(samx_core::raw::sam::format_record::<&[u8]>(
@@ -446,7 +493,9 @@ fn bam<R: io::Read + 'static>(
         wr(out.write_all(header_part(&text, o.all_headers, o.nheaders)))?;
         let names: Vec<&[u8]> = h.refs.iter().map(|(n, _)| n.as_slice()).collect();
         let n_targets = names.len() as i32;
-        for _ in 0..o.nrecords {
+        let filter = input_filter(o, || bam_filter_header(&text, &h));
+        let mut n = 0u64;
+        while n < o.nrecords {
             match samx_core::raw::next_record(bg, n_targets, &mut rec) {
                 Ok(true) => {}
                 Ok(false) => break,
@@ -458,6 +507,10 @@ fn bam<R: io::Read + 'static>(
                     return Err(Failure::Records);
                 }
             }
+            if !keep(filter.as_ref(), &rec)? {
+                continue;
+            }
+            n += 1;
             line.clear();
             wr(samx_core::raw::sam::format_record(&names, &rec, &mut line))?;
             wr(put_record(out, &line))?;
@@ -474,15 +527,43 @@ fn bam<R: io::Read + 'static>(
     wr(out.write_all(header_part(&text, o.all_headers, o.nheaders)))?;
     let names: Vec<&[u8]> = h.refs.iter().map(|(n, _)| n.as_slice()).collect();
     let n_targets = names.len() as i32;
-    for _ in 0..o.nrecords {
+    let filter = input_filter(o, || bam_filter_header(&text, &h));
+    let mut n = 0u64;
+    while n < o.nrecords {
         if !next_bam_record(&mut bg, n_targets, &mut rec)? {
             break;
         }
+        if !keep(filter.as_ref(), &rec)? {
+            continue;
+        }
+        n += 1;
         line.clear();
         wr(samx_core::raw::sam::format_record(&names, &rec, &mut line))?;
         wr(put_record(out, &line))?;
     }
     Ok(())
+}
+
+/// `hts_open_format` failing on a `fastq_*` option (the message printed): the `ENOENT` left
+/// from before.
+fn fastq_open_failed(fname: &str) -> Failure {
+    let path = fname.split_once("##idx##").map_or(fname, |(p, _)| p);
+    samx_core::hts_log::open_failed(path, samx_core::hts_log::ENOENT, false);
+    let what = if fname == "-" {
+        "standard input".to_string()
+    } else {
+        format!("\"{fname}\"")
+    };
+    eprintln!("samtools head: failed to open {what} for reading: No such file or directory");
+    Failure::Open
+}
+
+/// [`filter_header`] of a BAM file's header (`text` sanitised).
+fn bam_filter_header(text: &[u8], h: &samhdr::BamHeader) -> Header {
+    filter_header(
+        text,
+        h.refs.iter().map(|(n, l)| (n.as_slice(), i64::from(*l))),
+    )
 }
 
 /// `bam_read1` + `sam_read1_bam` over [`Bgzf`]: `Ok(false)` at a clean EOF.
@@ -538,10 +619,14 @@ fn sam<R: io::Read>(
     if o.nrecords == 0 {
         return Ok(());
     }
+    let filter = input_filter(o, || {
+        filter_header(&hdr_text, refs.iter().map(|(n, l)| (n.as_slice(), *l)))
+    });
     let mut parser = samrec::Parser::new(&refs, names);
     let mut line = Vec::new();
     let mut l = Vec::new();
-    for _ in 0..o.nrecords {
+    let mut n = 0u64;
+    while n < o.nrecords {
         // The first line of a headerless file is read with the header, and fails to parse
         // without `sam_read1_sam`'s warning.
         let first = pending.is_some();
@@ -554,6 +639,30 @@ fn sam<R: io::Read>(
             },
         }
         lineno += 1;
+        if let Some(f) = &filter {
+            // `sam_read1`: the line is parsed, then filtered.
+            match parser.passes(&l, f) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(e) => {
+                    if matches!(e, samrec::FormatError::Parse) && !first {
+                        noodles::sam::samx_log::log(
+                            format!("[W::sam_read1_sam] Parse error at line {lineno}").as_bytes(),
+                        );
+                    }
+                    return Err(Failure::Records);
+                }
+            }
+        }
+        n += 1;
+        if filter.is_some() {
+            line.clear();
+            wr(parser
+                .format_passed(&l, &mut line)
+                .map_err(|_| io::Error::other("format")))?;
+            wr(put_record(out, &line))?;
+            continue;
+        }
         // Most lines print as they are (and have no NUL for `puts` to stop at).
         if parser.verbatim(&l) {
             wr(out.write_all(&l))?;

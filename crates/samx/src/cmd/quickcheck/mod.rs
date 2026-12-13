@@ -274,14 +274,8 @@ impl<R: Read> TextIn<R> {
         })
     }
 
-    pub(crate) fn getline(&mut self) -> Result<Option<Vec<u8>>, ()> {
-        match self {
-            TextIn::Raw(s) => s.getline().map_err(|_| ()),
-            TextIn::Bgzf(b) => b.getline(),
-        }
-    }
-
-    /// [`TextIn::getline`] into `line` (cleared first): `Ok(false)` at EOF.
+    /// One line (`hts_getline`: `kgetline2` uncompressed, `bgzf_getline` through BGZF) into
+    /// `line` (cleared first), without its `\n`: `Ok(false)` at EOF.
     pub(crate) fn getline_into(&mut self, line: &mut Vec<u8>) -> Result<bool, ()> {
         match self {
             TextIn::Raw(s) => s.getline_into(line).map_err(|_| ()),

@@ -421,3 +421,16 @@ id = "cram-sq-len-bam"
 args = ["--no-PG", "--reference", "{in:mpileup/ce.fa}", "{in:mpileup/ce#5b.cram}", "{out:o.bam}"]
 stdout = "none"
 files = [{ name = "o.bam", compare = "gz" }]
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>1580", "-O", "sam", "{in:fixmate/pairs.sam}", "-"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-bam"
+args = ["--input-fmt-option", "filter=pos>1580", "-O", "sam", "{in:fixmate/pairs.bam}", "-"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "-O", "sam", "{in:fixmate/pairs.sam}", "-"]

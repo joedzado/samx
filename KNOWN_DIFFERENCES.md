@@ -100,10 +100,34 @@ Status: proposed, not yet approved.
 A valid htsget redirect is not followed (JSON parsing and multipart reads are not implemented);
 only the invalid-redirect case is tested. Status: proposed, not yet approved.
 
-### `head`: some `--input-fmt-option`s when reading records
-`filter`, CRAM `decode_md` / `required_fields` and the `fastq_*` options are refused with
-"not supported yet" and exit 1 when `head` reads records, instead of producing different output.
-Status: proposed, not yet approved.
+### CRAM `required_fields`: samx decodes every field
+htslib decodes only the CRAM data series a `required_fields` mask asks for and leaves stand-ins in
+the others (for example MAPQ 40, POS 1 and SEQ `*` with `--input-fmt-option required_fields=3`),
+which commands then print, count or filter on. samx accepts the option and decodes every field, so
+records are the real ones. The same applies where samtools sets the mask itself: `view -c` on a
+CRAM decodes only what view's own options need (just FLAG for a plain `-c`), so a
+`--input-fmt-option filter=` that reads another field sees stand-ins there (`filter=[NM]>0` counts
+0) and the real values in samx. Filters on fields samtools decodes (e.g. `flag`) agree. No case
+covers the differing results. `flagstat` and `idxstats` instead give the filter the same partly
+decoded CRAM record htslib does (name `?`, no CIGAR, bases, qualities or tags, MAPQ 40 under
+`idxstats`), except positions: htslib sets every record's position to its container's start, samx
+leaves it unset, so filters on `pos`, `mpos`, `tlen` or `endpos` there count differently.
+`depth` and `coverage` give the filter htslib's stand-ins too (name `?`, MAPQ 40 or 0, no tags,
+no bases or qualities unless an option needs them), except that `depth -s` keeps a detached
+mate's stored TLEN where htslib has 0.
+Status: approved for the `required_fields` option (Ravi, 2026-12-12: keep decoding everything);
+the `view -c`, `flagstat`, `idxstats` and `depth -s` + `filter=` consequences are proposed.
+
+### `--input-fmt-option filter=`: which records outside a region are evaluated
+htslib evaluates the filter on every record an index iterator reads, including records next to
+the region that it then drops; an expression that cannot be evaluated on one of them fails the
+command, and an absent-tag lookup there changes the errno text of a later error. samx evaluates
+the same records in the tested cases (BAM, BGZF SAM, CRAM, one or several regions) but differs at
+the edges: CRAM `-M` evaluates every record between the first and last region of a reference
+(htslib starts a new range when the index chunks are not neighbours), `mpileup`/`bedcov` BAM
+regions stop at the chunk end after a rejected record (htslib reads on), and zero-length
+alignments at a CRAM range edge may be included differently. The records returned never differ.
+No case covers these edges. Status: proposed, not yet approved.
 
 ### `quickcheck` / `head`: `-@` on a truncated BGZF file
 htslib's outcome depends on thread timing; samx's is deterministic. No case covers it.

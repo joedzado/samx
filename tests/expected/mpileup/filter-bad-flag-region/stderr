@@ -1,0 +1,4 @@
+[mpileup] 1 samples in 1 input files
+[E::bam_sym_lookup] Unrecognised flag string
+[E::sam_passes_filter] Couldn't process filter expression
+samtools mpileup: error reading from input file

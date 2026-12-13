@@ -178,6 +178,9 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
         threads: if baq_workers > 0 { 0 } else { extra },
         decode_md: false,
         shared_reference: false,
+        filter: samx_core::pileup::input::input_filter(
+            ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+        ),
     };
     let mut input = match Input::open(path, None, false, &opts) {
         Ok(i) => i,

@@ -405,6 +405,7 @@ impl Run {
             Ok((i, _)) if i.is_unrecognised() => Err(()),
             Ok((mut i, h)) => {
                 i.set_decode_md(super::ampliconclip::decode_md(&self.ga));
+                i.set_filter(self.ga.input_filter(&h));
                 Ok((i, h))
             }
             Err(samx_core::sort::OpenError::Open(e)) => {
@@ -557,7 +558,12 @@ impl Run {
                     if !m.is_empty() {
                         eprintln!("{m}");
                     }
-                    eprintln!("samtools ampliconstats: Fail reading record");
+                    let errno = if m.is_empty() {
+                        stale_filter_errno(&self.ga.in_opts, path)
+                    } else {
+                        ""
+                    };
+                    eprintln!("samtools ampliconstats: Fail reading record{errno}");
                     return Err(());
                 }
             }
@@ -581,5 +587,31 @@ impl Run {
         };
         stats::dump(&d, &mut refs, false, &mut self.buf)?;
         Ok(())
+    }
+}
+
+/// Whether `path` is a CRAM file (by its magic).
+fn is_cram_file(path: &str) -> bool {
+    use std::io::Read;
+    let mut magic = [0u8; 4];
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut magic))
+        .is_ok()
+        && &magic == b"CRAM"
+}
+
+/// The `: strerror(errno)` a command's `print_error_errno` adds after a read that failed in the
+/// `filter=` expression: htslib's stale errno is ENOENT after a SAM or BAM read, ERANGE after a
+/// CRAM one. Empty without a filter.
+pub(crate) fn stale_filter_errno(in_opts: &[(String, String)], path: &str) -> &'static str {
+    if !in_opts
+        .iter()
+        .any(|(n, _)| n.eq_ignore_ascii_case("filter"))
+    {
+        ""
+    } else if is_cram_file(path) {
+        ": Numerical result out of range"
+    } else {
+        ": No such file or directory"
     }
 }

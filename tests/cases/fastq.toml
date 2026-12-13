@@ -1084,3 +1084,29 @@ id = "tag-file-empty"
 args = ["-D", "RG:{in:fastq/empty_tags.txt}", "{in:fastq/rg_partial.sam}"]
 stdout = "text"
 flags = ["-D"]
+
+# --input-fmt-option filter=: sam_read1 drops rejected records before bam2fq sees them.
+[[case]]
+id = "in-filter"
+args = ["--input-fmt-option", "filter=flag.read1 || qname=~\"2$\"", "{in:samtools/bam2fq.001.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bam"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:head/ok.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "in-filter-cram"
+args = ["--reference", "{in:fastq/bam2fq_ref.fa}", "--input-fmt-option", "filter=flag.read2", "{in:fastq/bam2fq.001.cram}"]
+stdout = "text"
+flags = ["--reference", "--input-fmt-option"]
+
+[[case]]
+id = "in-filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:head/ok.bam}"]
+stdout = "text"
+stdout_on_error = true
+flags = ["--input-fmt-option"]

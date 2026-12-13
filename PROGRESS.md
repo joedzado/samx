@@ -22,6 +22,18 @@ macOS too (reopen by `fcntl(F_GETPATH)`), as it already did on Windows. Not run 
 tier (36 GB, not copied) and the win-extra pipelines. Third-party license notices added
 (`THIRD_PARTY_LICENSES.md`, in every release archive).
 
+Input filter (2026-12-12/13, Ravi "Yes, fix head", then "fix in all commands"): `--input-fmt-option
+filter=EXPR` now works in every command samtools applies it to (it was ignored by `view` and refused
+by `head`, `flagstat`, `idxstats` and `stats`). The expression engine moved to `samx_core::filter`;
+`RecordFilter` is applied by the readers (`AlignmentReader`, `IndexedReader`, `sort::Input`, the
+pileup reader, `StatReader`), on every record an index iterator reads, as htslib's `sam_read1` /
+`sam_itr_next` do; FASTA/FASTQ input is not filtered. Where samtools decodes only some CRAM fields
+(flagstat, idxstats, depth, coverage) the filter sees the same stand-ins. `head` also takes the
+`fastq_*` options (its own FASTA/FASTQ parser was replaced by samx-core's) and accepts
+`required_fields` (samx decodes every field: KNOWN_DIFFERENCES). ~220 new cases, all from samtools.
+8740 cases: 8740/8740 on Linux (cross-read) and Windows (VM at 72G for large-seq-E), 8739 on macOS
+arm64 and x86_64.
+
 CRAM 2.1 (2026-12-12, Ravi "Yes, do CRAM 2.1"): samx already read CRAM 2.1 (view, cat, coverage and
 cross-read cases passed); the KNOWN_DIFFERENCES entry and three suites' "samx does not read CRAM 2.1"
 notes were stale. Added the left-out cases (head ok_v21.cram with and without a reference, quickcheck

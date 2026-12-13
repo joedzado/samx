@@ -307,3 +307,16 @@ stdout = "text"
 id = "cram-decode-md0-e"
 args = ["--no-PG", "-e", "--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}", "{in:cramr/ref.fa}"]
 stdout = "text"
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>403", "{in:calmd/reads.sam}", "{in:calmd/ref.fa}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-cram"
+args = ["--input-fmt-option", "filter=pos>403", "{in:calmd/reads.cram}", "{in:calmd/ref.fa}"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:calmd/reads.bam}", "{in:calmd/ref.fa}"]

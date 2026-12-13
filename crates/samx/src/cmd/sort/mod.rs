@@ -437,6 +437,9 @@ pub fn run(args: &[String]) -> Result<u8> {
         input,
         reference,
         decode_md: super::htsopts::decode_md(&in_opts),
+        filter_expr: samx_core::sort::filter_expr(
+            in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+        ),
         order,
         max_mem,
         threads: nthreads.max(1) as usize,

@@ -279,6 +279,8 @@ pub struct AlignmentReader {
     /// SAM: lines read so far, header lines included (htslib's `fp->lineno`, for `Parse error
     /// at line N`).
     sam_lines: u64,
+    /// `--input-fmt-option filter=` ([`Self::set_filter`]).
+    filter: Option<crate::filter::RecordFilter>,
 }
 
 pub(crate) fn open_input(path: &str) -> io::Result<Input> {
@@ -437,6 +439,7 @@ impl AlignmentReader {
             cram_skip_tags: false,
             eof_warning: true,
             cram_md: true,
+            filter: None,
             empty,
             sam_lines: 0,
         })
@@ -469,6 +472,7 @@ impl AlignmentReader {
             cram_skip_tags: false,
             eof_warning: true,
             cram_md: true,
+            filter: None,
             empty: false,
             sam_lines: 0,
         })
@@ -532,6 +536,44 @@ impl AlignmentReader {
     /// (`samtools mpileup` sets this). Other formats are unaffected.
     pub fn set_decode_md(&mut self, on: bool) {
         self.cram_md = on;
+    }
+
+    /// Apply `--input-fmt-option filter=` as htslib's `sam_read1` does: [`Self::for_each_record`],
+    /// [`Self::for_each_sam`], [`Self::for_each_raw_cram`] and [`Self::next_raw_bam`] skip the
+    /// records it rejects and fail on an evaluation error. FASTA/FASTQ records are not filtered
+    /// (htslib returns them before the filter), nor are records read through
+    /// [`Self::bam_stream`] or [`Self::sam_body`] directly, and [`Self::for_each_cram_core`]
+    /// cannot evaluate one (callers take a full-decoding path when a filter is set).
+    pub fn set_filter(&mut self, filter: Option<crate::filter::RecordFilter>) {
+        self.filter = filter;
+    }
+
+    /// The filter set with [`Self::set_filter`].
+    pub fn filter(&self) -> Option<&crate::filter::RecordFilter> {
+        self.filter.as_ref()
+    }
+
+    /// The next raw BAM record of a BAM input ([`crate::raw::next_record`] on
+    /// [`Self::bam_stream`]) that passes the filter. `Ok(false)` at the end; `None` for other
+    /// formats.
+    pub fn next_raw_bam(&mut self, n_targets: i32, rec: &mut Vec<u8>) -> Option<io::Result<bool>> {
+        let Inner::Bam(r) = &mut self.inner else {
+            return None;
+        };
+        let r = r.get_mut();
+        Some(loop {
+            match crate::raw::next_record(r, n_targets, rec) {
+                Ok(true) => match &self.filter {
+                    Some(f) => match f.keep_raw(rec) {
+                        Ok(true) => break Ok(true),
+                        Ok(false) => {}
+                        Err(e) => break Err(e),
+                    },
+                    None => break Ok(true),
+                },
+                other => break other,
+            }
+        })
     }
 
     /// The BGZF stream of a BAM input, positioned after the header once it has been read (for
@@ -667,6 +709,13 @@ impl AlignmentReader {
         let Inner::Cram(r) = &mut self.inner else {
             return Ok(None);
         };
+        let filter = self.filter.clone();
+        let mut f = move |rec: &[u8]| -> io::Result<bool> {
+            match &filter {
+                Some(flt) if !flt.keep_raw(rec)? => Ok(true),
+                _ => f(rec),
+            }
+        };
         let skip_tags = self.cram_skip_tags && !self.minimal;
         if self.threads > 0 {
             return crate::raw::cram::for_each_threaded(
@@ -736,6 +785,19 @@ impl AlignmentReader {
             _ => return Ok(false),
         };
         let lineno = &mut self.sam_lines;
+        let filter = self.filter.as_ref();
+        let mut f = |r: SamRecord<'_>| -> io::Result<bool> {
+            if let Some(flt) = filter {
+                let keep = match &r {
+                    SamRecord::Raw(raw) => flt.keep_raw(raw)?,
+                    SamRecord::Buf(rb) => flt.keep_buf(rb)?,
+                };
+                if !keep {
+                    return Ok(true);
+                }
+            }
+            f(r)
+        };
         let mut fast =
             crate::samfast::SamFast::new(header.reference_sequences().keys().map(|n| &n[..]));
         let (mut line, mut raw, mut rb) = (Vec::new(), Vec::new(), RecordBuf::default());
@@ -788,6 +850,16 @@ impl AlignmentReader {
     {
         let mut record = RecordBuf::default();
         let lineno = &mut self.sam_lines;
+        let filter = match self.inner {
+            Inner::Fastx(_) => None,
+            _ => self.filter.as_ref(),
+        };
+        let mut f = |r: &RecordBuf| -> io::Result<bool> {
+            match filter {
+                Some(flt) if !flt.keep_buf(r)? => Ok(true),
+                _ => f(r),
+            }
+        };
         // `sam_read1_sam`: one line, with htslib's warning when it fails to parse.
         let mut sam_read1 = |n: io::Result<usize>| {
             *lineno += 1;

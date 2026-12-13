@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 use noodles::bam;
 use noodles::sam::alignment::io::Write as _;
+use samx_core::filter::RecordFilter;
 use samx_core::header::Header;
 use samx_core::io::{AlignmentReader, Format, ReaderOptions};
 use samx_core::sort::normalize_sam_record;
@@ -47,6 +48,8 @@ pub struct Source {
     /// The input has no bytes at all (`sam_hdr_read` fails).
     empty: bool,
     cram_aux: CramAux,
+    /// `filter=` on CRAM records (see [`Self::set_filter`]).
+    filter: Option<RecordFilter>,
 }
 
 impl Source {
@@ -90,6 +93,7 @@ impl Source {
             reader,
             empty,
             cram_aux: CramAux::All,
+            filter: None,
         })
     }
 
@@ -98,6 +102,17 @@ impl Source {
     pub fn set_cram_aux(&mut self, a: CramAux) {
         self.cram_aux = a;
         self.reader.set_cram_skip_tags(a != CramAux::All);
+    }
+
+    /// `--input-fmt-option filter=`: `sam_read1` drops the SAM/BAM/CRAM records it rejects
+    /// (FASTA/FASTQ input is not filtered). A CRAM record is filtered as decoded with the
+    /// required fields ([`Self::set_cram_aux`]: without `SAM_AUX` it has no tags, or only `RG`).
+    pub fn set_filter(&mut self, filter: Option<RecordFilter>) {
+        if self.reader.format() == Format::Cram {
+            self.filter = filter;
+        } else {
+            self.reader.set_filter(filter);
+        }
     }
 
     pub fn kind(&self) -> InKind {
@@ -121,13 +136,21 @@ impl Source {
     where
         F: FnMut(RawIn<'_>) -> Result<(), Fail>,
     {
-        let read_err = |e: io::Error| Fail::Read(Some(e.to_string()));
+        // A filter that failed to evaluate printed htslib's line itself.
+        let read_err = |e: io::Error| match samx_core::filter::as_filter_error(&e) {
+            Some(_) => Fail::Read(None),
+            None => Fail::Read(Some(e.to_string())),
+        };
         let n_targets = header.parsed().reference_sequences().len() as i32;
         match self.reader.format() {
             Format::Bam => {
-                let stream = self.reader.bam_stream().ok_or(Fail::Read(None))?;
                 let mut rec = Vec::new();
-                while samx_core::raw::next_record(stream, n_targets, &mut rec).map_err(read_err)? {
+                while self
+                    .reader
+                    .next_raw_bam(n_targets, &mut rec)
+                    .ok_or(Fail::Read(None))?
+                    .map_err(read_err)?
+                {
                     f(RawIn::Owned(&mut rec))?;
                 }
                 Ok(())
@@ -136,11 +159,22 @@ impl Source {
                 let cram_aux = self.cram_aux;
                 let mut scratch = Vec::new();
                 let mut stop: Option<Fail> = None;
+                let filter = self.filter.as_ref();
                 let res = self.reader.for_each_raw_cram(header.parsed(), |raw| {
+                    let raw = if cram_aux == CramAux::All {
+                        raw
+                    } else {
+                        strip_aux(raw, cram_aux == CramAux::RgOnly, &mut scratch);
+                        &scratch[..]
+                    };
+                    if let Some(flt) = filter
+                        && !flt.keep_raw(raw)?
+                    {
+                        return Ok(true);
+                    }
                     let r = if cram_aux == CramAux::All {
                         f(RawIn::Borrowed(raw))
                     } else {
-                        strip_aux(raw, cram_aux == CramAux::RgOnly, &mut scratch);
                         f(RawIn::Owned(&mut scratch))
                     };
                     match r {

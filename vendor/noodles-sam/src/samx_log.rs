@@ -9,6 +9,16 @@ use std::io::Write;
 
 thread_local! {
     static CAPTURED: RefCell<Option<Vec<u8>>> = const { RefCell::new(None) };
+    static MUTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `f` with this thread's log lines dropped: for a second parse of a line whose warnings
+/// were already written.
+pub fn muted<T>(f: impl FnOnce() -> T) -> T {
+    let was = MUTED.with(|m| m.replace(true));
+    let r = f();
+    MUTED.with(|m| m.set(was));
+    r
 }
 
 /// htslib's `hts_verbose` (3, warnings, by default): the one log level of every htslib line samx
@@ -56,7 +66,7 @@ pub fn pending() -> bool {
 
 /// Write `line` (without its newline) as a log line.
 pub fn log(line: &[u8]) {
-    if !line_enabled(line) {
+    if !line_enabled(line) || MUTED.with(|m| m.get()) {
         return;
     }
     let kept = CAPTURED.with(|c| match c.borrow_mut().as_mut() {

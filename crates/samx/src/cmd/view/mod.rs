@@ -2,7 +2,7 @@
 
 pub(crate) mod bed;
 mod edits;
-pub mod expr;
+pub use samx_core::filter as expr;
 mod filter;
 pub mod fuzzing;
 mod getopt;
@@ -23,6 +23,7 @@ use samx_core::io::{
     open_output,
 };
 use samx_core::region::{self, IndexedReader, Region};
+use samx_core::sort::record::RawRecord as _;
 
 use filter::{FilterError, Filters};
 use opts::{Exit, OutKind, OutSpec, Settings, errno_text, error, error_io};
@@ -314,11 +315,15 @@ struct Ctx<'a> {
     ref_lens: Vec<i64>,
     /// Scratch record for `-B` / `-z` edits.
     buf: Vec<u8>,
+    /// The reference id of the last record read (htslib's `iter->curr_tid`, which a failed
+    /// region query reports).
+    last_tid: i32,
 }
 
 impl Ctx<'_> {
     /// `process_one_record`.
     fn process(&mut self, rec: &RecordBuf) -> std::io::Result<()> {
+        self.last_tid = rec.reference_sequence_id().map_or(-1, |i| i as i32);
         if self.sam_raw {
             return self.process_buf_raw(rec);
         }
@@ -466,6 +471,7 @@ impl Ctx<'_> {
 
     /// [`Self::process`] for a raw BAM record (see [`raw_path`]).
     fn process_raw(&mut self, rec: &[u8]) -> std::io::Result<()> {
+        self.last_tid = rec.tid();
         if self.s.remove_b || self.s.sanitize != 0 {
             return self.process_raw_edit(rec);
         }
@@ -869,12 +875,17 @@ fn run_records(
         error("Incorrect number of arguments for -X option. Aborting.");
         return Err(Exit(1));
     }
+    // `--input-fmt-option filter=`: `sam_read1` and `sam_itr_next` drop the records it rejects
+    // before view's own filters (and counts) see them.
+    let in_filter = super::htsopts::input_filter(&s.ga.in_opts, header);
+    reader.set_filter(in_filter.clone());
     let need_index = idx_file.is_some() || !regions.is_empty() || s.multi_region;
     let mut indexed = None;
     if need_index {
         match IndexedReader::open_with_header(&s.fn_in, idx_file.as_deref(), ropts, Some(header)) {
             Ok(mut ir) => {
                 ir.set_decode_md(super::htsopts::decode_md(&s.ga.in_opts));
+                ir.set_filter(in_filter.clone());
                 indexed = Some(ir);
             }
             Err(_) => {
@@ -914,6 +925,7 @@ fn run_records(
             .map(|r| usize::from(r.length()) as i64)
             .collect(),
         buf: Vec::new(),
+        last_tid: 0,
     };
 
     let fail = |e: std::io::Error| -> Exit {
@@ -953,6 +965,16 @@ fn run_records(
             error(format!("error reading file \"{}\"{suffix}", s.fn_in));
             return Exit(1);
         }
+        // `filter=` failed to evaluate (htslib printed why): the stale errno, if any.
+        if let Some(x) = samx_core::filter::as_filter_error(&e) {
+            let suffix = if x.0 == "ENOENT" {
+                ": No such file or directory"
+            } else {
+                ""
+            };
+            error(format!("error reading file \"{}\"{suffix}", s.fn_in));
+            return Exit(1);
+        }
         // htslib logged why the record failed to parse (a SAM line).
         if noodles::sam::samx_log::is_reported(&e) {
             error(format!("error reading file \"{}\"", s.fn_in));
@@ -984,6 +1006,16 @@ fn run_records(
         Exit(1)
     };
 
+    // `multi_region_view`: a region query that fails reports the iterator's `curr_tid` (the
+    // last record's reference; a `filter=` failure is the read error samx can report this way,
+    // the others keep `stream_view`'s message).
+    let region_fail = |e: std::io::Error, tid: i32| -> Exit {
+        if samx_core::filter::as_filter_error(&e).is_some() {
+            error(format!("retrieval of region #{tid} failed"));
+            return Exit(1);
+        }
+        fail(e)
+    };
     let sequential = indexed.is_none() || regions.is_empty();
     if s.fetch_pairs {
         let ir = indexed.as_mut().expect("index opened for -P");
@@ -1026,17 +1058,19 @@ fn run_records(
                     ctx.process_raw(rec)?;
                     Ok(true)
                 })
-                .map_err(fail)?;
+                .map_err(|e| region_fail(e, ctx.last_tid))?;
         if !done {
             ir.query_multi(header, &list, |rec| {
                 ctx.process(rec)?;
                 Ok(true)
             })
-            .map_err(fail)?;
+            .map_err(|e| region_fail(e, ctx.last_tid))?;
         }
-    } else if sequential && let Some(stream) = reader.bam_stream().filter(|_| raw) {
+    } else if sequential && raw && reader.bam_stream().is_some() {
         let mut rec = Vec::new();
-        while samx_core::raw::next_record(stream, n_targets, &mut rec).map_err(fail)? {
+        while let Some(more) = reader.next_raw_bam(n_targets, &mut rec)
+            && more.map_err(fail)?
+        {
             ctx.process_raw(&rec).map_err(fail)?;
         }
     } else if sequential && let Some(r) = reader.fastx_reader().filter(|_| raw) {
@@ -1090,19 +1124,21 @@ fn run_records(
                     "[main_samview] region \"{r}\" specifies an invalid region or unknown reference. Continue anyway."
                 ),
                 Ok(reg) => {
+                    // Each region gets a new iterator.
+                    ctx.last_tid = 0;
                     let done = raw
                         && ir
                             .query_raw(header, &reg, |rec| {
                                 ctx.process_raw(rec)?;
                                 Ok(true)
                             })
-                            .map_err(fail)?;
+                            .map_err(|e| region_fail(e, ctx.last_tid))?;
                     if !done {
                         ir.query(header, &reg, |rec| {
                             ctx.process(rec)?;
                             Ok(true)
                         })
-                        .map_err(fail)?;
+                        .map_err(|e| region_fail(e, ctx.last_tid))?;
                     }
                 }
             }
@@ -1114,8 +1150,8 @@ fn run_records(
 /// `view -c` whose filters read only flags, positions, CIGAR, MAPQ and mate fields: CRAM input
 /// can then skip names, bases, qualities and tags (samtools sets `CRAM_OPT_REQUIRED_FIELDS`
 /// from the same options). Anything that writes records (`-U`) or reads names (`-N`,
-/// subsampling), tags (`-d/-D/-r/-R/-l`), sequence (`-m`, `-z`) or everything (`-e`) decodes
-/// in full.
+/// subsampling), tags (`-d/-D/-r/-R/-l`), sequence (`-m`, `-z`) or everything (`-e`, an input
+/// `filter=`) decodes in full.
 fn count_needs_core_fields_only(s: &Settings) -> bool {
     s.is_count
         && s.fn_un_out.is_none()
@@ -1125,6 +1161,11 @@ fn count_needs_core_fields_only(s: &Settings) -> bool {
         && s.tag.is_none()
         && s.library.is_none()
         && s.filter.is_none()
+        && !s
+            .ga
+            .in_opts
+            .iter()
+            .any(|(n, _)| n.eq_ignore_ascii_case("filter"))
         && s.min_qlen <= 0
         && s.subsam_frac <= 0.0
         && s.sanitize == 0

@@ -1,0 +1,96 @@
+# Summary statistics, used for scaling the plots.
+SS	Samtools version: 1.25
+SS	Command line: ampliconstats --input-fmt-option filter=pos>150 /data/small/amplicon/ac_test.bed /data/small/amplicon/1_test_data.sam
+SS	Number of files:	1
+SS	Number of amplicons:	vir1	2
+SS	Reference length:	vir1	800
+SS	End of summary
+# Amplicon locations from BED file.
+# LEFT/RIGHT are <start>-<end> format and comma-separated for alt-primers.
+#
+# AMPLICON	REF	NUMBER	LEFT	RIGHT
+AMPLICON	vir1	1	31-54	386-410
+AMPLICON	vir1	2	321-342	705-726
+# Summary stats.
+# Use 'grep ^FSS | cut -f 2-' to extract this part.
+FSS	1_test_data	vir1	raw total sequences:	5
+FSS	1_test_data	vir1	filtered sequences:	0
+FSS	1_test_data	vir1	failed primer match:	1
+FSS	1_test_data	vir1	matching sequences:	4
+FSS	1_test_data	vir1	consensus depth count < 1 and >= 1:	278	371
+# Absolute matching read counts per amplicon.
+# Use 'grep ^FREADS | cut -f 2-' to extract this part.
+FREADS	1_test_data	3	1
+FVDEPTH	1_test_data	1	0
+# Read percentage of distribution between amplicons.
+# Use 'grep ^FRPERC | cut -f 2-' to extract this part.
+FRPERC	1_test_data	75.000	25.000
+# Read depth per amplicon.
+# Use 'grep ^FDEPTH | cut -f 2-' to extract this part.
+FDEPTH	1_test_data	1.7	0.5
+# Percentage coverage per amplicon
+# Use 'grep ^FPCOV | cut -f 2-' to extract this part.
+FPCOV-1	1_test_data	55.76	51.80
+# Depth per reference base for ALL data.
+# Use 'grep ^FDP_ALL | cut -f 2-' to extract this part.
+FDP_ALL	1_test_data	vir1	0,200	3,206	4,4	1,316	0,74
+# Depth per reference base for full-length valid amplicon data.
+# Use 'grep ^FDP_VALID | cut -f 2-' to extract this part.
+FDP_VALID	1_test_data	vir1	0,200	2,210	0,390
+# Distribution of aligned template coordinates.
+# Use 'grep ^FTCOORD | cut -f 2-' to extract this part.
+FTCOORD	1_test_data	0
+FTCOORD	1_test_data	1
+FTCOORD	1_test_data	2
+# Classification of amplicon status.  Columns are
+# number with both primers from this amplicon, number with
+# primers from different amplicon, and number with a position
+# not matching any valid amplicon primer site
+# Use 'grep ^FAMP | cut -f 2-' to extract this part.
+FAMP	1_test_data	0	0	0	2
+FAMP	1_test_data	1	0	0	1
+FAMP	1_test_data	2	0	0	1
+# Summary stats.
+# Use 'grep ^CSS | cut -f 2-' to extract this part.
+CSS	COMBINED	vir1	raw total sequences:	5
+CSS	COMBINED	vir1	filtered sequences:	0
+CSS	COMBINED	vir1	failed primer match:	1
+CSS	COMBINED	vir1	matching sequences:	4
+CSS	COMBINED	vir1	consensus depth count < 1 and >= 1:	649	0
+# Absolute matching read counts per amplicon.
+# Use 'grep ^CREADS | cut -f 2-' to extract this part.
+CREADS	COMBINED	3	1
+CVDEPTH	COMBINED	1	0
+CREADS	MEAN	3.0	1.0
+CREADS	STDDEV	0.0	0.0
+# Read percentage of distribution between amplicons.
+# Use 'grep ^CRPERC | cut -f 2-' to extract this part.
+CRPERC	COMBINED	75.000	25.000
+CRPERC	MEAN	75.000	25.000
+CRPERC	STDDEV	0.000	0.000
+# Read depth per amplicon.
+# Use 'grep ^CDEPTH | cut -f 2-' to extract this part.
+CDEPTH	COMBINED	1.7	0.5
+CDEPTH	MEAN	1.7	0.5
+CDEPTH	STDDEV	0.0	0.0
+CPCOV-1	MEAN	55.8	51.8
+CPCOV-1	STDDEV	0.0	0.0
+# Depth per reference base for ALL data.
+# Use 'grep ^CDP_ALL | cut -f 2-' to extract this part.
+CDP_ALL	COMBINED	vir1	0,200	3,206	4,4	1,316	0,74
+# Depth per reference base for full-length valid amplicon data.
+# Use 'grep ^CDP_VALID | cut -f 2-' to extract this part.
+CDP_VALID	COMBINED	vir1	0,200	2,210	0,390
+# Distribution of aligned template coordinates.
+# Use 'grep ^CTCOORD | cut -f 2-' to extract this part.
+CTCOORD	COMBINED	0
+CTCOORD	COMBINED	1
+CTCOORD	COMBINED	2
+# Classification of amplicon status.  Columns are
+# number with both primers from this amplicon, number with
+# primers from different amplicon, and number with a position
+# not matching any valid amplicon primer site
+# Use 'grep ^CAMP | cut -f 2-' to extract this part.
+CAMP	COMBINED	0	0	0	2
+CAMP	COMBINED	1	0	0	1
+CAMP	COMBINED	2	0	0	1

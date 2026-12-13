@@ -1018,3 +1018,9 @@ flags = ["-e", "--region", "-@"]
 # args = ["-@2", "-r", "17:1000-1500", "{in:reference/m1e.cram}"]
 # stdout = "text"
 # flags = ["-@", "-r"]
+
+# samtools reference takes no --input-fmt-option (usage).
+[[case]]
+id = "filter-not-taken"
+args = ["--input-fmt-option", "filter=pos>>", "{in:depth/a.bam}"]
+stdout = "text"

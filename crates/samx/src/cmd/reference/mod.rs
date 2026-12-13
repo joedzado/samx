@@ -144,6 +144,7 @@ pub(crate) fn run_threads(args: &[String], extra: usize) -> Result<u8> {
             threads,
             decode_md: true,
             shared_reference: false,
+            filter: None,
         };
         match Input::open(fname, None, reg.is_some(), &opts) {
             Ok(inp) if reg.is_none() && inp.format == Format::Sam && fname != "-" => {

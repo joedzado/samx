@@ -1140,3 +1140,75 @@ stdout = "text"
 id = "cram-decode-md0"
 args = ["--input-fmt-option", "decode_md=0", "{in:cramr/embed2.cram}"]
 stdout = "text"
+
+# --input-fmt-option filter=EXPR: BAM with a loadable index prints the index counts (no record is
+# read, so the filter, even a bad one, does nothing); counting the records (SAM, CRAM, BAM without
+# an index) skips what sam_read1's filter rejects and fails on an expression it cannot evaluate.
+[[case]]
+id = "filter-bam-index"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-bam-index"
+args = ["--input-fmt-option", "filter=pos>>", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bam-noindex"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:flagstat/noidx.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bam-noindex-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=mapq>=30", "{in:flagstat/noidx.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@"]
+
+[[case]]
+id = "filter-sam"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:flagstat/mix.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=rname==\"chr2\" || flag.unmap", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-bam-noindex"
+args = ["--input-fmt-option", "filter=pos>>", "{in:flagstat/noidx.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-sam"
+args = ["--input-fmt-option", "filter=flag.(", "{in:flagstat/mix.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-cram"
+args = ["--input-fmt-option", "filter=pos>>", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+# CRAM is decoded for SAM_RNAME | SAM_FLAG only: a filter sees MAPQ 40 on mapped reads, no mate.
+[[case]]
+id = "filter-cram-required-fields"
+args = ["--input-fmt-option", "filter=mapq==40 && mrname==\"*\" && qname==\"?\"", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+# A SAM line htslib's sam_parse1 repairs with a warning (filterfix/rep.sam: RNAME without POS, a
+# mapped read without CIGAR): the filter sees the repaired record, and the warning shows once.
+[[case]]
+id = "filter-sam-repair"
+args = ["--input-fmt-option", "filter=flag.unmap", "{in:filterfix/rep.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]

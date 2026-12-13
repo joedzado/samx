@@ -255,6 +255,8 @@
   "f-same-twice/stdout": "aa64404badf7115adf68d2a5757a9b15a7f4d25c3b078a328c1c1ce360b318fe",
   "f-utf8/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "f-utf8/stdout": "df2cb479996868b65e0a29d9fae704c734a035db7e4cbf93175bfa38f96709bf",
+  "filt-rejected/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+  "filt-rejected/stderr": "a25ddb30caf7a8c01e35d8615952710adbf6982fe5bc3bd325a5d6d700cf095b",
   "h-_t/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
   "h-_t/stdout": "5fb092d351cb200905b1b5f9c078bc766f844fa6fe336881337f52e98cd9de59",
   "h-f/exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",

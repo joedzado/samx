@@ -1023,3 +1023,40 @@ id = "cram-sq-len-bam"
 args = ["--no-PG", "-o", "{out:o.bam}", "--reference", "{in:cramr/ref.fa}", "{in:cramr/sqlen.cram}"]
 stdout = "none"
 files = [{ name = "o.bam", compare = "gz" }]
+
+[[case]]
+id = "filt-bam"
+args = ["--input-fmt-option", "filter=pos>18001", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-sam"
+args = ["--input-fmt-option", "filter=pos>667", "-O", "sam", "{in:sort/mixed.sam}"]
+
+[[case]]
+id = "filt-cram"
+args = ["--input-fmt-option", "filter=pos>667", "--input-fmt-option", "reference={in:sort/ref.fa}", "-O", "sam", "{in:sort/mixed.cram}"]
+
+[[case]]
+id = "filt-spill"
+args = ["-m", "1M", "--input-fmt-option", "filter=pos>9000 && mapq>=0", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]
+stdout = "text"
+files = [{ name = "o.bam", compare = "text" }]
+
+[[case]]
+id = "filt-name"
+args = ["--input-fmt-option", "filter=pos>667", "-n", "-O", "sam", "{in:sort/mixed.sam}"]
+
+[[case]]
+id = "filt-last-wins"
+args = ["--input-fmt-option", "filter=pos>>", "--input-fmt-option", "filter=pos>667", "-O", "sam", "{in:sort/mixed.sam}"]
+
+[[case]]
+id = "filt-bad"
+args = ["--input-fmt-option", "filter=pos>>", "-O", "sam", "{in:sort/mixed.sam}"]
+
+[[case]]
+id = "filt-bad-bam"
+args = ["--input-fmt-option", "filter=flag.(", "--no-PG", "-o", "{out:o.bam}", "{in:sort/spill.bam}"]

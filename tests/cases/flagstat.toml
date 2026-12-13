@@ -1203,3 +1203,105 @@ stdout = "text"
 id = "cram-reference-missing"
 args = ["--input-fmt-option", "reference={in:cramr/missing.fa}", "{in:cramr/sqlen.cram}"]
 stdout = "text"
+
+# --input-fmt-option filter=EXPR: htslib's sam_read1 skips the records the expression rejects (all
+# formats); one it cannot evaluate fails the read at the first record. The last filter= wins. CRAM is
+# decoded for SAM_FLAG | SAM_MAPQ | SAM_RNEXT only, so the filter sees the name "?", no sequence,
+# CIGAR or tags (and positions samx does not reproduce: none of these cases filter on them).
+[[case]]
+id = "filter-bam"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bam-ok"
+args = ["--input-fmt-option", "filter=flag.reverse", "{in:head/ok.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-sam"
+args = ["--input-fmt-option", "filter=mapq>=30 && pos>500", "{in:flagstat/mix.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-sam-gz"
+args = ["--input-fmt-option=filter=flag.paired && !flag.proper_pair", "{in:flagstat/mix.sam.gz}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram"
+args = ["--input-fmt-option", "filter=mapq>=30 && rnext==\"chr1\"", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-cram-qname"
+args = ["--input-fmt-option", "filter=qname==\"?\" && !flag.unmap && seq==\"\"", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bam-qname"
+args = ["--input-fmt-option", "filter=qname=~\"1$\"", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-threads"
+args = ["-@", "2", "-O", "json", "--input-fmt-option", "filter=rname==\"chr2\"", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@", "-O"]
+
+[[case]]
+id = "filter-cram-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=flag.read1", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@"]
+
+[[case]]
+id = "filter-last-wins"
+args = ["--input-fmt-option", "filter=pos>>", "--input-fmt-option", "filter=flag.dup", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad"
+args = ["--input-fmt-option", "filter=pos>>", "{in:head/ok.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-sam"
+args = ["--input-fmt-option", "filter=flag.(", "{in:flagstat/mix.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-cram"
+args = ["--input-fmt-option", "filter=pos>>", "{in:flagstat/mix.cram}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-bad-threads"
+args = ["-@", "2", "--input-fmt-option", "filter=flag.(", "{in:flagstat/mix.bam}"]
+stdout = "text"
+flags = ["--input-fmt-option", "-@"]
+
+# A SAM line htslib's sam_parse1 repairs with a warning (filterfix/rep.sam: RNAME without POS, a
+# mapped read without CIGAR): the filter sees the repaired record, and the warning shows once.
+[[case]]
+id = "filter-sam-repair"
+args = ["--input-fmt-option", "filter=flag.unmap", "{in:filterfix/rep.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filter-sam-repair-tag"
+args = ["--input-fmt-option", "filter=[XA]>1", "{in:filterfix/rep.sam}"]
+stdout = "text"
+flags = ["--input-fmt-option"]

@@ -39,6 +39,8 @@ pub struct Input {
     /// htslib recognised the format (plain text that is not SAM-like is `hts_open`ed but has no
     /// header to read).
     format_ok: bool,
+    /// `--input-fmt-option filter=` ([`Input::set_filter`]).
+    filter: Option<crate::filter::RecordFilter>,
 }
 
 /// Why the input could not be opened or its header read.
@@ -133,6 +135,7 @@ impl Input {
                     inner: Inner::Bam(r),
                     n_targets,
                     format_ok: true,
+                    filter: None,
                 },
                 header,
             ));
@@ -163,6 +166,7 @@ impl Input {
                 inner: Inner::Other { reader, sam },
                 n_targets,
                 format_ok,
+                filter: None,
             },
             header,
         ))
@@ -182,6 +186,13 @@ impl Input {
             Inner::Other { reader, .. } => reader.set_fastq_options(list),
             Inner::Bam(_) => Ok(()),
         }
+    }
+
+    /// Apply `--input-fmt-option filter=` (htslib's `sam_read1` filter) in [`Self::for_each`]:
+    /// rejected records are skipped, an evaluation error is a read failure (the filter has
+    /// printed why; the [`ReadError`] is empty). FASTA/FASTQ input is not filtered.
+    pub fn set_filter(&mut self, filter: Option<crate::filter::RecordFilter>) {
+        self.filter = filter;
     }
 
     /// htslib `CRAM_OPT_DECODE_MD` (`--input-fmt-option decode_md=0` turns it off): CRAM records
@@ -210,11 +221,31 @@ impl Input {
         F: FnMut(&mut Vec<u8>) -> Result<(), E>,
     {
         let n_targets = self.n_targets;
+        // `sam_read1`'s filter, on the record as htslib holds it (FASTA/FASTQ are not filtered).
+        let filter = match &self.inner {
+            Inner::Other { reader, .. }
+                if matches!(reader.format(), Format::Fastq | Format::Fasta) =>
+            {
+                None
+            }
+            _ => self.filter.clone(),
+        };
+        let mut f = move |rec: &mut Vec<u8>| -> Result<(), Result<E, ReadError>> {
+            if let Some(flt) = &filter {
+                match flt.keep_raw(rec) {
+                    Ok(true) => {}
+                    Ok(false) => return Ok(()),
+                    // The filter printed why.
+                    Err(_) => return Err(Err(ReadError(String::new()))),
+                }
+            }
+            f(rec).map_err(Ok)
+        };
         match &mut self.inner {
             Inner::Bam(r) => {
                 let mut rec = Vec::new();
                 while next_bam_record(r, n_targets, &mut rec).map_err(Err)? {
-                    f(&mut rec).map_err(Ok)?;
+                    f(&mut rec)?;
                 }
                 Ok(())
             }
@@ -224,7 +255,7 @@ impl Input {
                 let r = reader.fastx_reader().expect("checked");
                 let mut rec = Vec::new();
                 while r.read(&mut rec).map_err(|e| Err(ReadError::io(&e)))? {
-                    f(&mut rec).map_err(Ok)?;
+                    f(&mut rec)?;
                 }
                 Ok(())
             }
@@ -244,7 +275,7 @@ impl Input {
                     match f(&mut rec) {
                         Ok(()) => Ok(true),
                         Err(e) => {
-                            stop = Some(Ok(e));
+                            stop = Some(e);
                             Ok(false)
                         }
                     }
@@ -269,7 +300,7 @@ impl Input {
                             return match f(raw) {
                                 Ok(()) => Ok(true),
                                 Err(e) => {
-                                    stop = Some(Ok(e));
+                                    stop = Some(e);
                                     Ok(false)
                                 }
                             };
@@ -294,7 +325,7 @@ impl Input {
                     match f(rec) {
                         Ok(()) => Ok(true),
                         Err(e) => {
-                            stop = Some(Ok(e));
+                            stop = Some(e);
                             Ok(false)
                         }
                     }
@@ -338,7 +369,7 @@ impl Input {
                     match f(&mut rec) {
                         Ok(()) => Ok(true),
                         Err(e) => {
-                            stop = Some(Ok(e));
+                            stop = Some(e);
                             Ok(false)
                         }
                     }

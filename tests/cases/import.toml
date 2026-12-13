@@ -465,3 +465,12 @@ files = [{ name = "o.bam", compare = "gz" }]
 [[case]]
 id = "digits"
 args = ["--no-PG", "{in:view_fastq/digits.fq}"]
+
+[[case]]
+id = "filt-ignored"
+args = ["--no-PG", "--input-fmt-option", "filter=pos>5", "{in:import/2.interleaved.fq}"]
+flags = ["--input-fmt-option"]
+
+[[case]]
+id = "filt-bad-ignored"
+args = ["--no-PG", "--input-fmt-option", "filter=pos>>", "{in:import/2.interleaved.fq}"]

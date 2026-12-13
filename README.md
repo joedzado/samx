@@ -19,8 +19,8 @@ pinned Docker image (`reference/`) and samx, and compares:
   (htslib's block layout and libdeflate 1.14 levels); CRAM by decoded content, read back by samtools;
 - every in-scope flag of all 40 commands (`samtools help` minus `help`/`version`).
 
-Current results (`metrics/scoreboard.md`): 8520 of 8520 cases pass on Linux and on Windows 11, and
-8519 on macOS (Apple Silicon and Intel; one case needs more memory than the test Mac has).
+Current results (`metrics/scoreboard.md`): 8740 of 8740 cases pass on Linux and on Windows 11, and
+8739 on macOS (Apple Silicon and Intel; one case needs more memory than the test Mac has).
 On Windows the large test tier (a 12 GB BAM, a 15 GB CRAM, GRCh38), pipes between samx processes,
 a BAM over 4 GB, paths over 260 characters, CRLF text inputs and end-to-end duplicate-marking
 pipelines match samtools too. The few approved differences (samx's own `@PG` line, clean errors
