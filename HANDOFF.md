@@ -1,5 +1,12 @@
 # samx — handoff (Dec 4 2026, from a Claude chat started in the Zelta repo by mistake)
 
+> **State on 2026-12-14:** v0.1.0 is complete, merged into main and private; nothing is
+> published. The next step is a memory benchmark, then (with Ravi's go) a public repo, the 0.1.0
+> release, a Homebrew tap and a Bioconda recipe. Current state and the standing items:
+> `PROGRESS.md` ("Current state", "Next step", "Open questions for Ravi"). The rest of this file
+> is the original brief; where it disagrees with PROGRESS.md, SCOPE.md or KNOWN_DIFFERENCES.md,
+> those win.
+
 ## Goal
 A samtools-compatible toolkit written in Rust that runs natively on **Windows**, macOS and Linux.
 Same subcommands and flags as samtools, so existing scripts work by changing one word
