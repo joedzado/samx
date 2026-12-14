@@ -36,11 +36,16 @@ Initial release targeting full compatibility with samtools 1.25 across Windows, 
     and MultiQC.
   - `help <subcommand>` support (including `fillmd`, `flag`, and `bam2fq` aliases).
   - Clean Unix `SIGPIPE` and `BrokenPipe` handling in shell pipelines (`| head`, `| grep -q`).
+- **Prebuilt release matrix (6 targets)**: Windows `x64`, macOS `arm64` & `x64`, Linux `x64` (`gnu` + static 11 MB `musl` with `mimalloc` for HPC clusters), and Linux `arm64`, plus shell/PowerShell installers and Homebrew tap formula.
 - **Third-party notices**: generated `THIRD_PARTY_LICENSES.md` covering ported samtools/htslib/htscodecs
   code and all linked crates, bundled in every release archive.
 
-### Performance
-- Matched or faster than samtools 1.25 on all 305 benchmarks at the same thread count (`<= 1.0×`
-  samtools, median `0.78×`, worst `0.995×`).
-- With default `min(4, cores)` threads (where samtools defaults to 1), achieves `~0.36×` median wall
-  time overall and `~0.27×` on benchmarks >= 2 s.
+### Performance & Memory
+- **Matched threads**: `<= 1.0×` samtools 1.25 wall time on all 305 benchmarks (median `0.78×`, worst
+  `0.994×`); median peak RSS `0.96×` samtools.
+- **Default threads (`min(4, cores)`)**: `2.4×` median speedup across all 305 benchmarks (`0.42×`
+  wall time) and `2.9×` median speedup on workloads >= 2 s (`0.34×` wall time), at `1.18×` median
+  peak RSS.
+- **Downstream ecosystem verified**: `3.75×` speedup on a 7-rule Snakemake 9.27 workflow and `4.05×`
+  on an unmodified `nf-core`-style DupMark+QC pipeline via `ln -s samx samtools`, with byte-identical
+  outputs verified across MultiQC v1.35, `bcftools`, `bedtools`, `deepTools`, and `pysam`.

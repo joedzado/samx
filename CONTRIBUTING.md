@@ -3,7 +3,7 @@
 Thank you for your interest in contributing to `samx`!
 
 ## Prerequisites
-- **Rust**: `>= 1.90` (`stable`)
+- **Rust**: `>= 1.91.0` (`stable`)
 - **C compiler**: required to build `libdeflate-sys` from source (on Windows, MSVC build tools)
 - **Optional (for the reference verification harness)**:
   - [uv](https://docs.astral.sh/uv/) (Python `>= 3.11`)
@@ -14,8 +14,8 @@ Thank you for your interest in contributing to `samx`!
 cargo build
 cargo build --release
 cargo test --workspace
-cargo clippy --workspace --all-targets
-cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all -- --check
 ```
 
 ## Verification harness (`uv run verify`)
