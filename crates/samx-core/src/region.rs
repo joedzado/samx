@@ -1600,12 +1600,37 @@ pub(crate) fn read_binning_index(path: &std::path::Path) -> io::Result<Box<dyn B
 /// [`read_binning_index`], keeping the index concrete for [`BamIndex::offsets`].
 fn read_bam_index(path: &std::path::Path) -> io::Result<BamIndex> {
     use std::io::Read;
-    let mut magic = [0u8; 2];
-    let n = crate::io::open_file(path)?.read(&mut magic)?;
-    if n == 2 && magic == [0x1f, 0x8b] {
-        Ok(BamIndex::Csi(csi::fs::read(path)?))
+    // Cap index payloads before handing them to noodles, which pre-allocates `IndexMap`/`Vec`
+    // directly from header counts (`n_ref`, `n_bin`, `n_chunk`, `n_intv`) and OOMs on crafted
+    // files with huge counts.
+    const MAX_INDEX_BYTES: u64 = 256 << 20;
+    let mut raw = Vec::new();
+    let mut f = crate::io::open_file(path)?;
+    f.by_ref().take(MAX_INDEX_BYTES + 1).read_to_end(&mut raw)?;
+    if raw.len() as u64 > MAX_INDEX_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "index file exceeds maximum supported size",
+        ));
+    }
+    if raw.len() >= 2 && raw[..2] == [0x1f, 0x8b] {
+        let mut dec = Vec::new();
+        bgzf::io::Reader::new(io::Cursor::new(&raw))
+            .take(MAX_INDEX_BYTES + 1)
+            .read_to_end(&mut dec)?;
+        if dec.len() as u64 > MAX_INDEX_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "decompressed CSI index exceeds maximum supported size",
+            ));
+        }
+        validate_csi_counts(&dec)?;
+        Ok(BamIndex::Csi(
+            csi::io::Reader::new(io::Cursor::new(&raw)).read_index()?,
+        ))
     } else {
-        let i = bam::bai::fs::read(path)?;
+        validate_bai_counts(&raw)?;
+        let i = bam::bai::io::Reader::new(io::Cursor::new(&raw)).read_index()?;
         let lidx = i
             .reference_sequences()
             .iter()
@@ -1613,6 +1638,136 @@ fn read_bam_index(path: &std::path::Path) -> io::Result<BamIndex> {
             .collect();
         Ok(BamIndex::Bai(i, lidx))
     }
+}
+
+fn read_i32_le(buf: &[u8], off: &mut usize) -> io::Result<i32> {
+    let end = off
+        .checked_add(4)
+        .filter(|&e| e <= buf.len())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "truncated index"))?;
+    let v = i32::from_le_bytes(buf[*off..end].try_into().expect("4 bytes"));
+    *off = end;
+    Ok(v)
+}
+
+fn skip_exact(buf: &[u8], off: &mut usize, n: usize) -> io::Result<()> {
+    let end = off
+        .checked_add(n)
+        .filter(|&e| e <= buf.len())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "truncated index"))?;
+    *off = end;
+    Ok(())
+}
+
+/// Validate CSI header and bin/chunk counts against remaining payload bytes so `noodles_csi`
+/// cannot allocate gigabytes from a crafted count.
+fn validate_csi_counts(buf: &[u8]) -> io::Result<()> {
+    if buf.len() < 4 || &buf[..4] != b"CSI\x01" {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid CSI header",
+        ));
+    }
+    let mut off = 4;
+    let _min_shift = read_i32_le(buf, &mut off)?;
+    let _depth = read_i32_le(buf, &mut off)?;
+    let l_aux = usize::try_from(read_i32_le(buf, &mut off)?)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative CSI aux length"))?;
+    if l_aux > 0 {
+        // `noodles_csi::read_aux` reads a 28-byte tabix header plus `l_nm` bytes of names without
+        // draining trailing `l_aux` padding; reject mismatched `l_aux` so it cannot desync.
+        if l_aux < 28 || l_aux > buf.len() - off {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid CSI aux length",
+            ));
+        }
+        let mut nm_off = off + 24;
+        let l_nm = usize::try_from(read_i32_le(buf, &mut nm_off)?)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative CSI l_nm"))?;
+        if l_nm.checked_add(28) != Some(l_aux) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "CSI aux length mismatch",
+            ));
+        }
+        off += l_aux;
+    }
+    let n_ref = usize::try_from(read_i32_le(buf, &mut off)?)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative CSI n_ref"))?;
+    if n_ref.saturating_mul(4) > buf.len() - off {
+        return Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "CSI n_ref exceeds payload",
+        ));
+    }
+    for _ in 0..n_ref {
+        let n_bin = usize::try_from(read_i32_le(buf, &mut off)?)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative CSI n_bin"))?;
+        // Each CSI bin holds bin(4) + loffset(8) + n_chunk(4) = 16 bytes minimum.
+        if n_bin.saturating_mul(16) > buf.len() - off {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "CSI n_bin exceeds payload",
+            ));
+        }
+        for _ in 0..n_bin {
+            skip_exact(buf, &mut off, 12)?;
+            let n_chunk = usize::try_from(read_i32_le(buf, &mut off)?)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative CSI n_chunk"))?;
+            let chunk_bytes = n_chunk.checked_mul(16).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "CSI n_chunk overflow")
+            })?;
+            skip_exact(buf, &mut off, chunk_bytes)?;
+        }
+    }
+    Ok(())
+}
+
+/// Validate BAI header and bin/chunk/linear-interval counts against remaining payload bytes.
+fn validate_bai_counts(buf: &[u8]) -> io::Result<()> {
+    if buf.len() < 4 || &buf[..4] != b"BAI\x01" {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid BAI header",
+        ));
+    }
+    let mut off = 4;
+    let n_ref = usize::try_from(read_i32_le(buf, &mut off)?)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative BAI n_ref"))?;
+    if n_ref.saturating_mul(8) > buf.len() - off {
+        return Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "BAI n_ref exceeds payload",
+        ));
+    }
+    for _ in 0..n_ref {
+        let n_bin = usize::try_from(read_i32_le(buf, &mut off)?)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative BAI n_bin"))?;
+        // Each BAI bin holds bin(4) + n_chunk(4) = 8 bytes minimum.
+        if n_bin.saturating_mul(8) > buf.len() - off {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "BAI n_bin exceeds payload",
+            ));
+        }
+        for _ in 0..n_bin {
+            skip_exact(buf, &mut off, 4)?;
+            let n_chunk = usize::try_from(read_i32_le(buf, &mut off)?)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative BAI n_chunk"))?;
+            let chunk_bytes = n_chunk.checked_mul(16).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "BAI n_chunk overflow")
+            })?;
+            skip_exact(buf, &mut off, chunk_bytes)?;
+        }
+        let n_intv = usize::try_from(read_i32_le(buf, &mut off)?)
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "negative BAI n_intv"))?;
+        let intv_bytes = n_intv
+            .checked_mul(8)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "BAI n_intv overflow"))?;
+        skip_exact(buf, &mut off, intv_bytes)?;
+    }
+    Ok(())
 }
 
 /// A BAI (with its linear index as htslib loads it) or CSI index.

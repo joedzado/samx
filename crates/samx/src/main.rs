@@ -114,6 +114,13 @@ fn tune_malloc() {
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 fn tune_malloc() {}
 
+/// Use mimalloc on static Linux musl builds: musl's default `mallocng` contends heavily across
+/// worker threads and glibc's `mallopt` is unavailable, so mimalloc keeps multi-threaded
+/// allocation (especially CRAM block buffers) fast.
+#[cfg(all(target_os = "linux", target_env = "musl"))]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn dispatch_subcommand(sub: &str, rest: &[String]) -> Option<Result<u8>> {
     let res = match sub {
         "view" => cmd::view::run(rest),

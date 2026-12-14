@@ -2,10 +2,12 @@ name: ci
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  # Uncomment `push` and `pull_request` below when making the repository public
+  # (private repos bill GitHub Actions minutes).
+  # push:
+  #   branches: [main]
+  # pull_request:
+  #   branches: [main]
 
 permissions:
   contents: read

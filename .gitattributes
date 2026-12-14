@@ -29,5 +29,6 @@ PROGRESS.md export-ignore
 SPEEDUP_PLAN.md export-ignore
 harness/remote_hosts.toml export-ignore
 scripts/hx export-ignore
+packaging/ export-ignore
 .claude export-ignore
 .claude/** export-ignore

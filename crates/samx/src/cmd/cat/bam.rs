@@ -338,6 +338,8 @@ mod fast {
     use std::os::fd::AsRawFd;
 
     unsafe extern "C" {
+        // musl always uses 64-bit `off_t` and exports `sendfile` rather than `sendfile64`.
+        #[cfg_attr(target_env = "musl", link_name = "sendfile")]
         fn sendfile64(out_fd: i32, in_fd: i32, offset: *mut i64, count: usize) -> isize;
     }
 

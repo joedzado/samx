@@ -105,6 +105,14 @@
    "sam_records": 92.3
   }
  },
+ "dict": {
+  "crashes": 0,
+  "last": "2026-12-14T17:23+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "dict": 30.0
+  }
+ },
  "faidx": {
   "crashes": 0,
   "last": "2026-12-10T22:48+05:30",
@@ -137,6 +145,14 @@
    "stats": 90.0
   }
  },
+ "fqidx": {
+  "crashes": 0,
+  "last": "2026-12-14T17:23+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "fqidx": 30.0
+  }
+ },
  "head": {
   "crashes": 0,
   "last": "2026-12-10T20:48+05:30",
@@ -164,11 +180,12 @@
   }
  },
  "index": {
-  "crashes": 0,
-  "last": "2026-12-10T21:48+05:30",
-  "minutes": 90.0,
+  "crashes": 12,
+  "last": "2026-12-14T19:00+05:30",
+  "minutes": 151.5,
   "targets": {
-   "index_build": 90.0
+   "index_build": 90.0,
+   "indexed_query": 61.5
   }
  },
  "markdup": {
@@ -229,12 +246,28 @@
    "reheader_m5": 120.0
   }
  },
+ "reset": {
+  "crashes": 0,
+  "last": "2026-12-14T17:23+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "reset": 30.0
+  }
+ },
  "samfast": {
   "crashes": 8,
   "last": "2026-12-11T00:22+05:30",
   "minutes": 115.7,
   "targets": {
    "sam_fast": 115.7
+  }
+ },
+ "samples": {
+  "crashes": 0,
+  "last": "2026-12-14T17:23+05:30",
+  "minutes": 30.0,
+  "targets": {
+   "samples": 30.0
   }
  },
  "sort": {

@@ -733,6 +733,7 @@ impl<R: Read> Reader<R> {
             loop {
                 match pipe.next_item(self.inner.as_mut()) {
                     Item::Eof => {
+                        self.block_offset = 0;
                         self.block_length = 0;
                         return Ok(());
                     }
@@ -766,6 +767,7 @@ impl<R: Read> Reader<R> {
                 .ok_or_else(|| io::Error::other("BGZF stream unavailable"))?;
             let block_length = read_raw_block(inner, block_address, &mut self.cblock[..])?;
             if block_length == 0 {
+                self.block_offset = 0;
                 self.block_length = 0;
                 return Ok(());
             }
@@ -963,7 +965,13 @@ impl<R: Read + Seek> Reader<R> {
                     "[E::bgzf_seek] offset {offset} is past the end of the block at {address}"
                 )));
             }
-            self.block_offset = offset;
+            if offset == self.block_length {
+                self.block_address = self.htell;
+                self.block_offset = 0;
+                self.block_length = 0;
+            } else {
+                self.block_offset = offset;
+            }
         }
         Ok(())
     }
@@ -1144,5 +1152,20 @@ mod tests {
         assert!(r.getline(&mut l).unwrap());
         assert_eq!(l, b"last");
         assert!(!r.getline(&mut l).unwrap());
+    }
+
+    #[test]
+    fn seek_virtual_to_block_end_at_eof() {
+        let z = compress(b"0123456789").unwrap();
+        for threads in [0, 2] {
+            let mut r = Reader::with_threads(io::Cursor::new(z.clone()), threads);
+            // Virtual offset pointing exactly at the end of the sole non-empty block.
+            r.seek_virtual(10).unwrap();
+            assert!(r.fill_buf().unwrap().is_empty());
+            let mut buf = [0u8; 4];
+            assert_eq!(r.read(&mut buf).unwrap(), 0);
+            assert!(r.block_rest().is_empty());
+            assert!(r.peek().unwrap().is_none());
+        }
     }
 }

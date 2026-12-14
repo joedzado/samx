@@ -71,8 +71,9 @@ brew install ravishar313/samx/samx
 
 ### Prebuilt binaries (GitHub Releases)
 Prebuilt archives and shell / PowerShell installers for `x86_64-pc-windows-msvc`,
-`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, and
-`aarch64-unknown-linux-gnu` are published on the
+`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`,
+`x86_64-unknown-linux-musl` (static Linux binary for older HPC clusters such as RHEL 8 / Rocky 8 /
+CentOS 7 / Ubuntu 20.04), and `aarch64-unknown-linux-gnu` are published on the
 [GitHub Releases](https://github.com/ravishar313/samx/releases) page.
 
 ### Bioconda (planned)

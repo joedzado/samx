@@ -6,8 +6,8 @@ Two parts:
      pinned samtools-1.25 release tarball that reference/Dockerfile also uses).
   2. Every crate linked into the `samx` binary on the release targets (normal dependencies only;
      build scripts and dev-dependencies are not shipped), with the license files the crate ships.
-     `-sys` crates are searched one directory deeper for the bundled C library's license
-     (libdeflate's COPYING, for example).
+     `-sys` crates are searched up to two directories deeper for the bundled C library's license
+     (libdeflate's COPYING or libmimalloc-sys's c_src/mimalloc/LICENSE, for example).
 
 Needs cargo and a fetched registry (`uv run`-free, stdlib only):
   python3 scripts/third_party_notices.py          # rewrite THIRD_PARTY_LICENSES.md
@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "THIRD_PARTY_LICENSES.md"
 TARGETS = [
     "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
     "aarch64-unknown-linux-gnu",
     "x86_64-pc-windows-msvc",
     "aarch64-apple-darwin",
@@ -84,7 +85,10 @@ def license_files(pkg: dict) -> list[Path]:
     base = Path(pkg["manifest_path"]).parent
     dirs = [base]
     if pkg["name"].endswith("-sys"):
-        dirs += sorted(d for d in base.iterdir() if d.is_dir())
+        sub = sorted(d for d in base.iterdir() if d.is_dir())
+        dirs += sub
+        for d in sub:
+            dirs += sorted(d2 for d2 in d.iterdir() if d2.is_dir())
     files = [f for d in dirs for f in sorted(d.iterdir()) if f.is_file() and LICENSE_FILE.match(f.name)]
     if pkg.get("license_file"):
         lf = base / pkg["license_file"]

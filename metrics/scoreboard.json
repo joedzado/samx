@@ -643,7 +643,7 @@
     "missing": [],
     "total": 17
    },
-   "fuzz_minutes": 0,
+   "fuzz_minutes": 30.0,
    "mem_default_ratio": null,
    "mem_max_samtools_mb": 245.62,
    "mem_max_samx_default_mb": null,
@@ -918,7 +918,7 @@
     "missing": [],
     "total": 4
    },
-   "fuzz_minutes": 0,
+   "fuzz_minutes": 30.0,
    "mem_default_ratio": null,
    "mem_max_samtools_mb": 156.75,
    "mem_max_samx_default_mb": null,
@@ -1068,7 +1068,7 @@
     "missing": [],
     "total": 11
    },
-   "fuzz_minutes": 90.0,
+   "fuzz_minutes": 151.5,
    "mem_default_ratio": 1.565,
    "mem_max_samtools_mb": 12.75,
    "mem_max_samx_default_mb": 13.5,
@@ -1492,7 +1492,7 @@
     "missing": [],
     "total": 16
    },
-   "fuzz_minutes": 0,
+   "fuzz_minutes": 30.0,
    "mem_default_ratio": 1.741,
    "mem_max_samtools_mb": 13.12,
    "mem_max_samx_default_mb": 17.62,
@@ -1542,7 +1542,7 @@
     "missing": [],
     "total": 8
    },
-   "fuzz_minutes": 0,
+   "fuzz_minutes": 30.0,
    "mem_default_ratio": null,
    "mem_max_samtools_mb": 22.4,
    "mem_max_samx_default_mb": null,
@@ -1811,7 +1811,7 @@
     "total": 241
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 44,
     "missing": [],
@@ -1886,7 +1886,7 @@
     "total": 209
    },
    "ci": {},
-   "cross_read": "pass",
+   "cross_read": "not-run",
    "flags": {
     "covered": 0,
     "missing": [],
