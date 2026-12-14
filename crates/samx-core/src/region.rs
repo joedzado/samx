@@ -1872,7 +1872,13 @@ mod tests {
     #[test]
     fn multi_region_clamp_matches_a_scan_large() {
         use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-        let path = "/data/shared/samx-data/large/chr20_2M.bam";
+        let large = std::env::var("SAMX_LARGE_DIR")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "/data/shared/samx-data/large".to_string());
+        let path_buf = Path::new(&large).join("chr20_2M.bam");
+        let path_cow = path_buf.to_string_lossy();
+        let path = path_cow.as_ref();
         if !Path::new(path).exists() || !Path::new(&format!("{path}.bai")).exists() {
             return;
         }

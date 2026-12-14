@@ -14,8 +14,9 @@ upstream (zaeleus/noodles) needs Ravi's OK. Drop this vendor copy once fixed ups
 3. `src/io/reader/container/slice.rs`: multi-reference slices only fetch reference sequences when
    the compression header's `RR` (external reference required) flag is set, as htslib does.
    `samtools/test_input_1_a.cram` decodes without a reference in samtools but failed in noodles.
-4. `Kind::Back` (noodles-sam patch) is skipped when converting a record for CRAM writing; CRAM has no
-   feature for it and samx does not write CRAM.
+4. `Kind::Back` (noodles-sam patch) is skipped when converting a record in noodles-cram's
+   `RecordBuf` writer; CRAM has no feature for it (and samx's own CRAM writer uses
+   `samx-core/src/cram_write`).
 5. Bounded allocations from untrusted lengths (fuzz `read_alignment` slow unit: 1.6 GB RSS from a
    1.3 KB file): container bodies grow with the bytes actually read; slice record vectors reserve
    at most 65536 up front; gzip blocks whose declared uncompressed size exceeds DEFLATE's maximum

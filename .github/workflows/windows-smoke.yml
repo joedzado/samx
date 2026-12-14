@@ -1,6 +1,5 @@
-# One-off manual Windows smoke test (Ravi, 2026-12-05: "Defer + one CI smoke"). Manual dispatch
-# only: no push or pull_request triggers, so pushes use no Actions minutes. The full Windows gate
-# runs on the helium VM once it is available; this run does not count as passing that gate.
+# Manual Windows smoke test (build, unit tests, and core conformance suites).
+# Manual dispatch only while private so pushes use no Actions minutes.
 name: windows-smoke
 
 on:

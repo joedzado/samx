@@ -407,6 +407,7 @@ enum Source {
         rx: Receiver<Batch>,
         cur: Vec<Bam>,
         at: usize,
+        done: bool,
         _worker: std::thread::JoinHandle<()>,
     },
 }
@@ -418,6 +419,7 @@ enum Batch {
 }
 
 const BAQ_BATCH: usize = 2048;
+const BAQ_BATCH_BYTES: usize = 4 << 20;
 
 impl Source {
     fn new(input: Input, fai: Option<Faidx>, header: Header, workers: usize) -> Source {
@@ -432,6 +434,7 @@ impl Source {
                     rx,
                     cur: Vec::new(),
                     at: 0,
+                    done: false,
                     _worker: worker,
                 }
             }
@@ -476,7 +479,12 @@ impl Source {
                 }
                 return Ok(true);
             },
-            Source::Threaded { rx, cur, at, .. } => loop {
+            Source::Threaded {
+                rx, cur, at, done, ..
+            } => loop {
+                if *done {
+                    return Ok(false);
+                }
                 if *at < cur.len() {
                     std::mem::swap(b, &mut cur[*at]);
                     *at += 1;
@@ -487,8 +495,18 @@ impl Source {
                         *cur = v;
                         *at = 0;
                     }
-                    Ok(Batch::Err(e)) => return Err(e),
-                    Ok(Batch::End) | Err(_) => return Ok(false),
+                    Ok(Batch::Err(e)) => {
+                        *done = true;
+                        return Err(e);
+                    }
+                    Ok(Batch::End) => {
+                        *done = true;
+                        return Ok(false);
+                    }
+                    Err(_) => {
+                        *done = true;
+                        return Err(io::Error::other("BAQ worker thread failed"));
+                    }
                 }
             },
         }
@@ -511,8 +529,9 @@ fn baq_producer(
     loop {
         let mut recs: Vec<Bam> = Vec::with_capacity(BAQ_BATCH);
         let mut refs: Vec<Arc<Vec<u8>>> = Vec::with_capacity(BAQ_BATCH);
+        let mut bytes = 0usize;
         let mut stop: Option<Batch> = None;
-        while recs.len() < BAQ_BATCH {
+        while recs.len() < BAQ_BATCH && (recs.is_empty() || bytes < BAQ_BATCH_BYTES) {
             let mut b = Bam::default();
             match input.next(&mut b) {
                 Ok(true) => {}
@@ -536,25 +555,28 @@ fn baq_producer(
                 rf = Arc::new(fai.fetch(tid2name(header, b.tid())).unwrap_or_default());
                 ref_tid = b.tid();
             }
+            bytes += b.data.len();
             refs.push(rf.clone());
             recs.push(b);
         }
-        let per = recs.len().div_ceil(workers).max(1);
-        std::thread::scope(|s| {
-            let mut jobs = recs
-                .chunks_mut(per)
-                .zip(refs.chunks(per))
-                .zip(baqs.iter_mut());
-            let first = jobs.next();
-            for ((chunk, rs), baq) in jobs {
-                s.spawn(move || realn_all(chunk, rs, baq));
+        if !recs.is_empty() {
+            let per = recs.len().div_ceil(workers).max(1);
+            std::thread::scope(|s| {
+                let mut jobs = recs
+                    .chunks_mut(per)
+                    .zip(refs.chunks(per))
+                    .zip(baqs.iter_mut());
+                let first = jobs.next();
+                for ((chunk, rs), baq) in jobs {
+                    s.spawn(move || realn_all(chunk, rs, baq));
+                }
+                if let Some(((chunk, rs), baq)) = first {
+                    realn_all(chunk, rs, baq);
+                }
+            });
+            if tx.send(Batch::Recs(recs)).is_err() {
+                return;
             }
-            if let Some(((chunk, rs), baq)) = first {
-                realn_all(chunk, rs, baq);
-            }
-        });
-        if !recs.is_empty() && tx.send(Batch::Recs(recs)).is_err() {
-            return;
         }
         if let Some(s) = stop {
             let _ = tx.send(s);

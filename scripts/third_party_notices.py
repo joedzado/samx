@@ -9,7 +9,7 @@ Two parts:
      `-sys` crates are searched one directory deeper for the bundled C library's license
      (libdeflate's COPYING, for example).
 
-Needs cargo and a fetched registry (run on helium: `uv run`-free, stdlib only):
+Needs cargo and a fetched registry (`uv run`-free, stdlib only):
   python3 scripts/third_party_notices.py          # rewrite THIRD_PARTY_LICENSES.md
   python3 scripts/third_party_notices.py --check  # exit 1 if it is out of date
 Rerun after any Cargo.lock change.
@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "THIRD_PARTY_LICENSES.md"
 TARGETS = [
     "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
     "x86_64-pc-windows-msvc",
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",

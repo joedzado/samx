@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Run on helium (via scripts/hx): fuzz the named targets for MINUTES each, in parallel, then record
-# the minutes against SUBCOMMAND in metrics/fuzz.json. Seeds come from tests/data/small.
+# Fuzz the named targets for MINUTES each, in parallel, then record the minutes against
+# SUBCOMMAND in metrics/fuzz.json. Seeds come from tests/data/small.
 #   scripts/fuzz.sh faidx 30 faidx                  (one target)
 #   scripts/fuzz.sh view 30 view_edits parse_region (several; they share the JOBS cores)
-# Targets must be named: running all 31 at once overloads helium (2026-12-06).
+# Targets must be named: running all 31 at once can overload the host.
 # A crash leaves fuzz/artifacts/<target>/crash-*: copy it to fuzz/regressions/<target>/ (run by
 # crates/samx-core/tests/fuzz_regressions.rs) and fix the bug.
 set -euo pipefail
 SUB=${1:?subcommand}
 MIN=${2:?minutes}
-JOBS=${JOBS:-4}  # helium: at most 4 fuzz cores per session (Ravi, 2026-12-05)
+JOBS=${JOBS:-4}  # at most 4 fuzz cores per session by default
 cd "$(dirname "$0")/../fuzz"
 TARGETS=("${@:3}")
 if [ ${#TARGETS[@]} -eq 0 ]; then

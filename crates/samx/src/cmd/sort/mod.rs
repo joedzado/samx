@@ -318,7 +318,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let positional = parsed.positional;
     let nargs = positional.len();
     if nargs == 0 && std::io::stdin().is_terminal() {
-        print!("{}", USAGE);
+        let _ = write!(std::io::stdout(), "{USAGE}");
         return Ok(0);
     } else if nargs >= 2 {
         if nargs == 2 {

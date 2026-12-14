@@ -553,7 +553,7 @@ pub fn parse_opts(command: &str, args: &[String], fuzzing: bool) -> Parsed {
     }
     let pos = &parsed.positional;
     if pos.is_empty() && !fuzzing && std::io::stdin().is_terminal() {
-        print!("{}", usage(command));
+        let _ = write!(std::io::stdout(), "{}", usage(command));
         let _ = std::io::stdout().flush();
         return Parsed::Exit(0);
     }

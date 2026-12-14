@@ -162,6 +162,7 @@ const POS_MAX: i64 = i64::MAX;
 enum Msg {
     Ready(Result<(Vec<RefSeq>, Option<Itr>), OpenError>),
     Recs(Vec<Rec>),
+    End,
     Err(io::Error),
 }
 
@@ -177,6 +178,7 @@ enum Kind2 {
         batch: Vec<Rec>,
         at: usize,
         recycle: SyncSender<Vec<Rec>>,
+        done: bool,
     },
 }
 
@@ -187,6 +189,7 @@ impl Kind2 {
             batch: Vec::new(),
             at: 0,
             recycle,
+            done: false,
         }
     }
 }
@@ -197,6 +200,7 @@ struct Out {
     recycle: Receiver<Vec<Rec>>,
     batch: Vec<Rec>,
     n: usize,
+    bytes: usize,
 }
 
 impl cramp::Sink for Out {
@@ -216,6 +220,7 @@ impl Out {
             recycle,
             batch: Vec::new(),
             n: 0,
+            bytes: 0,
         }
     }
 
@@ -229,8 +234,9 @@ impl Out {
 
     /// Keep the record just filled; `false` once the reading side has gone away.
     fn commit(&mut self) -> bool {
+        self.bytes += rec_bytes(&self.batch[self.n]);
         self.n += 1;
-        self.n < BATCH || self.flush()
+        (self.n < BATCH && self.bytes < BATCH_BYTES) || self.flush()
     }
 
     fn flush(&mut self) -> bool {
@@ -244,15 +250,18 @@ impl Out {
         std::mem::swap(&mut full, &mut self.batch);
         full.truncate(self.n);
         self.n = 0;
+        self.bytes = 0;
         self.tx.send(Msg::Recs(full)).is_ok()
     }
 
-    /// Ship what is left, then the error that stopped reading, if any.
+    /// Ship what is left, then `End` or the error that stopped reading.
     fn finish(mut self, result: io::Result<()>) {
-        if self.flush()
-            && let Err(e) = result
-        {
-            let _ = self.tx.send(Msg::Err(e));
+        if self.flush() {
+            let msg = match result {
+                Ok(()) => Msg::End,
+                Err(e) => Msg::Err(e),
+            };
+            let _ = self.tx.send(msg);
         }
     }
 }
@@ -304,8 +313,8 @@ where
     M: FnOnce() -> io::Result<G> + Send + 'static,
     G: FnMut(&mut Vec<u8>) -> io::Result<bool>,
 {
-    let (tx, rx) = sync_channel::<Msg>(4);
-    let (rtx, rrx) = sync_channel::<Vec<Rec>>(8);
+    let (tx, rx) = sync_channel::<Msg>(2);
+    let (rtx, rrx) = sync_channel::<Vec<Rec>>(4);
     std::thread::spawn(move || {
         let mut out = Out::new(tx, rrx);
         let mut buf = Vec::new();
@@ -440,8 +449,8 @@ impl Input {
             return Self::open_bam(&path, index.as_deref(), region, opts);
         }
         // Everything else is decoded on a helper thread.
-        let (tx, rx) = sync_channel::<Msg>(4);
-        let (rtx, rrx) = sync_channel::<Vec<Rec>>(8);
+        let (tx, rx) = sync_channel::<Msg>(2);
+        let (rtx, rrx) = sync_channel::<Vec<Rec>>(4);
         let opts2 = opts.clone();
         let region2 = region.map(str::to_string);
         std::thread::spawn(move || {
@@ -612,7 +621,11 @@ impl Input {
                 batch,
                 at,
                 recycle,
+                done,
             } => loop {
+                if *done {
+                    return Ok(false);
+                }
                 if let Some(r) = batch.get_mut(*at) {
                     // The caller's previous record goes back with the batch for reuse.
                     std::mem::swap(rec, r);
@@ -625,8 +638,18 @@ impl Input {
                 *at = 0;
                 match rx.recv() {
                     Ok(Msg::Recs(v)) => *batch = v,
-                    Ok(Msg::Err(e)) => return Err(e),
-                    Ok(Msg::Ready(_)) | Err(_) => return Ok(false),
+                    Ok(Msg::End) => {
+                        *done = true;
+                        return Ok(false);
+                    }
+                    Ok(Msg::Err(e)) => {
+                        *done = true;
+                        return Err(e);
+                    }
+                    Ok(Msg::Ready(_)) | Err(_) => {
+                        *done = true;
+                        return Err(io::Error::other("worker thread failed"));
+                    }
                 }
             },
         }
@@ -796,6 +819,11 @@ fn sam_lines(
 }
 
 const BATCH: usize = 2048;
+const BATCH_BYTES: usize = 4 << 20;
+
+fn rec_bytes(r: &Rec) -> usize {
+    std::mem::size_of::<Rec>() + r.cigar.len() * 4 + r.qual.len() + r.qname.len()
+}
 
 /// `AlignmentReader::open`, except that empty input fails like in htslib (no format detected).
 fn open_sequential(path: &str, ropts: &ReaderOptions) -> io::Result<AlignmentReader> {

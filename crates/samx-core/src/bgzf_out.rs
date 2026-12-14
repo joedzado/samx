@@ -161,6 +161,40 @@ impl Sink {
     }
 }
 
+/// Bounded buffer pool for raw and compressed BGZF block buffers.
+struct BufPool {
+    free: Mutex<Vec<Vec<u8>>>,
+    cap: usize,
+    buf_cap: usize,
+}
+
+impl BufPool {
+    fn new(cap: usize, buf_cap: usize) -> Arc<Self> {
+        Arc::new(Self {
+            free: Mutex::new(Vec::with_capacity(cap)),
+            cap,
+            buf_cap,
+        })
+    }
+
+    fn get(&self) -> Vec<u8> {
+        self.free
+            .lock()
+            .ok()
+            .and_then(|mut v| v.pop())
+            .unwrap_or_else(|| Vec::with_capacity(self.buf_cap))
+    }
+
+    fn put(&self, mut b: Vec<u8>) {
+        b.clear();
+        if let Ok(mut v) = self.free.lock()
+            && v.len() < self.cap
+        {
+            v.push(b);
+        }
+    }
+}
+
 enum Mode {
     Single {
         comp: Option<(i32, Compressor)>,
@@ -171,6 +205,7 @@ enum Mode {
         jobs: Option<mpsc::SyncSender<Job>>,
         workers: Vec<thread::JoinHandle<()>>,
         writer: Option<thread::JoinHandle<io::Result<Sink>>>,
+        raw_pool: Arc<BufPool>,
     },
 }
 
@@ -219,10 +254,14 @@ impl BgzfWriter {
             // queue, the producer (the writer thread always drains this channel, so no
             // deadlock: blocks in flight are at most the two queues plus one per worker).
             let (dtx, drx) = mpsc::sync_channel::<Done>(threads * 4);
-            let workers = (0..threads)
-                .map(|i| {
+            let raw_pool = BufPool::new(threads * 4, BLOCK_SIZE);
+            let comp_pool = BufPool::new(threads * 4, MAX_BLOCK_SIZE);
+            let workers: Vec<_> = (0..threads)
+                .filter_map(|i| {
                     let jrx = Arc::clone(&jrx);
                     let dtx = dtx.clone();
+                    let raw_pool = Arc::clone(&raw_pool);
+                    let comp_pool = Arc::clone(&comp_pool);
                     thread::Builder::new()
                         .name(format!("bgzf-deflate-{i}"))
                         .spawn(move || {
@@ -233,19 +272,21 @@ impl BgzfWriter {
                                     Err(_) => return,
                                 };
                                 let Ok(job) = job else { return };
-                                let mut out = Vec::with_capacity(MAX_BLOCK_SIZE);
-                                let res = if job.data.is_empty() {
+                                let ulen = job.data.len();
+                                let mut out = comp_pool.get();
+                                let res = if ulen == 0 {
                                     out.clear();
                                     Ok(out)
                                 } else {
                                     compress_block(&mut comp, level, &job.data, &mut out)
                                         .map(|()| out)
                                 };
+                                raw_pool.put(job.data);
                                 if dtx
                                     .send(Done {
                                         seq: job.seq,
                                         comp: res,
-                                        ulen: job.data.len(),
+                                        ulen,
                                         entries: job.entries,
                                         init: job.init,
                                     })
@@ -255,44 +296,82 @@ impl BgzfWriter {
                                 }
                             }
                         })
-                        .expect("spawn compression thread")
+                        .ok()
                 })
                 .collect();
             drop(dtx);
-            let writer = thread::Builder::new()
-                .name("bgzf-writer".into())
-                .spawn(move || {
-                    let mut sink = sink;
-                    let mut next = 0u64;
-                    let mut held: BTreeMap<u64, Done> = BTreeMap::new();
-                    let mut failed: Option<io::Error> = None;
-                    for d in drx {
-                        held.insert(d.seq, d);
-                        while let Some(d) = held.remove(&next) {
-                            next += 1;
-                            if failed.is_some() {
-                                continue;
-                            }
-                            match d.comp {
-                                Ok(c) => {
-                                    if let Err(e) = sink.put(&c, d.ulen, &d.entries, d.init) {
-                                        failed = Some(e);
+            if workers.is_empty() {
+                Mode::Single {
+                    comp: None,
+                    cbuf: Vec::with_capacity(MAX_BLOCK_SIZE),
+                    sink,
+                }
+            } else {
+                let sink_slot = Arc::new(Mutex::new(Some(sink)));
+                let thread_sink = Arc::clone(&sink_slot);
+                let writer_pool = Arc::clone(&comp_pool);
+                let spawned = thread::Builder::new()
+                    .name("bgzf-writer".into())
+                    .spawn(move || {
+                        let mut sink = thread_sink
+                            .lock()
+                            .ok()
+                            .and_then(|mut s| s.take())
+                            .expect("sink handed to writer thread");
+                        let mut next = 0u64;
+                        let mut held: BTreeMap<u64, Done> = BTreeMap::new();
+                        let mut failed: Option<io::Error> = None;
+                        for d in drx {
+                            held.insert(d.seq, d);
+                            while let Some(d) = held.remove(&next) {
+                                next += 1;
+                                if failed.is_some() {
+                                    if let Ok(c) = d.comp {
+                                        writer_pool.put(c);
                                     }
+                                    continue;
                                 }
-                                Err(e) => failed = Some(e),
+                                match d.comp {
+                                    Ok(c) => {
+                                        let r = sink.put(&c, d.ulen, &d.entries, d.init);
+                                        writer_pool.put(c);
+                                        if let Err(e) = r {
+                                            failed = Some(e);
+                                        }
+                                    }
+                                    Err(e) => failed = Some(e),
+                                }
                             }
                         }
+                        match failed {
+                            Some(e) => Err(e),
+                            None => Ok(sink),
+                        }
+                    });
+                match spawned {
+                    Ok(writer) => Mode::Multi {
+                        jobs: Some(jtx),
+                        workers,
+                        writer: Some(writer),
+                        raw_pool,
+                    },
+                    Err(_) => {
+                        drop(jtx);
+                        for w in workers {
+                            let _ = w.join();
+                        }
+                        let sink = sink_slot
+                            .lock()
+                            .ok()
+                            .and_then(|mut s| s.take())
+                            .expect("sink not taken when writer spawn failed");
+                        Mode::Single {
+                            comp: None,
+                            cbuf: Vec::with_capacity(MAX_BLOCK_SIZE),
+                            sink,
+                        }
                     }
-                    match failed {
-                        Some(e) => Err(e),
-                        None => Ok(sink),
-                    }
-                })
-                .expect("spawn writer thread");
-            Mode::Multi {
-                jobs: Some(jtx),
-                workers,
-                writer: Some(writer),
+                }
             }
         } else {
             Mode::Single {
@@ -325,8 +404,8 @@ impl BgzfWriter {
                 sink.put(cbuf, self.block.len(), &entries, init)?;
                 self.block.clear();
             }
-            Mode::Multi { jobs, .. } => {
-                let data = std::mem::replace(&mut self.block, Vec::with_capacity(BLOCK_SIZE));
+            Mode::Multi { jobs, raw_pool, .. } => {
+                let data = std::mem::replace(&mut self.block, raw_pool.get());
                 let job = Job {
                     seq: self.seq,
                     data,
@@ -402,6 +481,7 @@ impl BgzfWriter {
                 mut jobs,
                 workers,
                 mut writer,
+                ..
             } => {
                 jobs.take();
                 for w in workers {

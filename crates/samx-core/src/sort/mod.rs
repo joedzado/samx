@@ -239,8 +239,8 @@ pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
         io_threads,
     };
     match cfg.order {
-        SortOrder::Coordinate => run(&Coordinate, ctx, &mut input),
-        SortOrder::QueryName { natural } => run(&QueryName { natural }, ctx, &mut input),
+        SortOrder::Coordinate => run(&Coordinate, ctx, input),
+        SortOrder::QueryName { natural } => run(&QueryName { natural }, ctx, input),
         SortOrder::Tag {
             tag,
             by_name,
@@ -252,18 +252,18 @@ pub fn sort(cfg: &SortConfig) -> Result<(), SortError> {
                 natural,
             },
             ctx,
-            &mut input,
+            input,
         ),
         SortOrder::TemplateCoordinate => {
             let Ok(o) = TemplateCoordinate::new(ctx.header.text()) else {
                 return Err(SortError::default());
             };
-            run(&o, ctx, &mut input)
+            run(&o, ctx, input)
         }
     }
 }
 
-fn run<O: Order>(o: &O, mut ctx: Ctx<'_>, input: &mut Input) -> Result<(), SortError> {
+fn run<O: Order>(o: &O, mut ctx: Ctx<'_>, mut input: Input) -> Result<(), SortError> {
     let cfg = ctx.cfg;
     let n_threads = ctx.n_threads;
     let max_mem = cfg.max_mem.wrapping_mul(n_threads);
@@ -306,12 +306,16 @@ fn run<O: Order>(o: &O, mut ctx: Ctx<'_>, input: &mut Input) -> Result<(), SortE
             return Err(SortError::raw(m).then_sort("truncated file. Aborting"));
         }
     }
+    drop(input);
 
     // Sort the last records.
     let bounds = if batch.entries.is_empty() {
+        batch.free();
         Vec::new()
     } else {
-        sort_blocks(o, &mut batch, n_threads)
+        let b = sort_blocks(o, &mut batch, n_threads);
+        batch.shrink_unused();
+        b
     };
 
     set_sort_order(&mut ctx.header, cfg.order)?;
@@ -324,7 +328,7 @@ fn run<O: Order>(o: &O, mut ctx: Ctx<'_>, input: &mut Input) -> Result<(), SortE
             bounds.len()
         );
     }
-    write_output(o, &mut ctx, &batch, &bounds, &mut temps)
+    write_output(o, &mut ctx, batch, &bounds, &mut temps)
 }
 
 /// Spill the batch: sort it, merge it (with older runs when there are too many) into a new
@@ -492,7 +496,7 @@ fn output_names(out: &str) -> (&str, Option<String>) {
 fn write_output<O: Order>(
     o: &O,
     ctx: &mut Ctx<'_>,
-    batch: &Batch<O::Key>,
+    batch: Batch<O::Key>,
     bounds: &[(usize, usize)],
     temps: &mut Temps,
 ) -> Result<(), SortError> {
@@ -631,6 +635,7 @@ fn write_output<O: Order>(
         let merger = Merger::new(o, &batch.arena, srcs);
         merger.run(|rec| w.write_record(header, rec).map_err(write_fail))
     })();
+    drop(batch);
     if let Err(e) = written {
         // samtools still closes the output (`sam_close`): what was written so far, then the
         // EOF block.

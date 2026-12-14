@@ -131,10 +131,22 @@ fn strnum_cmp_from(a: &[u8], b: &[u8], from: usize) -> Ordering {
     }
 }
 
+/// `strnum_cmp` when `a[..8] == b[..8]` and neither contains NUL in the first 8 bytes.
+#[inline]
+fn strnum_cmp_after_8(a: &[u8], b: &[u8]) -> Ordering {
+    let mut m = 8 + common_prefix(&a[8..], &b[8..]);
+    if a[8..m].contains(&0) {
+        return Ordering::Equal;
+    }
+    while m > 0 && a[m - 1].is_ascii_digit() {
+        m -= 1;
+    }
+    strnum_cmp_from(a, b, m)
+}
+
 /// READ1, READ2, (PRIMARY), SUPPLEMENTARY, SECONDARY.
 #[inline]
-fn flag_rank(f: u16) -> i32 {
-    let f = f as i32;
+fn flag_rank(f: u16) -> u16 {
     ((f & 0xc0) << 8) | ((f & 0x100) << 3) | ((f & 0x800) >> 3)
 }
 
@@ -144,19 +156,61 @@ fn name_cmp(a: &[u8], b: &[u8], natural: bool) -> Ordering {
         .then_with(|| flag_rank(a.flag()).cmp(&flag_rank(b.flag())))
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct QueryNameKey {
+    /// First 8 bytes of `qname`, NUL-padded on the right.
+    prefix: [u8; 8],
+    flag_rank: u16,
+}
+
 pub struct QueryName {
     pub natural: bool,
 }
 
 impl Order for QueryName {
-    type Key = ();
+    type Key = QueryNameKey;
     #[inline]
-    fn key(&self, _: &[u8]) -> Result<(), String> {
-        Ok(())
+    fn key(&self, rec: &[u8]) -> Result<QueryNameKey, String> {
+        let q = rec.qname();
+        let mut prefix = [0u8; 8];
+        let n = q.len().min(8);
+        prefix[..n].copy_from_slice(&q[..n]);
+        Ok(QueryNameKey {
+            prefix,
+            flag_rank: flag_rank(rec.flag()),
+        })
     }
     #[inline]
-    fn cmp(&self, a: &[u8], _: &(), b: &[u8], _: &()) -> Ordering {
-        name_cmp(a, b, self.natural)
+    fn cmp(&self, a: &[u8], ka: &QueryNameKey, b: &[u8], kb: &QueryNameKey) -> Ordering {
+        let pa = u64::from_be_bytes(ka.prefix);
+        let pb = u64::from_be_bytes(kb.prefix);
+        let ord = if pa != pb {
+            if !self.natural {
+                pa.cmp(&pb)
+            } else {
+                let i = ((pa ^ pb).leading_zeros() >> 3) as usize;
+                let ca = ka.prefix[i];
+                let cb = kb.prefix[i];
+                if (!ca.is_ascii_digit() || !cb.is_ascii_digit())
+                    && (i == 0 || !ka.prefix[i - 1].is_ascii_digit())
+                {
+                    ca.cmp(&cb)
+                } else {
+                    let mut m = i;
+                    while m > 0 && ka.prefix[m - 1].is_ascii_digit() {
+                        m -= 1;
+                    }
+                    strnum_cmp_from(a.qname(), b.qname(), m)
+                }
+            }
+        } else if (pa & 0xff) == 0 {
+            Ordering::Equal
+        } else if !self.natural {
+            a.qname()[8..].cmp(&b.qname()[8..])
+        } else {
+            strnum_cmp_after_8(a.qname(), b.qname())
+        };
+        ord.then_with(|| ka.flag_rank.cmp(&kb.flag_rank))
     }
 }
 
@@ -592,5 +646,90 @@ mod tests {
         assert_eq!(unclipped_other_end(99, b"*"), 99);
         assert_eq!(compare_mid(b"12/A", b"12/B"), Ordering::Equal);
         assert_eq!(compare_mid(b"12", b"123"), Ordering::Less);
+    }
+
+    fn bam_rec(qname: &[u8], flag: u16) -> Vec<u8> {
+        let mut rec = vec![0u8; 32 + qname.len() + 1];
+        rec[8] = (qname.len() + 1) as u8;
+        rec[14..16].copy_from_slice(&flag.to_le_bytes());
+        rec[32..32 + qname.len()].copy_from_slice(qname);
+        rec
+    }
+
+    #[test]
+    fn query_name_fast_key_matches_name_cmp() {
+        let edges: &[&[u8]] = &[
+            b"",
+            b"0",
+            b"01",
+            b"1",
+            b"a",
+            b"a01",
+            b"a1",
+            b"a1b",
+            b"read",
+            b"read_1",
+            b"read_a",
+            b"read_10",
+            b"read_1a",
+            b"read1234",
+            b"read1234a",
+            b"read1234b",
+            b"read123456",
+            b"read123457",
+            b"1234567",
+            b"12345670",
+            b"12345678",
+            b"123456789",
+            b"read\x80",
+            b"read\xff",
+        ];
+        let flags = [0u16, 0x40, 0x80, 0x100, 0x800, 0x940];
+        for natural in [true, false] {
+            let ord = QueryName { natural };
+            for &qa in edges {
+                for &qb in edges {
+                    for &fa in &flags {
+                        for &fb in &flags {
+                            let ra = bam_rec(qa, fa);
+                            let rb = bam_rec(qb, fb);
+                            let ka = ord.key(&ra).unwrap();
+                            let kb = ord.key(&rb).unwrap();
+                            assert_eq!(
+                                ord.cmp(&ra, &ka, &rb, &kb),
+                                name_cmp(&ra, &rb, natural),
+                                "natural={natural} qa={qa:?} qb={qb:?} fa={fa:#x} fb={fb:#x}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        let alpha = b"a0012:_9x\x80\xff";
+        let mut state = 0x517c_c1b7_2722_0a95u64;
+        let mut rnd = |n: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % n as u64) as usize
+        };
+        for natural in [true, false] {
+            let ord = QueryName { natural };
+            for _ in 0..100_000 {
+                let mut mk = || {
+                    let len = rnd(18);
+                    let mut q = Vec::with_capacity(len);
+                    for _ in 0..len {
+                        q.push(alpha[rnd(alpha.len())]);
+                    }
+                    bam_rec(&q, flags[rnd(flags.len())])
+                };
+                let (ra, rb) = (mk(), mk());
+                let ka = ord.key(&ra).unwrap();
+                let kb = ord.key(&rb).unwrap();
+                assert_eq!(ord.cmp(&ra, &ka, &rb, &kb), name_cmp(&ra, &rb, natural));
+            }
+        }
     }
 }

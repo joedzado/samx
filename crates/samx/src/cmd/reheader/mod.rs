@@ -104,7 +104,9 @@ fn read_bgzf_block<R: Read>(r: &mut R) -> io::Result<Option<Vec<u8>>> {
         return Err(bad());
     }
     let mut out = Vec::with_capacity(isize);
-    flate2::read::DeflateDecoder::new(&body[..rest - 8]).read_to_end(&mut out)?;
+    flate2::read::DeflateDecoder::new(&body[..rest - 8])
+        .take(isize as u64 + 1)
+        .read_to_end(&mut out)?;
     if out.len() != isize {
         return Err(bad());
     }
@@ -696,8 +698,8 @@ fn cram_reheader(
     let stdout = io::stdout();
     let mut out = io::BufWriter::with_capacity(1 << 17, stdout.lock());
     let mut ret = 0;
-    if out
-        .write_all(&cram::new_head(head.major, head.minor, h.text()))
+    if cram::new_head(head.major, head.minor, h.text())
+        .and_then(|hdr| out.write_all(&hdr))
         .is_err()
     {
         ret = -1;
@@ -774,4 +776,51 @@ fn cram_inplace(
         f.flush()
     });
     if res.is_err() { -1 } else { 0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_bgzf_block_rejects_deflate_bomb() {
+        let mut enc = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());
+        // 200 KiB of zeros compresses well within one BGZF block while exceeding 64 KiB.
+        enc.write_all(&vec![0u8; 200_000]).unwrap();
+        let cdata = enc.finish().unwrap();
+        let bsize = 18 + cdata.len() + 8 - 1;
+        assert!(bsize <= u16::MAX as usize);
+
+        let make_block = |isize: u32| {
+            let mut block = Vec::with_capacity(bsize + 1);
+            block.extend_from_slice(&[
+                0x1f, 0x8b, 0x08, 0x04, // ID1, ID2, CM=8, FLG=FEXTRA
+                0, 0, 0, 0, // MTIME
+                0, 0xff, // XFL, OS
+                6, 0, // XLEN = 6
+                b'B', b'C', 2, 0, // BC subfield header
+            ]);
+            block.extend_from_slice(&(bsize as u16).to_le_bytes());
+            block.extend_from_slice(&cdata);
+            block.extend_from_slice(&0u32.to_le_bytes());
+            block.extend_from_slice(&isize.to_le_bytes());
+            block
+        };
+
+        for spoofed_isize in [16u32, 1 << 16] {
+            let err = read_bgzf_block(&mut io::Cursor::new(make_block(spoofed_isize))).unwrap_err();
+            assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+            assert_eq!(err.to_string(), "invalid BGZF block");
+        }
+    }
+
+    #[test]
+    fn read_bgzf_block_roundtrips_valid_block() {
+        let payload = b"BAM\x01hello";
+        let compressed = samx_core::faidx::bgzf::compress_block(payload, 6).unwrap();
+        let out = read_bgzf_block(&mut io::Cursor::new(compressed))
+            .unwrap()
+            .unwrap();
+        assert_eq!(out, payload);
+    }
 }

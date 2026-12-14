@@ -520,7 +520,7 @@ pub fn run(args: &[String]) -> Result<u8> {
             // getopt reports unknown options as '?', which prints the usage and succeeds
             Ev::Bad(m) => {
                 eprintln!("samples: {m}");
-                print!("{USAGE}");
+                let _ = write!(std::io::stdout(), "{USAGE}");
                 return Ok(0);
             }
         };
@@ -546,7 +546,7 @@ pub fn run(args: &[String]) -> Result<u8> {
                 p.tag = [optarg.as_bytes()[0], optarg.as_bytes()[1]];
             }
             '?' => {
-                print!("{USAGE}");
+                let _ = write!(std::io::stdout(), "{USAGE}");
                 return Ok(0);
             }
             'X' => has_index_file = true,
@@ -677,4 +677,193 @@ pub fn run(args: &[String]) -> Result<u8> {
         status = 1;
     }
     Ok(status)
+}
+
+/// Entry point for the `samples` fuzz target (not a public API).
+pub mod fuzzing {
+    use std::io::{self, Read, Write};
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+
+    use super::{Params, hdrcheck, load_dictionaries, load_dictionary, print_samples};
+
+    const MAX_INPUT: usize = 1 << 20;
+
+    fn scratch() -> Option<&'static PathBuf> {
+        static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+        DIR.get_or_init(|| {
+            let d = std::env::temp_dir().join(format!("samx-samples-fuzz-{}", std::process::id()));
+            std::fs::create_dir_all(&d).ok().map(|_| d)
+        })
+        .as_ref()
+    }
+
+    fn within_gzip_limit(bytes: &[u8]) -> bool {
+        if !bytes.starts_with(&[0x1f, 0x8b]) {
+            return true;
+        }
+        let mut out = Vec::new();
+        let _ = flate2::read::MultiGzDecoder::new(bytes)
+            .take((MAX_INPUT as u64) + 1)
+            .read_to_end(&mut out);
+        out.len() <= MAX_INPUT
+    }
+
+    /// Fuzz `samx samples`: two option bytes, then `aln`, optional `idx`, and optional `fasta`
+    /// bytes separated by `0xfe`. Covers header validation (`hdrcheck`), `@RG` sample tag scanning,
+    /// index probing (BAI/CSI/CRAI), and FASTA reference matching without panics or OOM.
+    pub fn fuzz_input(data: &[u8]) {
+        let Some((&[o0, o1], rest)) = data.split_first_chunk::<2>() else {
+            return;
+        };
+        let mut parts = rest.splitn(3, |&b| b == 0xfe);
+        let aln_bytes = parts.next().unwrap_or(&[]);
+        let idx_bytes = parts.next().unwrap_or(&[]);
+        let fa_bytes = parts.next().unwrap_or(&[]);
+        if aln_bytes.len() > MAX_INPUT
+            || idx_bytes.len() > MAX_INPUT
+            || fa_bytes.len() > MAX_INPUT
+            || !within_gzip_limit(aln_bytes)
+            || !within_gzip_limit(idx_bytes)
+            || !within_gzip_limit(fa_bytes)
+        {
+            return;
+        }
+
+        // Exercise header and format validation directly on raw input bytes.
+        let _ = hdrcheck::readable_format(aln_bytes);
+        let _ = hdrcheck::valid(aln_bytes, o1 & 4 != 0);
+
+        let Some(dir) = scratch() else {
+            return;
+        };
+        for name in [
+            "in.sam",
+            "in.bam",
+            "in.cram",
+            "in.sam.bai",
+            "in.sam.csi",
+            "in.bam.bai",
+            "in.bam.csi",
+            "in.cram.crai",
+            "custom.idx",
+            "ref.fa",
+            "ref.fa.fai",
+            "ref.fa.gzi",
+            "refs.txt",
+        ] {
+            let _ = std::fs::remove_file(dir.join(name));
+        }
+
+        let (in_path, is_cram) = match o0 & 3 {
+            0 => (dir.join("in.sam"), false),
+            1 => {
+                let Ok(z) = samx_core::index::bgzf_compress(aln_bytes) else {
+                    return;
+                };
+                let p = dir.join("in.bam");
+                if std::fs::write(&p, z).is_err() {
+                    return;
+                }
+                (p, false)
+            }
+            2 => (dir.join("in.bam"), false),
+            _ => (dir.join("in.cram"), true),
+        };
+        if (o0 & 3) != 1 && std::fs::write(&in_path, aln_bytes).is_err() {
+            return;
+        }
+
+        let mut custom_idx: Option<String> = None;
+        if o0 & 4 != 0 && !idx_bytes.is_empty() {
+            let (idx_path, bytes) = if o1 & 8 != 0 {
+                let p = dir.join("custom.idx");
+                custom_idx = Some(p.to_string_lossy().into_owned());
+                let b = if is_cram && o1 & 1 != 0 {
+                    let mut enc =
+                        flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                    if enc.write_all(idx_bytes).is_err() {
+                        return;
+                    }
+                    match enc.finish() {
+                        Ok(z) => z,
+                        Err(_) => return,
+                    }
+                } else {
+                    idx_bytes.to_vec()
+                };
+                (p, b)
+            } else if is_cram {
+                let b = if o1 & 1 != 0 {
+                    let mut enc =
+                        flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                    if enc.write_all(idx_bytes).is_err() {
+                        return;
+                    }
+                    match enc.finish() {
+                        Ok(z) => z,
+                        Err(_) => return,
+                    }
+                } else {
+                    idx_bytes.to_vec()
+                };
+                (dir.join("in.cram.crai"), b)
+            } else if o0 & 8 != 0 {
+                let b = if o1 & 1 != 0 {
+                    match samx_core::index::bgzf_compress(idx_bytes) {
+                        Ok(z) => z,
+                        Err(_) => return,
+                    }
+                } else {
+                    idx_bytes.to_vec()
+                };
+                let name = if (o0 & 3) == 0 {
+                    "in.sam.csi"
+                } else {
+                    "in.bam.csi"
+                };
+                (dir.join(name), b)
+            } else {
+                let name = if (o0 & 3) == 0 {
+                    "in.sam.bai"
+                } else {
+                    "in.bam.bai"
+                };
+                (dir.join(name), idx_bytes.to_vec())
+            };
+            if std::fs::write(&idx_path, &bytes).is_err() {
+                return;
+            }
+        }
+
+        let mut p = Params {
+            out: Box::new(io::sink()),
+            tag: if o0 & 64 != 0 { *b"LB" } else { *b"SM" },
+            refs: Vec::new(),
+            test_index: o0 & 4 != 0,
+        };
+
+        if o0 & 16 != 0 {
+            let fa_path = dir.join("ref.fa");
+            let fa_data = if o0 & 32 != 0 && !fa_bytes.is_empty() {
+                fa_bytes
+            } else {
+                b">chr1\nACGT\n"
+            };
+            if std::fs::write(&fa_path, fa_data).is_ok() {
+                let fa_str = fa_path.to_string_lossy();
+                if o1 & 2 != 0 {
+                    let fofn = dir.join("refs.txt");
+                    if std::fs::write(&fofn, format!("{fa_str}\n")).is_ok() {
+                        let _ = load_dictionaries(&mut p, &fofn.to_string_lossy());
+                    }
+                } else {
+                    let _ = load_dictionary(&mut p, &fa_str);
+                }
+            }
+        }
+
+        let in_str = in_path.to_string_lossy();
+        let _ = print_samples(&mut p, &in_str, custom_idx.as_deref());
+    }
 }

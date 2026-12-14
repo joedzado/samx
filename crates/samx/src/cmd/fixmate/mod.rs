@@ -79,7 +79,7 @@ pub struct Opts {
 
 pub fn run(args: &[String]) -> Result<u8> {
     if args.is_empty() {
-        print!("{USAGE}");
+        let _ = write!(std::io::stdout(), "{USAGE}");
         return Ok(0);
     }
     let long: Vec<(&str, bool, u32)> = htsopts::GLOBAL_LONG

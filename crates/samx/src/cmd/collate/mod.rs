@@ -86,7 +86,7 @@ fn usage(to_stdout: bool, n_files: i32, reads_store: i32) -> u8 {
          add a PG line\n{USAGE_GLOBAL}"
     );
     if to_stdout {
-        print!("{text}");
+        let _ = write!(std::io::stdout(), "{text}");
     } else {
         let _ = std::io::stdout().flush();
         eprint!("{text}");

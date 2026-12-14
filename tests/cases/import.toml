@@ -441,12 +441,39 @@ id = "missing-arg"
 args = ["{in:import/r1.fq}", "-o"]
 stdout = "text"
 
-# blocked-on-cram-write
-# [[case]]
-# id = "out-cram"
-# args = ["--no-PG", "-O", "cram", "-o", "{out:o.cram}", "{in:import/r1.fq}"]
-# stdout = "none"
-# files = [{ name = "o.cram", compare = "bam" }]
+[[case]]
+id = "out-cram"
+args = ["--no-PG", "-O", "cram", "-o", "{out:o.cram}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "out-cram-ext"
+args = ["--no-PG", "-o", "{out:o.cram}", "{in:import/r1.fq}", "{in:import/r2.fq}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "out-cram-stdout"
+args = ["--no-PG", "-O", "cram", "{in:import/r1.fq}"]
+stdout = "bam"
+
+[[case]]
+id = "out-cram-noref"
+args = ["--no-PG", "-O", "cram", "--output-fmt-option", "no_ref=1", "-o", "{out:o.cram}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "out-cram-version30"
+args = ["--no-PG", "-O", "cram,version=3.0", "-o", "{out:o.cram}", "{in:import/r1.fq}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "out-cram-bad-opt"
+args = ["--no-PG", "-O", "cram,version=9.9", "-o", "{out:o.cram}", "{in:import/r1.fq}"]
+stdout = "none"
 
 # A read-group error after the output is open: samtools closes it (a BGZF EOF block only).
 [[case]]

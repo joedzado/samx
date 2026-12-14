@@ -15,7 +15,7 @@ use samx_core::faidx::Faidx;
 use samx_core::header::Header;
 use samx_core::raw::RawRecord;
 use samx_core::sort::record::{ReadError, real_cigar};
-use samx_core::sort::{OpenError, errno_text};
+use samx_core::sort::{OpenError, OutKind, errno_text};
 
 use super::htsopts::{self, Ev, Global};
 use super::rawbam as rb;
@@ -598,7 +598,19 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
 
     let out: samx_core::io::Output = Box::new(BufWriter::with_capacity(1 << 16, std::io::stdout()));
-    let mut w = RecOut::new(out, kind, level, write_threads);
+    let cram = if kind == OutKind::Cram {
+        match ga.cram_options(digit) {
+            Some(o) => Some(o),
+            None => {
+                samx_core::hts_log::open_failed("-", samx_core::hts_log::EINVAL, false);
+                print_error("Failed to open output: Invalid argument");
+                return Ok(1);
+            }
+        }
+    } else {
+        None
+    };
+    let mut w = RecOut::open(out, kind, level, write_threads, cram.as_ref(), "-");
     if !ga.threads_given {
         w.set_pool(false);
     }

@@ -232,8 +232,8 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
     let files = parsed.positional;
     if files.is_empty() && io::stdin().is_terminal() {
-        print!("{USAGE}");
-        io::stdout().flush()?;
+        let _ = write!(io::stdout(), "{USAGE}");
+        let _ = io::stdout().flush();
         return Ok(0);
     }
     if files.len() > 1 {

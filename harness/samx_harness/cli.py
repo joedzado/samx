@@ -5,6 +5,8 @@
     verify scoreboard                          (rebuild metrics/scoreboard.{json,md})
     verify fuzz-record SUB MINUTES [--crashes N] [--target T ...]
     verify perf SUB [--runs N]                 (release build vs samtools, hyperfine in the reference image)
+    verify mem [SUB] [--match RE] [--refresh-baseline] [--bin PATH]
+                                               (release build vs samtools peak RSS in the reference image)
     verify large-check [SUB...] [--bin PATH]   (large tier vs samtools' cached md5, natively; for Windows)
     verify win-extra [--expect] [--match RE]   (pipes, >4 GB BAM, long paths, end-to-end pipelines vs samtools)
     verify remote HOST VERIFY-ARGS...          (helium = Linux reference runner, win = Windows VM)
@@ -115,6 +117,12 @@ def main(argv: list[str] | None = None) -> int:
     pf.add_argument("--match", help="only the benches whose id matches this regex")
     pf.add_argument("--refresh-baseline", action="store_true",
                     help="re-time samtools too (its times are cached in metrics/perf-baseline.json)")
+    mm = sp.add_parser("mem", help="samx vs samtools peak RSS (tests/bench/SUB.toml)")
+    mm.add_argument("subcommand", nargs="?", help="subcommand to measure (omit for all)")
+    mm.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
+    mm.add_argument("--match", help="only the benches whose id matches this regex")
+    mm.add_argument("--refresh-baseline", action="store_true",
+                    help="re-measure samtools too (its RSS is cached in metrics/mem-baseline.json)")
     lc = sp.add_parser("large-check", help="large-tier stdout checks vs samtools' cached md5, natively")
     lc.add_argument("subcommands", nargs="*")
     lc.add_argument("--bin", type=lambda s: __import__("pathlib").Path(s))
@@ -163,6 +171,12 @@ def main(argv: list[str] | None = None) -> int:
         bin_ = ns.bin or default_bin(prefer="release")
         print(f"perf: {bin_}")
         return perf.run(ns.subcommand, bin_, ns.runs, ns.refresh_baseline, ns.match)
+    if ns.cmd == "mem":
+        from . import mem
+
+        bin_ = ns.bin or default_bin(prefer="release")
+        print(f"mem: {bin_}")
+        return mem.run(ns.subcommand, bin_, ns.refresh_baseline, ns.match)
     if ns.cmd == "large-check":
         from . import largecheck
 

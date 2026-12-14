@@ -234,10 +234,31 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
             }
         }
     };
+    let cram = if kind == OutKind::Cram {
+        match ga.cram_options(digit) {
+            Some(mut o) => {
+                // samtools depad (`padding.c`): when CRAM is selected explicitly (-C or
+                // --output-fmt cram) without -T, default to no_ref unless overridden.
+                if ga.out_fmt == Some(OutFmt::Cram)
+                    && ga.reference.is_none()
+                    && !ga
+                        .out_opts
+                        .iter()
+                        .any(|(k, _)| k == "no_ref" || k == "embed_ref" || k == "reference")
+                {
+                    o.no_ref = true;
+                }
+                Some(o)
+            }
+            None => return Ok(1),
+        }
+    } else {
+        None
+    };
     let mut w = if kind == OutKind::Sam && !ga.write_index {
         Out::Sam(out)
     } else {
-        let mut w = RecordWriter::new(out, kind, level, threads);
+        let mut w = RecordWriter::open(out, kind, level, threads, cram.as_ref(), out_name);
         w.set_pool(false);
         Out::Rw(Box::new(w))
     };
@@ -262,7 +283,7 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
         if ga.write_index
             && let Out::Rw(w) = &mut w
         {
-            match auto_index(w, fn_out.as_deref(), &h_fix) {
+            match auto_index(w, fn_out.as_deref(), &h_fix, kind == OutKind::Cram) {
                 Some(n) => index_name = Some(n),
                 None => {
                     ret = 1;
@@ -323,14 +344,20 @@ pub(crate) fn run_threads(args: &[String], threaded: bool) -> Result<u8> {
 }
 
 /// samtools `auto_index`: no index for stdout; `##idx##` names it (`.bai` gives a BAI), else
-/// `<out>.csi`. `None` (with samtools' message) where it fails.
-fn auto_index(w: &mut RecordWriter, fn_out: Option<&str>, h: &Header) -> Option<String> {
+/// `<out>.crai` for CRAM or `<out>.csi`. `None` (with samtools' message) where it fails.
+fn auto_index(
+    w: &mut RecordWriter,
+    fn_out: Option<&str>,
+    h: &Header,
+    is_cram: bool,
+) -> Option<String> {
     let f = fn_out.filter(|f| !f.is_empty() && *f != "-")?;
     let (name, ms) = match f.split_once("##idx##") {
         Some((_, i)) => (i.to_string(), if i.ends_with(".bai") { 0 } else { 14 }),
+        None if is_cram => (format!("{f}.crai"), 14),
         None => (format!("{f}.csi"), 14),
     };
-    if w.start_index(h, ms).is_err() {
+    if w.start_index_named(h, ms, &name).is_err() {
         eprintln!(
             "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"
         );

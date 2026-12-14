@@ -10,7 +10,7 @@ use samx_core::fastq::build_unmapped;
 use samx_core::header::{Header, line_tag};
 use samx_core::io::open_output;
 use samx_core::sort::record::{RawRecord, skip_aux};
-use samx_core::sort::{Input, OpenError, RecordWriter};
+use samx_core::sort::{Input, OpenError, OutKind, RecordWriter};
 
 use super::htsopts::{self, Ev, Global, code};
 use super::rawbam;
@@ -86,7 +86,7 @@ const BAM_FSUPPLEMENTARY: u16 = 2048;
 fn usage(to_stdout: bool) {
     let _ = io::stdout().flush();
     if to_stdout {
-        print!("{USAGE}");
+        let _ = io::stdout().write_all(USAGE.as_bytes());
         let _ = io::stdout().flush();
     } else {
         eprint!("{USAGE}");
@@ -202,7 +202,23 @@ pub fn run(argv: &[String]) -> Result<u8> {
     };
     let output = match out_kind {
         Ok((kind, level)) => match open_output(&outname) {
-            Ok(o) => Some((o, kind, level)),
+            Ok(o) => {
+                if kind == OutKind::Cram {
+                    match ga.cram_options(None) {
+                        Some(c) => Some((o, kind, level, Some(c))),
+                        None => {
+                            samx_core::hts_log::open_failed(
+                                &outname,
+                                samx_core::hts_log::EINVAL,
+                                false,
+                            );
+                            None
+                        }
+                    }
+                } else {
+                    Some((o, kind, level, None))
+                }
+            }
             Err(e) => {
                 samx_core::hts_log::create_failed(&outname, &e);
                 None
@@ -215,7 +231,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
         }
     };
     let (input_failed, output_failed) = (input.is_none(), output.is_none());
-    let (Some(input), Some((out, kind, level))) = (input, output) else {
+    let (Some(input), Some((out, kind, level, cram))) = (input, output) else {
         let _ = io::stdout().flush();
         eprintln!(
             "Could not open {}{}{}",
@@ -229,7 +245,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
         );
         return Ok(1);
     };
-    let mut w = RecordWriter::new(out, kind, level, write_threads);
+    let mut w = RecordWriter::open(out, kind, level, write_threads, cram.as_ref(), &outname);
     w.set_pool(ga.nthreads > 0);
     if let Err(m) = w.set_fastq_options(ga.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str()))) {
         let _ = io::stdout().flush();
@@ -362,11 +378,32 @@ fn push_revcomp(out: &mut Vec<u8>, packed: &[u8], l: usize) {
     out.push(COMP[usize::from(base(0))] << 4);
 }
 
+#[derive(Debug)]
+struct FuzzLimit;
+
+impl std::fmt::Display for FuzzLimit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Fuzz limit reached")
+    }
+}
+
+impl std::error::Error for FuzzLimit {}
+
 fn reset(
     input: std::result::Result<(Input, Header), OpenError>,
     w: &mut RecordWriter,
     ga: &Global,
     c: ResetConf,
+) -> u8 {
+    reset_limited(input, w, ga, c, None)
+}
+
+fn reset_limited(
+    input: std::result::Result<(Input, Header), OpenError>,
+    w: &mut RecordWriter,
+    ga: &Global,
+    c: ResetConf,
+    limit: Option<usize>,
 ) -> u8 {
     let Ok((mut input, in_header)) = input else {
         let _ = io::stdout().flush();
@@ -428,7 +465,17 @@ fn reset(
     let mut aux = Vec::new();
     let dropped = dropped_tags(&c);
     let any_dropped = dropped.iter().any(|&w| w != 0);
+    let mut count = 0usize;
     let res = input.for_each(&in_header, |rec| -> io::Result<()> {
+        if let Some(max) = limit
+            && count >= max
+        {
+            return Err(io::Error::other(FuzzLimit));
+        }
+        if limit.is_some() && rec.l_seq() > (1 << 20) {
+            return Err(io::Error::other(FuzzLimit));
+        }
+        count += 1;
         let flag = rec.flag();
         if flag & (BAM_FSECONDARY | BAM_FSUPPLEMENTARY) != 0 {
             return Ok(());
@@ -490,6 +537,9 @@ fn reset(
     match res {
         Ok(()) => 0,
         Err(Ok(e)) => {
+            if e.get_ref().is_some_and(|i| i.is::<FuzzLimit>()) {
+                return 0;
+            }
             let _ = io::stdout().flush();
             if e.to_string().is_empty() || e.to_string() == "ENOENT" {
                 // A failed `-e`/`filter=` expression is a read failure (already reported).
@@ -506,6 +556,157 @@ fn reset(
             let _ = io::stdout().flush();
             eprintln!("Error during read!");
             1
+        }
+    }
+}
+
+/// Entry point for the `reset` fuzz target (not a public API).
+pub mod fuzzing {
+    use std::collections::HashSet;
+    use std::io::{self, Read};
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+
+    use samx_core::fastq::Kind as FastxKind;
+    use samx_core::sort::{OutKind, RecordWriter};
+
+    use super::{DEFAULT_TAGS, Global, ResetConf, parse_aux_list, reset_limited};
+
+    const MAX_INPUT: usize = 1 << 20;
+    const MAX_RECORDS: usize = 4096;
+
+    fn scratch() -> Option<&'static PathBuf> {
+        static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+        DIR.get_or_init(|| {
+            let d = std::env::temp_dir().join(format!("samx-reset-fuzz-{}", std::process::id()));
+            std::fs::create_dir_all(&d).ok().map(|_| d)
+        })
+        .as_ref()
+    }
+
+    fn within_gzip_limit(bytes: &[u8]) -> bool {
+        if !bytes.starts_with(&[0x1f, 0x8b]) {
+            return true;
+        }
+        let mut out = Vec::new();
+        let _ = flate2::read::MultiGzDecoder::new(bytes)
+            .take((MAX_INPUT as u64) + 1)
+            .read_to_end(&mut out);
+        out.len() <= MAX_INPUT
+    }
+
+    /// Fuzz `samx reset`: two option bytes, optional aux-tag line when `o0 >> 6 == 3`, then
+    /// alignment bytes (SAM, BGZF-wrapped BAM, raw BAM, or CRAM). Covers record mutation, tag
+    /// keep/remove, `--dupflag`, `--no-RG`, `--no-PG`, `--reject-PG`, reverse-complementing, and
+    /// aux filtering without panics or OOM.
+    pub fn fuzz_input(data: &[u8]) {
+        let Some((&[o0, o1], rest)) = data.split_first_chunk::<2>() else {
+            return;
+        };
+        let (aux_arg, body) = if (o0 >> 6) == 3 {
+            match rest.iter().position(|&b| b == b'\n') {
+                Some(p) => (&rest[..p], &rest[p + 1..]),
+                None => (rest, &rest[..0]),
+            }
+        } else {
+            (&[][..], rest)
+        };
+        if body.len() > MAX_INPUT || !within_gzip_limit(body) {
+            return;
+        }
+        let Some(dir) = scratch() else {
+            return;
+        };
+        let (path, bytes) = match o0 & 3 {
+            0 => (dir.join("in.sam"), body.to_vec()),
+            1 => {
+                let Ok(z) = samx_core::index::bgzf_compress(body) else {
+                    return;
+                };
+                (dir.join("in.bam"), z)
+            }
+            2 => (dir.join("in.bam"), body.to_vec()),
+            _ => (dir.join("in.cram"), body.to_vec()),
+        };
+        if std::fs::write(&path, &bytes).is_err() {
+            return;
+        }
+
+        let keep_rgs = o0 & 4 == 0;
+        let no_pg = o0 & 8 != 0;
+        let keep_dup = o0 & 16 != 0;
+        let pgid = (o0 & 32 != 0).then_some("p1");
+
+        let mut keep: Option<HashSet<[u8; 2]>> = None;
+        let mut remove: Option<HashSet<[u8; 2]>> = None;
+        match o0 >> 6 {
+            0 => {
+                let mut r = HashSet::new();
+                if !keep_rgs {
+                    r.insert(*b"RG");
+                }
+                r.extend(DEFAULT_TAGS.iter().map(|t| **t));
+                remove = Some(r);
+            }
+            1 => {
+                let _ = parse_aux_list(&mut keep, "RG,NM,XB");
+                if !keep_rgs && let Some(k) = &mut keep {
+                    k.remove(b"RG");
+                }
+            }
+            2 => {
+                let mut r = HashSet::new();
+                if !keep_rgs {
+                    r.insert(*b"RG");
+                }
+                r.extend(DEFAULT_TAGS.iter().map(|t| **t));
+                r.insert(*b"XB");
+                r.insert(*b"XA");
+                remove = Some(r);
+            }
+            _ => {
+                let arg = String::from_utf8_lossy(aux_arg);
+                let _ = parse_aux_list(&mut remove, &arg);
+                let mut r = remove.unwrap_or_default();
+                if !keep_rgs {
+                    r.insert(*b"RG");
+                }
+                r.extend(DEFAULT_TAGS.iter().map(|t| **t));
+                remove = Some(r);
+            }
+        }
+
+        let out_kind = match o1 & 3 {
+            0 => OutKind::Sam,
+            1 => OutKind::Bam,
+            2 => OutKind::SamGz,
+            _ => OutKind::Fastx(FastxKind::Fastq, false),
+        };
+        let ga = Global {
+            threads_given: true,
+            nthreads: 0,
+            ..Global::default()
+        };
+        let path_str = path.to_string_lossy();
+        let input = ga.open_input(&path_str, 1);
+        let mut w = RecordWriter::open(Box::new(io::sink()), out_kind, -1, 0, None, "-");
+        w.set_pool(false);
+        let ret = reset_limited(
+            input,
+            &mut w,
+            &ga,
+            ResetConf {
+                keep_rgs,
+                no_pg,
+                keep_dup,
+                pgid,
+                keep: keep.as_ref(),
+                remove: remove.as_ref(),
+            },
+            Some(MAX_RECORDS),
+        );
+        if ret == 0 {
+            let _ = w.finish();
         }
     }
 }

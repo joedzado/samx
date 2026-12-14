@@ -74,7 +74,7 @@ Format string expansions:
 fn usage(to_stdout: bool) {
     let text = format!("{USAGE_HEAD}{USAGE_TAIL}");
     if to_stdout {
-        print!("{text}");
+        let _ = write!(io::stdout(), "{text}");
         let _ = io::stdout().flush();
     } else {
         let _ = io::stdout().flush();
@@ -418,10 +418,11 @@ fn output_names(name: &[u8]) -> (&[u8], Option<&[u8]>) {
     }
 }
 
-/// The first writers get the full compression thread count, later ones compress on the calling
-/// thread (a split into thousands of files would otherwise start thousands of threads). Idle
-/// workers cost nothing; which file is busy is not known in advance.
-const MAX_THREADED_WRITERS: usize = 64;
+/// The first few writers get the full compression thread count, a middle tier gets 2 workers,
+/// and later ones compress on the calling thread so splitting into many files does not spawn
+/// hundreds of threads.
+const MAX_FULL_THREADED_WRITERS: usize = 4;
+const MAX_THREADED_WRITERS: usize = 16;
 
 struct Split<'a> {
     o: &'a Opts,
@@ -530,8 +531,12 @@ impl Split<'_> {
             .out_kind(letters, None)
             .map_err(OpenErr::Unsupported)?;
         let (_, wthreads) = self.o.ga.io_threads(kind);
-        let threads = if self.threaded < MAX_THREADED_WRITERS {
+        let threads = if wthreads <= 1 {
+            1
+        } else if self.sorted || self.threaded < MAX_FULL_THREADED_WRITERS {
             wthreads
+        } else if self.threaded < MAX_THREADED_WRITERS {
+            wthreads.min(2)
         } else {
             1
         };

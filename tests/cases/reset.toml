@@ -263,12 +263,33 @@ id = "input-fmt-rejected"
 args = ["--input-fmt", "sam", "{in:reset/aln.sam}"]
 stdout = "text"
 
-# blocked-on-cram-write
-# [[case]]
-# id = "out-cram"
-# args = ["-O", "cram", "-o", "{out:o.cram}", "{in:reset/aln.sam}"]
-# stdout = "none"
-# files = [{ name = "o.cram", compare = "bam" }]
+[[case]]
+id = "out-cram"
+args = ["-O", "cram", "-o", "{out:o.cram}", "{in:reset/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "out-cram-stdout"
+args = ["--no-PG", "-O", "cram", "{in:reset/aln.sam}"]
+stdout = "bam"
+
+[[case]]
+id = "out-cram-noref"
+args = ["--no-PG", "-O", "cram", "--output-fmt-option", "no_ref=1", "-o", "{out:o.cram}", "{in:reset/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "out-cram-ref-embed1"
+args = ["--no-PG", "-O", "cram,embed_ref=1,remove_ur=1", "-T", "{in:cramr/ref.fa}", "-o", "{out:o.cram}", "{in:reset/aln.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "out-cram-bad-opt"
+args = ["-O", "cram,version=9.9", "-o", "{out:o.cram}", "{in:reset/aln.sam}"]
+stdout = "none"
 
 # Hand-made BAMs (reset/gen.py): NUL bytes inside read names, remainders after a removed tag,
 # an unterminated 255-byte name (bam_set1 refuses it) and a CIGAR over 65535 operations.

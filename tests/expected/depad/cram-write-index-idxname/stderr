@@ -1,0 +1,8 @@
+[depad] Warning - reference lengths will not be corrected without FASTA reference
+[W::cram_get_ref] Failed to populate reference "ref1"
+[W::cram_get_ref] See https://www.htslib.org/doc/reference_seqs.html for further suggestions
+[W::cram_encode_container] Failed to load reference #0
+[W::cram_encode_container] Enabling embed_ref=2 mode to auto-generate reference
+[W::cram_encode_container] NOTE: the CRAM file will be bigger than using an external reference
+[E::cram_generate_reference] Cannot build reference with unsorted data
+[W::cram_encode_container] Failed to build reference, switching to non-ref mode

@@ -1,0 +1,14 @@
+@HD	VN:1.6
+@RG	ID:g1	SM:s1
+@RG	ID:g2	SM:s2	LB:l
+@PG	ID:aln	PN:aligner
+@PG	ID:sort	PN:sorter	PP:aln
+@PG	ID:other	PN:x
+@PG	ID:mark	PN:md	PP:sort
+r1	77	*	0	0	*	*	0	0	ACGT	ABCD	XS:i:0	X0:i:1	RG:Z:g1
+r1	141	*	0	0	*	*	0	0	CCGT	HGFE	BQ:B:c,1,2	RG:Z:g1
+r2	4	*	0	0	*	*	0	0	NKMRY	)'%#!	XA:Z:alt	RG:Z:g2
+r5	77	*	0	0	*	*	0	0	ACT	*	OQ:Z:III
+r6	4	*	0	0	*	*	0	0	*	*	RG:Z:g2
+r7	13	*	0	0	*	*	0	0	ACGT	0/.-	RG:Z:nosuch
+r8	525	*	0	0	*	*	0	0	GT	II

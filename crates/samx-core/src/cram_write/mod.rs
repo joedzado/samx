@@ -24,11 +24,12 @@ mod rans;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 
 use self::encode::{Consensus, EncOpts, Encoded, Job, RefMode, Shared};
-use crate::cram_ref::RefLoader;
+use crate::cram_ref::{PlainRefMeta, RefLoader};
 use crate::header::{Header, line_tag};
 use crate::io::Output;
 use crate::sort::record::RawRecord;
@@ -39,6 +40,7 @@ pub use self::encode::EncodeError;
 const SEQS_PER_SLICE: i32 = 10000;
 const BASES_PER_SLICE: i64 = SEQS_PER_SLICE as i64 * 500;
 const CRAM_DEFAULT_LEVEL: i32 = 5;
+const REF_CACHE_MAX_BYTES: usize = 256 << 20;
 
 /// htslib's log lines (`[W::func] message`) in the order a single-threaded samtools prints
 /// them: a line logged while containers are still encoding on worker threads waits until those
@@ -607,7 +609,7 @@ impl CramWriter {
             let want: Vec<usize> = (0..n)
                 .filter(|&i| sq_of[i].is_some_and(|li| line_tag(&lines[li], b"M5").is_none()))
                 .collect();
-            let (md5s, failed) = self.header_md5s(&want);
+            let (md5s, failed) = self.header_md5s(&want)?;
             for (&i, hex) in want.iter().zip(&md5s) {
                 self.validated[i] = true;
                 set_tag(
@@ -715,142 +717,264 @@ impl CramWriter {
         if let Some(s) = self.cache.get(&id) {
             return Some(s.clone());
         }
+        let need = self.lens.get(id as usize).copied().unwrap_or(0).max(0) as usize;
+        let mut cached_bytes: usize = self.cache.values().map(|v| v.len()).sum();
+        if cached_bytes.saturating_add(need) > REF_CACHE_MAX_BYTES {
+            self.cache.retain(|_, v| Arc::strong_count(v) > 1);
+        }
         let mut seq = Vec::new();
-        if !self.load_ref(id as usize, &mut Vec::new(), &mut seq) {
+        if !self.load_ref(id as usize, &mut seq) {
             return None;
         }
         seq.make_ascii_uppercase();
+        cached_bytes = self.cache.values().map(|v| v.len()).sum();
+        if cached_bytes.saturating_add(seq.len()) > REF_CACHE_MAX_BYTES {
+            self.cache.retain(|_, v| Arc::strong_count(v) > 1);
+        }
         let seq = Arc::new(seq);
         self.cache.insert(id, seq.clone());
         Some(seq)
     }
 
-    /// Reference `i` as stored, into `seq` (`raw`: scratch), with `cram_get_ref`'s warnings;
-    /// `false` when it is not found.
-    fn load_ref(&mut self, i: usize, raw: &mut Vec<u8>, seq: &mut Vec<u8>) -> bool {
-        let Some(name) = self.names.get(i).cloned() else {
-            return false;
-        };
-        let Some(loader) = self.loader.as_mut() else {
-            return false;
-        };
-        let shown = String::from_utf8_lossy(&name).into_owned();
-        if self.opts.reference.is_some() && !loader.in_primary(&name) {
+    fn warn_if_missing_from_primary(&mut self, name: &[u8], shown: &str) {
+        if self.opts.reference.is_some()
+            && self.loader.as_ref().is_some_and(|l| !l.in_primary(name))
+        {
             self.lg.log(
                 'W',
                 "cram_get_ref",
                 &format!("Reference file given, but ref '{shown}' not present"),
             );
         }
-        match loader.load_into(&name, raw, seq) {
+    }
+
+    fn log_ref_failed(&mut self, name: &[u8], shown: &str) {
+        // The `UR` fallback's own errors (`refs_load_fai` opening the FASTA).
+        let ur = self.loader.as_ref().and_then(|l| l.ur(name));
+        match ur {
+            Some(Err(())) => self.lg.log(
+                'E',
+                "cram_populate_ref",
+                "UR tags pointing to remote files are not supported",
+            ),
+            Some(Ok(path)) => {
+                if let Err(e) = probe_open(&path) {
+                    self.lg.log(
+                        'E',
+                        "fai_build3_core",
+                        &format!("Failed to open the file {path} : {}", strerror(&e)),
+                    );
+                    self.lg.log(
+                        'E',
+                        "refs_load_fai",
+                        &format!("Failed to open reference file '{path}'"),
+                    );
+                }
+            }
+            None => {}
+        }
+        self.lg.log(
+            'W',
+            "cram_get_ref",
+            &format!("Failed to populate reference \"{shown}\""),
+        );
+        self.lg.log(
+            'W',
+            "cram_get_ref",
+            "See https://www.htslib.org/doc/reference_seqs.html for further suggestions",
+        );
+    }
+
+    /// Reference `i` as stored, into `seq`, with `cram_get_ref`'s warnings;
+    /// `false` when it is not found.
+    fn load_ref(&mut self, i: usize, seq: &mut Vec<u8>) -> bool {
+        let Some(name) = self.names.get(i).cloned() else {
+            return false;
+        };
+        if self.loader.is_none() {
+            return false;
+        }
+        let shown = String::from_utf8_lossy(&name).into_owned();
+        self.warn_if_missing_from_primary(&name, &shown);
+        let Some(loader) = self.loader.as_mut() else {
+            return false;
+        };
+        match loader.load_into(&name, seq) {
             Some(Ok(())) => true,
             _ => {
-                // The `UR` fallback's own errors (`refs_load_fai` opening the FASTA).
-                match loader.ur(&name) {
-                    Some(Err(())) => self.lg.log(
-                        'E',
-                        "cram_populate_ref",
-                        "UR tags pointing to remote files are not supported",
-                    ),
-                    Some(Ok(path)) => {
-                        if let Err(e) = probe_open(&path) {
-                            self.lg.log(
-                                'E',
-                                "fai_build3_core",
-                                &format!("Failed to open the file {path} : {}", strerror(&e)),
-                            );
-                            self.lg.log(
-                                'E',
-                                "refs_load_fai",
-                                &format!("Failed to open reference file '{path}'"),
-                            );
-                        }
-                    }
-                    None => {}
-                }
-                self.lg.log(
-                    'W',
-                    "cram_get_ref",
-                    &format!("Failed to populate reference \"{shown}\""),
-                );
-                self.lg.log(
-                    'W',
-                    "cram_get_ref",
-                    "See https://www.htslib.org/doc/reference_seqs.html for further suggestions",
-                );
+                self.log_ref_failed(&name, &shown);
                 false
             }
         }
     }
 
-    /// The `M5` of each reference in `want`, in order: each is loaded on this thread (so the
-    /// warnings come in htslib's order) and checksummed here or, with threads, on that many
-    /// workers. Stops at the first reference that fails to load and returns its position in
-    /// `want` too. Buffers are reused, and only `threads + 1` sequences are held at once.
-    fn header_md5s(&mut self, want: &[usize]) -> (Vec<String>, Option<usize>) {
-        let mut raw = Vec::new();
-        let mut out = Vec::with_capacity(want.len());
-        if self.threads == 0 {
-            let mut seq = Vec::new();
-            for (k, &i) in want.iter().enumerate() {
-                if !self.load_ref(i, &mut raw, &mut seq) {
-                    return (out, Some(k));
-                }
-                seq.make_ascii_uppercase();
-                out.push(md5_hex(&seq));
+    /// Stream reference `i` into an incremental MD5 without allocating the sequence buffer.
+    fn stream_ref_md5(&mut self, i: usize) -> Option<String> {
+        let name = self.names.get(i).cloned()?;
+        self.loader.as_ref()?;
+        let shown = String::from_utf8_lossy(&name).into_owned();
+        self.warn_if_missing_from_primary(&name, &shown);
+        let loader = self.loader.as_mut()?;
+        match loader.md5_of(&name) {
+            Some(Ok(hex)) => Some(hex),
+            _ => {
+                self.log_ref_failed(&name, &shown);
+                None
             }
-            return (out, None);
         }
-        let workers = self.threads;
-        out.resize(want.len(), String::new());
-        let mut failed = None;
-        let (job_tx, job_rx) = mpsc::sync_channel::<(usize, Vec<u8>)>(workers + 1);
-        let job_rx = Mutex::new(job_rx);
-        let (res_tx, res_rx) = mpsc::channel::<(usize, String, Vec<u8>)>();
+    }
+
+    /// Stream MD5s for a contiguous run of references in an uncompressed `-T` FASTA.
+    /// Stops at the earliest failure so warning order matches single-threaded htslib.
+    fn parallel_plain_md5s(
+        &self,
+        path: &Path,
+        run: &[PlainRefMeta],
+    ) -> io::Result<(Vec<String>, Option<usize>)> {
+        if self.threads == 0 || run.len() <= 1 {
+            let mut file = crate::io::open_file(path)?;
+            let mut buf = [0u8; 1 << 16];
+            let mut out = Vec::with_capacity(run.len());
+            for (idx, &meta) in run.iter().enumerate() {
+                match crate::cram_ref::stream_plain_md5(&mut file, meta, &mut buf) {
+                    Ok(hex) => out.push(hex),
+                    Err(_) => return Ok((out, Some(idx))),
+                }
+            }
+            return Ok((out, None));
+        }
+        let workers = self.threads.min(run.len());
+        let next = AtomicUsize::new(0);
+        let first_err = AtomicUsize::new(usize::MAX);
+        let (res_tx, res_rx) = mpsc::channel::<Option<(usize, Result<String, ()>)>>();
+        let mut slots: Vec<Option<Result<String, ()>>> = vec![None; run.len()];
+        let mut worker_failed = false;
         thread::scope(|s| {
             for _ in 0..workers {
-                let job_rx = &job_rx;
+                let next = &next;
+                let first_err = &first_err;
                 let res_tx = res_tx.clone();
                 s.spawn(move || {
+                    struct PanicGuard {
+                        done: bool,
+                        tx: mpsc::Sender<Option<(usize, Result<String, ()>)>>,
+                    }
+                    impl Drop for PanicGuard {
+                        fn drop(&mut self) {
+                            if !self.done {
+                                let _ = self.tx.send(None);
+                            }
+                        }
+                    }
+                    let mut guard = PanicGuard {
+                        done: false,
+                        tx: res_tx,
+                    };
+                    let Ok(mut file) = crate::io::open_file(path) else {
+                        return;
+                    };
+                    let mut buf = [0u8; 1 << 16];
                     loop {
-                        let msg = job_rx.lock().map_or(None, |r| r.recv().ok());
-                        let Some((k, mut seq)) = msg else { break };
-                        seq.make_ascii_uppercase();
-                        let h = md5_hex(&seq);
-                        if res_tx.send((k, h, seq)).is_err() {
+                        let idx = next.fetch_add(1, Ordering::Relaxed);
+                        if idx >= run.len() || idx >= first_err.load(Ordering::Relaxed) {
+                            guard.done = true;
+                            break;
+                        }
+                        let res = crate::cram_ref::stream_plain_md5(&mut file, run[idx], &mut buf)
+                            .map_err(|_| ());
+                        if res.is_err() {
+                            first_err.fetch_min(idx, Ordering::Relaxed);
+                        }
+                        if guard.tx.send(Some((idx, res))).is_err() {
+                            guard.done = true;
                             break;
                         }
                     }
                 });
             }
             drop(res_tx);
-            let mut free: Vec<Vec<u8>> = (0..=workers).map(|_| Vec::new()).collect();
-            let (mut sent, mut got) = (0, 0);
-            let take = |out: &mut Vec<String>, got: &mut usize| {
-                let (k, h, seq) = res_rx.recv().expect("M5 worker");
-                out[k] = h;
-                *got += 1;
-                seq
-            };
-            for (k, &i) in want.iter().enumerate() {
-                let mut seq = match free.pop() {
-                    Some(b) => b,
-                    None => take(&mut out, &mut got),
-                };
-                if !self.load_ref(i, &mut raw, &mut seq) {
-                    failed = Some(k);
-                    break;
+            for msg in res_rx {
+                match msg {
+                    Some((idx, res)) => slots[idx] = Some(res),
+                    None => worker_failed = true,
                 }
-                job_tx.send((k, seq)).expect("M5 worker");
-                sent += 1;
-            }
-            drop(job_tx);
-            while got < sent {
-                take(&mut out, &mut got);
             }
         });
-        out.truncate(failed.unwrap_or(want.len()));
-        (out, failed)
+        if worker_failed {
+            return Err(io_err("CRAM M5 worker failed"));
+        }
+        let mut out = Vec::with_capacity(run.len());
+        for (idx, slot) in slots.into_iter().enumerate() {
+            match slot {
+                Some(Ok(hex)) => out.push(hex),
+                Some(Err(())) => return Ok((out, Some(idx))),
+                None => return Err(io_err("CRAM M5 worker failed")),
+            }
+        }
+        Ok((out, None))
+    }
+
+    /// The `M5` of each reference in `want`, in order: streamed in 64 KiB chunks (on workers
+    /// when `self.threads > 0` for plain `-T` FASTAs, preserving exact htslib warning order).
+    /// Stops at the first reference that fails to load and returns its position in `want` too.
+    fn header_md5s(&mut self, want: &[usize]) -> io::Result<(Vec<String>, Option<usize>)> {
+        let mut out = Vec::with_capacity(want.len());
+        if self.threads == 0 {
+            for (k, &i) in want.iter().enumerate() {
+                match self.stream_ref_md5(i) {
+                    Some(hex) => out.push(hex),
+                    None => return Ok((out, Some(k))),
+                }
+            }
+            return Ok((out, None));
+        }
+        let primary_path = self
+            .loader
+            .as_ref()
+            .and_then(|l| l.primary_path())
+            .map(Path::to_path_buf);
+        let mut k = 0;
+        while k < want.len() {
+            let run_start = k;
+            let mut run = Vec::new();
+            if let Some(loader) = &self.loader
+                && primary_path.is_some()
+            {
+                while k < want.len() {
+                    let name = &self.names[want[k]];
+                    match loader.primary_plain_meta(name) {
+                        Some(Ok(meta)) => {
+                            run.push(meta);
+                            k += 1;
+                        }
+                        _ => break,
+                    }
+                }
+            }
+            if !run.is_empty() {
+                let path = primary_path.as_deref().expect("checked above");
+                match self.parallel_plain_md5s(path, &run) {
+                    Ok((hexes, None)) => out.extend(hexes),
+                    Ok((hexes, Some(bad))) => {
+                        out.extend(hexes);
+                        let fail_k = run_start + bad;
+                        let name = self.names[want[fail_k]].clone();
+                        let shown = String::from_utf8_lossy(&name).into_owned();
+                        self.log_ref_failed(&name, &shown);
+                        return Ok((out, Some(fail_k)));
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            if k < want.len() {
+                match self.stream_ref_md5(want[k]) {
+                    Some(hex) => out.push(hex),
+                    None => return Ok((out, Some(k))),
+                }
+                k += 1;
+            }
+        }
+        Ok((out, None))
     }
 
     /// `validate_md5`
@@ -1244,8 +1368,9 @@ impl CramWriter {
         ids.dedup();
         self.st.last_ri_count = ids.len();
 
-        // Keep only the references this container used (and drop the rest when many).
-        if self.cache.len() > 2 {
+        // Keep only the references this container used (and drop the rest when many or large).
+        let cache_bytes: usize = self.cache.values().map(|v| v.len()).sum();
+        if self.cache.len() > 2 || cache_bytes > REF_CACHE_MAX_BYTES {
             self.cache.retain(|t, _| refs.iter().any(|(r, _)| r == t));
         }
 

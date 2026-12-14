@@ -617,7 +617,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
     }
     let stdin = io::stdin();
     if (p.positional.is_empty() && stdin.is_terminal()) || usage {
-        print!("{USAGE}");
+        let _ = write!(io::stdout(), "{USAGE}");
         let _ = io::stdout().flush();
         return Ok(0);
     }

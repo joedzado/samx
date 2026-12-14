@@ -415,6 +415,8 @@ fn terminal_columns() -> i32 {
 
 #[cfg(unix)]
 mod term {
+    use std::io::IsTerminal;
+
     #[repr(C)]
     struct Winsize {
         row: u16,
@@ -422,15 +424,66 @@ mod term {
         xpixel: u16,
         ypixel: u16,
     }
+    #[cfg(target_env = "musl")]
+    type IoctlReq = std::ffi::c_int;
+    #[cfg(not(target_env = "musl"))]
+    type IoctlReq = std::ffi::c_ulong;
+
     unsafe extern "C" {
-        fn ioctl(fd: i32, request: std::ffi::c_ulong, ...) -> i32;
+        fn ioctl(fd: std::ffi::c_int, request: IoctlReq, ...) -> std::ffi::c_int;
     }
-    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd"))]
-    const TIOCGWINSZ: std::ffi::c_ulong = 0x4008_7468;
-    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "freebsd")))]
-    const TIOCGWINSZ: std::ffi::c_ulong = 0x5413;
+
+    #[cfg(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd",
+        target_os = "dragonfly",
+        all(
+            any(target_os = "linux", target_os = "android"),
+            any(
+                target_arch = "powerpc",
+                target_arch = "powerpc64",
+                target_arch = "sparc",
+                target_arch = "sparc64",
+                target_arch = "mips",
+                target_arch = "mips64",
+            )
+        )
+    ))]
+    const TIOCGWINSZ: IoctlReq = 0x4008_7468;
+
+    #[cfg(any(target_os = "solaris", target_os = "illumos"))]
+    const TIOCGWINSZ: IoctlReq = 0x5468;
+
+    #[cfg(not(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd",
+        target_os = "dragonfly",
+        target_os = "solaris",
+        target_os = "illumos",
+        all(
+            any(target_os = "linux", target_os = "android"),
+            any(
+                target_arch = "powerpc",
+                target_arch = "powerpc64",
+                target_arch = "sparc",
+                target_arch = "sparc64",
+                target_arch = "mips",
+                target_arch = "mips64",
+            )
+        )
+    )))]
+    const TIOCGWINSZ: IoctlReq = 0x5413;
 
     pub fn columns() -> i32 {
+        if !std::io::stderr().is_terminal() {
+            return 0;
+        }
         let mut w = Winsize {
             row: 0,
             col: 0,

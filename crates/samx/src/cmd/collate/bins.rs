@@ -21,7 +21,7 @@ use super::ksort::{hash_x31_wang, introsort};
 use super::out::Out;
 
 /// Bucket bytes kept in memory before spilling to the temporary files.
-pub const MEM_BUDGET: usize = 1 << 30;
+pub const MEM_BUDGET: usize = 64 << 20;
 
 /// Bytes in front of each record in a bucket: its length and its name hash.
 const FRAME: usize = 8;
@@ -371,7 +371,7 @@ impl<'h> Bins<'h> {
         // A helper thread reads back and sorts the next buckets while this one is written.
         let stop = AtomicBool::new(false);
         std::thread::scope(|s| {
-            let (tx, rx) = mpsc::sync_channel::<Result<Prepared, String>>(2);
+            let (tx, rx) = mpsc::sync_channel::<Result<Prepared, String>>(1);
             let stop = &stop;
             let helper = s.spawn(move || -> Vec<Leftover> {
                 let mut it = buckets.into_iter();

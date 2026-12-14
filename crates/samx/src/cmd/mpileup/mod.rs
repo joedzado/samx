@@ -51,6 +51,15 @@ const PRINT_ENDPOS: u32 = 1 << 25;
 const PRINT_MODS: u32 = 1 << 26;
 const PRINT_QPOS5: u32 = 1 << 27;
 const PRINT_LAST: u32 = 1 << 28;
+const STATIC_FIELDS: u32 = PRINT_QNAME
+    | PRINT_FLAG
+    | PRINT_RNAME
+    | PRINT_POS
+    | PRINT_MAPQ
+    | PRINT_RNEXT
+    | PRINT_PNEXT
+    | PRINT_RLEN
+    | PRINT_ENDPOS;
 
 const MAX_DEPTH: i32 = 8000;
 
@@ -595,10 +604,20 @@ impl Refs {
     }
 }
 
-/// Per-read state (`pileup_cd`): base modifications, parsed when the read is first printed.
+/// Per-read state (`pileup_cd`): base modifications, parsed when the read is first printed,
+/// and whether its static `--output-*` fields have been cached.
 #[derive(Default)]
 struct Cd {
     mods: Option<Box<ModState>>,
+    cached: bool,
+}
+
+/// Pre-formatted static per-read fields (`--output-QNAME`, `--output-extra` fields and tags)
+/// indexed by pileup slot `node` and reused across all covered columns of the read.
+#[derive(Default)]
+struct ReadCache {
+    buf: Vec<u8>,
+    spans: Vec<(u32, u32)>,
 }
 
 fn tid2name(h: &Header, tid: i32) -> Option<&[u8]> {
@@ -935,8 +954,14 @@ struct Out {
     qual: Vec<u8>,
     ins: Vec<u8>,
     mods: Vec<BaseMod>,
-    /// Indices of the column's entries that pass `-Q`, for the extra-field columns.
+    /// Indices of the column's entries that pass `-Q`, for `--output-BP-5`.
     keep: Vec<u32>,
+    /// Node IDs of kept entries, for cached static extra-field columns.
+    keep_nodes: Vec<u32>,
+    /// Pre-collected `-s` (MAPQ char) bytes for kept entries.
+    mapq_chars: Vec<u8>,
+    /// Pre-collected `-O` (`e.qpos`) values for kept entries.
+    qpos: Vec<i32>,
 }
 
 /// `print_empty_pileup`
@@ -1169,6 +1194,86 @@ fn put_aux(v: &[u8], out: &mut Vec<u8>) {
     }
 }
 
+#[inline(always)]
+fn cached_field_col(
+    buf: &mut Vec<u8>,
+    keep_nodes: &[u32],
+    cache: &[ReadCache],
+    col_idx: usize,
+    sep: u8,
+) {
+    buf.push(b'\t');
+    if keep_nodes.is_empty() {
+        buf.push(b'*');
+        return;
+    }
+    buf.reserve(keep_nodes.len() * 8);
+    for (k, &node) in keep_nodes.iter().enumerate() {
+        if k > 0 {
+            buf.push(sep);
+        }
+        let c = &cache[node as usize];
+        let (start, end) = c.spans[col_idx];
+        buf.extend_from_slice(&c.buf[start as usize..end as usize]);
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn fill_read_cache(
+    plp: &mut Plp<Cd>,
+    node: u32,
+    cache: &mut Vec<ReadCache>,
+    conf: &Conf,
+    h0: &Header,
+) {
+    let idx = node as usize;
+    if idx >= cache.len() {
+        cache.resize_with(idx + 1, ReadCache::default);
+    }
+    let c = &mut cache[idx];
+    c.buf.clear();
+    c.spans.clear();
+    let (b, cd) = plp.bam_data_mut(node);
+    let mut f = PRINT_QNAME;
+    while f <= PRINT_ENDPOS {
+        if f & STATIC_FIELDS != 0 && conf.flag & f != 0 {
+            let start = c.buf.len() as u32;
+            match f {
+                PRINT_QNAME => c.buf.extend_from_slice(b.qname()),
+                PRINT_FLAG => kputw(i64::from(b.flag()), &mut c.buf),
+                PRINT_RNAME => match tid2name(h0, b.tid()) {
+                    Some(nm) if b.tid() >= 0 => c.buf.extend_from_slice(nm),
+                    _ => c.buf.push(b'*'),
+                },
+                PRINT_POS => kputw(b.pos() + 1, &mut c.buf),
+                PRINT_MAPQ => kputw(i64::from(b.mapq()), &mut c.buf),
+                PRINT_RNEXT => match tid2name(h0, b.mtid()) {
+                    Some(nm) if b.mtid() >= 0 => c.buf.extend_from_slice(nm),
+                    _ => c.buf.push(b'*'),
+                },
+                PRINT_PNEXT => kputw(b.mpos() + 1, &mut c.buf),
+                PRINT_RLEN => kputw(b.l_qseq() as i64, &mut c.buf),
+                PRINT_ENDPOS => kputw(i64::from(b.endpos() as i32), &mut c.buf),
+                _ => {}
+            }
+            c.spans.push((start, c.buf.len() as u32));
+        }
+        f <<= 1;
+    }
+    if let Some(tags) = &conf.aux {
+        for tag in tags {
+            let start = c.buf.len() as u32;
+            match b.aux_get(tag) {
+                Some(v) => put_aux(v, &mut c.buf),
+                None => c.buf.push(conf.empty),
+            }
+            c.spans.push((start, c.buf.len() as u32));
+        }
+    }
+    cd.cached = true;
+}
+
 /// One sample's column: the bases (`pileup_seq`) and qualities that pass `-Q`, and their count;
 /// `Err` when `pileup_seq` fails. The hot loop, kept out of line so its code generation does
 /// not depend on the rest of `mpileup`.
@@ -1183,10 +1288,28 @@ fn column_bases(
     rb: u8,
     pos: i64,
     rf: Option<&[u8]>,
+    mut cache: Option<&mut Vec<ReadCache>>,
+    h0: &Header,
 ) -> Result<i64, ()> {
+    let want_mapq_char = conf.flag & PRINT_MAPQ_CHAR != 0;
+    let want_qpos = conf.flag & PRINT_QPOS != 0;
+    let want_qpos5 = conf.flag & PRINT_QPOS5 != 0;
+    let want_nodes = cache.is_some();
     let mut cnt = 0i64;
     out.seq.reserve(2 * n_plp);
     out.qual.reserve(n_plp);
+    if want_mapq_char {
+        out.mapq_chars.reserve(n_plp);
+    }
+    if want_qpos {
+        out.qpos.reserve(n_plp);
+    }
+    if want_nodes {
+        out.keep_nodes.reserve(n_plp);
+    }
+    if want_qpos5 {
+        out.keep.reserve(n_plp);
+    }
     for j in 0..n_plp {
         let e = plp.entries()[j];
         let b = plp.bam(e.node);
@@ -1194,6 +1317,11 @@ fn column_bases(
         if c < conf.min_baseq {
             continue;
         }
+        let mapq_ch = if want_mapq_char {
+            (u32::from(b.mapq()) + 33).min(126) as u8
+        } else {
+            0
+        };
         if plain && !e.is_del && e.indel == 0 && !e.is_head && !e.is_tail {
             // pileup_seq for a plain base: no markup around it.
             let mut x = if (e.qpos as usize) < b.l_qseq() {
@@ -1229,7 +1357,21 @@ fn column_bases(
         }
         out.qual
             .push(if c + 33 < 126 { (c + 33) as u8 } else { 126 });
-        out.keep.push(j as u32);
+        if want_mapq_char {
+            out.mapq_chars.push(mapq_ch);
+        }
+        if want_qpos {
+            out.qpos.push(e.qpos);
+        }
+        if want_qpos5 {
+            out.keep.push(j as u32);
+        }
+        if let Some(cache_vec) = cache.as_deref_mut() {
+            if !plp.data(e.node).cached {
+                fill_read_cache(plp, e.node, cache_vec, conf, h0);
+            }
+            out.keep_nodes.push(e.node);
+        }
         cnt += 1;
     }
     Ok(cnt)
@@ -1336,6 +1478,15 @@ fn mpileup(
         ins: Vec::new(),
         mods: Vec::new(),
         keep: Vec::new(),
+        keep_nodes: Vec::new(),
+        mapq_chars: Vec::new(),
+        qpos: Vec::new(),
+    };
+    let has_static_cache = (conf.flag & STATIC_FIELDS) != 0 || conf.aux.is_some();
+    let mut caches: Vec<Vec<ReadCache>> = if has_static_cache {
+        (0..n).map(|_| Vec::new()).collect()
+    } else {
+        Vec::new()
     };
     let mut refs = Refs {
         fai,
@@ -1512,10 +1663,16 @@ fn mpileup(
             out.seq.clear();
             out.qual.clear();
             out.keep.clear();
+            out.keep_nodes.clear();
+            out.mapq_chars.clear();
+            out.qpos.clear();
             let active = iter.active(i);
             let plp = &mut iter.iters[i];
             let n_plp = if active { plp.entries().len() } else { 0 };
-            let cnt = match column_bases(&mut out, plp, n_plp, &conf, plain, rb, pos, rf) {
+            let cache_i = has_static_cache.then(|| &mut caches[i]);
+            let cnt = match column_bases(
+                &mut out, plp, n_plp, &conf, plain, rb, pos, rf, cache_i, &h0,
+            ) {
                 Ok(c) => c,
                 Err(()) => {
                     if !flush(&mut out) {
@@ -1547,74 +1704,62 @@ fn mpileup(
             } else {
                 buf.extend_from_slice(&out.qual);
             }
-            let entries = &plp.entries()[..n_plp];
-            let plp = &*plp;
-            let keep = &out.keep[..];
-            let mut f = PRINT_MAPQ_CHAR;
-            while f < PRINT_LAST {
-                if f != PRINT_MODS && conf.flag & f != 0 {
-                    let c = Some(b',');
-                    match f {
-                        PRINT_MAPQ_CHAR => field_col(buf, keep, entries, plp, None, |_, b, buf| {
-                            buf.push((u32::from(b.mapq()) + 33).min(126) as u8)
-                        }),
-                        PRINT_QPOS => field_col(buf, keep, entries, plp, c, |e, _, buf| {
-                            kputw(i64::from(e.qpos) + 1, buf)
-                        }),
-                        PRINT_QPOS5 => field_col(buf, keep, entries, plp, c, |e, b, buf| {
-                            let p5 = if b.is_rev() {
-                                b.l_qseq() as i64 - i64::from(e.qpos) + i64::from(e.is_del)
-                            } else {
-                                i64::from(e.qpos) + 1
-                            };
-                            kputw(i64::from(p5 as i32), buf);
-                        }),
-                        PRINT_QNAME => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            buf.extend_from_slice(b.qname())
-                        }),
-                        PRINT_FLAG => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            kputw(i64::from(b.flag()), buf)
-                        }),
-                        PRINT_RNAME => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            match tid2name(&h0, b.tid()) {
-                                Some(nm) if b.tid() >= 0 => buf.extend_from_slice(nm),
-                                _ => buf.push(b'*'),
-                            }
-                        }),
-                        PRINT_POS => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            kputw(b.pos() + 1, buf)
-                        }),
-                        PRINT_MAPQ => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            kputw(i64::from(b.mapq()), buf)
-                        }),
-                        PRINT_RNEXT => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            match tid2name(&h0, b.mtid()) {
-                                Some(nm) if b.mtid() >= 0 => buf.extend_from_slice(nm),
-                                _ => buf.push(b'*'),
-                            }
-                        }),
-                        PRINT_PNEXT => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            kputw(b.mpos() + 1, buf)
-                        }),
-                        PRINT_RLEN => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            kputw(b.l_qseq() as i64, buf)
-                        }),
-                        PRINT_ENDPOS => field_col(buf, keep, entries, plp, c, |_, b, buf| {
-                            kputw(i64::from(b.endpos() as i32), buf)
-                        }),
-                        _ => {}
+            if extra > 0 {
+                if conf.flag & PRINT_MAPQ_CHAR != 0 {
+                    buf.push(b'\t');
+                    if out.mapq_chars.is_empty() {
+                        buf.push(b'*');
+                    } else {
+                        buf.extend_from_slice(&out.mapq_chars);
                     }
                 }
-                f <<= 1;
-            }
-            if let Some(tags) = &conf.aux {
-                for tag in tags {
-                    field_col(buf, keep, entries, plp, Some(conf.sep), |_, b, buf| match b
-                        .aux_get(tag)
-                    {
-                        Some(v) => put_aux(v, buf),
-                        None => buf.push(conf.empty),
+                if conf.flag & PRINT_QPOS != 0 {
+                    buf.push(b'\t');
+                    if out.qpos.is_empty() {
+                        buf.push(b'*');
+                    } else {
+                        buf.reserve(out.qpos.len() * 4);
+                        for (k, &q) in out.qpos.iter().enumerate() {
+                            if k > 0 {
+                                buf.push(b',');
+                            }
+                            kputw(i64::from(q) + 1, buf);
+                        }
+                    }
+                }
+                let mut col_idx = 0usize;
+                if has_static_cache {
+                    let cache_slice = caches[i].as_slice();
+                    let keep_nodes = &out.keep_nodes[..];
+                    let mut f = PRINT_QNAME;
+                    while f <= PRINT_ENDPOS {
+                        if f & STATIC_FIELDS != 0 && conf.flag & f != 0 {
+                            cached_field_col(buf, keep_nodes, cache_slice, col_idx, b',');
+                            col_idx += 1;
+                        }
+                        f <<= 1;
+                    }
+                }
+                if conf.flag & PRINT_QPOS5 != 0 {
+                    let entries = &plp.entries()[..n_plp];
+                    let plp = &*plp;
+                    let keep = &out.keep[..];
+                    field_col(buf, keep, entries, plp, Some(b','), |e, b, buf| {
+                        let p5 = if b.is_rev() {
+                            b.l_qseq() as i64 - i64::from(e.qpos) + i64::from(e.is_del)
+                        } else {
+                            i64::from(e.qpos) + 1
+                        };
+                        kputw(i64::from(p5 as i32), buf);
                     });
+                }
+                if let Some(tags) = &conf.aux {
+                    let cache_slice = caches[i].as_slice();
+                    let keep_nodes = &out.keep_nodes[..];
+                    for _ in tags {
+                        cached_field_col(buf, keep_nodes, cache_slice, col_idx, conf.sep);
+                        col_idx += 1;
+                    }
                 }
             }
         }

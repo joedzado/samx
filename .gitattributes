@@ -9,5 +9,25 @@ fuzz/regressions/** -text
 *.bai binary
 *.csi binary
 *.crai binary
-# Fuzz seeds are raw inputs (CRLF and binary bytes matter).
-fuzz/seeds/** -text
+
+# Shrink GitHub source tarballs (keep tests/data/small/** and fuzz/regressions/** so
+# `cargo test --locked --workspace` passes on exported source archives).
+tests/expected export-ignore
+tests/expected/** export-ignore
+tests/bench export-ignore
+tests/bench/** export-ignore
+fuzz/corpus export-ignore
+fuzz/corpus/** export-ignore
+fuzz/artifacts export-ignore
+fuzz/artifacts/** export-ignore
+fuzz/seeds export-ignore
+fuzz/seeds/** export-ignore
+metrics export-ignore
+metrics/** export-ignore
+HANDOFF.md export-ignore
+PROGRESS.md export-ignore
+SPEEDUP_PLAN.md export-ignore
+harness/remote_hosts.toml export-ignore
+scripts/hx export-ignore
+.claude export-ignore
+.claude/** export-ignore

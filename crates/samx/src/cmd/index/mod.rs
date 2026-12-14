@@ -180,7 +180,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let files = parsed.positional;
     let mut n_files = files.len();
     if n_files == 0 {
-        print!("{}", usage());
+        let _ = write!(std::io::stdout(), "{}", usage());
         return Ok(0);
     }
     // Handle legacy synopsis

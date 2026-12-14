@@ -284,21 +284,21 @@ pub fn parse_block(b: &[u8], major: u8) -> io::Result<(Block<'_>, usize)> {
 /// htslib's CRAM gzip method at CRAM `level` (`libdeflate_deflate` in `cram_io.c`: the level is
 /// scaled onto libdeflate's 1..12, and libdeflate 1.14, which the reference samtools links,
 /// gives the same bytes).
-fn gzip(data: &[u8], level: i32) -> Vec<u8> {
+fn gzip(data: &[u8], level: i32) -> io::Result<Vec<u8>> {
     use libdeflate_sys as sys;
     let mut level = if level > 0 { level } else { 6 };
     level = (f64::from(level) * 1.23) as i32;
     level += i32::from(level >= 8);
     level = level.min(12);
-    let cap = (data.len() as f64 * 1.05 + 100.0) as usize;
-    let mut out = vec![0u8; cap];
     // SAFETY: the compressor is checked for NULL and freed once; the input and output pointers
     // and lengths come from live slices.
-    let n = unsafe {
+    let (mut out, n) = unsafe {
         let z = sys::libdeflate_alloc_compressor(level);
         if z.is_null() {
-            return Vec::new();
+            return Err(io::Error::other("libdeflate_alloc_compressor failed"));
         }
+        let cap = sys::libdeflate_gzip_compress_bound(z, data.len());
+        let mut out = vec![0u8; cap];
         let n = sys::libdeflate_gzip_compress(
             z,
             data.as_ptr().cast(),
@@ -307,10 +307,13 @@ fn gzip(data: &[u8], level: i32) -> Vec<u8> {
             out.len(),
         );
         sys::libdeflate_free_compressor(z);
-        n
+        (out, n)
     };
+    if n == 0 {
+        return Err(io::Error::other("libdeflate_gzip_compress failed"));
+    }
     out.truncate(n);
-    out
+    Ok(out)
 }
 
 /// Bytes of `v` in ITF8.
@@ -490,7 +493,7 @@ impl Head {
 
 /// `cram_write_SAM_hdr` for a new file (`major` >= 2): file definition, then the header
 /// container (CRAM 3: a gzip block and a blank raw block; CRAM 2: one raw block padded with NULs).
-pub fn new_head(major: u8, minor: u8, text: &[u8]) -> Vec<u8> {
+pub fn new_head(major: u8, minor: u8, text: &[u8]) -> io::Result<Vec<u8>> {
     let mut out = Vec::with_capacity(text.len() + 10_100);
     out.extend_from_slice(b"CRAM");
     out.push(major);
@@ -501,7 +504,7 @@ pub fn new_head(major: u8, minor: u8, text: &[u8]) -> Vec<u8> {
     let payload = header_payload(text);
     if major >= 3 {
         // cram_write_SAM_hdr compresses at the default CRAM level (5).
-        let mut z = gzip(&payload, 5);
+        let mut z = gzip(&payload, 5)?;
         let mut method = GZIP;
         if z.len() >= payload.len() {
             z = payload.clone();
@@ -537,7 +540,7 @@ pub fn new_head(major: u8, minor: u8, text: &[u8]) -> Vec<u8> {
         out.extend_from_slice(&c.store(major));
         out.extend_from_slice(&b);
     }
-    out
+    Ok(out)
 }
 
 /// `cram_write_eof_block`.
@@ -612,7 +615,7 @@ pub fn inplace(head: &Head, text: &[u8]) -> Result<Vec<u8>, InplaceError> {
         return Err(InplaceError::Fail);
     }
     let payload = header_payload(text);
-    let mut z = gzip(&payload, 9);
+    let mut z = gzip(&payload, 9).map_err(|_| InplaceError::Fail)?;
     let mut method = GZIP;
     if z.len() >= payload.len() {
         z = payload.clone();
@@ -690,5 +693,15 @@ mod tests {
             0x05, 0xbd, 0xd9, 0x4f, 0, 1, 0, 6, 6, 1, 0, 1, 0, 1, 0, 0xee, 0x63, 0x01, 0x4b,
         ];
         assert_eq!(eof_container(3), want);
+    }
+
+    #[test]
+    fn gzip_and_new_head_succeed() {
+        let empty = gzip(&[], 5).unwrap();
+        assert!(!empty.is_empty());
+        let small = gzip(b"abc", 5).unwrap();
+        assert!(!small.is_empty());
+        let hdr = new_head(3, 0, b"@HD\tVN:1.6\n").unwrap();
+        assert!(hdr.starts_with(b"CRAM\x03\x00"));
     }
 }

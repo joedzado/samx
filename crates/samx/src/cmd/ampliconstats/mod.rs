@@ -256,7 +256,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
                 return Ok(1);
             }
             'h' => {
-                print!("{}", usage_text(&oargs));
+                let _ = write!(std::io::stdout(), "{}", usage_text(&oargs));
                 return Ok(0);
             }
             'I' => {
@@ -278,7 +278,7 @@ pub fn run(argv: &[String]) -> Result<u8> {
     }
     let pos = &parsed.positional;
     if pos.is_empty() {
-        print!("{}", usage_text(&oargs));
+        let _ = write!(std::io::stdout(), "{}", usage_text(&oargs));
         return Ok(0);
     }
     if pos.len() == 1 && std::io::stdin().is_terminal() {

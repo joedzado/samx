@@ -34,7 +34,7 @@ from pathlib import Path
 
 from .paths import DATA, METRICS, REFERENCE_IMAGE, ROOT, scratch
 
-LARGE = Path("/data/shared/samx-data/large")
+LARGE = Path(os.environ.get("SAMX_LARGE_DIR", "/data/shared/samx-data/large"))
 
 
 # CPUs the benches run on (SAMX_PERF_CPUS overrides); everything else on helium is kept off them.

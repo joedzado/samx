@@ -1,0 +1,9 @@
+# Copy to harness/remote_hosts.toml to drive remote verification hosts with
+# `uv run verify remote <name> ...`.
+#
+# [win]
+# ssh = ["-p", "2223", "-i", "/path/to/id_ed25519", "user@localhost"]
+# shell = "powershell"
+# platform = "windows"
+# dir = "C:\\samx\\work"
+# prelude = "$env:PATH = $env:USERPROFILE + '\\.cargo\\bin;' + $env:USERPROFILE + '\\.local\\bin;' + $env:PATH"

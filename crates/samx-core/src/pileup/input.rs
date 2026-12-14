@@ -26,6 +26,7 @@ use crate::region::{IndexedReader, Region};
 use crate::sort::record::{RawRecord, from_bam_block, from_fast_block};
 
 const BATCH: usize = 512;
+const BATCH_BYTES: usize = 4 << 20;
 
 /// Options shared by the inputs of one run.
 #[derive(Clone, Debug, Default)]
@@ -148,6 +149,7 @@ struct Out {
     recycle: Receiver<Vec<Bam>>,
     batch: Vec<Bam>,
     n: usize,
+    bytes: usize,
     /// Log lines for this batch's records.
     logs: Logs,
     /// The input filter for the current stream ([`InputOpts::filter`]).
@@ -167,8 +169,9 @@ impl Out {
         if noodles::sam::samx_log::pending() {
             self.logs.push((self.n, noodles::sam::samx_log::take()));
         }
+        self.bytes += self.batch[self.n].data.len();
         self.n += 1;
-        self.n < BATCH || self.flush()
+        (self.n < BATCH && self.bytes < BATCH_BYTES) || self.flush()
     }
 
     /// [`Self::commit`] for a record that passes the input filter; one it rejects is dropped
@@ -194,6 +197,7 @@ impl Out {
         std::mem::swap(&mut full, &mut self.batch);
         full.truncate(self.n);
         self.n = 0;
+        self.bytes = 0;
         let logs = std::mem::take(&mut self.logs);
         self.tx.send(Msg::Recs(full, logs)).is_ok()
     }
@@ -820,9 +824,8 @@ struct RecCache {
 }
 
 impl RecCache {
-    /// Beyond this many bytes of records the cache starts over (a linear-index window of a
-    /// 300x BAM is ~15 MB).
-    const MAX_BYTES: usize = 32 << 20;
+    /// Beyond this many bytes of records the cache starts over.
+    const MAX_BYTES: usize = 8 << 20;
 
     fn clear(&mut self) {
         self.recs.clear();
@@ -951,16 +954,27 @@ fn stream_bam_query(
                 };
                 // Keep the cache one gapless run ending where the reader is.
                 if (!cache.recs.is_empty() && cache.end != off)
-                    || cache.data.len() + buf.len() > RecCache::MAX_BYTES
+                    || cache.data.len().saturating_add(buf.len()) > RecCache::MAX_BYTES
                 {
                     cache.clear();
                 }
-                cache.recs.push(Cached {
-                    at: cache.data.len(),
-                    ..c
-                });
-                cache.data.extend_from_slice(&buf);
-                cache.end = reader.tell();
+                if buf.len() <= RecCache::MAX_BYTES {
+                    // Cap growth at MAX_BYTES so Vec doubling never overshoots past 8 MiB.
+                    let need = cache.data.len() + buf.len();
+                    if need > cache.data.capacity()
+                        && cache.data.capacity().saturating_mul(2) > RecCache::MAX_BYTES
+                    {
+                        cache
+                            .data
+                            .reserve_exact(RecCache::MAX_BYTES - cache.data.len());
+                    }
+                    cache.recs.push(Cached {
+                        at: cache.data.len(),
+                        ..c
+                    });
+                    cache.data.extend_from_slice(&buf);
+                    cache.end = reader.tell();
+                }
                 if take(&c, &buf, out)?.is_some() {
                     return Ok(());
                 }
@@ -1214,14 +1228,15 @@ impl Input {
         opts: &InputOpts,
         log: bool,
     ) -> Result<Input, OpenError> {
-        let (tx, rx) = sync_channel::<Msg>(4);
-        let (rtx, rrx) = sync_channel::<Vec<Bam>>(8);
+        let (tx, rx) = sync_channel::<Msg>(2);
+        let (rtx, rrx) = sync_channel::<Vec<Bam>>(4);
         let (ctx, crx) = channel::<Cmd>();
         let out = Out {
             tx,
             recycle: rrx,
             batch: Vec::new(),
             n: 0,
+            bytes: 0,
             logs: Vec::new(),
             filter: None,
         };
@@ -1477,7 +1492,7 @@ impl Input {
                 }
                 Ok(Msg::Ready(_)) | Err(_) => {
                     self.done = true;
-                    return Ok(false);
+                    return Err(io::Error::other("worker thread failed"));
                 }
             }
         }

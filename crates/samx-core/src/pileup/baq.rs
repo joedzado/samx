@@ -59,6 +59,11 @@ fn c_int(x: f64) -> i32 {
     }
 }
 
+/// Maximum scratch buffer elements retained across [`Baq::glocal`] calls (8 MiB per `f64`
+/// matrix buffer). Short and normal reads reuse the buffers with zero reallocation, while
+/// outlier long/wide-band reads release their multi-megabyte buffers back to the allocator.
+const MAX_RETAIN_ELEMS: usize = 1 << 20;
+
 /// Reusable work space for [`Baq::realn`] and [`Baq::glocal`].
 #[derive(Default)]
 pub struct Baq {
@@ -187,11 +192,14 @@ impl Baq {
     /// `probaln_glocal` with `state` and `q` wanted: fills `self.state` and `self.q` (length
     /// `query.len()`). Returns the phred-scaled likelihood, or `None` (INT_MIN) on bad input.
     pub fn glocal(&mut self, rf: &[u8], query: &[u8], iqual: &[u8], c: &Par) -> Option<i32> {
-        let l_ref = rf.len() as i32;
-        let l_query = query.len() as i32;
-        if l_query >= i32::MAX - 2 {
+        if rf.len() > i32::MAX as usize
+            || query.len() >= (i32::MAX - 2) as usize
+            || iqual.len() < query.len()
+        {
             return None;
         }
+        let l_ref = rf.len() as i32;
+        let l_query = query.len() as i32;
         self.state.clear();
         self.state.resize(query.len(), 0);
         self.q.clear();
@@ -206,11 +214,11 @@ impl Baq {
         if bw < (l_ref - l_query).abs() {
             bw = (l_ref - l_query).abs();
         }
-        let bw2 = bw * 2 + 1;
-        let i_dim = if bw2 < l_ref {
-            bw2 as usize * 3 + 6
+        let bw2 = i64::from(bw) * 2 + 1;
+        let i_dim = if bw2 < i64::from(l_ref) {
+            (bw2 as usize).checked_mul(3)?.checked_add(6)?
         } else {
-            l_ref as usize * 3 + 6
+            (l_ref as usize).checked_mul(3)?.checked_add(6)?
         };
         let lq = l_query as usize;
         let total = (lq + 1).checked_mul(i_dim)?;
@@ -235,7 +243,7 @@ impl Baq {
         qual.clear();
         qual.extend(iqual[..lq].iter().map(|&x| q2p[x as usize]));
 
-        let sm = 1.0 / (2 * l_query + 2) as f64;
+        let sm = 1.0 / (2 * i64::from(l_query) + 2) as f64;
         let si = sm;
         let (d, e) = (c.d, c.e);
         let m: [f64; 9] = [
@@ -257,7 +265,7 @@ impl Baq {
         s[0] = 1.0;
         {
             let fi = &mut f[i_dim..2 * i_dim];
-            let end = if l_ref < bw + 1 { l_ref } else { bw + 1 };
+            let end = l_ref.min(bw.saturating_add(1));
             zero_edges(fi, bw, 1, end, lq == 1);
             let mut sum = 0.0f64;
             let q0 = f64::from(qual[0]);
@@ -284,7 +292,7 @@ impl Baq {
             let fi = &mut cur[..i_dim];
             let qli = f64::from(qual[(i - 1) as usize]);
             let beg = 1.max(i - bw);
-            let end = l_ref.min(i + bw);
+            let end = l_ref.min(i.saturating_add(bw));
             let qyi = query[(i - 1) as usize];
             let ev = [qli * EM, 1.0 - qli, 1.0, 1.0];
             let mm = 1.0 / s[(i - 1) as usize];
@@ -380,7 +388,7 @@ impl Baq {
         let e4 = EI * m[4];
         for i in (1..l_query).rev() {
             let beg = 1.max(i - bw);
-            let end = l_ref.min(i + bw);
+            let end = l_ref.min(i.saturating_add(bw));
             let (lo, hi) = b.split_at_mut((i as usize + 1) * i_dim);
             let bi = &mut lo[i as usize * i_dim..];
             let bi1 = &hi[..i_dim];
@@ -425,7 +433,7 @@ impl Baq {
             let fi = &f[i as usize * i_dim..(i as usize + 1) * i_dim];
             let bi = &b[i as usize * i_dim..(i as usize + 1) * i_dim];
             let beg = 1.max(i - bw);
-            let end = l_ref.min(i + bw);
+            let end = l_ref.min(i.saturating_add(bw));
             let mm = 1.0 / s[i as usize];
             let mut sum = 0.0f64;
             let mut max = 0.0f64;
@@ -459,6 +467,18 @@ impl Baq {
             self.state[(i - 1) as usize] = max_k;
             let kq = c_int(-4.343 * (1.0 - max).ln() + 0.499);
             self.q[(i - 1) as usize] = if kq > 100 { 99 } else { kq as u8 };
+        }
+        if self.f.capacity() > MAX_RETAIN_ELEMS {
+            self.f = Vec::new();
+        }
+        if self.b.capacity() > MAX_RETAIN_ELEMS {
+            self.b = Vec::new();
+        }
+        if self.s.capacity() > MAX_RETAIN_ELEMS {
+            self.s = Vec::new();
+        }
+        if self.qual.capacity() > MAX_RETAIN_ELEMS {
+            self.qual = Vec::new();
         }
         Some(pr)
     }
@@ -885,4 +905,65 @@ pub fn cap_mapq(b: &Bam, rf: &[u8], thres: i32) -> i32 {
     }
     t = ((f64::from(thres) - t) / f64::from(thres)).sqrt() * f64::from(thres);
     c_int(t + 0.499)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glocal_rejects_short_iqual() {
+        let mut baq = Baq::default();
+        let par = Par {
+            d: 0.001,
+            e: 0.1,
+            bw: 10,
+        };
+        assert_eq!(
+            baq.glocal(&[0, 1, 2, 3], &[0, 1, 2, 3], &[30, 30], &par),
+            None
+        );
+    }
+
+    #[test]
+    fn glocal_shrinks_oversized_buffers_and_retains_normal_ones() {
+        let mut baq = Baq::default();
+        let par_small = Par {
+            d: 0.001,
+            e: 0.1,
+            bw: 10,
+        };
+        let rf_small = vec![0u8; 150];
+        let q_small = vec![0u8; 150];
+        let iq_small = vec![30u8; 150];
+        assert!(
+            baq.glocal(&rf_small, &q_small, &iq_small, &par_small)
+                .is_some()
+        );
+        assert!(baq.f.capacity() > 0 && baq.f.capacity() <= MAX_RETAIN_ELEMS);
+        assert!(baq.b.capacity() > 0 && baq.b.capacity() <= MAX_RETAIN_ELEMS);
+
+        // 25_001 * (51 * 3 + 6) = 3_975_159 > MAX_RETAIN_ELEMS (1 << 20).
+        let par_big = Par {
+            d: 0.001,
+            e: 0.1,
+            bw: 25,
+        };
+        let rf_big = vec![0u8; 25_000];
+        let q_big = vec![0u8; 25_000];
+        let iq_big = vec![30u8; 25_000];
+        assert!(baq.glocal(&rf_big, &q_big, &iq_big, &par_big).is_some());
+        assert_eq!(baq.state.len(), 25_000);
+        assert_eq!(baq.q.len(), 25_000);
+        assert_eq!(baq.f.capacity(), 0);
+        assert_eq!(baq.b.capacity(), 0);
+
+        // Subsequent normal read works cleanly after buffers were released.
+        assert!(
+            baq.glocal(&rf_small, &q_small, &iq_small, &par_small)
+                .is_some()
+        );
+        assert!(baq.f.capacity() > 0 && baq.f.capacity() <= MAX_RETAIN_ELEMS);
+        assert!(baq.b.capacity() > 0 && baq.b.capacity() <= MAX_RETAIN_ELEMS);
+    }
 }

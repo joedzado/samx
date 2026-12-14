@@ -490,7 +490,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     }
     let files = parsed.positional;
     if files.is_empty() {
-        print!("{USAGE}");
+        let _ = write!(io::stdout(), "{USAGE}");
         let _ = io::stdout().flush();
         return Ok(1);
     }

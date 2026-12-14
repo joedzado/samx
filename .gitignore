@@ -10,3 +10,4 @@ __pycache__/
 /.claude
 /fuzz/runs
 /fuzz/*.log
+/harness/remote_hosts.toml

@@ -12,7 +12,11 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let _ = detect(body);
-    let kind = if bits & 1 != 0 { Kind::Fasta } else { Kind::Fastq };
+    let kind = if bits & 1 != 0 {
+        Kind::Fasta
+    } else {
+        Kind::Fastq
+    };
     let mut r = Reader::new(body, kind, bits & 2 != 0);
     let o = r.opts_mut();
     if bits & 4 != 0 {

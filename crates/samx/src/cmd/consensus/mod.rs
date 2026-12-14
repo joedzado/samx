@@ -14,7 +14,7 @@ pub mod plp;
 mod tab;
 
 use std::io::{self, BufWriter, Write};
-use std::sync::{Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 
 use anyhow::Result;
 
@@ -616,16 +616,15 @@ fn consensus(
         let inp = open_input(fname, true, in_opts).map_err(|e| open_fail(e, fname))?;
         let rc = load_fai(o)?;
         if o.nthreads > 0 {
-            drop(rc);
-            return parallel(o, fname, inp, &block_opts, out);
+            return parallel(o, fname, inp, rc, &block_opts, out);
         }
         return serial(o, inp, rc, true, out);
     }
     if o.nthreads != 0 {
         match open_input(fname, true, &block_opts) {
             Ok(inp) if o.nthreads > 0 => {
-                load_fai(o)?;
-                return parallel(o, fname, inp, &block_opts, out);
+                let rc = load_fai(o)?;
+                return parallel(o, fname, inp, rc, &block_opts, out);
             }
             Ok(_) => {}
             Err(OpenError::Index) => {
@@ -664,7 +663,11 @@ fn load_fai(o: &Opts) -> std::result::Result<RefCache, Fail> {
         None => None,
     };
     Ok(RefCache {
-        fai,
+        shared: Arc::new(Mutex::new(SharedFai {
+            fai,
+            ref_tid: -1,
+            data: None,
+        })),
         ref_tid: -1,
         data: None,
     })
@@ -700,11 +703,28 @@ fn trunc1023(mut v: Vec<u8>) -> Vec<u8> {
     v
 }
 
-/// Per-thread reference cache (`thread_data_t`'s `fai`, `ref_tid`, `ref`).
-struct RefCache {
+struct SharedFai {
     fai: Option<Faidx>,
     ref_tid: i32,
-    data: Option<Vec<u8>>,
+    data: Option<Arc<Vec<u8>>>,
+}
+
+/// Per-thread reference cache (`thread_data_t`'s `fai`, `ref_tid`, `ref`), sharing fetched
+/// chromosomes across workers in `parallel()`.
+struct RefCache {
+    shared: Arc<Mutex<SharedFai>>,
+    ref_tid: i32,
+    data: Option<Arc<Vec<u8>>>,
+}
+
+impl RefCache {
+    fn clone_handle(&self) -> Self {
+        Self {
+            shared: Arc::clone(&self.shared),
+            ref_tid: -1,
+            data: None,
+        }
+    }
 }
 
 /// `update_ref`: the reference length, 0 without `-T`, -1 on failure. `cref` is the context's
@@ -725,13 +745,26 @@ fn update_ref(o: &Opts, h: &Header, rc: &mut RefCache, cref: &mut bool, tid: i32
     let Some(chr) = tid2name(h, tid) else {
         return -1;
     };
-    let Some(fai) = rc.fai.as_mut() else {
+    let mut sh = rc.shared.lock().unwrap_or_else(|e| e.into_inner());
+    if tid == sh.ref_tid
+        && let Some(d) = &sh.data
+    {
+        let n = d.len() as i64;
+        rc.data = Some(Arc::clone(d));
+        *cref = true;
+        return n;
+    }
+    sh.data = None;
+    sh.ref_tid = tid;
+    let Some(fai) = sh.fai.as_mut() else {
         return -1;
     };
     match fai.fetch(chr) {
         Ok(v) => {
             let n = v.len() as i64;
-            rc.data = Some(v);
+            let arc = Arc::new(v);
+            sh.data = Some(Arc::clone(&arc));
+            rc.data = Some(arc);
             *cref = true;
             n
         }
@@ -1111,15 +1144,130 @@ fn pileup_line(h: &Header, col: &Col, (cb, cq): (i32, i32), items: &[Item], ks: 
     ks[at + 2 * d + 1] = b'\n';
 }
 
+/// Fast `calculate_consensus_simple` matching `model::simple` bit-for-bit without
+/// maintaining the unused `freq` array or running the 4-base inner loop on canonical A/C/G/T.
+#[inline]
+fn simple_call(items: &[Item], o: &Params) -> (i32, i32) {
+    const SEQI_W: [[i32; 4]; 16] = [
+        [0, 0, 0, 0],
+        [8, 0, 0, 0],
+        [0, 8, 0, 0],
+        [4, 4, 0, 0],
+        [0, 0, 8, 0],
+        [4, 0, 4, 0],
+        [0, 4, 4, 0],
+        [2, 2, 1, 0],
+        [0, 0, 0, 8],
+        [4, 0, 0, 4],
+        [0, 4, 0, 4],
+        [2, 2, 0, 2],
+        [0, 0, 4, 8],
+        [2, 0, 2, 2],
+        [0, 2, 2, 2],
+        [1, 1, 1, 1],
+    ];
+    let mut tot_depth = 0i32;
+    let mut s = [0u64; 5];
+    let use_qual = o.use_qual;
+    let min_qual = o.min_qual;
+    if !use_qual && min_qual <= 0 {
+        let mut c = [0u64; 5];
+        for p in items {
+            match p.base4 {
+                1 => c[0] += 1,
+                2 => c[1] += 1,
+                4 => c[2] += 1,
+                8 => c[3] += 1,
+                16.. => c[4] += 1,
+                b => {
+                    let row = &SEQI_W[usize::from(b)];
+                    for k in 0..4 {
+                        s[k] = s[k].wrapping_add(row[k] as u64);
+                    }
+                }
+            }
+        }
+        for k in 0..5 {
+            s[k] = s[k].wrapping_add(c[k].wrapping_mul(8));
+        }
+        tot_depth = items.len() as i32;
+    } else {
+        for p in items {
+            let q = i32::from(p.qual);
+            if q < min_qual {
+                continue;
+            }
+            let w = if use_qual { q } else { 1 };
+            match p.base4 {
+                1 => s[0] = s[0].wrapping_add(8i32.wrapping_mul(w) as i64 as u64),
+                2 => s[1] = s[1].wrapping_add(8i32.wrapping_mul(w) as i64 as u64),
+                4 => s[2] = s[2].wrapping_add(8i32.wrapping_mul(w) as i64 as u64),
+                8 => s[3] = s[3].wrapping_add(8i32.wrapping_mul(w) as i64 as u64),
+                b if b < 16 => {
+                    let row = &SEQI_W[usize::from(b)];
+                    for k in 0..4 {
+                        let qq = row[k].wrapping_mul(w);
+                        if qq != 0 {
+                            s[k] = s[k].wrapping_add(qq as i64 as u64);
+                        }
+                    }
+                }
+                _ => s[4] = s[4].wrapping_add(8i32.wrapping_mul(w) as i64 as u64),
+            }
+            tot_depth += 1;
+        }
+    }
+    let tscore = s[0]
+        .wrapping_add(s[1])
+        .wrapping_add(s[2])
+        .wrapping_add(s[3])
+        .wrapping_add(s[4]);
+    let (mut call1, mut call2) = (15usize, 15usize);
+    let (mut score1, mut score2) = (0u64, 0u64);
+    for (i, &sc) in s.iter().enumerate() {
+        let c = 1usize << i;
+        if score1 < sc {
+            score2 = score1;
+            call2 = call1;
+            score1 = sc;
+            call1 = c;
+        } else if score2 < sc {
+            score2 = sc;
+            call2 = c;
+        }
+    }
+    let mut used_score = score1;
+    let mut used_base = call1;
+    if score2 as f64 >= o.het_fract * score1 as f64 && o.ambig {
+        used_base |= call2;
+        used_score = used_score.wrapping_add(score2);
+    }
+    if tot_depth < o.min_depth || (used_score as f64) < o.call_fract * tscore as f64 {
+        used_base = if call1 == 16 { 16 } else { 0 };
+    }
+    const HET: &[u8; 32] = b"NACMGRSVTWYHKDBN*ac?g???t???????";
+    let qual = if used_base != 0 {
+        model::d2i(100.0 * used_score as f64 / tscore as f64)
+    } else {
+        0
+    };
+    (i32::from(HET[used_base]), qual)
+}
+
 /// The consensus of every column of `b`, and with `-f pileup` its output lines (what a worker
 /// thread does for a [`Pipe`]).
 fn call_batch(o: &Opts, h: &Header, b: &mut Batch) {
+    let simple = o.model.p.mode == MODE_SIMPLE;
     let mut at = 0usize;
     for col in &b.cols {
         let d = col.depth as usize;
         let items = &b.items[at..at + d];
         at += d;
-        let r = o.model.consensus_base(items, col.depth);
+        let r = if simple {
+            simple_call(items, &o.model.p)
+        } else {
+            o.model.consensus_base(items, col.depth)
+        };
         b.res.push(r);
         if o.fmt == Fmt::Pileup {
             if o.show_del || r.0 != i32::from(b'*') {
@@ -1277,7 +1425,11 @@ impl Client for Job<'_, '_> {
             return 0;
         }
         let o = self.c.o;
-        let (cb, cq) = o.model.consensus_base(self.items, depth);
+        let (cb, cq) = if o.model.p.mode == MODE_SIMPLE {
+            simple_call(self.items, &o.model.p)
+        } else {
+            o.model.consensus_base(self.items, depth)
+        };
         let r = if o.fmt == Fmt::Pileup {
             self.line.clear();
             if o.show_del || cb != i32::from(b'*') {
@@ -1443,7 +1595,8 @@ fn serial(
     let h = inp.header.clone();
     let h = &h;
     // Consensus workers need callbacks that cannot fail or print (see `Job`), and only run
-    // for samx's default threads. The simple model costs less than handing its columns over.
+    // for samx's default threads. `MODE_SIMPLE` without pileup formatting is cheaper inline
+    // than copying column items through the channel.
     let piped = o.workers > 0
         && o.ref_fn.is_none()
         && o.nthreads == 0
@@ -1875,6 +2028,7 @@ struct Shared {
     next: usize,
     consumed: usize,
     results: Vec<Option<BlockRes>>,
+    panicked: bool,
 }
 
 /// `pileup_loop_parallel`
@@ -1882,6 +2036,7 @@ fn parallel(
     o: &Opts,
     fname: &str,
     inp0: Input,
+    mut rc0: RefCache,
     in_opts: &InputOpts,
     out: &mut dyn Write,
 ) -> std::result::Result<(), Fail> {
@@ -1890,7 +2045,7 @@ fn parallel(
     let nt = n_targets(h);
     let nthreads = o.nthreads.max(1) as usize;
 
-    // Worker inputs and references, opened up front as samtools does.
+    // Worker inputs and shared reference handle, opened up front as samtools does.
     let mut workers: Vec<(Input, RefCache)> = Vec::with_capacity(nthreads);
     let fmt = inp0.format;
     let mut first = Some(inp0);
@@ -1899,10 +2054,8 @@ fn parallel(
             Some(i) => i,
             None => open_input(fname, true, in_opts).map_err(|_| Fail::Failed)?,
         };
-        let rc = load_fai(o).map_err(|_| Fail::Failed)?;
-        workers.push((inp, rc));
+        workers.push((inp, rc0.clone_handle()));
     }
-    let mut rc0 = load_fai(o).map_err(|_| Fail::Failed)?;
 
     // The plan: units in output order and the blocks to pile up.
     let mut units: Vec<Unit> = Vec::new();
@@ -1977,6 +2130,7 @@ fn parallel(
         next: 0,
         consumed: 0,
         results: (0..jobs.len()).map(|_| None).collect(),
+        panicked: false,
     });
     let cv = Condvar::new();
     let window = 2 * nthreads;
@@ -1988,24 +2142,45 @@ fn parallel(
         for (mut inp, mut rc) in workers.drain(..) {
             let (shared, cv) = (&shared, &cv);
             s.spawn(move || {
+                struct PanicGuard<'a> {
+                    shared: &'a Mutex<Shared>,
+                    cv: &'a Condvar,
+                    done: bool,
+                }
+                impl Drop for PanicGuard<'_> {
+                    fn drop(&mut self) {
+                        if !self.done {
+                            let mut g = self.shared.lock().unwrap_or_else(|e| e.into_inner());
+                            g.panicked = true;
+                            g.next = g.results.len();
+                            self.cv.notify_all();
+                        }
+                    }
+                }
+                let mut guard = PanicGuard {
+                    shared,
+                    cv,
+                    done: false,
+                };
                 let mut sc = Scratch::default();
                 loop {
                     let k = {
-                        let mut g = shared.lock().expect("lock");
+                        let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
                         loop {
-                            if g.next >= jobs.len() {
+                            if g.panicked || g.next >= jobs.len() {
+                                guard.done = true;
                                 return;
                             }
                             if g.next < g.consumed + window {
                                 break;
                             }
-                            g = cv.wait(g).expect("lock");
+                            g = cv.wait(g).unwrap_or_else(|e| e.into_inner());
                         }
                         g.next += 1;
                         g.next - 1
                     };
                     let r = pileup_job(o, h, &mut inp, &mut rc, &mut sc, jobs[k]);
-                    let mut g = shared.lock().expect("lock");
+                    let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
                     g.results[k] = Some(r);
                     cv.notify_all();
                 }
@@ -2013,15 +2188,18 @@ fn parallel(
         }
 
         let mut buf: Vec<u8> = Vec::new();
-        let take = |k: usize| -> BlockRes {
-            let mut g = shared.lock().expect("lock");
+        let take = |k: usize| -> Option<BlockRes> {
+            let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
             loop {
                 if let Some(r) = g.results[k].take() {
                     g.consumed = k + 1;
                     cv.notify_all();
-                    return r;
+                    return Some(r);
                 }
-                g = cv.wait(g).expect("lock");
+                if g.panicked {
+                    return None;
+                }
+                g = cv.wait(g).unwrap_or_else(|e| e.into_inner());
             }
         };
         'units: for u in &units {
@@ -2060,7 +2238,10 @@ fn parallel(
                     let (mut seq, mut qual) = (Vec::new(), Vec::new());
                     let (mut us, mut ue) = (-1i64, 0i64);
                     for k in js.clone() {
-                        let r = take(k);
+                        let Some(r) = take(k) else {
+                            failed = true;
+                            break 'units;
+                        };
                         if r.stuck {
                             failed = true;
                             break 'units;
@@ -2071,7 +2252,11 @@ fn parallel(
                             append_cons(o, h, &mut rc0, &r, &mut seq, &mut qual, &mut us, &mut ue);
                         }
                         if buf.len() >= 1 << 16 {
-                            werr |= out.write_all(&buf).is_err();
+                            if out.write_all(&buf).is_err() {
+                                werr = true;
+                                buf.clear();
+                                break 'units;
+                            }
                             buf.clear();
                         }
                     }
@@ -2081,13 +2266,19 @@ fn parallel(
                 }
             }
             if buf.len() >= 1 << 16 {
-                werr |= out.write_all(&buf).is_err();
+                if out.write_all(&buf).is_err() {
+                    werr = true;
+                    buf.clear();
+                    break 'units;
+                }
                 buf.clear();
             }
         }
-        werr |= out.write_all(&buf).is_err();
+        if !werr && !buf.is_empty() {
+            werr |= out.write_all(&buf).is_err();
+        }
         // Let the workers finish (or stop early after a failure).
-        let mut g = shared.lock().expect("lock");
+        let mut g = shared.lock().unwrap_or_else(|e| e.into_inner());
         g.next = jobs.len();
         g.consumed = jobs.len();
         cv.notify_all();

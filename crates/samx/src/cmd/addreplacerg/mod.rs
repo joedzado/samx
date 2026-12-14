@@ -10,7 +10,7 @@ use anyhow::Result;
 use samx_core::header::{Header, line_tag};
 use samx_core::index::IdxFormat;
 use samx_core::sort::record::ReadError;
-use samx_core::sort::{Input, OpenError, errno_text};
+use samx_core::sort::{Input, OpenError, OutKind, errno_text};
 
 use super::calmd::out::RecOut;
 use super::htsopts::{self, Ev, Global};
@@ -244,7 +244,8 @@ fn set_lines(h: &mut Header, ls: &[&[u8]]) -> std::io::Result<()> {
 pub fn run(args: &[String]) -> Result<u8> {
     if args.is_empty() {
         // samtools prints the usage on stdout but still fails: cleanup_state(NULL) is false.
-        print!("{USAGE}");
+        let _ = std::io::stdout().write_all(USAGE.as_bytes());
+        let _ = std::io::stdout().flush();
         return Ok(1);
     }
     let long: Vec<(&str, bool, u32)> = htsopts::GLOBAL_LONG
@@ -309,7 +310,8 @@ pub fn run(args: &[String]) -> Result<u8> {
                 },
                 'o' => out_name = Some(optarg),
                 'h' => {
-                    print!("{USAGE}");
+                    let _ = std::io::stdout().write_all(USAGE.as_bytes());
+                    let _ = std::io::stdout().flush();
                     return Ok(1);
                 }
                 'u' => uncompressed = true,
@@ -415,8 +417,16 @@ pub fn run(args: &[String]) -> Result<u8> {
             }
         }
     };
-    let mut w = RecOut::new(out, kind, level, write_threads);
-    if !ga.threads_given && kind == samx_core::sort::OutKind::Bam {
+    let cram = if kind == OutKind::Cram {
+        match ga.cram_options(digit) {
+            Some(o) => Some(o),
+            None => return Ok(1),
+        }
+    } else {
+        None
+    };
+    let mut w = RecOut::open(out, kind, level, write_threads, cram.as_ref(), &shown);
+    if !ga.threads_given && kind == OutKind::Bam {
         w.set_pool(false);
     }
 
@@ -448,6 +458,7 @@ pub fn run(args: &[String]) -> Result<u8> {
         &id,
         mode,
         ga.write_index,
+        kind == OutKind::Cram,
         out_name.as_deref(),
         super::ampliconstats::stale_filter_errno(&ga.in_opts, &in_name),
     );
@@ -644,6 +655,7 @@ fn readgroupise(
     id: &[u8],
     mode: Mode,
     write_index: bool,
+    is_cram: bool,
     out_name: Option<&str>,
     read_errno: &str,
 ) -> Result<Option<String>, ()> {
@@ -656,7 +668,8 @@ fn readgroupise(
     }
     let mut index_name = None;
     if write_index {
-        // auto_index: no index for stdout; `##idx##` names it (.bai → BAI), else `<out>.csi`.
+        // auto_index: no index for stdout; `##idx##` names it (.bai → BAI), else `<out>.crai`
+        // for CRAM or `<out>.csi`.
         let fname = out_name.unwrap_or("");
         if fname.is_empty() || fname == "-" {
             return Err(());
@@ -670,9 +683,10 @@ fn readgroupise(
                     14
                 },
             ),
+            None if is_cram => (format!("{fname}.crai"), 14),
             None => (format!("{fname}.csi"), 14),
         };
-        if !w.start_index(header, min_shift) {
+        if !w.start_index_named(header, min_shift, &name) {
             let _ = std::io::stdout().flush();
             eprintln!(
                 "samtools auto_index: failed to open index \"{name}\" for writing: No such file or directory"

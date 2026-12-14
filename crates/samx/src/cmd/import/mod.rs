@@ -9,8 +9,8 @@ use anyhow::Result;
 use samx_core::fastq;
 use samx_core::header::Header;
 use samx_core::io::{AlignmentReader, Format, ReaderOptions, open_output};
-use samx_core::sort::RecordWriter;
 use samx_core::sort::record::RawRecord;
+use samx_core::sort::{OutKind, RecordWriter};
 
 use super::htsopts::{self, Ev, Global, code};
 use super::rawbam;
@@ -134,7 +134,7 @@ struct Opts {
 
 fn usage(to_stdout: bool, status: u8) -> Result<u8> {
     if to_stdout {
-        print!("{USAGE}");
+        let _ = io::stdout().write_all(USAGE.as_bytes());
         let _ = io::stdout().flush();
     } else {
         let _ = io::stdout().flush();
@@ -299,7 +299,12 @@ impl Src {
 }
 
 fn open_src(path: &str, o: &Opts) -> io::Result<Src> {
-    let mut r = AlignmentReader::open(path, &ReaderOptions::default())?;
+    let (read_threads, _) = o.ga.io_threads(OutKind::Sam);
+    let ropts = ReaderOptions {
+        threads: if read_threads > 1 { read_threads } else { 0 },
+        ..ReaderOptions::default()
+    };
+    let mut r = AlignmentReader::open(path, &ropts)?;
     match r.format() {
         Format::Fastq | Format::Fasta => {}
         Format::Sam | Format::SamGz => {
@@ -501,7 +506,20 @@ fn import(pos: &[String], o: &mut Opts) -> Result<bool> {
         }
     };
     let (_, threads) = o.ga.io_threads(kind);
-    let mut w = RecordWriter::new(out, kind, level, threads);
+    let cram = if kind == OutKind::Cram {
+        match o.ga.cram_options(o.uncompressed.then_some(0)) {
+            Some(c) => Some(c),
+            None => {
+                samx_core::hts_log::open_failed(&o.fn_out, samx_core::hts_log::EINVAL, false);
+                let _ = io::stdout().flush();
+                eprintln!("{}: Invalid argument", o.fn_out);
+                return Ok(true);
+            }
+        }
+    } else {
+        None
+    };
+    let mut w = RecordWriter::open(out, kind, level, threads, cram.as_ref(), &o.fn_out);
     w.set_pool(o.ga.nthreads > 0);
     if let Err(m) = w.set_fastq_options(o.ga.out_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())))
     {
@@ -567,6 +585,10 @@ fn import(pos: &[String], o: &mut Opts) -> Result<bool> {
     let bc_tag = tag2(&o.barcode_seq);
     let qt_tag = tag2(&o.barcode_qual);
     let order_tag = o.order.as_deref().map(tag2);
+    let rg_nul: Option<Vec<u8>> = rg.map(|mut v| {
+        v.push(0);
+        v
+    });
     let mut rec = Vec::new();
     let mut idx_seq: Vec<u8> = Vec::new();
     let mut idx_qual: Vec<u8> = Vec::new();
@@ -617,10 +639,8 @@ fn import(pos: &[String], o: &mut Opts) -> Result<bool> {
                 _ => {}
             }
             rawbam::set_flag(&mut rec, flag);
-            if let Some(r) = &rg {
-                let mut v = r.clone();
-                v.push(0);
-                rawbam::append(&mut rec, b"RG", b'Z', &v);
+            if let Some(r) = &rg_nul {
+                rawbam::append(&mut rec, b"RG", b'Z', r);
             }
             if let Some(tag) = &order_tag {
                 let r = if o.order_str != 0 {

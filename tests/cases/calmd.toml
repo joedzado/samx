@@ -4,7 +4,6 @@ subcommand = "calmd"
 # stretches, stale or wrongly typed MD/NM, reads without SEQ or QUAL, unmapped reads and reads on
 # a reference missing from the FASTA; a shuffled copy (reference caching), BAQ shapes and a
 # 70000-operation CIGAR. Output always goes to stdout (calmd has no -o).
-# Not covered: CRAM output (the case is commented out, marked blocked-on-cram-write).
 in_scope_flags = ["-e", "-u", "-b", "-S", "-A", "-Q", "-r", "-E", "-C", "-n", "-d", "-q", "-h", "-N", "--no-PG", "--input-fmt-option", "--output-fmt", "--output-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
 
 [[case]]
@@ -291,11 +290,30 @@ id = "err-input-fmt"
 args = ["--input-fmt", "sam", "{in:calmd/reads.sam}", "{in:calmd/ref.fa}"]
 stdout = "none"
 
-# blocked-on-cram-write: enable (and `verify gen calmd --case cram-out`) once samx writes CRAM.
-# [[case]]
-# id = "cram-out"
-# args = ["--output-fmt", "cram", "{in:calmd/reads.bam}", "{in:calmd/ref.fa}"]
-# stdout = "bam"
+[[case]]
+id = "cram-out"
+args = ["--output-fmt", "cram", "{in:calmd/baq.bam}", "{in:calmd/ref.fa}"]
+stdout = "bam"
+
+[[case]]
+id = "cram-out-noref"
+args = ["--no-PG", "--output-fmt", "cram", "--output-fmt-option", "no_ref=1", "{in:calmd/reads.bam}", "{in:calmd/ref.fa}"]
+stdout = "bam"
+
+[[case]]
+id = "cram-out-embed1-ref"
+args = ["--no-PG", "--output-fmt", "cram,embed_ref=1,remove_ur=1", "--reference", "{in:cramr/ref.fa}", "{in:cramr/in.sam}"]
+stdout = "bam"
+
+[[case]]
+id = "cram-out-version30"
+args = ["--no-PG", "--output-fmt", "cram,version=3.0", "{in:calmd/baq.bam}", "{in:calmd/ref.fa}"]
+stdout = "bam"
+
+[[case]]
+id = "cram-out-bad-option"
+args = ["--output-fmt", "cram,version=9.9", "{in:calmd/reads.bam}", "{in:calmd/ref.fa}"]
+stdout = "none"
 
 # --input-fmt-option decode_md=0 on CRAM input: no generated MD/NM to update, so calmd adds them.
 [[case]]

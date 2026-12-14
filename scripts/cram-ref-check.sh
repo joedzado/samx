@@ -1,8 +1,8 @@
 #!/bin/sh
 # Compare full CRAM decodes, samtools vs samx, across reference sources (-T, @SQ UR, REF_CACHE,
 # REF_PATH, embedded, none). The harness cannot cover these: samtools runs in the container and
-# samx natively, so header paths and env vars differ. Run on helium:
-#   docker run --rm --network=none -v /data/shared/samx-data/large:/large:ro -v "$PWD:/d:ro" \
+# samx natively, so header paths and env vars differ. Run with:
+#   docker run --rm --network=none -v "${SAMX_LARGE_DIR:-/data/shared/samx-data/large}:/large:ro" -v "$PWD:/d:ro" \
 #     -v <samx binary>:/samx/samx:ro samx-reference:1.25 sh /d/scripts/cram-ref-check.sh
 S=/d/tests/data/small
 fail=0

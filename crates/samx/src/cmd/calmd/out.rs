@@ -4,6 +4,7 @@
 
 use std::io::{self, Write};
 
+use samx_core::cram_write::CramOptions;
 use samx_core::header::Header;
 use samx_core::index::HtsIdx;
 use samx_core::io::Output;
@@ -16,12 +17,25 @@ pub enum RecOut {
 
 impl RecOut {
     pub fn new(out: Output, kind: OutKind, level: i32, threads: usize) -> Self {
+        Self::open(out, kind, level, threads, None, "")
+    }
+
+    pub fn open(
+        out: Output,
+        kind: OutKind,
+        level: i32,
+        threads: usize,
+        cram: Option<&CramOptions>,
+        file_name: &str,
+    ) -> Self {
         match kind {
             OutKind::Sam => RecOut::Sam {
                 w: out,
                 line: Vec::with_capacity(1024),
             },
-            _ => RecOut::Rec(Box::new(RecordWriter::new(out, kind, level, threads))),
+            _ => RecOut::Rec(Box::new(RecordWriter::open(
+                out, kind, level, threads, cram, file_name,
+            ))),
         }
     }
 
@@ -44,6 +58,15 @@ impl RecOut {
         match self {
             RecOut::Sam { .. } => false,
             RecOut::Rec(w) => w.start_index(header, min_shift).is_ok(),
+        }
+    }
+
+    /// `sam_idx_init` named `name` (`auto_index`): CRAM output writes a `.crai` there whatever
+    /// `min_shift` says; the others as [`Self::start_index`].
+    pub fn start_index_named(&mut self, header: &Header, min_shift: i32, name: &str) -> bool {
+        match self {
+            RecOut::Sam { .. } => false,
+            RecOut::Rec(w) => w.start_index_named(header, min_shift, name).is_ok(),
         }
     }
 

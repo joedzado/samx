@@ -78,7 +78,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let n_names = if has_index_file { 2 } else { 1 };
     if files.len() != n_names {
         if files.is_empty() {
-            print!("{USAGE}");
+            let _ = write!(std::io::stdout(), "{USAGE}");
             return Ok(0);
         }
         return usage_err();

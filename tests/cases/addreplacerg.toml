@@ -5,8 +5,8 @@ subcommand = "addreplacerg"
 # @RG line without ID; a header with two @RG lines of the same ID; a header with @SQ AN alt names.
 # Index cases run with --no-PG: the @PG line changes the header size and so every offset. So do
 # the -r cases with a newline: samtools copies it into the @PG CL text, next to the input path.
-# Not covered: CRAM output (commented out, marked blocked-on-cram-write); an -r line with an
-# unknown escape (samtools crashes: basic_unescape returns NULL and get_rg_id dereferences it).
+# Not covered: an -r line with an unknown escape (samtools crashes: basic_unescape returns
+# NULL and get_rg_id dereferences it).
 in_scope_flags = ["-r", "-R", "-m", "-o", "-O", "--output-fmt", "-u", "-w", "-h", "--no-PG", "--input-fmt", "--input-fmt-option", "--output-fmt-option", "--reference", "-@", "--threads", "--write-index", "--verbosity"]
 
 [[case]]
@@ -337,13 +337,40 @@ id = "err-out-dir"
 args = ["-R", "grpA", "-o", "{out:nodir/o.bam}", "{in:addreplacerg/reads.bam}"]
 stdout = "none"
 
-# blocked-on-cram-write: enable (and `verify gen addreplacerg --case cram-out`) once samx writes
-# CRAM.
-# [[case]]
-# id = "cram-out"
-# args = ["-O", "cram", "-R", "grpA", "-o", "{out:o.cram}", "{in:addreplacerg/reads.bam}"]
-# stdout = "none"
-# files = [{ name = "o.cram", compare = "bam" }]
+[[case]]
+id = "cram-out"
+args = ["-O", "cram", "-R", "grpA", "-o", "{out:o.cram}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-out-noref"
+args = ["--no-PG", "-O", "cram", "--output-fmt-option", "no_ref=1", "-R", "grpA", "-o", "{out:o.cram}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-out-embed1-ref"
+args = ["--no-PG", "-O", "cram,embed_ref=1,remove_ur=1", "--reference", "{in:cramr/ref.fa}", "-r", "@RG\tID:new", "-o", "{out:o.cram}", "{in:cramr/in.sam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-write-index"
+args = ["--no-PG", "--write-index", "-O", "cram", "-R", "grpA", "-o", "{out:o.cram}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "cram-write-index-idxname"
+args = ["--no-PG", "--write-index", "-O", "cram", "-R", "grpA", "-o", "{out:o.cram}##idx##{out:o.idx}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.idx", compare = "none" }]
+
+[[case]]
+id = "cram-write-index-bad-dir"
+args = ["--no-PG", "--write-index", "-O", "cram", "-R", "grpA", "-o", "{out:o.cram}##idx##{out:nodir/o.crai}", "{in:addreplacerg/reads.bam}"]
+stdout = "none"
 
 # @PG lines added through -r join the @PG chain samtools' own line goes after (the input is
 # copied in so the @PG CL text, which holds the newline and the input path, is the same).

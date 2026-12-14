@@ -196,7 +196,7 @@ fn usage_exit(to_stdout: bool, ret: u8) -> Result<u8> {
     let _ = std::io::stdout().flush();
     eprint!("{USAGE}");
     if to_stdout {
-        print!("{GLOBAL_USAGE}");
+        let _ = write!(std::io::stdout(), "{GLOBAL_USAGE}");
     } else {
         eprint!("{GLOBAL_USAGE}");
     }

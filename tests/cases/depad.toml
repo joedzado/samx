@@ -6,10 +6,9 @@ subcommand = "depad"
 # compare = "text" are byte-for-byte BGZF (indexes too).
 # Not covered: -s after -u or -1, which trips samtools' assert(compress_level == -1) (exit 134);
 # samx exits 1 (KNOWN_DIFFERENCES #2, crates/samx/tests/depad_s_after_u.rs).
-# Not covered: CRAM output (-C and the cram output formats; blocked on the CRAM writer). The CRAM input cases are blocked on the
-# CRAM reader fixes of the cram-write branch (MD/NM added to no_ref slices; a no_ref container
-# without a Bases encoding).
-in_scope_flags = ["-s", "-S", "-u", "-1", "-o", "-T", "-?", "--no-PG", "--reference", "--write-index", "--output-fmt", "--output-fmt-option", "--input-fmt", "--input-fmt-option", "--threads", "--verbosity"]
+# Not covered: CRAM input cases are blocked on the CRAM reader fixes of the cram-write branch
+# (MD/NM added to no_ref slices; a no_ref container without a Bases encoding).
+in_scope_flags = ["-C", "-s", "-S", "-u", "-1", "-o", "-T", "-?", "--no-PG", "--reference", "--write-index", "--output-fmt", "--output-fmt-option", "--input-fmt", "--input-fmt-option", "--threads", "--verbosity"]
 
 [[case]]
 id = "t-p_sam-bam"
@@ -471,21 +470,40 @@ args = ["--no-PG", "--write-index", "-T", "{in:depad/big.fa}", "{in:depad/big.sa
 stdout = "text"
 files = [{ name = "o.bam", compare = "text" }, { name = "o.bam.csi", compare = "text" }]
 
-# blocked-on-cram-write
-# [[case]]
-# id = "cram-C"
-# args = ["-C", "{in:depad/m.sam}"]
-# flags = ["-C"]
+[[case]]
+id = "cram-C"
+args = ["-C", "{in:depad/m.sam}"]
+stdout = "bam"
+flags = ["-C"]
 
-# blocked-on-cram-write
-# [[case]]
-# id = "cram-ext"
-# args = ["--no-PG", "{in:depad/m.sam}", "-o", "{out:o.cram}"]
+[[case]]
+id = "cram-ext"
+args = ["--no-PG", "{in:depad/m.sam}", "-o", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
 
-# blocked-on-cram-write
-# [[case]]
-# id = "cram-outfmt"
-# args = ["--output-fmt", "cram", "{in:depad/p.sam}"]
+[[case]]
+id = "cram-outfmt"
+args = ["--output-fmt", "cram", "{in:depad/p.sam}"]
+stdout = "bam"
+
+[[case]]
+id = "cram-noref"
+args = ["--no-PG", "-C", "--output-fmt-option", "no_ref=1", "{in:depad/m.sam}", "-o", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }]
+
+[[case]]
+id = "cram-write-index"
+args = ["--no-PG", "--write-index", "-C", "{in:depad/ms.bam}", "-o", "{out:o.cram}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.cram.crai", compare = "none" }]
+
+[[case]]
+id = "cram-write-index-idxname"
+args = ["--no-PG", "--write-index", "{in:depad/p.bam}", "-o", "{out:o.cram}##idx##{out:o.idx}"]
+stdout = "none"
+files = [{ name = "o.cram", compare = "bam" }, { name = "o.idx", compare = "none" }]
 
 # --input-fmt-option decode_md=0 on CRAM input (depad stops at the first read with an I, after
 # writing the first one).

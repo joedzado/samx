@@ -55,6 +55,15 @@ impl Arena {
         }
         self.used = 0;
     }
+
+    pub(super) fn shrink_unused(&mut self) {
+        self.pages.truncate(self.used);
+    }
+
+    pub(super) fn free(&mut self) {
+        self.pages = Vec::new();
+        self.used = 0;
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -96,6 +105,15 @@ impl<K> Batch<K> {
     pub(super) fn clear(&mut self) {
         self.entries.clear();
         self.arena.clear();
+    }
+
+    pub(super) fn shrink_unused(&mut self) {
+        self.arena.shrink_unused();
+    }
+
+    pub(super) fn free(&mut self) {
+        self.entries = Vec::new();
+        self.arena.free();
     }
 }
 

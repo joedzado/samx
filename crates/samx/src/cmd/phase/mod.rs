@@ -152,6 +152,8 @@ struct State {
     rng: Drand48,
     /// Reads read so far and not yet written (`g->b`), with `-b` only.
     buf: VecDeque<Bam>,
+    /// Recycled `Bam` buffers from `buf` (`dump_aln`), avoiding heap allocations per kept read.
+    spare: Vec<Bam>,
     outs: Option<Vec<OutFile>>,
     header: Header,
     text: Vec<u8>,
@@ -262,6 +264,7 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, threads: usize) -> Re
         cns: Vec::new(),
         rng: Drand48::new(),
         buf: VecDeque::new(),
+        spare: Vec::new(),
         outs: None,
         header: header.clone(),
         text: Vec::with_capacity(1 << 16),
@@ -395,6 +398,22 @@ fn input_is_sam_text(path: &str) -> bool {
     true
 }
 
+/// Copy `src` into `dst`, reusing `dst`'s `data` and `cigar` allocations when the CIGAR
+/// count matches the in-record `n_cigar` (falls back to `clone` for stripped `CG` tags).
+fn copy_bam(dst: &mut Bam, src: &Bam) {
+    if src.data.len() >= 32
+        && usize::from(u16::from_le_bytes([src.data[12], src.data[13]])) == src.cigar.len()
+    {
+        dst.data.clear();
+        dst.data.extend_from_slice(&src.data);
+        if dst.parse().is_ok() {
+            dst.set_wide(src.pos(), src.mpos(), src.isize());
+            return;
+        }
+    }
+    *dst = src.clone();
+}
+
 #[allow(clippy::too_many_arguments)]
 fn main_loop(
     st: &mut State,
@@ -439,6 +458,7 @@ CC\nCC\n",
     let r: Result<(), Fail> = (|| {
         loop {
             let buf = &mut st.buf;
+            let spare = &mut st.spare;
             let mut read = |b: &mut Bam| -> io::Result<bool> {
                 loop {
                     if !input.next(b)? {
@@ -449,7 +469,9 @@ CC\nCC\n",
                         continue;
                     }
                     if keep {
-                        buf.push_back(b.clone());
+                        let mut dst = spare.pop().unwrap_or_default();
+                        copy_bam(&mut dst, b);
+                        buf.push_back(dst);
                     }
                     return Ok(true);
                 }
@@ -1072,7 +1094,11 @@ impl State {
             }
             done += 1;
         }
-        self.buf.drain(..done);
+        for _ in 0..done {
+            if let Some(b) = self.buf.pop_front() {
+                self.spare.push(b);
+            }
+        }
         Ok(())
     }
 }

@@ -344,3 +344,38 @@ path = "fuzz_targets/ampliconstats_records.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "reset"
+path = "fuzz_targets/reset.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dict"
+path = "fuzz_targets/dict.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "samples"
+path = "fuzz_targets/samples.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fqidx"
+path = "fuzz_targets/fqidx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "indexed_query"
+path = "fuzz_targets/indexed_query.rs"
+test = false
+doc = false
+bench = false

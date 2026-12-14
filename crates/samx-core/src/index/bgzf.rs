@@ -259,13 +259,24 @@ fn new_buf() -> Buf {
 
 /// Buffers shared by the reading thread and the inflate workers, so the threaded reader neither
 /// allocates nor copies whole blocks: compressed blocks are read straight into a pooled buffer,
-/// and an inflated block is swapped into the reader rather than copied.
-#[derive(Clone, Default)]
-struct Pool(Arc<Mutex<Vec<Buf>>>);
+/// and an inflated block is swapped into the reader rather than copied. The free list is capped
+/// so bursts of read-ahead never leave unbounded idle 64 KiB buffers allocated.
+#[derive(Clone)]
+struct Pool {
+    free: Arc<Mutex<Vec<Buf>>>,
+    max: usize,
+}
 
 impl Pool {
+    fn new(max: usize) -> Self {
+        Self {
+            free: Arc::new(Mutex::new(Vec::new())),
+            max,
+        }
+    }
+
     fn get(&self) -> Buf {
-        self.0
+        self.free
             .lock()
             .ok()
             .and_then(|mut v| v.pop())
@@ -273,7 +284,9 @@ impl Pool {
     }
 
     fn put(&self, b: Buf) {
-        if let Ok(mut v) = self.0.lock() {
+        if let Ok(mut v) = self.free.lock()
+            && v.len() < self.max
+        {
             v.push(b);
         }
     }
@@ -331,7 +344,8 @@ impl<R: Read> Pipeline<R> {
     fn new(threads: usize) -> Option<Self> {
         let (tx, rx) = mpsc::channel::<Job>();
         let rx = Arc::new(Mutex::new(rx));
-        let pool = Pool::default();
+        let max_pooled = ((threads * 2 + 2) * BATCH_BLOCKS).min(64);
+        let pool = Pool::new(max_pooled);
         let workers: Vec<_> = (0..threads)
             .filter_map(|i| {
                 let rx = Arc::clone(&rx);

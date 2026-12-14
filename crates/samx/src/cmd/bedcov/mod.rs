@@ -12,7 +12,7 @@
 pub mod fuzzing;
 
 use std::collections::HashMap;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 
 use anyhow::Result;
 
@@ -170,19 +170,29 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
         pos.len() - 1
     };
     let names = &pos[1..=n];
+    let filter = samx_core::pileup::input::input_filter(
+        ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
+    );
+    let bed = &pos[0];
+    let default_threads = extra.saturating_sub(n - 1) / n;
+    let cram_threaded = default_threads > 0 && cram_wants_threads(bed);
     let opts = InputOpts {
         reference: ga.input_reference(),
-        threads: extra.saturating_sub(n - 1) / n,
-        decode_md: true,
+        threads: default_threads,
+        // bedcov only reads tid/pos/cigar/flag/mapq; skip MD/NM generation unless a filter can inspect tags.
+        decode_md: filter.is_some() && ga.decode_md(),
         shared_reference: false,
-        filter: samx_core::pileup::input::input_filter(
-            ga.in_opts.iter().map(|(n, v)| (n.as_str(), v.as_str())),
-        ),
+        filter,
     };
     let mut inputs = Vec::with_capacity(n);
     for (i, f) in names.iter().enumerate() {
         let index = has_index_file.then(|| pos[1 + n + i].as_str());
-        match Input::open_logged(f, index, true, &opts) {
+        let mut file_opts = opts.clone();
+        if default_threads > 0 && !cram_threaded && is_cram_file(f) {
+            // Avoid spawning CRAM container worker pools per 1 kb BED window.
+            file_opts.threads = 0;
+        }
+        match Input::open_logged(f, index, true, &file_opts) {
             Ok(x) => inputs.push(x),
             Err(OpenError::Header) => {
                 eprintln!("ERROR: failed to read header for '{f}'");
@@ -194,7 +204,6 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
             }
         }
     }
-    let bed = &pos[0];
     let reader = match open_bed(bed) {
         Ok(r) => r,
         Err(e) => {
@@ -215,6 +224,74 @@ pub(crate) fn run_to(args: &[String], out: &mut dyn Write, extra: usize) -> Resu
         reader,
         out,
     ))
+}
+
+/// Whether `path` looks like a CRAM file by its 4-byte magic (ignoring open/read errors so
+/// `Input::open_logged` reports them unchanged).
+fn is_cram_file(path: &str) -> bool {
+    let path = path.split_once("##idx##").map_or(path, |(p, _)| p);
+    if path == "-" || samx_core::io::unix_dev(std::path::Path::new(path)).is_some() {
+        return false;
+    }
+    let Ok(mut file) = samx_core::io::open_file(path) else {
+        return false;
+    };
+    let mut magic = [0u8; 4];
+    file.read_exact(&mut magic).is_ok() && &magic == b"CRAM"
+}
+
+/// Whether `bed` is a small regular BED file of large intervals (where CRAM container-level
+/// threading pays off instead of spawning threads per 1 kb window).
+fn cram_wants_threads(bed: &str) -> bool {
+    if bed == "-" || samx_core::io::unix_dev(std::path::Path::new(bed)).is_some() {
+        return false;
+    }
+    let Ok(meta) = std::fs::metadata(bed) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() > 8192 {
+        return false;
+    }
+    let Ok(file) = samx_core::io::open_file(bed) else {
+        return false;
+    };
+    let mut sample = Vec::with_capacity(meta.len() as usize);
+    if file.take(8193).read_to_end(&mut sample).is_err() || sample.len() > 8192 {
+        return false;
+    }
+    if sample.starts_with(&[0x1f, 0x8b]) {
+        return false;
+    }
+    let mut count = 0u64;
+    let mut total_span = 0u64;
+    for raw_line in sample.split(|&c| c == b'\n') {
+        let line = raw_line.strip_suffix(b"\r").unwrap_or(raw_line);
+        if line.is_empty() {
+            continue;
+        }
+        let s = &line[..line.iter().position(|&c| c == 0).unwrap_or(line.len())];
+        if line[0] == b'#' || s.starts_with(b"track ") || s.starts_with(b"browser ") {
+            continue;
+        }
+        let Some(p) = s.iter().position(|&c| is_space(c)) else {
+            continue;
+        };
+        let rest = &s[p + 1..];
+        let Some((beg, used)) = scan_i64(rest) else {
+            continue;
+        };
+        let Some((end, _)) = scan_i64(&rest[used..]) else {
+            continue;
+        };
+        if end >= beg {
+            count += 1;
+            if count > 32 {
+                return false;
+            }
+            total_span = total_span.saturating_add(end.abs_diff(beg));
+        }
+    }
+    count > 0 && total_span / count >= 50_000
 }
 
 /// `gzopen(fn, "rb")`: plain, gzip or BGZF.

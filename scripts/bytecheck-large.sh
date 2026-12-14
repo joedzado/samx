@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Large-tier byte check (helium): every output file samx writes must be byte-identical to
+# Large-tier byte check: every output file samx writes must be byte-identical to
 # samtools 1.25's for the same command, without `-@` (samx then uses its default threads, which
 # must not change a byte) and with an explicit `-@ 0`. Both tools run in the reference image on
 # the large test data; the md5 of each output file is compared.
 #
-#   scripts/hx 'cargo build --release -q && scripts/bytecheck-large.sh'            # all
-#   scripts/hx 'cargo build --release -q && scripts/bytecheck-large.sh view-'      # ids matching
+#   cargo build --release -q && scripts/bytecheck-large.sh            # all
+#   cargo build --release -q && scripts/bytecheck-large.sh view-      # ids matching
 #
 # Exit 1 when any file differs. Not a benchmark: runs on the build CPUs (SAMX_CHECK_CPUS), off
 # the bench CPUs 40-47 and their hyperthread siblings.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BIN=${SAMX_BIN:-${CARGO_TARGET_DIR:-$ROOT/target}/release/samx}
-LARGE=/data/shared/samx-data/large
+LARGE=${SAMX_LARGE_DIR:-/data/shared/samx-data/large}
 IMAGE=samx-reference:1.25
 CPUS=${SAMX_CHECK_CPUS:-0-15,24-39}
 PAT=${1:-}

@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# Run on helium: fetch the large test tier into $LARGE (default /data/shared/samx-data/large), then
-# derive the smaller bench inputs from it with the pinned reference samtools image.
-#   scripts/hx 'scripts/fetch-large.sh'        (or run directly on helium after sourcing env.sh)
+# Fetch the large test tier into $LARGE (default ${SAMX_LARGE_DIR:-/data/shared/samx-data/large}),
+# then derive the smaller bench inputs from it with the pinned reference samtools image.
 # Downloads resume (curl -C -). sha256 sums are pinned in tests/data/large.lock (see LOCK below): a file whose sum
 # differs fails the run; a file with no pinned sum gets its sum appended (commit the lock afterwards).
 # Derived files are listed in the lock too, so a samtools or input change shows up as a mismatch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-LARGE=${LARGE:-/data/shared/samx-data/large}
-# The working lock lives next to the data: scripts/hx re-syncs the repo copy on helium, which
-# would drop sums appended there. Copy it into tests/data/large.lock and commit after a run.
+LARGE=${LARGE:-${SAMX_LARGE_DIR:-/data/shared/samx-data/large}}
+# The working lock lives next to the data so remote syncs do not drop sums appended there.
+# Copy it into tests/data/large.lock and commit after a run.
 LOCK=${LOCK:-$LARGE/../large.lock}
 IMAGE=samx-reference:1.25
 mkdir -p "$LARGE"

@@ -398,7 +398,7 @@ pub fn run(args: &[String]) -> Result<u8> {
     let files = parsed.positional;
     if files.len() != 1 {
         if files.is_empty() {
-            print!("{USAGE}");
+            let _ = write!(std::io::stdout(), "{USAGE}");
             return Ok(0);
         }
         return usage_err();

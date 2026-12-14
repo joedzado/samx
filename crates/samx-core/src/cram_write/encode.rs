@@ -898,7 +898,7 @@ impl<'a> Enc<'a> {
                         b'A' | b'C' | b'c' => 4,
                         b'S' | b's' => 5,
                         b'I' | b'i' | b'f' => 7,
-                        _ => return err("Unhandled type code for NM tag"),
+                        _ => return err("[E::cram_encode_aux] Unhandled type code for NM tag"),
                     };
                     continue;
                 }

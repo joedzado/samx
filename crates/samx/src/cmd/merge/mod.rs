@@ -113,7 +113,7 @@ enum Kind {
 
 pub fn run(args: &[String]) -> Result<u8> {
     if args.is_empty() {
-        print!("{USAGE}");
+        let _ = write!(std::io::stdout(), "{USAGE}");
         return Ok(0);
     }
     let parsed = getopt::parse_with(args, "hRo@lsbOtL", "nNru1fcpX");
