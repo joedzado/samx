@@ -1,0 +1,35 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "samx"
+dynamic = ["version", "description", "readme"]
+requires-python = ">=3.8"
+license = { text = "MIT OR Apache-2.0" }
+authors = [{ name = "Ravi Sharma" }]
+keywords = ["samtools", "bioinformatics", "genomics", "sam", "bam", "cram"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Rust",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+
+[project.urls]
+Homepage = "https://github.com/ravishar313/samx"
+Repository = "https://github.com/ravishar313/samx"
+Issues = "https://github.com/ravishar313/samx/issues"
+Changelog = "https://github.com/ravishar313/samx/blob/main/CHANGELOG.md"
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "../../crates/samx/Cargo.toml"
+strip = true
+locked = true
