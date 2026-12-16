@@ -106,7 +106,7 @@ where
         .ok()
         .unwrap();
 
-    let mut iter = alphabet.iter().zip(raw_frequencies).enumerate();
+    let mut iter = alphabet.iter().zip(raw_frequencies.iter()).enumerate();
     let mut prev_sym = None;
 
     while let Some((sym, (&a, f))) = iter.next() {
