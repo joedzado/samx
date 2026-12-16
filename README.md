@@ -32,6 +32,12 @@ All 40 `samtools` subcommands and flags work the same way: swap `samtools` for `
 brew install ravishar313/samx/samx
 ```
 
+**PyPI (Windows, macOS & Linux — prebuilt wheels, no compiler needed):**
+```sh
+uvx samx --version        # run directly with uv
+pip install samx          # or: uv tool install samx
+```
+
 **Prebuilt binaries & installers (GitHub Releases):**
 Archives plus shell / PowerShell installers for all 6 targets are published on [GitHub Releases](https://github.com/ravishar313/samx/releases):
 - `x86_64-pc-windows-msvc` (native Windows `samx.exe`, zero runtime DLLs)
