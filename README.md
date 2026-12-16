@@ -40,6 +40,15 @@ pip install samx          # or: uv tool install samx
 
 **Prebuilt binaries & installers (GitHub Releases):**
 Archives plus shell / PowerShell installers for all 6 targets are published on [GitHub Releases](https://github.com/ravishar313/samx/releases):
+```sh
+# macOS / Linux
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/ravishar313/samx/releases/download/v0.1.0/samx-installer.sh | sh
+```
+```powershell
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/ravishar313/samx/releases/download/v0.1.0/samx-installer.ps1 | iex"
+```
+Direct archives are available for:
 - `x86_64-pc-windows-msvc` (native Windows `samx.exe`, zero runtime DLLs)
 - `aarch64-apple-darwin` & `x86_64-apple-darwin` (Apple Silicon & Intel macOS)
 - `x86_64-unknown-linux-musl` (11 MB static Linux binary for HPC / RHEL 8 / Rocky 8 / Ubuntu 20.04+)
@@ -51,7 +60,7 @@ cargo install --locked --path crates/samx
 samx --version
 ```
 
-**Bioconda & Winget (planned):** Recipes and manifests are prepared under `packaging/` and planned once `v0.1.0` is live.
+**Bioconda & Winget (in review):** Submitted and passing CI ([Bioconda #73510](https://github.com/bioconda/bioconda-recipes/pull/73510), [Winget #508330](https://github.com/microsoft/winget-pkgs/pull/508330)).
 
 ### Drop-in `samtools` compatibility
 
