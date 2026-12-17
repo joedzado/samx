@@ -81,19 +81,31 @@ pub(crate) fn hopen(name: &str) -> io::Result<File> {
 }
 
 /// `bgzf_check_EOF`: 1 = EOF marker present, 0 = absent, 2 = not seekable, -1 = error.
+/// Restores the stream position so handles cloned via `File::try_clone` keep reading in place.
 fn bgzf_check_eof<F: Read + Seek>(f: &mut F) -> i32 {
-    match f.seek(SeekFrom::End(-28)) {
-        Ok(_) => {}
+    let start = match f.stream_position() {
+        Ok(pos) => pos,
+        Err(e) if e.kind() == io::ErrorKind::NotSeekable => return 2,
+        Err(_) => return -1,
+    };
+    let res = match f.seek(SeekFrom::End(-28)) {
+        Ok(_) => {
+            let mut buf = [0u8; 28];
+            if stream_read_full(f, &mut buf) == Some(28) {
+                i32::from(&buf == samx_eof_block())
+            } else {
+                -1
+            }
+        }
         Err(e) if e.kind() == io::ErrorKind::NotSeekable => return 2,
         // A file shorter than 28 bytes (EINVAL) has no EOF block.
         Err(e) if e.kind() == io::ErrorKind::InvalidInput => return 0,
         Err(_) => return -1,
-    }
-    let mut buf = [0u8; 28];
-    if stream_read_full(f, &mut buf) != Some(28) {
+    };
+    if f.seek(SeekFrom::Start(start)).is_err() {
         return -1;
     }
-    i32::from(&buf == samx_eof_block())
+    res
 }
 
 fn samx_eof_block() -> &'static [u8; 28] {
