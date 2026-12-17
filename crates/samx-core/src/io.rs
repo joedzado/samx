@@ -77,6 +77,23 @@ pub fn unix_dev(path: &Path) -> Option<UnixDev> {
     }
 }
 
+/// Whether `f` is backed by a regular disk file (`FILE_TYPE_DISK`).
+///
+/// On Windows, `Metadata::is_file()` checks file attributes rather than handle type and can return
+/// `true` for anonymous pipes; calling `SetFilePointerEx` on a pipe can then succeed without
+/// moving the FIFO stream, so reading after `SeekFrom::End(-28)` consumes 28 bytes from the pipe.
+#[cfg(windows)]
+pub fn is_disk_file(f: &File) -> bool {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileType(h: RawHandle) -> u32;
+    }
+    const FILE_TYPE_DISK: u32 = 0x0001;
+    // SAFETY: `f` is a live `File` handle for the duration of the call.
+    unsafe { GetFileType(f.as_raw_handle()) == FILE_TYPE_DISK }
+}
+
 /// A new handle on a standard stream, as opening `/proc/self/fd/N` gives on Linux: for a
 /// regular file a new open of that file, with its own position from the start (and for
 /// writing, truncated); for a pipe or console the same stream. Or the null device.

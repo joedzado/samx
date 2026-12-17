@@ -409,9 +409,9 @@ fn check_eof_stdin() -> Option<bool> {
 fn check_eof_stdin() -> Option<bool> {
     use std::os::windows::io::AsHandle;
     // A duplicate of standard input's handle shares its file position (restored by
-    // `check_eof`). Only a regular file is sought; a pipe or console counts as not seekable.
+    // `check_eof`). Only a disk file is sought; a pipe or console counts as not seekable.
     let mut f = File::from(io::stdin().as_handle().try_clone_to_owned().ok()?);
-    if !f.metadata().ok()?.is_file() {
+    if !crate::io::is_disk_file(&f) {
         return None;
     }
     check_eof(&mut f)
