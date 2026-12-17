@@ -126,6 +126,7 @@ fn stream_read_full<F: Read>(f: &mut F, buf: &mut [u8]) -> Option<usize> {
 }
 
 /// `cram_check_EOF`: as [`bgzf_check_eof`], 3 for CRAM before 2.1 (no EOF container).
+/// Restores the stream position so handles cloned via `File::try_clone` keep reading in place.
 fn cram_check_eof<F: Read + Seek>(f: &mut F, major: i32, minor: i32) -> i32 {
     const T21: [u8; 30] = [
         0x0b, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xe0, 0x45, 0x4f, 0x46, 0x00, 0x00,
@@ -143,17 +144,28 @@ fn cram_check_eof<F: Read + Seek>(f: &mut F, major: i32, minor: i32) -> i32 {
     } else {
         &T3
     };
-    match f.seek(SeekFrom::End(-(template.len() as i64))) {
-        Ok(_) => {}
+    let start = match f.stream_position() {
+        Ok(pos) => pos,
         Err(e) if e.kind() == io::ErrorKind::NotSeekable => return 2,
         Err(_) => return -1,
-    }
-    let mut buf = vec![0u8; template.len()];
-    if stream_read_full(f, &mut buf) != Some(template.len()) {
+    };
+    let res = match f.seek(SeekFrom::End(-(template.len() as i64))) {
+        Ok(_) => {
+            let mut buf = vec![0u8; template.len()];
+            if stream_read_full(f, &mut buf) == Some(template.len()) {
+                buf[8] &= 0x0f;
+                i32::from(buf == template)
+            } else {
+                -1
+            }
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotSeekable => return 2,
+        Err(_) => return -1,
+    };
+    if f.seek(SeekFrom::Start(start)).is_err() {
         return -1;
     }
-    buf[8] &= 0x0f;
-    i32::from(buf == template)
+    res
 }
 
 /// An open input as `hts_open` leaves it: the detected format and the reader positioned at the

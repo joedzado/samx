@@ -115,7 +115,7 @@ fn dev_file(d: UnixDev, write: bool) -> io::Result<File> {
         UnixDev::Stderr => io::stderr().as_handle().try_clone_to_owned()?,
     };
     let dup = File::from(handle);
-    if !dup.metadata().is_ok_and(|m| m.is_file()) {
+    if !is_disk_file(&dup) {
         return Ok(dup);
     }
     let access = if write { GENERIC_WRITE } else { GENERIC_READ };
@@ -315,7 +315,7 @@ pub(crate) fn open_input_send(path: &str) -> io::Result<Box<dyn BufRead + Send>>
     let mut file = open_file(path).map_err(crate::hts_log::from_os)?;
     // `bgzf_check_EOF`, for the BAM header reader of whatever reads this input (the error of
     // a directory only shows on the first read).
-    crate::hts_log::set_opened_eof(crate::hts_log::check_eof(&mut file));
+    crate::hts_log::set_opened_eof(crate::hts_log::check_eof_file(&mut file));
     Ok(Box::new(BufReader::with_capacity(1 << 16, file)))
 }
 

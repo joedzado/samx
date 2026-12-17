@@ -388,12 +388,21 @@ pub fn check_eof<F: Read + Seek>(f: &mut F) -> Option<bool> {
     verdict
 }
 
+/// [`check_eof`] on a `File`, skipping non-disk handles on Windows (pipes, consoles).
+pub fn check_eof_file(f: &mut File) -> Option<bool> {
+    #[cfg(windows)]
+    if !crate::io::is_disk_file(f) {
+        return None;
+    }
+    check_eof(f)
+}
+
 /// [`check_eof`] on a file name (`-` is standard input).
 pub fn check_eof_path(path: &str) -> Option<bool> {
     if path == "-" {
         return check_eof_stdin();
     }
-    check_eof(&mut crate::io::open_file(Path::new(path)).ok()?)
+    check_eof_file(&mut crate::io::open_file(Path::new(path)).ok()?)
 }
 
 #[cfg(unix)]
